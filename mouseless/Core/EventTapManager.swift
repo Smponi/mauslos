@@ -72,7 +72,14 @@ class EventTapManager {
                     exitHintMode()
                     return nil
                 }
-
+                
+                // 2. BACKSPACE (0x33) -> Zeichen löschen
+                if keyCode == 0x33 {
+                    if hintController.handleBackspace() {
+                        return nil
+                    }
+                }
+                
                 // NUTZE NSEvent UM DEN ECHTEN BUCHSTABEN ZU ERHALTEN
                 if let nsEvent = NSEvent(cgEvent: event),
                    let chars = nsEvent.characters?.lowercased(),

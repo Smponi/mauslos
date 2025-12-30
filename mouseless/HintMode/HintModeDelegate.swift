@@ -23,6 +23,18 @@ class HintModeController {
     
     private(set) var isActive = false
     
+    func handleBackspace() -> Bool {
+        guard isActive, let matcher = matcher else { return false }
+        
+        matcher.removeLastChar()
+        
+        // UI mit dem neuen (kürzeren) String aktualisieren
+        overlayWindow?.showHints(elements, typed: matcher.typedChars)
+        
+        print("🎯 Hint Backspace: Current buffer is '\(matcher.typedChars)'")
+        return true
+    }
+    
     func handleChar(_ char: Character) -> Bool {
         guard isActive, let matcher = matcher else { return false }
         

@@ -25,6 +25,12 @@ class HintMatcher {
         typedChars = ""
     }
     
+    func removeLastChar() {
+        if !typedChars.isEmpty {
+            typedChars.removeLast()
+        }
+    }
+    
     private func evaluate() -> MatchResult {
         let matches = elements.filter { $0.hint.hasPrefix(typedChars) }
         
