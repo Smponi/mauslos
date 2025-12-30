@@ -6,8 +6,19 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		172CAD8C2F040FAA002E0661 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 172CAD1F2F03D9D4002E0661 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 172CAD262F03D9D4002E0661;
+			remoteInfo = mouseless;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		172CAD272F03D9D5002E0661 /* mouseless.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = mouseless.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		172CAD882F040FA9002E0661 /* mouselessTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = mouselessTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -29,10 +40,27 @@
 			path = mouseless;
 			sourceTree = "<group>";
 		};
+		172CAD7C2F040F3C002E0661 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		172CAD892F040FAA002E0661 /* mouselessTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = mouselessTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		172CAD242F03D9D4002E0661 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		172CAD852F040FA9002E0661 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -47,6 +75,8 @@
 			children = (
 				172CAD292F03D9D5002E0661 /* mouseless */,
 				172CAD282F03D9D5002E0661 /* Products */,
+				172CAD7C2F040F3C002E0661 /* Tests */,
+				172CAD892F040FAA002E0661 /* mouselessTests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -54,6 +84,7 @@
 			isa = PBXGroup;
 			children = (
 				172CAD272F03D9D5002E0661 /* mouseless.app */,
+				172CAD882F040FA9002E0661 /* mouselessTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,6 +106,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				172CAD292F03D9D5002E0661 /* mouseless */,
+				172CAD7C2F040F3C002E0661 /* Tests */,
 			);
 			name = mouseless;
 			packageProductDependencies = (
@@ -82,6 +114,29 @@
 			productName = mouseless;
 			productReference = 172CAD272F03D9D5002E0661 /* mouseless.app */;
 			productType = "com.apple.product-type.application";
+		};
+		172CAD872F040FA9002E0661 /* mouselessTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 172CAD8E2F040FAA002E0661 /* Build configuration list for PBXNativeTarget "mouselessTests" */;
+			buildPhases = (
+				172CAD842F040FA9002E0661 /* Sources */,
+				172CAD852F040FA9002E0661 /* Frameworks */,
+				172CAD862F040FA9002E0661 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				172CAD8D2F040FAA002E0661 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				172CAD892F040FAA002E0661 /* mouselessTests */,
+			);
+			name = mouselessTests;
+			packageProductDependencies = (
+			);
+			productName = mouselessTests;
+			productReference = 172CAD882F040FA9002E0661 /* mouselessTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -95,6 +150,10 @@
 				TargetAttributes = {
 					172CAD262F03D9D4002E0661 = {
 						CreatedOnToolsVersion = 26.2;
+					};
+					172CAD872F040FA9002E0661 = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = 172CAD262F03D9D4002E0661;
 					};
 				};
 			};
@@ -113,12 +172,20 @@
 			projectRoot = "";
 			targets = (
 				172CAD262F03D9D4002E0661 /* mouseless */,
+				172CAD872F040FA9002E0661 /* mouselessTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		172CAD252F03D9D4002E0661 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		172CAD862F040FA9002E0661 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -135,7 +202,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		172CAD842F040FA9002E0661 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		172CAD8D2F040FAA002E0661 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 172CAD262F03D9D4002E0661 /* mouseless */;
+			targetProxy = 172CAD8C2F040FAA002E0661 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		172CAD322F03D9D6002E0661 /* Debug */ = {
@@ -324,6 +406,46 @@
 			};
 			name = Release;
 		};
+		172CAD8F2F040FAA002E0661 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.phil.mouselessTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/mouseless.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/mouseless";
+			};
+			name = Debug;
+		};
+		172CAD902F040FAA002E0661 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.phil.mouselessTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/mouseless.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/mouseless";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -341,6 +463,15 @@
 			buildConfigurations = (
 				172CAD352F03D9D6002E0661 /* Debug */,
 				172CAD362F03D9D6002E0661 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		172CAD8E2F040FAA002E0661 /* Build configuration list for PBXNativeTarget "mouselessTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				172CAD8F2F040FAA002E0661 /* Debug */,
+				172CAD902F040FAA002E0661 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
