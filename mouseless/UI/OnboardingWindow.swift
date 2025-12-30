@@ -1,0 +1,71 @@
+//
+//  OnboardingWindow.swift
+//  mouseless
+//
+//  Created by Smponi on 30.12.25.
+//
+
+import Cocoa
+import SwiftUI
+
+class OnboardingWindow: NSWindow {
+    init() {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        
+        title = "Mouseless Setup"
+        contentView = NSHostingView(rootView: OnboardingView {
+            self.close()
+        })
+        center()
+    }
+}
+
+struct OnboardingView: View {
+    let onComplete: () -> Void
+    @State private var hasAccess = AccessibilityManager.checkAccess()
+    
+    var body: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "hand.raised.circle.fill")
+                .font(.system(size: 48))
+                .foregroundColor(.accentColor)
+            
+            Text("Accessibility Permission Required")
+                .font(.title2)
+                .fontWeight(.semibold)
+            
+            Text("Mouseless needs accessibility access to control your cursor and capture keyboard input.")
+                .multilineTextAlignment(.center)
+                .foregroundColor(.secondary)
+            
+            if hasAccess {
+                Label("Permission Granted", systemImage: "checkmark.circle.fill")
+                    .foregroundColor(.green)
+                
+                Button("Get Started") {
+                    onComplete()
+                    NSApp.terminate(nil)
+                    // Restart nötig nach Permission
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                Button("Open System Settings") {
+                    AccessibilityManager.openAccessibilitySettings()
+                }
+                .buttonStyle(.borderedProminent)
+                
+                Button("Check Again") {
+                    hasAccess = AccessibilityManager.checkAccess()
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(32)
+        .frame(width: 400, height: 300)
+    }
+}
