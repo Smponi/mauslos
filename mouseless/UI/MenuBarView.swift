@@ -12,7 +12,6 @@ struct MenuBarView: View {
     let onToggle: () -> Void
     let onQuit: () -> Void
     
-    
     // Notwendig um die keys zu holen
     @ObservedObject var settings = UserSettings.shared
     
@@ -42,23 +41,29 @@ struct MenuBarView: View {
             
             VStack(alignment: .leading, spacing: 4) {
                 Text("Hold \(settings.selectedModifier.label) to activate")
-                       .font(.caption)
-                       .foregroundColor(.secondary)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
                             
-                            HStack(spacing: 12) {
-                                // DYNAMISCHE LABELS
-                                KeyHint(
-                                    keys: "\(settings.keyLabel(for: .moveLeft)) \(settings.keyLabel(for: .moveDown)) \(settings.keyLabel(for: .moveUp)) \(settings.keyLabel(for: .moveRight))",
-                                    label: "Move"
-                                )
+                HStack(spacing: 12) {
+                    // DYNAMISCHE LABELS
+                    KeyHint(
+                        keys: "\(settings.keyLabel(for: .moveLeft)) \(settings.keyLabel(for: .moveDown)) \(settings.keyLabel(for: .moveUp)) \(settings.keyLabel(for: .moveRight))",
+                        label: "Move"
+                    )
+                    
+                    KeyHint(
+                        keys: settings.keyLabel(for: .click),
+                        label: "Click"
+                    )
+                }.font(.caption2)
                                 
-                                KeyHint(
-                                    keys: settings.keyLabel(for: .click),
-                                    label: "Click"
-                                )
-                            }
-                            .font(.caption2)
-                        }
+                HStack(spacing: 12){
+                    KeyHint(keys: settings.keyLabel(for: .rightClick), label: "Right Click")
+                                
+                    KeyHint(keys: settings.keyLabel(for: .doubleClick), label: "Double Click")
+                }
+                .font(.caption2)
+            }
             
             Divider()
             
@@ -68,7 +73,7 @@ struct MenuBarView: View {
                 }
                 
                 Spacer()
-                Button("Settings"){
+                Button("Settings") {
                     SettingsWindowManager.shared.showSettings()
                 }
                 

@@ -4,7 +4,6 @@ import SwiftUI
 class HintOverlayWindow: NSWindow {
     
     init() {
-        // WICHTIG: Das Window muss exakt dem Screen Frame entsprechen
         super.init(
             contentRect: NSScreen.main?.frame ?? .zero,
             styleMask: .borderless,
@@ -12,24 +11,33 @@ class HintOverlayWindow: NSWindow {
             defer: false
         )
         
-        level = .floating
-        isOpaque = false
-        backgroundColor = .clear
-        ignoresMouseEvents = true
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // Setze das Level extrem hoch, damit es über Menüs erscheint
+        self.level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
+        // Alternative falls statusBar nicht reicht: .screenSaver
+        
+        self.isOpaque = false
+        self.backgroundColor = .clear
+        self.ignoresMouseEvents = true
+        self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        
+        // Wichtig: Das Fenster darf nicht "aktiviert" werden, da sonst das Menü schließt
+        self.canHide = false
     }
     
-    func showHints(_ elements: [HintableElement], typed: String = "") {
-        guard let screen = NSScreen.main else { return }
-        
-        // Sicherstellen, dass Frame aktuell ist
-        setFrame(screen.frame, display: true)
-        
-        contentView = NSHostingView(
-            rootView: HintOverlayView(elements: elements, typedChars: typed)
-        )
-        orderFrontRegardless()
-    }
+    // Parameter isContextMenu hinzugefügt
+        func showHints(_ elements: [HintableElement], typed: String = "", isContextMenu: Bool = false) {
+            guard let screen = NSScreen.main else { return }
+            setFrame(screen.frame, display: true)
+            
+            contentView = NSHostingView(
+                rootView: HintOverlayView(
+                    elements: elements,
+                    typedChars: typed,
+                    isContextMenu: isContextMenu // Weitergeben
+                )
+            )
+            orderFrontRegardless()
+        }
     
     func dismiss() {
         orderOut(nil)
@@ -39,36 +47,61 @@ class HintOverlayWindow: NSWindow {
 struct HintOverlayView: View {
     let elements: [HintableElement]
     let typedChars: String
+    let isContextMenu: Bool // NEU
     
     var body: some View {
-        // Koordinatenraum: (0,0) ist Top-Left des Screens (bei macOS Standard Screens)
-        // SwiftUI im Fullscreen Window übernimmt das 1:1, wenn wir uns nicht im "Flipped" Space verheddern.
-        
-        ZStack(alignment: .topLeading) { // WICHTIG: Alignment TopLeading
+        ZStack(alignment: .topLeading) {
             ForEach(elements.filter { $0.hint.hasPrefix(typedChars) }) { element in
                 
-                // Debug Box (um zu sehen wo das Element erkannt wird)
-                Rectangle()
-                    .stroke(Color.red.opacity(0.3), lineWidth: 1)
-                    .frame(width: element.frame.width, height: element.frame.height)
-                    .position(
-                        x: element.frame.midX, // Position setzt die MITTE des Views
-                        y: element.frame.midY  // KEIN geometry.size.height Minus hier!
-                    )
-                
-                // Label
-                HintLabel(hint: element.hint, typed: typedChars)
-                    .position(
-                        x: element.frame.midX,
-                        y: element.frame.midY
-                    )
+                if isContextMenu {
+                    // CONTEXT MENU STYLE
+                    ContextMenuHintLabel(hint: element.hint, typed: typedChars)
+                        .position(
+                            // Links ausgerichtet im Menu Item (X + 20px padding)
+                            x: element.frame.minX + 25,
+                            y: element.frame.midY
+                        )
+                } else {
+                    // STANDARD STYLE (Zentriert)
+                    HintLabel(hint: element.hint, typed: typedChars)
+                        .position(
+                            x: element.frame.midX,
+                            y: element.frame.midY
+                        )
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // .background(Color.blue.opacity(0.1)) // Debug Background
     }
 }
 
+// Neues natives Design Label
+struct ContextMenuHintLabel: View {
+    let hint: String
+    let typed: String
+    
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(typed.uppercased())
+                .foregroundColor(.blue.opacity(0.6)) // Getipptes leicht transparent
+            
+            Text(String(hint.dropFirst(typed.count)).uppercased())
+                .foregroundColor(.blue) // Hauptfarbe Blau (Mac System Style)
+        }
+        .font(.system(size: 13, weight: .bold, design: .rounded))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(
+            Capsule()
+                .fill(Color.white)
+                .shadow(color: .black.opacity(0.15), radius: 2, x: 0, y: 1)
+        )
+        // Kleiner Indicator Pfeil nach rechts?
+        .overlay(alignment: .trailing) {
+             // Optional: kleiner Punkt oder Pfeil
+        }
+    }
+}
 struct HintLabel: View {
     let hint: String
     let typed: String

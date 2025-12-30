@@ -5,12 +5,10 @@
 //  Created by Smponi on 30.12.25.
 //
 
-
 import ApplicationServices
 import Cocoa
 
 class ConcurrentAccessibilityScanner {
-    
     // Cache für Attribut-Namen (String-Erzeugung sparen)
     private let kAXRole = kAXRoleAttribute as CFString
     private let kAXSubrole = kAXSubroleAttribute as CFString
@@ -46,7 +44,7 @@ class ConcurrentAccessibilityScanner {
         return await withTaskGroup(of: [HintableElement].self) { group in
             for window in windows {
                 group.addTask {
-                    return await self.scanTree(root: window)
+                    await self.scanTree(root: window)
                 }
             }
             
@@ -61,12 +59,12 @@ class ConcurrentAccessibilityScanner {
     }
     
     private func scanTree(root: AXUIElement) async -> [HintableElement] {
-            var results: [HintableElement] = []
-            // NEU: Verwende User Setting
-            let maxDepth = UserSettings.shared.hintScanningDepth
-            scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth)
-            return results
-        }
+        var results: [HintableElement] = []
+        // NEU: Verwende User Setting
+        let maxDepth = UserSettings.shared.hintScanningDepth
+        scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth)
+        return results
+    }
     
     private func scanRecursively(element: AXUIElement, into results: inout [HintableElement], depth: Int, maxDepth: Int) {
         // Hard Limit für Tiefe
@@ -104,7 +102,7 @@ class ConcurrentAccessibilityScanner {
         if isClickable {
             // Wir fügen es hinzu. Da wir später deduplizieren, ist es okay wenn Container auch dabei sind.
             // Aber: ScrollAreas/Windows selbst wollen wir selten klicken.
-            if role != "AXWindow" && role != "AXScrollArea" {
+            if role != "AXWindow", role != "AXScrollArea" {
                 results.append(HintableElement(element: element, frame: frame, hint: ""))
             }
         }
@@ -118,7 +116,7 @@ class ConcurrentAccessibilityScanner {
                 // Bei extrem vielen Kindern (z.B. Liste mit 1000 items) nur sichtbare nehmen?
                 // Der isOnScreen Check am Anfang der Funktion regelt das effizient.
                 for child in children {
-                    scanRecursively(element: child, into: &results, depth: depth + 1,maxDepth: maxDepth)
+                    scanRecursively(element: child, into: &results, depth: depth + 1, maxDepth: maxDepth)
                 }
             }
         }
@@ -162,9 +160,9 @@ class ConcurrentAccessibilityScanner {
             // Prüfe ob dieses Element schon von einem bereits hinzugefügten (kleineren) Element "abgedeckt" wird (Center distance < X)
             let isDuplicate = unique.contains { existing in
                 abs(existing.frame.midX - element.frame.midX) < 5 &&
-                abs(existing.frame.midY - element.frame.midY) < 5 &&
-                abs(existing.frame.width - element.frame.width) < 5 &&
-                abs(existing.frame.height - element.frame.height) < 5
+                    abs(existing.frame.midY - element.frame.midY) < 5 &&
+                    abs(existing.frame.width - element.frame.width) < 5 &&
+                    abs(existing.frame.height - element.frame.height) < 5
             }
             
             if !isDuplicate {
@@ -208,13 +206,13 @@ class ConcurrentAccessibilityScanner {
         // Einfacher Intersection Check ist schneller als komplette Sichtbarkeitsprüfung
         // Puffer von 2px, um 1px Linien zu ignorieren
         return frame.width > 2 && frame.height > 2 &&
-               frame.intersects(screen.frame)
+            frame.intersects(screen.frame)
     }
     
     private func generateHints(count: Int) -> [String] {
         // HOLT ZEICHEN AUS SETTINGS
         let userChars = UserSettings.shared.hintCharacters
-        print("user characters; ",userChars)
+        print("user characters; ", userChars)
         // Fallback falls leer
         let baseChars = Array(userChars.isEmpty ? "asdfghjkl" : userChars.lowercased())
         
