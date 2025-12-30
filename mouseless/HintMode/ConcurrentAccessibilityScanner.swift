@@ -1,0 +1,239 @@
+//
+//  ConcurrentAccessibilityScanner.swift
+//  mouseless
+//
+//  Created by Smponi on 30.12.25.
+//
+
+
+import ApplicationServices
+import Cocoa
+
+class ConcurrentAccessibilityScanner {
+    
+    // Cache für Attribut-Namen (String-Erzeugung sparen)
+    private let kAXRole = kAXRoleAttribute as CFString
+    private let kAXSubrole = kAXSubroleAttribute as CFString
+    private let kAXHidden = "AXHidden" as CFString
+    private let kAXWindows = "AXWindows" as CFString
+    private let kAXChildren = kAXChildrenAttribute as CFString
+    private let kAXPosition = kAXPositionAttribute as CFString
+    private let kAXSize = kAXSizeAttribute as CFString
+    private let kAXActions = "AXActions" as CFString
+    
+    // Diese Rollen betrachten wir als "Leaf Nodes". Wir schauen NICHT in sie hinein.
+    // Das spart massiv Zeit (z.B. Text in Buttons ignorieren).
+    private let stopRecursionRoles: Set<String> = [
+        "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
+        "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider"
+    ]
+    
+    // Hauptfunktion (Async!)
+    func scanClickableElements() async -> [HintableElement] {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else { return [] }
+        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
+        
+        // 1. Fenster holen
+        var windowsRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(appElement, kAXWindows, &windowsRef)
+        
+        guard let windows = windowsRef as? [AXUIElement], !windows.isEmpty else {
+            // Fallback: Wenn keine Windows API unterstützt wird, scannen wir Root synchron (selten)
+            return await scanTree(root: appElement)
+        }
+        
+        // 2. Parallelisierung: Jedes Fenster in einem eigenen Task scannen
+        return await withTaskGroup(of: [HintableElement].self) { group in
+            for window in windows {
+                group.addTask {
+                    return await self.scanTree(root: window)
+                }
+            }
+            
+            var allElements: [HintableElement] = []
+            for await result in group {
+                allElements.append(contentsOf: result)
+            }
+            
+            // 3. Deduplizieren und Labels generieren
+            return postProcess(elements: allElements)
+        }
+    }
+    
+    private func scanTree(root: AXUIElement) async -> [HintableElement] {
+            var results: [HintableElement] = []
+            // NEU: Verwende User Setting
+            let maxDepth = UserSettings.shared.hintScanningDepth
+            scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth)
+            return results
+        }
+    
+    private func scanRecursively(element: AXUIElement, into results: inout [HintableElement], depth: Int, maxDepth: Int) {
+        // Hard Limit für Tiefe
+        guard depth < maxDepth else { return }
+        
+        // 1. Attribute Batch-Abruf (Optimierung ist in C-API schwer, wir machen Einzelabrufe effizient)
+        
+        // Frame Check ZUERST! Wenn es off-screen ist, brauchen wir Attribute gar nicht prüfen.
+        // Das ist die wichtigste Performance-Optimierung.
+        guard let frame = getFrame(of: element) else { return }
+        
+        // Nur weitermachen, wenn sichtbar (und nicht winzig)
+        if !isOnScreen(frame) { return }
+        
+        // Hidden Check
+        var hiddenRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXHidden, &hiddenRef)
+        if let hidden = hiddenRef as? Bool, hidden == true { return }
+        
+        // Rollen holen
+        var roleRef: CFTypeRef?
+        var subroleRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXRole, &roleRef)
+        AXUIElementCopyAttributeValue(element, kAXSubrole, &subroleRef)
+        
+        let role = roleRef as? String ?? ""
+        let subrole = subroleRef as? String ?? ""
+        
+        // IGNORE
+        if role == "AXMenuBar" || role == "AXScrollBar" { return }
+        
+        // 2. Ist es klickbar?
+        let isClickable = isElementClickable(element: element, role: role, subrole: subrole)
+        
+        if isClickable {
+            // Wir fügen es hinzu. Da wir später deduplizieren, ist es okay wenn Container auch dabei sind.
+            // Aber: ScrollAreas/Windows selbst wollen wir selten klicken.
+            if role != "AXWindow" && role != "AXScrollArea" {
+                results.append(HintableElement(element: element, frame: frame, hint: ""))
+            }
+        }
+        
+        // 3. Rekursion (Stop bei Leaf Nodes)
+        if !stopRecursionRoles.contains(role) {
+            var childrenRef: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
+            
+            if let children = childrenRef as? [AXUIElement] {
+                // Bei extrem vielen Kindern (z.B. Liste mit 1000 items) nur sichtbare nehmen?
+                // Der isOnScreen Check am Anfang der Funktion regelt das effizient.
+                for child in children {
+                    scanRecursively(element: child, into: &results, depth: depth + 1,maxDepth: maxDepth)
+                }
+            }
+        }
+    }
+    
+    // MARK: - Helper Logic
+    
+    private func isElementClickable(element: AXUIElement, role: String, subrole: String) -> Bool {
+        let alwaysClickableRoles: Set<String> = [
+            "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
+            "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
+            "AXMenuItem", "AXTabButton"
+        ]
+        
+        if alwaysClickableRoles.contains(role) { return true }
+        
+        // Standard Window Buttons
+        if subrole == "AXCloseButton" || subrole == "AXMinimizeButton" || subrole == "AXFullScreenButton" { return true }
+        
+        // Bei generischen Gruppen/Images: Prüfen ob AXPress Action existiert
+        if role == "AXGroup" || role == "AXImage" || role == "AXStaticText" {
+            var actionsRef: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, kAXActions, &actionsRef)
+            let actionNames = actionsRef as? [String] ?? []
+            return actionNames.contains("AXPress")
+        }
+        
+        return false
+    }
+    
+    private func postProcess(elements: [HintableElement]) -> [HintableElement] {
+        // 1. Deduplizierung (Spatial De-duping)
+        // Wenn zwei Elemente fast den gleichen Frame haben, nimm das kleinere (wahrscheinlich das Kind/Button)
+        // oder wenn identisch, bevorzuge bestimmte Rollen.
+        // Vereinfacht: Wir entfernen Elemente, die andere Elemente komplett umschließen und fast gleich groß sind.
+        
+        let sorted = elements.sorted { ($0.frame.width * $0.frame.height) < ($1.frame.width * $1.frame.height) }
+        var unique: [HintableElement] = []
+        
+        for element in sorted {
+            // Prüfe ob dieses Element schon von einem bereits hinzugefügten (kleineren) Element "abgedeckt" wird (Center distance < X)
+            let isDuplicate = unique.contains { existing in
+                abs(existing.frame.midX - element.frame.midX) < 5 &&
+                abs(existing.frame.midY - element.frame.midY) < 5 &&
+                abs(existing.frame.width - element.frame.width) < 5 &&
+                abs(existing.frame.height - element.frame.height) < 5
+            }
+            
+            if !isDuplicate {
+                unique.append(element)
+            }
+        }
+        
+        // 2. Hints generieren
+        let hints = generateHints(count: unique.count)
+        return zip(unique, hints).map { el, hint in
+            var newEl = el
+            newEl.hint = hint
+            return newEl
+        }
+    }
+    
+    private func getFrame(of element: AXUIElement) -> CGRect? {
+        var posVal: CGPoint = .zero
+        var sizeVal: CGSize = .zero
+        
+        // Hier nutzen wir Pointer direkt für Speed
+        var posRef: CFTypeRef?
+        var sizeRef: CFTypeRef?
+        
+        AXUIElementCopyAttributeValue(element, kAXPosition, &posRef)
+        AXUIElementCopyAttributeValue(element, kAXSize, &sizeRef)
+        
+        if let pos = posRef, CFGetTypeID(pos) == AXValueGetTypeID() {
+            AXValueGetValue(pos as! AXValue, .cgPoint, &posVal)
+        } else { return nil }
+        
+        if let size = sizeRef, CFGetTypeID(size) == AXValueGetTypeID() {
+            AXValueGetValue(size as! AXValue, .cgSize, &sizeVal)
+        } else { return nil }
+        
+        return CGRect(origin: posVal, size: sizeVal)
+    }
+    
+    private func isOnScreen(_ frame: CGRect) -> Bool {
+        guard let screen = NSScreen.main else { return false }
+        // Einfacher Intersection Check ist schneller als komplette Sichtbarkeitsprüfung
+        // Puffer von 2px, um 1px Linien zu ignorieren
+        return frame.width > 2 && frame.height > 2 &&
+               frame.intersects(screen.frame)
+    }
+    
+    private func generateHints(count: Int) -> [String] {
+        // HOLT ZEICHEN AUS SETTINGS
+        let userChars = UserSettings.shared.hintCharacters
+        print("user characters; ",userChars)
+        // Fallback falls leer
+        let baseChars = Array(userChars.isEmpty ? "asdfghjkl" : userChars.lowercased())
+        
+        var hints: [String] = []
+        
+        // 1. Runde: Einzelne Zeichen
+        for c in baseChars {
+            hints.append(String(c))
+            if hints.count >= count { return hints }
+        }
+        
+        // 2. Runde: Kombinationen (aa, as, ad...)
+        for c1 in baseChars {
+            for c2 in baseChars {
+                hints.append("\(c1)\(c2)")
+                if hints.count >= count { return hints }
+            }
+        }
+        
+        return hints
+    }
+}

@@ -8,55 +8,33 @@
 import CoreGraphics
 import Cocoa
 
+import CoreGraphics
+import Cocoa
+
 class MouseController {
     static let shared = MouseController()
     
-    private let normalSpeed: CGFloat = 20
-    private let fastSpeed: CGFloat = 80
-    private let scrollAmount: Int32 = 40
-    
     private var isDragging = false
     
-    // MARK: - Cursor Position
-    
+    // Berechnet aktuelle Mausposition
     var currentPosition: CGPoint {
         CGEvent(source: nil)?.location ?? .zero
     }
     
-    // MARK: - Movement
-    
-    func move(direction: KeyBindings.Action) {
-        let speed: CGFloat
-        let dx: CGFloat
-        let dy: CGFloat
+    // Neu: Vektor-basierte Bewegung
+    func move(vector: CGVector, speedMultiplier: CGFloat = 1.0) {
+        guard vector.dx != 0 || vector.dy != 0 else { return }
         
-        switch direction {
-        case .moveUp:
-            (dx, dy, speed) = (0, -1, normalSpeed)
-        case .moveDown:
-            (dx, dy, speed) = (0, 1, normalSpeed)
-        case .moveLeft:
-            (dx, dy, speed) = (-1, 0, normalSpeed)
-        case .moveRight:
-            (dx, dy, speed) = (1, 0, normalSpeed)
-        case .moveUpFast:
-            (dx, dy, speed) = (0, -1, fastSpeed)
-        case .moveDownFast:
-            (dx, dy, speed) = (0, 1, fastSpeed)
-        case .moveLeftFast:
-            (dx, dy, speed) = (-1, 0, fastSpeed)
-        case .moveRightFast:
-            (dx, dy, speed) = (1, 0, fastSpeed)
-        default:
-            return
-        }
+        let baseSpeed = UserSettings.shared.cursorSpeed
+        let speed = baseSpeed * speedMultiplier
+        
+        // Pythagaros Normalisierung für diagonale Bewegung (damit schräg nicht schneller ist)
+        // Einfachheitshalber hier linear:
+        let dx = vector.dx * speed
+        let dy = vector.dy * speed
         
         let current = currentPosition
-        let newPos = CGPoint(
-            x: current.x + dx * speed,
-            y: current.y + dy * speed
-        )
-        
+        let newPos = CGPoint(x: current.x + dx, y: current.y + dy)
         moveTo(newPos)
     }
     
@@ -64,124 +42,54 @@ class MouseController {
         let clamped = clampToScreen(point)
         
         if isDragging {
-            // Drag-Move Event
-            let event = CGEvent(
-                mouseEventSource: nil,
-                mouseType: .leftMouseDragged,
-                mouseCursorPosition: clamped,
-                mouseButton: .left
-            )
+            let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: clamped, mouseButton: .left)
             event?.post(tap: .cghidEventTap)
         } else {
             CGWarpMouseCursorPosition(clamped)
         }
     }
     
+    // ... Rest (Click, Scroll etc.) bleibt gleich wie vorher ...
+    // clampToScreen, click, rightClick etc. hier einfügen
+    
     private func clampToScreen(_ point: CGPoint) -> CGPoint {
         guard let screen = NSScreen.main else { return point }
         let frame = screen.frame
-        
-        return CGPoint(
-            x: max(0, min(point.x, frame.width - 1)),
-            y: max(0, min(point.y, frame.height - 1))
-        )
+        return CGPoint(x: max(0, min(point.x, frame.width - 1)), y: max(0, min(point.y, frame.height - 1)))
     }
-    
-    // MARK: - Clicks
     
     func click() {
         let pos = currentPosition
-        postMouseEvent(type: .leftMouseDown, at: pos)
-        postMouseEvent(type: .leftMouseUp, at: pos)
+        postMouseEvent(type: .leftMouseDown, at: pos); postMouseEvent(type: .leftMouseUp, at: pos)
     }
-    
     func rightClick() {
         let pos = currentPosition
-        postMouseEvent(type: .rightMouseDown, at: pos, button: .right)
-        postMouseEvent(type: .rightMouseUp, at: pos, button: .right)
+        postMouseEvent(type: .rightMouseDown, at: pos, button: .right); postMouseEvent(type: .rightMouseUp, at: pos, button: .right)
     }
-    
     func doubleClick() {
         let pos = currentPosition
+        // Simplifizierte Double Click Logik
+        let src = CGEventSource(stateID: .hidSystemState)
+        let ev1 = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pos, mouseButton: .left)
+        ev1?.setIntegerValueField(.mouseEventClickState, value: 1); ev1?.post(tap: .cghidEventTap)
+        let ev2 = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pos, mouseButton: .left)
+        ev2?.setIntegerValueField(.mouseEventClickState, value: 1); ev2?.post(tap: .cghidEventTap)
         
-        for clickCount in [1, 2] {
-            let down = CGEvent(
-                mouseEventSource: nil,
-                mouseType: .leftMouseDown,
-                mouseCursorPosition: pos,
-                mouseButton: .left
-            )
-            down?.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
-            down?.post(tap: .cghidEventTap)
-            
-            let up = CGEvent(
-                mouseEventSource: nil,
-                mouseType: .leftMouseUp,
-                mouseCursorPosition: pos,
-                mouseButton: .left
-            )
-            up?.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
-            up?.post(tap: .cghidEventTap)
-        }
+        let ev3 = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pos, mouseButton: .left)
+        ev3?.setIntegerValueField(.mouseEventClickState, value: 2); ev3?.post(tap: .cghidEventTap)
+        let ev4 = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pos, mouseButton: .left)
+        ev4?.setIntegerValueField(.mouseEventClickState, value: 2); ev4?.post(tap: .cghidEventTap)
     }
-    
-    // MARK: - Drag
-    
     func toggleDrag() {
-        if isDragging {
-            endDrag()
-        } else {
-            startDrag()
-        }
+        if isDragging { postMouseEvent(type: .leftMouseUp, at: currentPosition); isDragging = false }
+        else { isDragging = true; postMouseEvent(type: .leftMouseDown, at: currentPosition) }
     }
-    
-    private func startDrag() {
-        isDragging = true
-        postMouseEvent(type: .leftMouseDown, at: currentPosition)
-    }
-    
-    private func endDrag() {
-        postMouseEvent(type: .leftMouseUp, at: currentPosition)
-        isDragging = false
-    }
-    
-    // MARK: - Scroll
-    
-    func scroll(direction: KeyBindings.Action) {
-        let (deltaY, deltaX): (Int32, Int32)
-        
-        switch direction {
-        case .scrollUp:    (deltaY, deltaX) = (scrollAmount, 0)
-        case .scrollDown:  (deltaY, deltaX) = (-scrollAmount, 0)
-        case .scrollLeft:  (deltaY, deltaX) = (0, scrollAmount)
-        case .scrollRight: (deltaY, deltaX) = (0, -scrollAmount)
-        default: return
-        }
-        
-        let event = CGEvent(
-            scrollWheelEvent2Source: nil,
-            units: .pixel,
-            wheelCount: 2,
-            wheel1: deltaY,
-            wheel2: deltaX,
-            wheel3: 0
-        )
+    func scroll(vector: CGVector) {
+        let scrollSpeed: Int32 = 5
+        let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: Int32(vector.dy) * scrollSpeed, wheel2: Int32(vector.dx) * scrollSpeed, wheel3: 0)
         event?.post(tap: .cghidEventTap)
     }
-    
-    // MARK: - Helpers
-    
-    private func postMouseEvent(
-        type: CGEventType,
-        at point: CGPoint,
-        button: CGMouseButton = .left
-    ) {
-        let event = CGEvent(
-            mouseEventSource: nil,
-            mouseType: type,
-            mouseCursorPosition: point,
-            mouseButton: button
-        )
-        event?.post(tap: .cghidEventTap)
+    private func postMouseEvent(type: CGEventType, at point: CGPoint, button: CGMouseButton = .left) {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)?.post(tap: .cghidEventTap)
     }
 }

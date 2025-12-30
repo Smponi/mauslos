@@ -48,6 +48,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     
+    @objc func openSettings() {
+        SettingsWindowManager.shared.showSettings()
+    }
+    
     private func updatePopoverContent() {
         popover.contentViewController = NSHostingController(rootView: MenuBarView(
             isEnabled: eventTapManager?.isRunning ?? false,
@@ -68,17 +72,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     private func startEventTap() {
         eventTapManager = EventTapManager(
-            onActiveStateChange: { [weak self] isActive in
-                DispatchQueue.main.async {
-                    self?.statusOverlay.setActive(isActive)
-                }
-            },
             onActionExecuted: { [weak self] action, keyCode in
                 self?.statusOverlay.logAction(action, keyCode: keyCode)
             }
         )
+        statusOverlay.setActive(true)
         eventTapManager.start()
     }
+    
+    
     
     private func showOnboarding() {
         let window = OnboardingWindow()

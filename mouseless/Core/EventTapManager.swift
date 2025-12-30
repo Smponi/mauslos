@@ -2,217 +2,242 @@ import Cocoa
 import CoreGraphics
 
 class EventTapManager {
+    // States
+    private enum AppMode {
+        case inactive
+        case command      // Modifier gehalten
+        case hint         // Hint Mode aktiv (Modifier egal)
+    }
+    
+    private var mode: AppMode = .inactive
+    private var pressedMovementKeys: Set<UInt16> = []
+    private var pressedScrollKeys: Set<UInt16> = []
+    private var keyRepeatTimer: Timer?
+    
+    // Dependencies
+    private let hintController = HintModeController()
+    private let settings = UserSettings.shared
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var keyRepeatTimer: Timer?
-    private var activeAction: KeyBindings.Action = .none
     
-    private let activationModifier: CGEventFlags = .maskAlternate
-    private let onActiveStateChange: (Bool) -> Void
+    var isRunning = false
     private let onActionExecuted: ((String, UInt16) -> Void)?
-    
-    private(set) var isRunning = false
-    private var isMouselessActive = false
-    
-    // Hint Mode
-    private let hintModeController = HintModeController()
-    
     init(
-        onActiveStateChange: @escaping (Bool) -> Void,
         onActionExecuted: ((String, UInt16) -> Void)? = nil
     ) {
-        self.onActiveStateChange = onActiveStateChange
         self.onActionExecuted = onActionExecuted
-        
-        hintModeController.delegate = self
+        hintController.delegate = self
     }
     
     func start() {
-        let eventMask: CGEventMask =
-            (1 << CGEventType.keyDown.rawValue) |
-            (1 << CGEventType.keyUp.rawValue) |
-            (1 << CGEventType.flagsChanged.rawValue)
+        let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
+        eventTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: eventMask, callback: { proxy, type, event, refcon in
+            return Unmanaged<EventTapManager>.fromOpaque(refcon!).takeUnretainedValue().handleEvent(type: type, event: event)
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
         
-        eventTap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: eventMask,
-            callback: { proxy, type, event, refcon in
-                let manager = Unmanaged<EventTapManager>.fromOpaque(refcon!).takeUnretainedValue()
-                return manager.handleEvent(proxy: proxy, type: type, event: event)
-            },
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
-        )
-        
-        guard let tap = eventTap else {
-            print("❌ Failed to create event tap!")
-            return
-        }
-        
+        guard let tap = eventTap else { return }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
-        
         isRunning = true
-        print("✅ Event tap started")
     }
     
     func stop() {
-        hintModeController.deactivate()
-        
-        if let tap = eventTap {
-            CGEvent.tapEnable(tap: tap, enable: false)
-        }
-        if let source = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), source, .commonModes)
-        }
-        eventTap = nil
-        runLoopSource = nil
-        isRunning = false
-        stopKeyRepeat()
+        if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let src = runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes) }
+        eventTap = nil; runLoopSource = nil; isRunning = false
+        stopTimer()
     }
     
-    private func handleEvent(
-        proxy: CGEventTapProxy,
-        type: CGEventType,
-        event: CGEvent
-    ) -> Unmanaged<CGEvent>? {
-        
+    private func handleEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap = eventTap {
-                CGEvent.tapEnable(tap: tap, enable: true)
-            }
+            if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
         }
         
         let flags = event.flags
-        let modifierActive = flags.contains(activationModifier)
+        // HOLT DEN AKTUELLEN MODIFIER AUS DEN SETTINGS
+            let targetModifier = UserSettings.shared.selectedModifier.flag
+            let isModifierPressed = flags.contains(targetModifier)
+        let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         
-        // Modifier state change
-        if modifierActive != isMouselessActive {
-            isMouselessActive = modifierActive
-            onActiveStateChange(modifierActive)
-            
-            if !modifierActive {
-                stopKeyRepeat()
-                hintModeController.deactivate()
-            }
-        }
-        
-        guard isMouselessActive else {
-            return Unmanaged.passUnretained(event)
-        }
-        
-        // Key Events
-        if type == .keyDown {
-            let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            
-            // Hint Mode aktiv? Keys dorthin leiten
-            if hintModeController.isActive {
-                if hintModeController.handleKey(keyCode) {
+        // 1. STATE MANAGEMENT
+        // Wenn Hint Mode aktiv ist, bleibt er aktiv, bis ESC oder Klick
+        if mode == .hint {
+            if type == .keyDown {
+                let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+                
+                // Escape beendet immer
+                if keyCode == 0x35 {
+                    exitHintMode()
                     return nil
                 }
-            }
-            
-            let withShift = flags.contains(.maskShift)
-            let action = KeyBindings.action(for: keyCode, withShift: withShift)
-            
-            if action != .none {
-                executeAction(action)
-                startKeyRepeat(action: action)
-                
-                DispatchQueue.main.async {
-                    self.onActionExecuted?(String(describing: action), keyCode)
+
+                // NUTZE NSEvent UM DEN ECHTEN BUCHSTABEN ZU ERHALTEN
+                if let nsEvent = NSEvent(cgEvent: event),
+                   let chars = nsEvent.characters?.lowercased(),
+                   let char = chars.first {
+                    
+                    // Prüfen ob das Zeichen in unseren erlaubten Hint-Characters ist
+                    if UserSettings.shared.hintCharacters.lowercased().contains(char) {
+                        if hintController.handleChar(char) {
+                            return nil
+                        }
+                    }
                 }
-                return nil
             }
+            return nil // In Hint-Mode alle anderen Keys blockieren
+        }
+        // Check activation modifier für Command Mode
+        let wasCommand = (mode == .command)
+        if isModifierPressed {
+            mode = .command
+        } else {
+            mode = .inactive
         }
         
-        if type == .keyUp {
-            stopKeyRepeat()
+        // Wenn wir den Command Mode verlassen, Timer stoppen und Keys leeren
+        if wasCommand && mode == .inactive {
+            pressedMovementKeys.removeAll()
+            pressedScrollKeys.removeAll()
+            stopTimer()
+        }
+        
+        // 2. COMMAND HANDLING
+        if mode == .command {
+            // Nur KeyDown/KeyUp interessiert uns hier
+            if type != .keyDown && type != .keyUp { return Unmanaged.passUnretained(event) }
+            
+            // Check mapping
+            if let action = settings.action(for: keyCode) {
+                if type == .keyDown {
+                    handleKeyDown(action: action, keyCode: keyCode)
+                } else {
+                    handleKeyUp(action: action, keyCode: keyCode)
+                }
+                return nil // Konsumiere Event
+            }
         }
         
         return Unmanaged.passUnretained(event)
     }
     
-    private func executeAction(_ action: KeyBindings.Action) {
-        let mouse = MouseController.shared
-        
+    private func handleKeyDown(action: MouseAction, keyCode: UInt16) {
+        DispatchQueue.main.async {
+                   self.onActionExecuted?(action.label, keyCode)
+               }
         switch action {
-        case .moveUp, .moveDown, .moveLeft, .moveRight,
-             .moveUpFast, .moveDownFast, .moveLeftFast, .moveRightFast:
-            mouse.move(direction: action)
-            
-        case .click:
-            mouse.click()
-            
-        case .rightClick:
-            mouse.rightClick()
-            
-        case .doubleClick:
-            mouse.doubleClick()
-            
+        case .moveUp, .moveDown, .moveLeft, .moveRight:
+            pressedMovementKeys.insert(keyCode)
+            startTimerIfNeeded()
         case .scrollUp, .scrollDown, .scrollLeft, .scrollRight:
-            mouse.scroll(direction: action)
-            
-        case .dragToggle:
-            mouse.toggleDrag()
-            
+            pressedScrollKeys.insert(keyCode)
+            startTimerIfNeeded()
+        case .click: MouseController.shared.click()
+        case .rightClick: MouseController.shared.rightClick()
+        case .doubleClick: MouseController.shared.doubleClick()
+        case .dragToggle: MouseController.shared.toggleDrag()
         case .hintMode:
-            hintModeController.activate()
-            
-        case .escape:
-            hintModeController.deactivate()
-            
-        case .none:
-            break
+            enterHintMode()
         }
     }
     
-    private func startKeyRepeat(action: KeyBindings.Action) {
-        guard isContinuousAction(action) else { return }
+    private func handleKeyUp(action: MouseAction, keyCode: UInt16) {
+        pressedMovementKeys.remove(keyCode)
+        pressedScrollKeys.remove(keyCode)
         
-        stopKeyRepeat()
-        activeAction = action
-        
+        if pressedMovementKeys.isEmpty && pressedScrollKeys.isEmpty {
+            stopTimer()
+        }
+    }
+    
+    // MARK: - Loop
+    
+    private func startTimerIfNeeded() {
+        guard keyRepeatTimer == nil else { return }
+        // 60 FPS Loop
         keyRepeatTimer = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { [weak self] _ in
-            self?.executeAction(action)
+            self?.tick()
         }
     }
     
-    private func stopKeyRepeat() {
+    private func stopTimer() {
         keyRepeatTimer?.invalidate()
         keyRepeatTimer = nil
-        activeAction = .none
     }
     
-    private func isContinuousAction(_ action: KeyBindings.Action) -> Bool {
-        switch action {
-        case .moveUp, .moveDown, .moveLeft, .moveRight,
-             .moveUpFast, .moveDownFast, .moveLeftFast, .moveRightFast,
-             .scrollUp, .scrollDown, .scrollLeft, .scrollRight:
-            return true
-        default:
-            return false
+    private func tick() {
+        var dx: CGFloat = 0
+        var dy: CGFloat = 0
+        
+        // Summiere alle gedrückten Richtungstasten
+        for code in pressedMovementKeys {
+            guard let action = settings.action(for: code) else { continue }
+            switch action {
+            case .moveLeft: dx -= 1
+            case .moveRight: dx += 1
+            case .moveUp: dy -= 1
+            case .moveDown: dy += 1
+            default: break
+            }
         }
+        
+        // Scroll Vector
+        var sx: CGFloat = 0
+        var sy: CGFloat = 0
+        for code in pressedScrollKeys {
+            guard let action = settings.action(for: code) else { continue }
+            switch action {
+            case .scrollLeft: sx += 1 // Scroll ist oft invertiert je nach Setting, hier Standard
+            case .scrollRight: sx -= 1
+            case .scrollUp: sy += 1
+            case .scrollDown: sy -= 1
+            default: break
+            }
+        }
+        
+        let mouse = MouseController.shared
+        if dx != 0 || dy != 0 {
+            // Speed Modifier könnte hier via Shift noch rein (CGEventFlags prüfen)
+            mouse.move(vector: CGVector(dx: dx, dy: dy))
+            self.onActionExecuted?("Move", 0)
+        }
+        
+        if sx != 0 || sy != 0 {
+            mouse.scroll(vector: CGVector(dx: sx, dy: sy))
+            self.onActionExecuted?("Scroll", 0)
+        }
+        
+        
+    }
+    
+    // MARK: - Hint Mode
+    
+    private func enterHintMode() {
+        mode = .hint
+        pressedMovementKeys.removeAll() // Bewegung stoppen
+        stopTimer()
+        hintController.activate()
+    }
+    
+    private func exitHintMode() {
+        hintController.deactivate()
+        mode = .inactive // Zurück zu inactive (User muss Modifier neu drücken für Command)
     }
 }
 
-// MARK: - HintModeDelegate
-
+// Delegate Conformance für EventTapManager
 extension EventTapManager: HintModeDelegate {
     func hintModeDidSelectElement(at point: CGPoint) {
-        print("🎯 Clicking at \(point)")
         MouseController.shared.moveTo(point)
-        
-        // Kurz warten, dann klicken
+        // Kurz warten damit UI update durch ist, dann click
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             MouseController.shared.click()
+            self.exitHintMode()
         }
     }
     
     func hintModeDidCancel() {
-        print("🎯 Hint mode cancelled")
+        exitHintMode()
     }
 }

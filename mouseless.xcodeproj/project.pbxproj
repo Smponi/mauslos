@@ -6,6 +6,12 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		172CAD9A2F041C72002E0661 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD992F041C72002E0661 /* README.md */; };
+		172CAD9C2F041C84002E0661 /* ARCHITECTURE.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */; };
+		172CAD9E2F041C9C002E0661 /* IMPLEMENTATION.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		172CAD8C2F040FAA002E0661 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -19,6 +25,9 @@
 /* Begin PBXFileReference section */
 		172CAD272F03D9D5002E0661 /* mouseless.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = mouseless.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		172CAD882F040FA9002E0661 /* mouselessTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = mouselessTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		172CAD992F041C72002E0661 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */ = {isa = PBXFileReference; lastKnownFileType = text; path = ARCHITECTURE.md; sourceTree = "<group>"; };
+		172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = IMPLEMENTATION.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -38,11 +47,6 @@
 				172CAD6A2F03E61B002E0661 /* Exceptions for "mouseless" folder in "mouseless" target */,
 			);
 			path = mouseless;
-			sourceTree = "<group>";
-		};
-		172CAD7C2F040F3C002E0661 /* Tests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Tests;
 			sourceTree = "<group>";
 		};
 		172CAD892F040FAA002E0661 /* mouselessTests */ = {
@@ -73,9 +77,11 @@
 		172CAD1E2F03D9D4002E0661 = {
 			isa = PBXGroup;
 			children = (
+				172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */,
+				172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */,
+				172CAD992F041C72002E0661 /* README.md */,
 				172CAD292F03D9D5002E0661 /* mouseless */,
 				172CAD282F03D9D5002E0661 /* Products */,
-				172CAD7C2F040F3C002E0661 /* Tests */,
 				172CAD892F040FAA002E0661 /* mouselessTests */,
 			);
 			sourceTree = "<group>";
@@ -106,7 +112,6 @@
 			);
 			fileSystemSynchronizedGroups = (
 				172CAD292F03D9D5002E0661 /* mouseless */,
-				172CAD7C2F040F3C002E0661 /* Tests */,
 			);
 			name = mouseless;
 			packageProductDependencies = (
@@ -182,6 +187,9 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				172CAD9A2F041C72002E0661 /* README.md in Resources */,
+				172CAD9E2F041C9C002E0661 /* IMPLEMENTATION.md in Resources */,
+				172CAD9C2F041C84002E0661 /* ARCHITECTURE.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -118,15 +118,28 @@ class AccessibilityScanner {
     }
     
     private func generateHints(count: Int) -> [String] {
-        let chars = Array("asdfghjkl")
+        // HOLT ZEICHEN AUS SETTINGS
+        let userChars = UserSettings.shared.hintCharacters
+        print("user characters; ",userChars)
+        // Fallback falls leer
+        let baseChars = Array(userChars.isEmpty ? "asdfghjkl" : userChars.lowercased())
+        
         var hints: [String] = []
-        for c in chars { hints.append(String(c)); if hints.count >= count { return hints } }
-        for c1 in chars {
-            for c2 in chars {
+        
+        // 1. Runde: Einzelne Zeichen
+        for c in baseChars {
+            hints.append(String(c))
+            if hints.count >= count { return hints }
+        }
+        
+        // 2. Runde: Kombinationen (aa, as, ad...)
+        for c1 in baseChars {
+            for c2 in baseChars {
                 hints.append("\(c1)\(c2)")
                 if hints.count >= count { return hints }
             }
         }
+        
         return hints
     }
     

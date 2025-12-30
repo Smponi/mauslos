@@ -17,28 +17,66 @@ class HintModeController {
     weak var delegate: HintModeDelegate?
     
     private var overlayWindow: HintOverlayWindow?
-    private var scanner = AccessibilityScanner()
+    private var scanner = ConcurrentAccessibilityScanner() // Neuer Scanner
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
     
     private(set) var isActive = false
     
-    func activate() {
-        print("🎯 Hint Mode activating...")
+    func handleChar(_ char: Character) -> Bool {
+        guard isActive, let matcher = matcher else { return false }
         
-        elements = scanner.scanClickableElements()
+        print("🎯 Hint Char received: \(char)")
         
-        guard !elements.isEmpty else {
-            print("⚠️ No clickable elements found")
-            return
+        let result = matcher.addChar(char)
+        
+        switch result {
+        case .partial(let remaining):
+            // Update UI mit den verbleibenden Hints
+            overlayWindow?.showHints(elements, typed: matcher.typedChars)
+            
+        case .exactMatch(let element):
+            let point = element.centerPoint
+            deactivate()
+            delegate?.hintModeDidSelectElement(at: point)
+            
+        case .noMatch:
+            // Sound abspielen oder kurz blinken? Hier: einfach Reset
+            matcher.reset()
+            overlayWindow?.showHints(elements, typed: "")
         }
         
-        matcher = HintMatcher(elements: elements)
-        overlayWindow = HintOverlayWindow()
-        overlayWindow?.showHints(elements)
-        isActive = true
+        return true
+    }
+    
+    func activate() {
+        print("🎯 Hint Mode activating...")
+        isActive = true // Sofort blockieren, damit man nicht 2x drückt
         
-        print("🎯 Hint Mode active with \(elements.count) hints")
+        // Async Task starten
+        Task {
+            // UI Thread entlasten
+            let scannedElements = await scanner.scanClickableElements()
+            
+            // Zurück auf Main Thread für UI Update
+            await MainActor.run {
+                guard self.isActive else { return } // Falls user schon ESC gedrückt hat
+                
+                self.elements = scannedElements
+                
+                if self.elements.isEmpty {
+                    print("⚠️ No clickable elements found")
+                    self.deactivate()
+                    return
+                }
+                
+                self.matcher = HintMatcher(elements: self.elements)
+                self.overlayWindow = HintOverlayWindow()
+                self.overlayWindow?.showHints(self.elements)
+                
+                print("🎯 Hint Mode active with \(self.elements.count) hints")
+            }
+        }
     }
     
     func handleKey(_ keyCode: UInt16) -> Bool {

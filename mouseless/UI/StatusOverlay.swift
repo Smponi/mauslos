@@ -87,16 +87,16 @@ struct DebugOverlayView: View {
                     .fontWeight(.bold)
             }
             
-            Divider()
+            Divider().background(Color.white.opacity(0.3))
             
             LabeledValue(label: "Action", value: state.lastAction)
-            LabeledValue(label: "KeyCode", value: "0x\(String(state.lastKeyCode, radix: 16, uppercase: true))")
-            LabeledValue(label: "Cursor", value: "\(Int(state.cursorPosition.x)), \(Int(state.cursorPosition.y))")
+            LabeledValue(label: "KeyCode", value: String(format: "0x%02X", state.lastKeyCode))
+            LabeledValue(label: "Cursor", value: String(format: "%.0f, %.0f", state.cursorPosition.x, state.cursorPosition.y))
         }
-        .font(.system(size: 11, design: .monospaced))
+        .font(.system(size: 11, design: .monospaced)) // Monospace Font wie gewünscht
         .foregroundColor(.white)
         .padding(12)
-        .background(Color.black.opacity(0.85))
+        .background(Color.black.opacity(0.85)) // Schwarzer Hintergrund
         .cornerRadius(8)
     }
 }
