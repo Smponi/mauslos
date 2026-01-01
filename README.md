@@ -58,8 +58,8 @@ Aktivierung: Halte **⌥ Option** (konfigurierbar) gedrückt.
 - [x] Click & Scroll Events
 - [x] Hint Mode (Async & Concurrent)
 - [ ] Multi-Monitor Support
-- [ ] UI für Keybinding-Konfiguration
-- [ ] Grid-Mode (Alternative zum Hint Mode)
+- [X] UI für Keybinding-Konfiguration
+- [ ] Grid-Mode (Präzise Bewegung der maus zu einer spezifischen zelle -> Maus muss nicht bewegt werden sondern die identifier der zelle eingegeben werden. Danach springt die maus dahin.)
 
 ## 📄 Documentation
 

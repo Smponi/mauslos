@@ -7,6 +7,7 @@ class EventTapManager {
         case inactive
         case command      // Modifier gehalten
         case hint         // Hint Mode aktiv (Modifier egal)
+        case grid         // Grid Mode aktiv
     }
     
     private var mode: AppMode = .inactive
@@ -16,6 +17,7 @@ class EventTapManager {
     
     // Dependencies
     private let hintController = HintModeController()
+    private let gridController = GridModeController()
     private let settings = UserSettings.shared
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -27,6 +29,7 @@ class EventTapManager {
     ) {
         self.onActionExecuted = onActionExecuted
         hintController.delegate = self
+        gridController.delegate = self
     }
     
     func start() {
@@ -95,6 +98,52 @@ class EventTapManager {
             }
             return nil // In Hint-Mode alle anderen Keys blockieren
         }
+
+        // Grid Mode handling
+        if mode == .grid {
+            let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+
+            // Allow movement when cell is selected
+            if gridController.allowsMovement {
+                if let action = settings.action(for: keyCode) {
+                    switch action {
+                    case .moveUp, .moveDown, .moveLeft, .moveRight:
+                        if type == .keyDown {
+                            pressedMovementKeys.insert(keyCode)
+                            startTimerIfNeeded()
+                        } else if type == .keyUp {
+                            pressedMovementKeys.remove(keyCode)
+                            if pressedMovementKeys.isEmpty { stopTimer() }
+                        }
+                        return nil
+                    default:
+                        break
+                    }
+                }
+            }
+
+            if type == .keyDown {
+                // Escape exits grid mode
+                if keyCode == 0x35 {
+                    exitGridMode()
+                    return nil
+                }
+
+                // Backspace goes back one step
+                if keyCode == 0x33 {
+                    if gridController.handleBackspace() {
+                        return nil
+                    }
+                }
+
+                // Handle grid key (column/cell selection or action)
+                if gridController.handleKeyCode(keyCode, modifiers: flags) {
+                    return nil
+                }
+            }
+            return nil // Block all other keys in grid mode
+        }
+
         // Check activation modifier für Command Mode
         let wasCommand = (mode == .command)
         if isModifierPressed {
@@ -135,7 +184,7 @@ class EventTapManager {
                }
         switch action {
         case .moveUp, .moveDown, .moveLeft, .moveRight:
-            pressedMovementKeys.insert(keyCode)
+                pressedMovementKeys.insert(keyCode)
             startTimerIfNeeded()
         case .scrollUp, .scrollDown, .scrollLeft, .scrollRight:
             pressedScrollKeys.insert(keyCode)
@@ -146,9 +195,11 @@ class EventTapManager {
         case .dragToggle: MouseController.shared.toggleDrag()
         case .hintMode:
             enterHintMode()
+        case .gridMode:
+            enterGridMode()
         }
     }
-    
+
     private func handleKeyUp(action: MouseAction, keyCode: UInt16) {
         pressedMovementKeys.remove(keyCode)
         pressedScrollKeys.remove(keyCode)
@@ -231,6 +282,20 @@ class EventTapManager {
         hintController.deactivate()
         mode = .inactive // Zurück zu inactive (User muss Modifier neu drücken für Command)
     }
+
+    // MARK: - Grid Mode
+
+    private func enterGridMode() {
+        mode = .grid
+        pressedMovementKeys.removeAll()
+        stopTimer()
+        gridController.activate()
+    }
+
+    private func exitGridMode() {
+        gridController.deactivate()
+        mode = .inactive
+    }
 }
 
 // Delegate Conformance für EventTapManager
@@ -246,5 +311,42 @@ extension EventTapManager: HintModeDelegate {
     
     func hintModeDidCancel() {
         exitHintMode()
+    }
+}
+
+// Grid Mode Delegate Conformance
+extension EventTapManager: GridModeDelegate {
+    func gridModeDidMoveCursor(to point: CGPoint) {
+        MouseController.shared.moveTo(point)
+    }
+
+    func gridModeDidSelectPosition(_ point: CGPoint, action: GridClickAction) {
+        MouseController.shared.moveTo(point)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            switch action {
+            case .leftClick:
+                MouseController.shared.click()
+            case .rightClick:
+                MouseController.shared.rightClick()
+            }
+            self.exitGridMode()
+        }
+    }
+
+    func gridModeDidClick(action: GridClickAction) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            switch action {
+            case .leftClick:
+                MouseController.shared.click()
+            case .rightClick:
+                MouseController.shared.rightClick()
+            }
+            self.exitGridMode()
+        }
+    }
+
+    func gridModeDidCancel() {
+        exitGridMode()
     }
 }

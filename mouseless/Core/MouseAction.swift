@@ -16,7 +16,8 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
     case scrollUp, scrollDown, scrollLeft, scrollRight
     case dragToggle
     case hintMode
-    
+    case gridMode
+
     var id: String { rawValue }
     
     var label: String {
@@ -34,6 +35,7 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
         case .scrollRight: return "Scroll Right"
         case .dragToggle: return "Toggle Drag"
         case .hintMode: return "Hint Mode"
+        case .gridMode: return "Grid Mode"
         }
     }
 }
@@ -71,7 +73,14 @@ class UserSettings: ObservableObject {
     
     // NEU: Hint Tiefe
     @AppStorage("hintScanningDepth") var hintScanningDepth: Int = 15
-    
+
+    // Grid Mode Settings
+    @AppStorage("gridRightClickModifier") var gridRightClickModifierRaw: Int = ModifierKey.shift.rawValue
+
+    var gridRightClickModifier: ModifierKey {
+        ModifierKey(rawValue: gridRightClickModifierRaw) ?? .shift
+    }
+
     // Key Mapping Data
     @AppStorage("keyMapping") private var keyMappingData: Data = Data()
     

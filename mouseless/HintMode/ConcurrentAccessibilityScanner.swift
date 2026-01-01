@@ -19,6 +19,8 @@ class ConcurrentAccessibilityScanner {
     private let kAXSize = kAXSizeAttribute as CFString
     private let kAXActions = "AXActions" as CFString
     
+    private let threshold = 5
+    
     // Diese Rollen betrachten wir als "Leaf Nodes". Wir schauen NICHT in sie hinein.
     // Das spart massiv Zeit (z.B. Text in Buttons ignorieren).
     private let stopRecursionRoles: Set<String> = [
@@ -94,8 +96,9 @@ class ConcurrentAccessibilityScanner {
         let subrole = subroleRef as? String ?? ""
         
         // IGNORE
-        if role == "AXMenuBar" || role == "AXScrollBar" { return }
-        
+//        if role == "AXMenuBar" || role == "AXScrollBar" { return }
+        if  role == "AXScrollBar" { return }
+
         // 2. Ist es klickbar?
         let isClickable = isElementClickable(element: element, role: role, subrole: subrole)
         
