@@ -14,11 +14,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let trusted = AccessibilityManager.checkAccess()
         
         if !trusted {
-            print("⚠️ Not trusted – requesting access")
+            logWarn(.accessibility, "Not trusted - requesting access")
             AccessibilityManager.requestAccess()
             showOnboarding()
         } else {
-            print("✅ Already trusted – starting event tap")
+            logInfo(.accessibility, "Trusted - starting event tap")
             startEventTap()
         }
     }

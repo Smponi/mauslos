@@ -11,15 +11,15 @@ import ApplicationServices
 enum AccessibilityManager {
     static func checkAccess() -> Bool {
         let trusted = AXIsProcessTrusted()
-        print("🔐 Accessibility trusted: \(trusted)")
+        logInfo(.accessibility, "Trusted: \(trusted)")
         return trusted
     }
-    
+
     static func requestAccess() {
-        print("🔐 Requesting accessibility access...")
+        logInfo(.accessibility, "Requesting access...")
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         let result = AXIsProcessTrustedWithOptions(options)
-        print("🔐 Request result: \(result)")
+        logInfo(.accessibility, "Request result: \(result)")
     }
     
     static func openAccessibilitySettings() {

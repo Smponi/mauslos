@@ -11,25 +11,50 @@ class EventTapManager {
     }
     
     private var mode: AppMode = .inactive
-    private var pressedMovementKeys: Set<UInt16> = []
-    private var pressedScrollKeys: Set<UInt16> = []
+    // Cached action vectors for pressed keys (avoids lookup in 60fps tick)
+    private var movementVectors: [UInt16: CGVector] = [:]
+    private var scrollVectors: [UInt16: CGVector] = [:]
     private var keyRepeatTimer: Timer?
-    
-    // Dependencies
-    private let hintController = HintModeController()
-    private let gridController = GridModeController()
-    private let settings = UserSettings.shared
+
+    // Injected dependencies
+    private let mouseController: MouseControlling
+    private let settings: SettingsProviding
+    private let hintController: HintModeControlling
+    private let gridController: GridModeControlling
+
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    
+
     var isRunning = false
     private let onActionExecuted: ((String, UInt16) -> Void)?
+
+    /// Production initializer with default dependencies
+    convenience init(onActionExecuted: ((String, UInt16) -> Void)? = nil) {
+        self.init(
+            mouseController: MouseController.shared,
+            settings: UserSettings.shared,
+            hintController: HintModeController(),
+            gridController: GridModeController(),
+            onActionExecuted: onActionExecuted
+        )
+    }
+
+    /// Full DI initializer for testing
     init(
+        mouseController: MouseControlling,
+        settings: SettingsProviding,
+        hintController: HintModeControlling,
+        gridController: GridModeControlling,
         onActionExecuted: ((String, UInt16) -> Void)? = nil
     ) {
+        self.mouseController = mouseController
+        self.settings = settings
+        self.hintController = hintController
+        self.gridController = gridController
         self.onActionExecuted = onActionExecuted
-        hintController.delegate = self
-        gridController.delegate = self
+
+        self.hintController.delegate = self
+        self.gridController.delegate = self
     }
     
     func start() {
@@ -60,7 +85,7 @@ class EventTapManager {
         
         let flags = event.flags
         // HOLT DEN AKTUELLEN MODIFIER AUS DEN SETTINGS
-            let targetModifier = UserSettings.shared.selectedModifier.flag
+            let targetModifier = settings.selectedModifier.flag
             let isModifierPressed = flags.contains(targetModifier)
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         
@@ -89,7 +114,7 @@ class EventTapManager {
                    let char = chars.first {
                     
                     // Prüfen ob das Zeichen in unseren erlaubten Hint-Characters ist
-                    if UserSettings.shared.hintCharacters.lowercased().contains(char) {
+                    if settings.hintCharacters.lowercased().contains(char) {
                         if hintController.handleChar(char) {
                             return nil
                         }
@@ -107,13 +132,40 @@ class EventTapManager {
             if gridController.allowsMovement {
                 if let action = settings.action(for: keyCode) {
                     switch action {
-                    case .moveUp, .moveDown, .moveLeft, .moveRight:
+                    case .moveUp:
                         if type == .keyDown {
-                            pressedMovementKeys.insert(keyCode)
+                            movementVectors[keyCode] = CGVector(dx: 0, dy: -1)
                             startTimerIfNeeded()
                         } else if type == .keyUp {
-                            pressedMovementKeys.remove(keyCode)
-                            if pressedMovementKeys.isEmpty { stopTimer() }
+                            movementVectors.removeValue(forKey: keyCode)
+                            if movementVectors.isEmpty { stopTimer() }
+                        }
+                        return nil
+                    case .moveDown:
+                        if type == .keyDown {
+                            movementVectors[keyCode] = CGVector(dx: 0, dy: 1)
+                            startTimerIfNeeded()
+                        } else if type == .keyUp {
+                            movementVectors.removeValue(forKey: keyCode)
+                            if movementVectors.isEmpty { stopTimer() }
+                        }
+                        return nil
+                    case .moveLeft:
+                        if type == .keyDown {
+                            movementVectors[keyCode] = CGVector(dx: -1, dy: 0)
+                            startTimerIfNeeded()
+                        } else if type == .keyUp {
+                            movementVectors.removeValue(forKey: keyCode)
+                            if movementVectors.isEmpty { stopTimer() }
+                        }
+                        return nil
+                    case .moveRight:
+                        if type == .keyDown {
+                            movementVectors[keyCode] = CGVector(dx: 1, dy: 0)
+                            startTimerIfNeeded()
+                        } else if type == .keyUp {
+                            movementVectors.removeValue(forKey: keyCode)
+                            if movementVectors.isEmpty { stopTimer() }
                         }
                         return nil
                     default:
@@ -154,8 +206,8 @@ class EventTapManager {
         
         // Wenn wir den Command Mode verlassen, Timer stoppen und Keys leeren
         if wasCommand && mode == .inactive {
-            pressedMovementKeys.removeAll()
-            pressedScrollKeys.removeAll()
+            movementVectors.removeAll()
+            scrollVectors.removeAll()
             stopTimer()
         }
         
@@ -180,19 +232,37 @@ class EventTapManager {
     
     private func handleKeyDown(action: MouseAction, keyCode: UInt16) {
         DispatchQueue.main.async {
-                   self.onActionExecuted?(action.label, keyCode)
-               }
+            self.onActionExecuted?(action.label, keyCode)
+        }
         switch action {
-        case .moveUp, .moveDown, .moveLeft, .moveRight:
-                pressedMovementKeys.insert(keyCode)
+        case .moveUp:
+            movementVectors[keyCode] = CGVector(dx: 0, dy: -1)
             startTimerIfNeeded()
-        case .scrollUp, .scrollDown, .scrollLeft, .scrollRight:
-            pressedScrollKeys.insert(keyCode)
+        case .moveDown:
+            movementVectors[keyCode] = CGVector(dx: 0, dy: 1)
             startTimerIfNeeded()
-        case .click: MouseController.shared.click()
-        case .rightClick: MouseController.shared.rightClick()
-        case .doubleClick: MouseController.shared.doubleClick()
-        case .dragToggle: MouseController.shared.toggleDrag()
+        case .moveLeft:
+            movementVectors[keyCode] = CGVector(dx: -1, dy: 0)
+            startTimerIfNeeded()
+        case .moveRight:
+            movementVectors[keyCode] = CGVector(dx: 1, dy: 0)
+            startTimerIfNeeded()
+        case .scrollUp:
+            scrollVectors[keyCode] = CGVector(dx: 0, dy: 1)
+            startTimerIfNeeded()
+        case .scrollDown:
+            scrollVectors[keyCode] = CGVector(dx: 0, dy: -1)
+            startTimerIfNeeded()
+        case .scrollLeft:
+            scrollVectors[keyCode] = CGVector(dx: 1, dy: 0)
+            startTimerIfNeeded()
+        case .scrollRight:
+            scrollVectors[keyCode] = CGVector(dx: -1, dy: 0)
+            startTimerIfNeeded()
+        case .click: mouseController.click()
+        case .rightClick: mouseController.rightClick()
+        case .doubleClick: mouseController.doubleClick()
+        case .dragToggle: mouseController.toggleDrag()
         case .hintMode:
             enterHintMode()
         case .gridMode:
@@ -201,15 +271,15 @@ class EventTapManager {
     }
 
     private func handleKeyUp(action: MouseAction, keyCode: UInt16) {
-        pressedMovementKeys.remove(keyCode)
-        pressedScrollKeys.remove(keyCode)
-        
-        if pressedMovementKeys.isEmpty && pressedScrollKeys.isEmpty {
+        movementVectors.removeValue(forKey: keyCode)
+        scrollVectors.removeValue(forKey: keyCode)
+
+        if movementVectors.isEmpty && scrollVectors.isEmpty {
             stopTimer()
         }
     }
     
-    // MARK: - Loop
+    // MARK: - Lo
     
     private func startTimerIfNeeded() {
         guard keyRepeatTimer == nil else { return }
@@ -225,55 +295,38 @@ class EventTapManager {
     }
     
     private func tick() {
+        // Sum cached movement vectors (no settings lookup needed)
         var dx: CGFloat = 0
         var dy: CGFloat = 0
-        
-        // Summiere alle gedrückten Richtungstasten
-        for code in pressedMovementKeys {
-            guard let action = settings.action(for: code) else { continue }
-            switch action {
-            case .moveLeft: dx -= 1
-            case .moveRight: dx += 1
-            case .moveUp: dy -= 1
-            case .moveDown: dy += 1
-            default: break
-            }
+        for vector in movementVectors.values {
+            dx += vector.dx
+            dy += vector.dy
         }
-        
-        // Scroll Vector
+
+        // Sum cached scroll vectors
         var sx: CGFloat = 0
         var sy: CGFloat = 0
-        for code in pressedScrollKeys {
-            guard let action = settings.action(for: code) else { continue }
-            switch action {
-            case .scrollLeft: sx += 1 // Scroll ist oft invertiert je nach Setting, hier Standard
-            case .scrollRight: sx -= 1
-            case .scrollUp: sy += 1
-            case .scrollDown: sy -= 1
-            default: break
-            }
+        for vector in scrollVectors.values {
+            sx += vector.dx
+            sy += vector.dy
         }
-        
-        let mouse = MouseController.shared
+
         if dx != 0 || dy != 0 {
-            // Speed Modifier könnte hier via Shift noch rein (CGEventFlags prüfen)
-            mouse.move(vector: CGVector(dx: dx, dy: dy))
-            self.onActionExecuted?("Move", 0)
+            mouseController.move(vector: CGVector(dx: dx, dy: dy), speedMultiplier: 1.0)
+            onActionExecuted?("Move", 0)
         }
-        
+
         if sx != 0 || sy != 0 {
-            mouse.scroll(vector: CGVector(dx: sx, dy: sy))
-            self.onActionExecuted?("Scroll", 0)
+            mouseController.scroll(vector: CGVector(dx: sx, dy: sy))
+            onActionExecuted?("Scroll", 0)
         }
-        
-        
     }
     
     // MARK: - Hint Mode
     
     private func enterHintMode() {
         mode = .hint
-        pressedMovementKeys.removeAll() // Bewegung stoppen
+        movementVectors.removeAll() // Bewegung stoppen
         stopTimer()
         hintController.activate()
     }
@@ -287,7 +340,7 @@ class EventTapManager {
 
     private func enterGridMode() {
         mode = .grid
-        pressedMovementKeys.removeAll()
+        movementVectors.removeAll()
         stopTimer()
         gridController.activate()
     }
@@ -301,10 +354,9 @@ class EventTapManager {
 // Delegate Conformance für EventTapManager
 extension EventTapManager: HintModeDelegate {
     func hintModeDidSelectElement(at point: CGPoint) {
-        MouseController.shared.moveTo(point)
-        // Kurz warten damit UI update durch ist, dann click
+        mouseController.moveTo(point)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            MouseController.shared.click()
+            self.mouseController.click()
             self.exitHintMode()
         }
     }
@@ -317,35 +369,35 @@ extension EventTapManager: HintModeDelegate {
 // Grid Mode Delegate Conformance
 extension EventTapManager: GridModeDelegate {
     func gridModeDidMoveCursor(to point: CGPoint) {
-        MouseController.shared.moveTo(point)
+        mouseController.moveTo(point)
     }
 
     func gridModeDidSelectPosition(_ point: CGPoint, action: GridClickAction) {
-        MouseController.shared.moveTo(point)
+        mouseController.moveTo(point)
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
             switch action {
             case .leftClick:
-                MouseController.shared.click()
+                mouseController.click()
             case .rightClick:
-                MouseController.shared.rightClick()
+                mouseController.rightClick()
             }
-            self.exitGridMode()
+            exitGridMode()
         }
     }
 
     func gridModeDidClick(action: GridClickAction) {
-        print("gridModeDidClick called")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+        logDebug(.gridMode, "didClick: \(action)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
             switch action {
             case .leftClick:
-                    print("LEFT CLICK")
-                MouseController.shared.click()
+                logDebug(.mouse, "Click: left")
+                mouseController.click()
             case .rightClick:
-                    print("RIGHT CLICK")
-                MouseController.shared.rightClick()
+                logDebug(.mouse, "Click: right")
+                mouseController.rightClick()
             }
-            self.exitGridMode()
+            exitGridMode()
         }
     }
 

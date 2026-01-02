@@ -22,34 +22,34 @@ final class MouseControllerTests: XCTestCase {
     func testMoveChangesPosition() {
         let controller = MouseController.shared
         let initialPosition = controller.currentPosition
-        
-        // Move right
-        controller.move(direction: .moveRight)
-        
+
+        // Move right (vector-based API)
+        controller.move(vector: CGVector(dx: 1, dy: 0))
+
         let newPosition = controller.currentPosition
         XCTAssertGreaterThan(newPosition.x, initialPosition.x)
     }
-    
+
     func testFastMoveIsFasterThanNormal() {
         let controller = MouseController.shared
-        
+
         // Reset to known position
         controller.moveTo(CGPoint(x: 500, y: 500))
         let start = controller.currentPosition
-        
-        // Normal move
-        controller.move(direction: .moveRight)
+
+        // Normal move (speedMultiplier = 1.0)
+        controller.move(vector: CGVector(dx: 1, dy: 0), speedMultiplier: 1.0)
         let afterNormal = controller.currentPosition
         let normalDelta = afterNormal.x - start.x
-        
+
         // Reset
         controller.moveTo(CGPoint(x: 500, y: 500))
-        
-        // Fast move
-        controller.move(direction: .moveRightFast)
+
+        // Fast move (speedMultiplier = 3.0)
+        controller.move(vector: CGVector(dx: 1, dy: 0), speedMultiplier: 3.0)
         let afterFast = controller.currentPosition
         let fastDelta = afterFast.x - 500
-        
+
         XCTAssertGreaterThan(fastDelta, normalDelta)
     }
 }

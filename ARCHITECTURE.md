@@ -15,16 +15,20 @@ graph TD
     User[User Input] -->|CGEventTap| EventManager
     EventManager -->|Key Match?| ActionDispatcher
     EventManager -->|No Match| System[System Pass-through]
-    
+
     ActionDispatcher -->|Move/Click| MouseController
     ActionDispatcher -->|Hint Mode| HintController
-    
+    ActionDispatcher -->|Grid Mode| GridController
+
     MouseController -->|CGEvent Post| System
-    
+
     HintController -->|Scan Request| ConcurrentScanner
     ConcurrentScanner -->|AXUIElement| System
     ConcurrentScanner -->|Overlay Data| OverlayWindow
     OverlayWindow -->|Visuals| User
+
+    GridController -->|State Machine| GridOverlay
+    GridOverlay -->|Liquid Glass UI| User
 ```
 
 ## Tech Stack & Frameworks
@@ -38,6 +42,7 @@ Mouseless muss extrem performant sein und tief ins System eingreifen. Cross-Plat
 | **Input** | `CoreGraphics` (`CGEventTap`) | Einzige API, die globale Inputs *vor* anderen Apps abfangen kann. |
 | **UI Scanning** | `ApplicationServices` (`AXUIElement`) | Zugriff auf den UI-Baum (DOM-ähnlich) von Drittanbieter-Apps. |
 | **Overlay UI** | `AppKit` + `SwiftUI` | `NSWindow` für transparente Overlays, `SwiftUI` für deklaratives UI-Design. |
+| **Liquid Glass** | `SwiftUI` (macOS 26+) | `GlassEffectContainer`, `.glassEffect()` für moderne UI. |
 
 ### Warum AppKit/SwiftUI (und nicht UIKit)?
 macOS nutzt **AppKit** als natives UI-Framework. UIKit existiert primär auf iOS. Zwar gibt es *Catalyst* (UIKit auf macOS), aber für System-Tools wie Mouseless benötigen wir Low-Level-Kontrolle über `NSWindow` (Level, CollectionBehavior, Ignorieren von Maus-Events), die UIKit nicht vollständig bietet. SwiftUI dient als moderne Abstraktionsschicht über AppKit.
@@ -63,13 +68,25 @@ Mouseless benötigt weitreichende Berechtigungen, da es das Verhalten des Nutzer
 ```text
 mouseless/
 ├── App/                # Lifecycle, MenuBar Setup
-├── Core/               # EventTap, MouseController logic
+├── Core/               # EventTap, MouseController, Logger, Protocols (DI)
+│   └── Protocols/      # MouseControlling, SettingsProviding, ModeControlling
 ├── HintMode/           # Logic for scanning & displaying hints
-│   ├── Scanner/        # AXUIElement recursion logic
+│   ├── Scanner/        # AXUIElement recursion logic (Concurrent)
 │   └── UI/             # Overlay Windows
+├── GridMode/           # Two-key grid navigation with Liquid Glass
+│   ├── GridTypes.swift # State machine, key mappings, colors
+│   ├── GridOverlayView.swift # SwiftUI Liquid Glass UI
+│   └── GridModeController.swift # State & logic management
 ├── UI/                 # Settings, Debug Overlays
 └── Resources/          # Assets, Plists
 ```
+
+## Dependency Injection
+
+Alle Core-Komponenten nutzen Protokoll-basierte DI für Testbarkeit:
+- `MouseControlling` - Maus-Operationen
+- `SettingsProviding` - Einstellungszugriff
+- `HintModeControlling` / `GridModeControlling` - Mode-Controller
 
 ## Referenzen
 

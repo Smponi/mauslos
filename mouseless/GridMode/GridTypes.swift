@@ -118,23 +118,37 @@ struct GridKeyMapping {
 
 // MARK: - Column Colors
 
-/// Color scheme for columns
+/// Color scheme for columns - Liquid Glass tints
 struct GridColors {
-    /// Base colors for each column (rainbow-ish)
-    static let columnBaseColors: [Color] = [
-        Color(hue: 0.0, saturation: 0.4, brightness: 0.8),   // Red
-        Color(hue: 0.08, saturation: 0.4, brightness: 0.8),  // Orange
-        Color(hue: 0.15, saturation: 0.4, brightness: 0.8),  // Yellow-Orange
-        Color(hue: 0.22, saturation: 0.4, brightness: 0.8),  // Yellow
-        Color(hue: 0.35, saturation: 0.4, brightness: 0.8),  // Green
-        Color(hue: 0.50, saturation: 0.4, brightness: 0.8),  // Cyan
-        Color(hue: 0.58, saturation: 0.4, brightness: 0.8),  // Blue
-        Color(hue: 0.70, saturation: 0.4, brightness: 0.8),  // Purple
-        Color(hue: 0.80, saturation: 0.4, brightness: 0.8),  // Magenta
-        Color(hue: 0.90, saturation: 0.4, brightness: 0.8),  // Pink
+    /// Hue values for rainbow columns (used for glass tints)
+    static let columnHues: [Double] = [
+        0.0,   // Red
+        0.08,  // Orange
+        0.15,  // Yellow-Orange
+        0.22,  // Yellow
+        0.35,  // Green
+        0.50,  // Cyan
+        0.58,  // Blue
+        0.70,  // Purple
+        0.80,  // Magenta
+        0.90,  // Pink
     ]
 
-    /// Get color for a specific cell
+    /// Base colors for each column (rainbow-ish) - legacy support
+    static let columnBaseColors: [Color] = columnHues.map { hue in
+        Color(hue: hue, saturation: 0.4, brightness: 0.8)
+    }
+
+    /// Get tint color for Liquid Glass effect
+    static func columnTintColor(column: Int) -> Color {
+        guard column >= 0, column < columnHues.count else {
+            return .gray
+        }
+        // More saturated for glass tint visibility
+        return Color(hue: columnHues[column], saturation: 0.6, brightness: 0.9)
+    }
+
+    /// Get color for a specific cell (legacy)
     static func cellColor(column: Int, row: Int) -> Color {
         guard column >= 0, column < columnBaseColors.count else {
             return .gray

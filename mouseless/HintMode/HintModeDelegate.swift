@@ -13,7 +13,7 @@ protocol HintModeDelegate: AnyObject {
     func hintModeDidCancel()
 }
 
-class HintModeController {
+class HintModeController: HintModeControlling {
     weak var delegate: HintModeDelegate?
     
     private var overlayWindow: HintOverlayWindow?
@@ -31,14 +31,14 @@ class HintModeController {
         // UI mit dem neuen (kürzeren) String aktualisieren
         overlayWindow?.showHints(elements, typed: matcher.typedChars)
         
-        print("🎯 Hint Backspace: Current buffer is '\(matcher.typedChars)'")
+        logDebug(.hintMode, "Backspace: buffer='\(matcher.typedChars)'")
         return true
     }
     
     func handleChar(_ char: Character) -> Bool {
         guard isActive, let matcher = matcher else { return false }
         
-        print("🎯 Hint Char received: \(char)")
+        logDebug(.hintMode, "Char: \(char)")
         
         let result = matcher.addChar(char)
         
@@ -62,7 +62,7 @@ class HintModeController {
     }
     
     func activate() {
-        print("🎯 Hint Mode activating...")
+        logInfo(.hintMode, "Activating")
         isActive = true // Sofort blockieren, damit man nicht 2x drückt
         
         // Async Task starten
@@ -77,7 +77,7 @@ class HintModeController {
                 self.elements = scannedElements
                 
                 if self.elements.isEmpty {
-                    print("⚠️ No clickable elements found")
+                    logWarn(.hintMode, "No clickable elements found")
                     self.deactivate()
                     return
                 }
@@ -86,7 +86,7 @@ class HintModeController {
                 self.overlayWindow = HintOverlayWindow()
                 self.overlayWindow?.showHints(self.elements)
                 
-                print("🎯 Hint Mode active with \(self.elements.count) hints")
+                logInfo(.hintMode, "Active: \(self.elements.count) hints")
             }
         }
     }
@@ -106,23 +106,23 @@ class HintModeController {
             return false
         }
         
-        print("🎯 Typed: \(char)")
+        logDebug(.hintMode, "Typed: \(char)")
         
         let result = matcher.addChar(char)
         
         switch result {
         case .partial(let remaining):
-            print("🎯 Partial match, \(remaining.count) remaining")
+            logDebug(.hintMode, "Partial: \(remaining.count) remaining")
             overlayWindow?.showHints(elements, typed: matcher.typedChars)
-            
+
         case .exactMatch(let element):
-            print("🎯 Exact match: \(element.hint)")
+            logDebug(.hintMode, "Match: \(element.hint)")
             let point = element.centerPoint
             deactivate()
             delegate?.hintModeDidSelectElement(at: point)
             
         case .noMatch:
-            print("🎯 No match, resetting")
+            logDebug(.hintMode, "No match, resetting")
             matcher.reset()
             overlayWindow?.showHints(elements, typed: "")
         }
@@ -136,6 +136,6 @@ class HintModeController {
         matcher = nil
         elements = []
         isActive = false
-        print("🎯 Hint Mode deactivated")
+        logInfo(.hintMode, "Deactivated")
     }
 }

@@ -9,6 +9,9 @@ import ApplicationServices
 import Cocoa
 
 class ConcurrentAccessibilityScanner {
+    // Injected dependency
+    private let settings: SettingsProviding
+
     // Cache für Attribut-Namen (String-Erzeugung sparen)
     private let kAXRole = kAXRoleAttribute as CFString
     private let kAXSubrole = kAXSubroleAttribute as CFString
@@ -18,8 +21,12 @@ class ConcurrentAccessibilityScanner {
     private let kAXPosition = kAXPositionAttribute as CFString
     private let kAXSize = kAXSizeAttribute as CFString
     private let kAXActions = "AXActions" as CFString
-    
+
     private let threshold = 5
+
+    init(settings: SettingsProviding = UserSettings.shared) {
+        self.settings = settings
+    }
     
     // Diese Rollen betrachten wir als "Leaf Nodes". Wir schauen NICHT in sie hinein.
     // Das spart massiv Zeit (z.B. Text in Buttons ignorieren).
@@ -62,8 +69,7 @@ class ConcurrentAccessibilityScanner {
     
     private func scanTree(root: AXUIElement) async -> [HintableElement] {
         var results: [HintableElement] = []
-        // NEU: Verwende User Setting
-        let maxDepth = UserSettings.shared.hintScanningDepth
+        let maxDepth = settings.hintScanningDepth
         scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth)
         return results
     }
@@ -213,10 +219,8 @@ class ConcurrentAccessibilityScanner {
     }
     
     private func generateHints(count: Int) -> [String] {
-        // HOLT ZEICHEN AUS SETTINGS
-        let userChars = UserSettings.shared.hintCharacters
-        print("user characters; ", userChars)
-        // Fallback falls leer
+        let userChars = settings.hintCharacters
+        logDebug(.accessibility, "Hint chars: \(userChars)")
         let baseChars = Array(userChars.isEmpty ? "asdfghjkl" : userChars.lowercased())
         
         var hints: [String] = []

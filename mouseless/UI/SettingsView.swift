@@ -47,7 +47,7 @@ struct GeneralSettingsView: View {
             Section("Hint Mode") {
                 TextField("Characters", text: $settings.hintCharacters)
                     .font(.monospaced(.body)())
-                
+
                 // NEU: Depth Setting
                 VStack(alignment: .leading) {
                     HStack {
@@ -55,10 +55,26 @@ struct GeneralSettingsView: View {
                         Spacer()
                         Stepper("", value: $settings.hintScanningDepth, in: 5...50)
                     }
-                    
+
                     Text("Higher values find deeper nested elements but increase CPU usage and scan time significantly. Default is 15.")
                         .font(.caption)
                         .foregroundColor(settings.hintScanningDepth > 20 ? .orange : .secondary)
+                }
+            }
+
+            Section("Developer") {
+                Toggle("Enable Debug Logging", isOn: $settings.loggingEnabled)
+
+                if settings.loggingEnabled {
+                    Picker("Log Level", selection: $settings.loggingLevel) {
+                        ForEach(LogLevel.allCases, id: \.rawValue) { level in
+                            Text(level.label).tag(level.rawValue)
+                        }
+                    }
+
+                    Text("View logs in Console.app (filter: mouseless)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
         }

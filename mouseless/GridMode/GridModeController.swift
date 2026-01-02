@@ -7,9 +7,10 @@
 
 import Cocoa
 
-class GridModeController {
+class GridModeController: GridModeControlling {
     weak var delegate: GridModeDelegate?
 
+    private let settings: SettingsProviding
     private var overlayWindow: GridOverlayWindow?
     private var config: GridConfiguration?
     private(set) var state: GridModeState = .selectingColumn
@@ -18,6 +19,10 @@ class GridModeController {
     // Currently selected column and row
     private var selectedColumn: Int?
     private var selectedRow: Int?
+
+    init(settings: SettingsProviding = UserSettings.shared) {
+        self.settings = settings
+    }
 
     // MARK: - Public Interface
 
@@ -38,7 +43,7 @@ class GridModeController {
         overlayWindow = GridOverlayWindow()
         updateOverlay()
 
-        print("Grid Mode activated - waiting for column selection")
+        logInfo(.gridMode, "Activated - waiting for column")
     }
 
     func deactivate() {
@@ -49,7 +54,7 @@ class GridModeController {
         selectedColumn = nil
         selectedRow = nil
         isActive = false
-        print("Grid Mode deactivated")
+        logInfo(.gridMode, "Deactivated")
     }
 
     /// Handle a key press. Returns true if the key was consumed.
@@ -82,7 +87,7 @@ class GridModeController {
             state = .selectingColumn
             selectedColumn = nil
             updateOverlay()
-            print("Grid: Back to column selection")
+            logDebug(.gridMode, "Back to column selection")
             return true
 
         case .cellSelected:
@@ -91,7 +96,7 @@ class GridModeController {
                 state = .selectingCell(column: col)
                 selectedRow = nil
                 updateOverlay()
-                print("Grid: Back to cell selection in column \(col)")
+                logDebug(.gridMode, "Back to cell selection in column \(col)")
                 return true
             }
             return false
@@ -123,7 +128,7 @@ class GridModeController {
         selectedColumn = colIndex
         state = .selectingCell(column: colIndex)
         updateOverlay()
-        print("Grid: Column \(colIndex) selected")
+        logDebug(.gridMode, "Column \(colIndex) selected")
         return true
     }
 
@@ -143,7 +148,7 @@ class GridModeController {
         }
 
         updateOverlay()
-        print("Grid: Cell (\(column), \(rowIndex)) selected")
+        logDebug(.gridMode, "Cell (\(column), \(rowIndex)) selected")
         return true
     }
 
@@ -172,12 +177,11 @@ class GridModeController {
     }
 
     private func determineClickAction(modifiers: CGEventFlags) -> GridClickAction {
-        let settings = UserSettings.shared
         if modifiers.contains(settings.gridRightClickModifier.flag) {
-            print("Returning rightClick")
+            logDebug(.gridMode, "Action: rightClick")
             return .rightClick
         }
-        print("Returning left click")
+        logDebug(.gridMode, "Action: leftClick")
         return .leftClick
     }
 

@@ -2,8 +2,12 @@ import ApplicationServices
 import Cocoa
 
 class AccessibilityScanner {
-    
+    private let settings: SettingsProviding
     private let kAXActionsAttribute = "AXActions"
+
+    init(settings: SettingsProviding = UserSettings.shared) {
+        self.settings = settings
+    }
     
     func scanClickableElements() -> [HintableElement] {
         guard let frontApp = NSWorkspace.shared.frontmostApplication else { return [] }
@@ -118,10 +122,8 @@ class AccessibilityScanner {
     }
     
     private func generateHints(count: Int) -> [String] {
-        // HOLT ZEICHEN AUS SETTINGS
-        let userChars = UserSettings.shared.hintCharacters
-        print("user characters; ",userChars)
-        // Fallback falls leer
+        let userChars = settings.hintCharacters
+        logDebug(.accessibility, "Hint chars: \(userChars)")
         let baseChars = Array(userChars.isEmpty ? "asdfghjkl" : userChars.lowercased())
         
         var hints: [String] = []

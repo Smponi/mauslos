@@ -60,3 +60,53 @@ Das Overlay ist ein `NSWindow`, das den gesamten Bildschirm abdeckt (`.fullScree
 ### Border Detection
 *   Aktuell nutzen wir eine einfache Rechteck-Erkennung.
 *   **Future:** Nutzung von `AXPath` (falls verfügbar) für nicht-rechteckige Buttons.
+
+## 4. Grid Mode (`GridMode/`)
+
+Grid Mode bietet präzise Zwei-Tasten-Navigation mit Liquid Glass UI (macOS 26+).
+
+### State Machine (`GridModeController.swift`)
+
+```swift
+enum GridModeState {
+    case selectingColumn          // Warte auf Spalten-Taste (A-;)
+    case selectingCell(column: Int)  // Warte auf Zellen-Taste (Q-/)
+    case cellSelected(column: Int, row: Int)  // Feinpositionierung möglich
+}
+```
+
+### Ablauf
+1.  **Aktivierung** (`G`): Zeigt 10×30 Grid mit Liquid Glass Effekt.
+2.  **Spalte wählen**: Drücke A-; (Home Row) → Spalte wird hervorgehoben.
+3.  **Zelle wählen**: Drücke Q-/ (alle 30 Tasten) → Cursor springt zum Zellmittelpunkt.
+4.  **Aktion**: Space/Enter = Klick, oder Sub-Zellen-Taste für Feinpositionierung.
+5.  **Backspace**: Geht einen Schritt zurück.
+
+### Liquid Glass UI (`GridOverlayView.swift`)
+
+```swift
+GlassEffectContainer(spacing: 0) {
+    ForEach(cells) { cell in
+        Rectangle()
+            .fill(.clear)
+            .glassEffect(.regular.tint(columnColor).interactive(), in: .rect(cornerRadius: 2))
+    }
+}
+```
+
+Rainbow-Farbschema als Glass Tints für schnelle visuelle Spalten-Identifikation.
+
+## 5. Logging (`Core/Logger.swift`)
+
+Opt-in Logging via OSLog mit Kategorien und Leveln.
+
+### Kategorien
+- `eventTap`, `hintMode`, `gridMode`, `mouse`, `accessibility`, `settings`
+
+### Level
+- `debug`, `info`, `warn`, `error`
+
+### Aktivierung
+Settings → Developer → "Enable Debug Logging" aktivieren.
+
+Logs erscheinen in Console.app (Filter: `mouseless`).

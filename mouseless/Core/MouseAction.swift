@@ -63,7 +63,7 @@ enum ModifierKey: Int, CaseIterable, Identifiable {
 }
 
 
-class UserSettings: ObservableObject {
+class UserSettings: ObservableObject, SettingsProviding {
     static let shared = UserSettings()
     
     // --- Einstellungen ---
@@ -80,6 +80,10 @@ class UserSettings: ObservableObject {
     var gridRightClickModifier: ModifierKey {
         ModifierKey(rawValue: gridRightClickModifierRaw) ?? .shift
     }
+
+    // Logging Settings (opt-in)
+    @AppStorage("loggingEnabled") var loggingEnabled: Bool = false
+    @AppStorage("loggingLevel") var loggingLevel: Int = LogLevel.info.rawValue
 
     // Key Mapping Data
     @AppStorage("keyMapping") private var keyMappingData: Data = Data()
@@ -120,7 +124,7 @@ class UserSettings: ObservableObject {
         // 4. SPEICHERN!
         saveMapping()
         
-        print("✅ Keybinding saved: \(action.label) -> \(keyCode)")
+        logInfo(.settings, "Keybinding: \(action.label) -> \(keyCode)")
     }
     
     private func saveMapping() {

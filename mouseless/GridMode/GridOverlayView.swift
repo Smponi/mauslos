@@ -2,7 +2,7 @@
 //  GridOverlayView.swift
 //  mouseless
 //
-//  SwiftUI views for Grid Mode overlay - Colorful two-key selection
+//  SwiftUI views for Grid Mode overlay - Liquid Glass design (macOS 26+)
 //
 
 import SwiftUI
@@ -15,34 +15,39 @@ struct GridOverlayView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                // Draw all cells
-                ForEach(0..<config.columns, id: \.self) { col in
-                    ForEach(0..<config.rows, id: \.self) { row in
-                        CellView(
-                            config: config,
-                            column: col,
-                            row: row,
-                            state: state,
-                            selectedColumn: selectedColumn,
-                            selectedRow: selectedRow,
-                            geometry: geometry
-                        )
+            // Compute dimensions once for all cells
+            let cellWidth = geometry.size.width / CGFloat(config.columns)
+            let cellHeight = geometry.size.height / CGFloat(config.rows)
+
+            GlassEffectContainer(spacing: 0) {
+                ZStack {
+                    // Draw all cells with glass effect
+                    ForEach(0..<config.columns, id: \.self) { col in
+                        ForEach(0..<config.rows, id: \.self) { row in
+                            GlassCellView(
+                                column: col,
+                                row: row,
+                                state: state,
+                                selectedColumn: selectedColumn,
+                                cellWidth: cellWidth,
+                                cellHeight: cellHeight
+                            )
+                        }
                     }
-                }
 
-                // Cell labels with both characters (column + row)
-                if case .selectingColumn = state {
-                    CellLabelsView(config: config, selectedColumn: nil, geometry: geometry)
-                }
+                    // Cell labels with both characters (column + row)
+                    if case .selectingColumn = state {
+                        GlassCellLabelsView(config: config, selectedColumn: nil, cellWidth: cellWidth, cellHeight: cellHeight)
+                    }
 
-                if case .selectingCell(let col) = state {
-                    CellLabelsView(config: config, selectedColumn: col, geometry: geometry)
-                }
+                    if case .selectingCell(let col) = state {
+                        GlassCellLabelsView(config: config, selectedColumn: col, cellWidth: cellWidth, cellHeight: cellHeight)
+                    }
 
-                // Sub-cell keyboard layout (when cell is selected)
-                if case .cellSelected(let col, let row) = state {
-                    SubCellLabelsView(config: config, column: col, row: row, geometry: geometry)
+                    // Sub-cell keyboard layout (when cell is selected)
+                    if case .cellSelected(let col, let row) = state {
+                        GlassSubCellLabelsView(column: col, row: row, cellWidth: cellWidth, cellHeight: cellHeight)
+                    }
                 }
             }
         }
@@ -50,66 +55,96 @@ struct GridOverlayView: View {
     }
 }
 
-// MARK: - Cell View
+// MARK: - Glass Cell View
 
-struct CellView: View {
-    let config: GridConfiguration
+struct GlassCellView: View {
     let column: Int
     let row: Int
     let state: GridModeState
     let selectedColumn: Int?
-    let selectedRow: Int?
-    let geometry: GeometryProxy
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
 
     var body: some View {
-        let cellWidth = geometry.size.width / CGFloat(config.columns)
-        let cellHeight = geometry.size.height / CGFloat(config.rows)
         let x = CGFloat(column) * cellWidth
         let y = CGFloat(row) * cellHeight
 
-        Rectangle()
-            .fill(cellColor)
+        cellContent
             .frame(width: cellWidth - 1, height: cellHeight - 1)
             .position(x: x + cellWidth / 2, y: y + cellHeight / 2)
     }
 
-    private var cellColor: Color {
+    @ViewBuilder
+    private var cellContent: some View {
+        let isVisible = cellVisibility > 0
+
+        if isVisible {
+            switch state {
+            case .selectingColumn:
+                // All columns with tinted glass
+                Rectangle()
+                    .fill(.clear)
+                    .glassEffect(.regular.tint(GridColors.columnTintColor(column: column)), in: .rect(cornerRadius: 2))
+                    .opacity(cellVisibility)
+
+            case .selectingCell(let selectedCol):
+                if column == selectedCol {
+                    // Selected column with interactive glass
+                    Rectangle()
+                        .fill(.clear)
+                        .glassEffect(.regular.tint(GridColors.columnTintColor(column: column)).interactive(), in: .rect(cornerRadius: 2))
+                        .opacity(cellVisibility)
+                } else {
+                    Rectangle()
+                        .fill(.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 2))
+                        .opacity(cellVisibility)
+                }
+
+            case .cellSelected(let selectedCol, let selectedRow):
+                if column == selectedCol && row == selectedRow {
+                    // Selected cell with prominent interactive glass
+                    Rectangle()
+                        .fill(.clear)
+                        .glassEffect(.regular.tint(.blue).interactive(), in: .rect(cornerRadius: 2))
+                        .opacity(cellVisibility)
+                } else {
+                    Rectangle()
+                        .fill(.clear)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 2))
+                        .opacity(cellVisibility)
+                }
+            }
+        }
+    }
+
+    private var cellVisibility: Double {
         switch state {
         case .selectingColumn:
-            // All columns colorful
-            return GridColors.cellColor(column: column, row: row)
+            return 0.6
 
         case .selectingCell(let selectedCol):
-            if column == selectedCol {
-                // Selected column stays colorful
-                return GridColors.cellColor(column: column, row: row)
-            } else {
-                // Other columns faded
-                return GridColors.fadedColor
-            }
+            return column == selectedCol ? 0.8 : 0.15
 
         case .cellSelected(let selectedCol, let selectedRow):
             if column == selectedCol && row == selectedRow {
-                // Selected cell is blue
-                return GridColors.selectedColor.opacity(0.5)
+                return 1.0
             } else {
-                // Everything else faded
-                return GridColors.fadedColor
+                return 0.1
             }
         }
     }
 }
 
-// MARK: - Cell Labels (Both column + row characters)
+// MARK: - Glass Cell Labels
 
-struct CellLabelsView: View {
+struct GlassCellLabelsView: View {
     let config: GridConfiguration
-    let selectedColumn: Int?  // nil = no column selected yet
-    let geometry: GeometryProxy
+    let selectedColumn: Int?
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
 
     var body: some View {
-        let cellWidth = geometry.size.width / CGFloat(config.columns)
-        let cellHeight = geometry.size.height / CGFloat(config.rows)
         let fontSize = min(cellHeight * 0.6, 14)
 
         ForEach(0..<config.columns, id: \.self) { col in
@@ -120,14 +155,14 @@ struct CellLabelsView: View {
                 HStack(spacing: 0) {
                     // Column character (faded if column is selected)
                     Text(columnChar)
-                        .foregroundColor(.white.opacity(selectedColumn != nil ? 0.5 : 1.0))
+                        .foregroundStyle(.primary.opacity(selectedColumn != nil ? 0.4 : 1.0))
 
                     // Row character (always full opacity when visible)
                     Text(rowChar)
-                        .foregroundColor(.white)
+                        .foregroundStyle(.primary)
                 }
-                .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
-                .shadow(color: .black.opacity(0.6), radius: 1)
+                .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
                 .position(
                     x: CGFloat(col) * cellWidth + cellWidth / 2,
                     y: CGFloat(row) * cellHeight + cellHeight / 2
@@ -138,20 +173,17 @@ struct CellLabelsView: View {
     }
 }
 
-// MARK: - Sub-Cell Labels (keyboard layout within selected cell)
+// MARK: - Glass Sub-Cell Labels
 
-struct SubCellLabelsView: View {
-    let config: GridConfiguration
+struct GlassSubCellLabelsView: View {
     let column: Int
     let row: Int
-    let geometry: GeometryProxy
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
 
     var body: some View {
-        let cellWidth = geometry.size.width / CGFloat(config.columns)
-        let cellHeight = geometry.size.height / CGFloat(config.rows)
         let cellX = CGFloat(column) * cellWidth
         let cellY = CGFloat(row) * cellHeight
-
         let subWidth = cellWidth / 10
         let subHeight = cellHeight / 3
 
@@ -162,9 +194,9 @@ struct SubCellLabelsView: View {
                 let char = GridKeyMapping.cellCharacter(index)
 
                 Text(char)
-                    .font(.system(size: min(subHeight * 0.5, min(subWidth * 0.5, 10)), weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.9))
-                    .shadow(color: .black, radius: 1)
+                    .font(.system(size: min(subHeight * 0.5, min(subWidth * 0.5, 10)), weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.primary.opacity(0.9))
+                    .shadow(color: .black.opacity(0.5), radius: 1)
                     .position(
                         x: cellX + CGFloat(subCol) * subWidth + subWidth / 2,
                         y: cellY + CGFloat(subRow) * subHeight + subHeight / 2
@@ -172,10 +204,13 @@ struct SubCellLabelsView: View {
             }
         }
 
-        // Center indicator for Space/Enter
-        Circle()
-            .fill(Color.white.opacity(0.3))
-            .frame(width: 8, height: 8)
+        // Center indicator for Space/Enter with glass pill
+        Text("⏎")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.primary.opacity(0.7))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .glassEffect(.regular, in: .capsule)
             .position(
                 x: cellX + cellWidth / 2,
                 y: cellY + cellHeight / 2
@@ -193,7 +228,13 @@ struct SubCellLabelsView: View {
         selectedRow: nil
     )
     .frame(width: 960, height: 540)
-    .background(Color.black)
+    .background {
+        LinearGradient(
+            colors: [.blue.opacity(0.3), .purple.opacity(0.3)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
 }
 
 #Preview("Selecting Cell") {
@@ -204,7 +245,13 @@ struct SubCellLabelsView: View {
         selectedRow: nil
     )
     .frame(width: 960, height: 540)
-    .background(Color.black)
+    .background {
+        LinearGradient(
+            colors: [.blue.opacity(0.3), .purple.opacity(0.3)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
 }
 
 #Preview("Cell Selected") {
@@ -215,5 +262,11 @@ struct SubCellLabelsView: View {
         selectedRow: 15
     )
     .frame(width: 960, height: 540)
-    .background(Color.black)
+    .background {
+        LinearGradient(
+            colors: [.blue.opacity(0.3), .purple.opacity(0.3)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
 }

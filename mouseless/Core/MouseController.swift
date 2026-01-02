@@ -11,7 +11,7 @@ import Cocoa
 import CoreGraphics
 import Cocoa
 
-class MouseController {
+class MouseController: MouseControlling {
     static let shared = MouseController()
     
     private var isDragging = false

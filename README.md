@@ -3,22 +3,24 @@
 **Mouseless** ist eine native macOS Applikation, die es ermöglicht, das Betriebssystem vollständig ohne Maus zu steuern. Sie integriert sich nahtlos in macOS, nutzt native Accessibility APIs für maximale Performance und folgt der Vim-Philosophie für Navigation.
 
 ![Status](https://img.shields.io/badge/status-prototype-orange)
-![Platform](https://img.shields.io/badge/platform-macOS-lightgrey)
-![Language](https://img.shields.io/badge/language-Swift_5-orange)
+![Platform](https://img.shields.io/badge/platform-macOS_26+-lightgrey)
+![Language](https://img.shields.io/badge/language-Swift_6-orange)
+![Design](https://img.shields.io/badge/design-Liquid_Glass-blue)
 
 ## 🚀 Features
 
 *   **Vim-Navigation:** Steuere den Cursor mit `H` `J` `K` `L`.
 *   **Maus-Simulation:** Links-, Rechts-, und Doppelklick sowie Drag & Drop via Tastatur.
 *   **Hint Mode:** Erkenne klickbare Elemente in jeder App und klicke sie per Tastenkombination (ähnlich wie Vimium).
+*   **Grid Mode:** Zwei-Tasten-Navigation - Spalte wählen, Zelle wählen, klicken. Liquid Glass UI.
 *   **Native Performance:** Geschrieben in Swift mit direkten CoreGraphics und Accessibility API Aufrufen.
 *   **Kein Overhead:** Läuft als schlanker Agent in der Menu Bar.
 
 ## 🛠 Installation & Setup
 
 ### Voraussetzungen
-*   macOS 13.0+
-*   Xcode 15+ (für Build)
+*   macOS 26.0+ (für Liquid Glass UI)
+*   Xcode 16+ (für Build)
 
 ### Build
 1.  Repository klonen.
@@ -50,16 +52,19 @@ Aktivierung: Halte **⌥ Option** (konfigurierbar) gedrückt.
 | `E` | Right Click | Rechtsklick |
 | `D` | Toggle Drag | Startet/Beendet Dragging |
 | **`F`** | **Hint Mode** | Zeigt Buchstaben auf klickbaren Elementen |
-| `Esc` | Cancel | Bricht Hint Mode oder Dragging ab |
+| **`G`** | **Grid Mode** | Öffnet das Liquid Glass Grid (2-Tasten Navigation) |
+| `Esc` | Cancel | Bricht Hint/Grid Mode oder Dragging ab |
 
 ## 🗺 Roadmap
 
 - [x] Basic Cursor Movement
 - [x] Click & Scroll Events
 - [x] Hint Mode (Async & Concurrent)
+- [x] Grid Mode (Liquid Glass, Two-Key Selection)
 - [ ] Multi-Monitor Support
-- [X] UI für Keybinding-Konfiguration
-- [ ] Grid-Mode (Präzise Bewegung der maus zu einer spezifischen zelle -> Maus muss nicht bewegt werden sondern die identifier der zelle eingegeben werden. Danach springt die maus dahin.)
+- [x] UI für Keybinding-Konfiguration
+- [x] Dependency Injection für Testability
+- [x] Structured Logging (OSLog)
 
 ## 📄 Documentation
 
