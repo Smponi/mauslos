@@ -5,11 +5,11 @@ class EventTapManager {
     // States
     private enum AppMode {
         case inactive
-        case command      // Modifier gehalten
-        case hint         // Hint Mode aktiv (Modifier egal)
-        case grid         // Grid Mode aktiv
+        case command // Modifier gehalten
+        case hint // Hint Mode aktiv (Modifier egal)
+        case grid // Grid Mode aktiv
     }
-    
+
     private var mode: AppMode = .inactive
     // Cached action vectors for pressed keys (avoids lookup in 60fps tick)
     private var movementVectors: [UInt16: CGVector] = [:]
@@ -56,63 +56,63 @@ class EventTapManager {
         self.hintController.delegate = self
         self.gridController.delegate = self
     }
-    
+
     func start() {
         let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
-        eventTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: eventMask, callback: { proxy, type, event, refcon in
-            return Unmanaged<EventTapManager>.fromOpaque(refcon!).takeUnretainedValue().handleEvent(type: type, event: event)
+        eventTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: eventMask, callback: { _, type, event, refcon in
+            Unmanaged<EventTapManager>.fromOpaque(refcon!).takeUnretainedValue().handleEvent(type: type, event: event)
         }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        
+
         guard let tap = eventTap else { return }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
     }
-    
+
     func stop() {
         if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: false) }
         if let src = runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes) }
         eventTap = nil; runLoopSource = nil; isRunning = false
         stopTimer()
     }
-    
+
     private func handleEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
         }
-        
+
         let flags = event.flags
         // HOLT DEN AKTUELLEN MODIFIER AUS DEN SETTINGS
-            let targetModifier = settings.selectedModifier.flag
-            let isModifierPressed = flags.contains(targetModifier)
+        let targetModifier = settings.selectedModifier.flag
+        let isModifierPressed = flags.contains(targetModifier)
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-        
+
         // 1. STATE MANAGEMENT
         // Wenn Hint Mode aktiv ist, bleibt er aktiv, bis ESC oder Klick
         if mode == .hint {
             if type == .keyDown {
                 let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-                
+
                 // Escape beendet immer
                 if keyCode == 0x35 {
                     exitHintMode()
                     return nil
                 }
-                
+
                 // 2. BACKSPACE (0x33) -> Zeichen löschen
                 if keyCode == 0x33 {
                     if hintController.handleBackspace() {
                         return nil
                     }
                 }
-                
+
                 // NUTZE NSEvent UM DEN ECHTEN BUCHSTABEN ZU ERHALTEN
                 if let nsEvent = NSEvent(cgEvent: event),
                    let chars = nsEvent.characters?.lowercased(),
-                   let char = chars.first {
-                    
+                   let char = chars.first
+                {
                     // Prüfen ob das Zeichen in unseren erlaubten Hint-Characters ist
                     if settings.hintCharacters.lowercased().contains(char) {
                         if hintController.handleChar(char) {
@@ -203,19 +203,19 @@ class EventTapManager {
         } else {
             mode = .inactive
         }
-        
+
         // Wenn wir den Command Mode verlassen, Timer stoppen und Keys leeren
-        if wasCommand && mode == .inactive {
+        if wasCommand, mode == .inactive {
             movementVectors.removeAll()
             scrollVectors.removeAll()
             stopTimer()
         }
-        
+
         // 2. COMMAND HANDLING
         if mode == .command {
             // Nur KeyDown/KeyUp interessiert uns hier
-            if type != .keyDown && type != .keyUp { return Unmanaged.passUnretained(event) }
-            
+            if type != .keyDown, type != .keyUp { return Unmanaged.passUnretained(event) }
+
             // Check mapping
             if let action = settings.action(for: keyCode) {
                 if type == .keyDown {
@@ -226,10 +226,10 @@ class EventTapManager {
                 return nil // Konsumiere Event
             }
         }
-        
+
         return Unmanaged.passUnretained(event)
     }
-    
+
     private func handleKeyDown(action: MouseAction, keyCode: UInt16) {
         DispatchQueue.main.async {
             self.onActionExecuted?(action.label, keyCode)
@@ -259,7 +259,8 @@ class EventTapManager {
         case .scrollRight:
             scrollVectors[keyCode] = CGVector(dx: -1, dy: 0)
             startTimerIfNeeded()
-        case .click: mouseController.click()
+        case .click:
+                mouseController.click()
         case .rightClick: mouseController.rightClick()
         case .doubleClick: mouseController.doubleClick()
         case .dragToggle: mouseController.toggleDrag()
@@ -274,13 +275,13 @@ class EventTapManager {
         movementVectors.removeValue(forKey: keyCode)
         scrollVectors.removeValue(forKey: keyCode)
 
-        if movementVectors.isEmpty && scrollVectors.isEmpty {
+        if movementVectors.isEmpty, scrollVectors.isEmpty {
             stopTimer()
         }
     }
-    
+
     // MARK: - Lo
-    
+
     private func startTimerIfNeeded() {
         guard keyRepeatTimer == nil else { return }
         // 60 FPS Loop
@@ -288,12 +289,12 @@ class EventTapManager {
             self?.tick()
         }
     }
-    
+
     private func stopTimer() {
         keyRepeatTimer?.invalidate()
         keyRepeatTimer = nil
     }
-    
+
     private func tick() {
         // Sum cached movement vectors (no settings lookup needed)
         var dx: CGFloat = 0
@@ -321,16 +322,16 @@ class EventTapManager {
             onActionExecuted?("Scroll", 0)
         }
     }
-    
+
     // MARK: - Hint Mode
-    
+
     private func enterHintMode() {
         mode = .hint
         movementVectors.removeAll() // Bewegung stoppen
         stopTimer()
         hintController.activate()
     }
-    
+
     private func exitHintMode() {
         hintController.deactivate()
         mode = .inactive // Zurück zu inactive (User muss Modifier neu drücken für Command)
@@ -360,7 +361,7 @@ extension EventTapManager: HintModeDelegate {
             self.exitHintMode()
         }
     }
-    
+
     func hintModeDidCancel() {
         exitHintMode()
     }

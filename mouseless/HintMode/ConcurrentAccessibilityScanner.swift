@@ -222,23 +222,46 @@ class ConcurrentAccessibilityScanner {
         let userChars = settings.hintCharacters
         logDebug(.accessibility, "Hint chars: \(userChars)")
         let baseChars = Array(userChars.isEmpty ? "asdfghjkl" : userChars.lowercased())
+        // Das wird verwendet, um zu verhindern, dass bspw nur A angezeigt wird, wenn es auch af label gibt. So kann man das label a nicht klicken.
+        let countForHints = baseChars.count
+        
+        // Wenn count <= L -> Länge 1
+        // Wenn count <= L * L -> Länge 2
+        // Wenn count <= L * L * L -> Länge 3
+        var neccessaryLetters = 1
+        if count > countForHints {
+            neccessaryLetters = 2
+        }
+        if count > (countForHints * countForHints) {
+            neccessaryLetters = 3
+        }
+        logDebug(.accessibility, "Neccessary characters: \(neccessaryLetters)")
         
         var hints: [String] = []
         
-        // 1. Runde: Einzelne Zeichen
-        for c in baseChars {
-            hints.append(String(c))
-            if hints.count >= count { return hints }
-        }
-        
-        // 2. Runde: Kombinationen (aa, as, ad...)
-        for c1 in baseChars {
-            for c2 in baseChars {
-                hints.append("\(c1)\(c2)")
+        if neccessaryLetters == 1 {
+            for c in baseChars {
+                hints.append(String(c))
                 if hints.count >= count { return hints }
+            }
+        } else if neccessaryLetters == 2 {
+            for c1 in baseChars {
+                for c2 in baseChars {
+                    hints.append("\(c1)\(c2)")
+                    if hints.count >= count { return hints }
+                }
+            }
+        } else {
+            // Für extrem viele Elemente (n=3)
+            for c1 in baseChars {
+                for c2 in baseChars {
+                    for c3 in baseChars {
+                        hints.append("\(c1)\(c2)\(c3)")
+                        if hints.count >= count { return hints }
+                    }
+                }
             }
         }
         
-        return hints
-    }
+        return hints    }
 }

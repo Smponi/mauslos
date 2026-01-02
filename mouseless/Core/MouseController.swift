@@ -8,9 +8,6 @@
 import CoreGraphics
 import Cocoa
 
-import CoreGraphics
-import Cocoa
-
 class MouseController: MouseControlling {
     static let shared = MouseController()
     
@@ -49,9 +46,6 @@ class MouseController: MouseControlling {
         }
     }
     
-    // ... Rest (Click, Scroll etc.) bleibt gleich wie vorher ...
-    // clampToScreen, click, rightClick etc. hier einfügen
-    
     private func clampToScreen(_ point: CGPoint) -> CGPoint {
         guard let screen = NSScreen.main else { return point }
         let frame = screen.frame
@@ -60,11 +54,13 @@ class MouseController: MouseControlling {
     
     func click() {
         let pos = currentPosition
-        postMouseEvent(type: .leftMouseDown, at: pos); postMouseEvent(type: .leftMouseUp, at: pos,button: .left)
+        postMouseEvent(type: .leftMouseDown, at: pos);
+        postMouseEvent(type: .leftMouseUp, at: pos,button: .left)
     }
     func rightClick() {
         let pos = currentPosition
-        postMouseEvent(type: .rightMouseDown, at: pos, button: .right); postMouseEvent(type: .rightMouseUp, at: pos, button: .right)
+        postMouseEvent(type: .rightMouseDown, at: pos, button: .right);
+        postMouseEvent(type: .rightMouseUp, at: pos, button: .right)
     }
     func doubleClick() {
         let pos = currentPosition
