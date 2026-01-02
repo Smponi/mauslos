@@ -2,7 +2,7 @@
 //  GridOverlayView.swift
 //  mouseless
 //
-//  SwiftUI views for Grid Mode overlay - Liquid Glass design (macOS 26+)
+//  SwiftUI views for Grid Mode overlay - Colorful cells with Glass highlights (macOS 26+)
 //
 
 import SwiftUI
@@ -15,39 +15,45 @@ struct GridOverlayView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // Compute dimensions once for all cells
             let cellWidth = geometry.size.width / CGFloat(config.columns)
             let cellHeight = geometry.size.height / CGFloat(config.rows)
 
-            GlassEffectContainer(spacing: 0) {
-                ZStack {
-                    // Draw all cells with glass effect
-                    ForEach(0..<config.columns, id: \.self) { col in
-                        ForEach(0..<config.rows, id: \.self) { row in
-                            GlassCellView(
-                                column: col,
-                                row: row,
-                                state: state,
-                                selectedColumn: selectedColumn,
-                                cellWidth: cellWidth,
-                                cellHeight: cellHeight
-                            )
-                        }
+            ZStack {
+                // Layer 1: Colored cell backgrounds
+                ForEach(0..<config.columns, id: \.self) { col in
+                    ForEach(0..<config.rows, id: \.self) { row in
+                        ColoredCellView(
+                            column: col,
+                            row: row,
+                            state: state,
+                            selectedColumn: selectedColumn,
+                            cellWidth: cellWidth,
+                            cellHeight: cellHeight
+                        )
                     }
+                }
 
-                    // Cell labels with both characters (column + row)
-                    if case .selectingColumn = state {
-                        GlassCellLabelsView(config: config, selectedColumn: nil, cellWidth: cellWidth, cellHeight: cellHeight)
-                    }
+                // Layer 2: Glass highlight on selected column/cell
+                GlassHighlightLayer(
+                    config: config,
+                    state: state,
+                    selectedColumn: selectedColumn,
+                    selectedRow: selectedRow,
+                    cellWidth: cellWidth,
+                    cellHeight: cellHeight
+                )
 
-                    if case .selectingCell(let col) = state {
-                        GlassCellLabelsView(config: config, selectedColumn: col, cellWidth: cellWidth, cellHeight: cellHeight)
-                    }
+                // Layer 3: Labels
+                if case .selectingColumn = state {
+                    CellLabelsView(config: config, selectedColumn: nil, cellWidth: cellWidth, cellHeight: cellHeight)
+                }
 
-                    // Sub-cell keyboard layout (when cell is selected)
-                    if case .cellSelected(let col, let row) = state {
-                        GlassSubCellLabelsView(column: col, row: row, cellWidth: cellWidth, cellHeight: cellHeight)
-                    }
+                if case .selectingCell(let col) = state {
+                    CellLabelsView(config: config, selectedColumn: col, cellWidth: cellWidth, cellHeight: cellHeight)
+                }
+
+                if case .cellSelected(let col, let row) = state {
+                    SubCellLabelsView(column: col, row: row, cellWidth: cellWidth, cellHeight: cellHeight)
                 }
             }
         }
@@ -55,9 +61,9 @@ struct GridOverlayView: View {
     }
 }
 
-// MARK: - Glass Cell View
+// MARK: - Colored Cell Background
 
-struct GlassCellView: View {
+struct ColoredCellView: View {
     let column: Int
     let row: Int
     let state: GridModeState
@@ -69,76 +75,78 @@ struct GlassCellView: View {
         let x = CGFloat(column) * cellWidth
         let y = CGFloat(row) * cellHeight
 
-        cellContent
+        Rectangle()
+            .fill(cellColor)
             .frame(width: cellWidth - 1, height: cellHeight - 1)
             .position(x: x + cellWidth / 2, y: y + cellHeight / 2)
     }
 
-    @ViewBuilder
-    private var cellContent: some View {
-        let isVisible = cellVisibility > 0
-
-        if isVisible {
-            switch state {
-            case .selectingColumn:
-                // All columns with tinted glass
-                Rectangle()
-                    .fill(.clear)
-                    .glassEffect(.regular.tint(GridColors.columnTintColor(column: column)), in: .rect(cornerRadius: 2))
-                    .opacity(cellVisibility)
-
-            case .selectingCell(let selectedCol):
-                if column == selectedCol {
-                    // Selected column with interactive glass
-                    Rectangle()
-                        .fill(.clear)
-                        .glassEffect(.regular.tint(GridColors.columnTintColor(column: column)).interactive(), in: .rect(cornerRadius: 2))
-                        .opacity(cellVisibility)
-                } else {
-                    Rectangle()
-                        .fill(.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 2))
-                        .opacity(cellVisibility)
-                }
-
-            case .cellSelected(let selectedCol, let selectedRow):
-                if column == selectedCol && row == selectedRow {
-                    // Selected cell with prominent interactive glass
-                    Rectangle()
-                        .fill(.clear)
-                        .glassEffect(.regular.tint(.blue).interactive(), in: .rect(cornerRadius: 2))
-                        .opacity(cellVisibility)
-                } else {
-                    Rectangle()
-                        .fill(.clear)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 2))
-                        .opacity(cellVisibility)
-                }
-            }
-        }
-    }
-
-    private var cellVisibility: Double {
+    private var cellColor: Color {
         switch state {
         case .selectingColumn:
-            return 0.6
+            // Rainbow columns with good visibility
+            return GridColors.cellColor(column: column, row: row)
 
         case .selectingCell(let selectedCol):
-            return column == selectedCol ? 0.8 : 0.15
+            if column == selectedCol {
+                return GridColors.cellColor(column: column, row: row)
+            } else {
+                return GridColors.fadedColor
+            }
 
         case .cellSelected(let selectedCol, let selectedRow):
             if column == selectedCol && row == selectedRow {
-                return 1.0
+                return GridColors.selectedColor.opacity(0.6)
             } else {
-                return 0.1
+                return GridColors.fadedColor
             }
         }
     }
 }
 
-// MARK: - Glass Cell Labels
+// MARK: - Glass Highlight Layer (only for selected elements)
 
-struct GlassCellLabelsView: View {
+struct GlassHighlightLayer: View {
+    let config: GridConfiguration
+    let state: GridModeState
+    let selectedColumn: Int?
+    let selectedRow: Int?
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
+
+    var body: some View {
+        GlassEffectContainer(spacing: 0) {
+            switch state {
+            case .selectingColumn:
+                // No glass highlight in initial state
+                EmptyView()
+
+            case .selectingCell(let col):
+                // Glass highlight on entire selected column
+                let x = CGFloat(col) * cellWidth
+                Rectangle()
+                    .fill(.clear)
+                    .frame(width: cellWidth, height: CGFloat(config.rows) * cellHeight)
+                    .glassEffect(.regular.tint(GridColors.columnTintColor(column: col)).interactive(), in: .rect(cornerRadius: 4))
+                    .position(x: x + cellWidth / 2, y: CGFloat(config.rows) * cellHeight / 2)
+
+            case .cellSelected(let col, let row):
+                // Glass highlight on selected cell only
+                let x = CGFloat(col) * cellWidth
+                let y = CGFloat(row) * cellHeight
+                Rectangle()
+                    .fill(.clear)
+                    .frame(width: cellWidth + 4, height: cellHeight + 4)
+                    .glassEffect(.regular.tint(.blue).interactive(), in: .rect(cornerRadius: 6))
+                    .position(x: x + cellWidth / 2, y: y + cellHeight / 2)
+            }
+        }
+    }
+}
+
+// MARK: - Cell Labels (white text, strong shadow)
+
+struct CellLabelsView: View {
     let config: GridConfiguration
     let selectedColumn: Int?
     let cellWidth: CGFloat
@@ -153,16 +161,14 @@ struct GlassCellLabelsView: View {
                 let rowChar = GridKeyMapping.cellCharacter(row)
 
                 HStack(spacing: 0) {
-                    // Column character (faded if column is selected)
                     Text(columnChar)
-                        .foregroundStyle(.primary.opacity(selectedColumn != nil ? 0.4 : 1.0))
-
-                    // Row character (always full opacity when visible)
+                        .foregroundColor(.white.opacity(selectedColumn != nil ? 0.5 : 1.0))
                     Text(rowChar)
-                        .foregroundStyle(.primary)
+                        .foregroundColor(.white)
                 }
                 .font(.system(size: fontSize, weight: .bold, design: .monospaced))
-                .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
+                .shadow(color: .black.opacity(0.8), radius: 1, x: 0, y: 1)
+                .shadow(color: .black.opacity(0.5), radius: 3, x: 0, y: 1)
                 .position(
                     x: CGFloat(col) * cellWidth + cellWidth / 2,
                     y: CGFloat(row) * cellHeight + cellHeight / 2
@@ -173,9 +179,9 @@ struct GlassCellLabelsView: View {
     }
 }
 
-// MARK: - Glass Sub-Cell Labels
+// MARK: - Sub-Cell Labels
 
-struct GlassSubCellLabelsView: View {
+struct SubCellLabelsView: View {
     let column: Int
     let row: Int
     let cellWidth: CGFloat
@@ -187,7 +193,6 @@ struct GlassSubCellLabelsView: View {
         let subWidth = cellWidth / 10
         let subHeight = cellHeight / 3
 
-        // 3 rows × 10 columns of sub-positions
         ForEach(0..<3, id: \.self) { subRow in
             ForEach(0..<10, id: \.self) { subCol in
                 let index = subRow * 10 + subCol
@@ -195,8 +200,8 @@ struct GlassSubCellLabelsView: View {
 
                 Text(char)
                     .font(.system(size: min(subHeight * 0.5, min(subWidth * 0.5, 10)), weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.primary.opacity(0.9))
-                    .shadow(color: .black.opacity(0.5), radius: 1)
+                    .foregroundColor(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.8), radius: 1)
                     .position(
                         x: cellX + CGFloat(subCol) * subWidth + subWidth / 2,
                         y: cellY + CGFloat(subRow) * subHeight + subHeight / 2
@@ -204,13 +209,13 @@ struct GlassSubCellLabelsView: View {
             }
         }
 
-        // Center indicator for Space/Enter with glass pill
+        // Center indicator with glass pill
         Text("⏎")
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(.primary.opacity(0.7))
+            .foregroundColor(.white.opacity(0.8))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .glassEffect(.regular, in: .capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
             .position(
                 x: cellX + cellWidth / 2,
                 y: cellY + cellHeight / 2
@@ -228,13 +233,7 @@ struct GlassSubCellLabelsView: View {
         selectedRow: nil
     )
     .frame(width: 960, height: 540)
-    .background {
-        LinearGradient(
-            colors: [.blue.opacity(0.3), .purple.opacity(0.3)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
+    .background(Color.black.opacity(0.3))
 }
 
 #Preview("Selecting Cell") {
@@ -245,13 +244,7 @@ struct GlassSubCellLabelsView: View {
         selectedRow: nil
     )
     .frame(width: 960, height: 540)
-    .background {
-        LinearGradient(
-            colors: [.blue.opacity(0.3), .purple.opacity(0.3)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
+    .background(Color.black.opacity(0.3))
 }
 
 #Preview("Cell Selected") {
@@ -262,11 +255,5 @@ struct GlassSubCellLabelsView: View {
         selectedRow: 15
     )
     .frame(width: 960, height: 540)
-    .background {
-        LinearGradient(
-            colors: [.blue.opacity(0.3), .purple.opacity(0.3)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
+    .background(Color.black.opacity(0.3))
 }

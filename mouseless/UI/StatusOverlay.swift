@@ -75,29 +75,74 @@ class StatusOverlay {
 
 struct DebugOverlayView: View {
     let state: StatusOverlay.OverlayState
-    
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: 10) {
+            // Header mit pulsierendem Status
+            HStack(spacing: 8) {
                 Circle()
                     .fill(state.isActive ? Color.green : Color.red)
-                    .frame(width: 10, height: 10)
+                    .frame(width: 8, height: 8)
+                    .shadow(
+                        color: (state.isActive ? Color.green : Color.red)
+                            .opacity(0.6),
+                        radius: 4
+                    )
                 
                 Text(state.isActive ? "ACTIVE" : "INACTIVE")
-                    .fontWeight(.bold)
+                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                    .tracking(1)
             }
             
-            Divider().background(Color.white.opacity(0.3))
+            Rectangle()
+                .fill(Color.white.opacity(0.1))
+                .frame(height: 1)
             
-            LabeledValue(label: "Action", value: state.lastAction)
-            LabeledValue(label: "KeyCode", value: String(format: "0x%02X", state.lastKeyCode))
-            LabeledValue(label: "Cursor", value: String(format: "%.0f, %.0f", state.cursorPosition.x, state.cursorPosition.y))
+            VStack(alignment: .leading, spacing: 6) {
+                LabeledValue(label: "ACTION", value: state.lastAction)
+                LabeledValue(label: "CODE", value: String(format: "0x%02X", state.lastKeyCode))
+                LabeledValue(label: "CURSOR", value: String(format: "%.0f, %.0f", state.cursorPosition.x, state.cursorPosition.y))
+            }
         }
-        .font(.system(size: 11, design: .monospaced)) // Monospace Font wie gewünscht
-        .foregroundColor(.white)
-        .padding(12)
-        .background(Color.black.opacity(0.85)) // Schwarzer Hintergrund
-        .cornerRadius(8)
+        .padding(14)
+        .font(.system(size: 11, design: .monospaced))
+        .foregroundColor(.white.opacity(0.9))
+        .background(LiquidGlassBackground())
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        // Äußerer Glow für die Objekttrennung
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.4), .clear, .white.opacity(0.1)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.5
+                )
+        )
+        .shadow(color: .black.opacity(0.3), radius: 15, x: 0, y: 10)
+        .frame(width: 200)
+    }
+}
+
+struct LiquidGlassBackground: View {
+    var body: some View {
+        ZStack {
+            // Natives macOS Material (Refraktion)
+            VisualEffectView(material: .hudWindow, blendingMode: .withinWindow)
+            
+            // "Liquid" Gloss Layer
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.12), location: 0),
+                    .init(color: .white.opacity(0.04), location: 0.4),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
     }
 }
 
@@ -106,10 +151,32 @@ struct LabeledValue: View {
     let value: String
     
     var body: some View {
-        HStack {
-            Text(label + ":")
-                .foregroundColor(.gray)
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+                .foregroundColor(.white.opacity(0.4))
+                .font(.system(size: 9, weight: .bold))
+                .frame(width: 45, alignment: .leading)
             Text(value)
+                .fontWeight(.medium)
         }
+    }
+}
+
+// Helper für das native Material
+struct VisualEffectView: NSViewRepresentable {
+    let material: NSVisualEffectView.Material
+    let blendingMode: NSVisualEffectView.BlendingMode
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
     }
 }
