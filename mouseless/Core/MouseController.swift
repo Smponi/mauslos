@@ -60,7 +60,7 @@ class MouseController {
     
     func click() {
         let pos = currentPosition
-        postMouseEvent(type: .leftMouseDown, at: pos); postMouseEvent(type: .leftMouseUp, at: pos)
+        postMouseEvent(type: .leftMouseDown, at: pos); postMouseEvent(type: .leftMouseUp, at: pos,button: .left)
     }
     func rightClick() {
         let pos = currentPosition

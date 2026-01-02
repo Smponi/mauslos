@@ -335,11 +335,14 @@ extension EventTapManager: GridModeDelegate {
     }
 
     func gridModeDidClick(action: GridClickAction) {
+        print("gridModeDidClick called")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             switch action {
             case .leftClick:
+                    print("LEFT CLICK")
                 MouseController.shared.click()
             case .rightClick:
+                    print("RIGHT CLICK")
                 MouseController.shared.rightClick()
             }
             self.exitGridMode()

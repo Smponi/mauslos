@@ -10,6 +10,7 @@
 		172CAD9A2F041C72002E0661 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD992F041C72002E0661 /* README.md */; };
 		172CAD9C2F041C84002E0661 /* ARCHITECTURE.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */; };
 		172CAD9E2F041C9C002E0661 /* IMPLEMENTATION.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */; };
+		172CADB52F07CAA6002E0661 /* CLAUDE.md in Sources */ = {isa = PBXBuildFile; fileRef = 172CADB42F07CAA2002E0661 /* CLAUDE.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,6 +29,7 @@
 		172CAD992F041C72002E0661 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */ = {isa = PBXFileReference; lastKnownFileType = text; path = ARCHITECTURE.md; sourceTree = "<group>"; };
 		172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = IMPLEMENTATION.md; sourceTree = "<group>"; };
+		172CADB42F07CAA2002E0661 /* CLAUDE.md */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLAUDE.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -77,6 +79,7 @@
 		172CAD1E2F03D9D4002E0661 = {
 			isa = PBXGroup;
 			children = (
+				172CADB42F07CAA2002E0661 /* CLAUDE.md */,
 				172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */,
 				172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */,
 				172CAD992F041C72002E0661 /* README.md */,
@@ -207,6 +210,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				172CADB52F07CAA6002E0661 /* CLAUDE.md in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

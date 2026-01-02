@@ -71,7 +71,7 @@ class UserSettings: ObservableObject {
     @AppStorage("cursorSpeed") var cursorSpeed: Double = 20.0
     @AppStorage("hintCharacters") var hintCharacters: String = "asdfghjkl"
     
-    // NEU: Hint Tiefe
+    // Hint Tiefe
     @AppStorage("hintScanningDepth") var hintScanningDepth: Int = 15
 
     // Grid Mode Settings

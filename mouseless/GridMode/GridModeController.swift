@@ -174,8 +174,10 @@ class GridModeController {
     private func determineClickAction(modifiers: CGEventFlags) -> GridClickAction {
         let settings = UserSettings.shared
         if modifiers.contains(settings.gridRightClickModifier.flag) {
+            print("Returning rightClick")
             return .rightClick
         }
+        print("Returning left click")
         return .leftClick
     }
 
