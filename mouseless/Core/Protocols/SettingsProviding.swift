@@ -16,5 +16,14 @@ protocol SettingsProviding: AnyObject {
     var keyMapping: [UInt16: MouseAction] { get }
     var loggingEnabled: Bool { get }
     var loggingLevel: Int { get }
+    var modeClickConfig: ModeClickConfig { get }
+    var scrollSpeed: Double { get }
+    var scrollAcceleration: Bool { get }
+    var scrollAccelerationMax: Double { get }
     func action(for keyCode: UInt16) -> MouseAction?
+
+    // MARK: - VIM Mode
+
+    var vimModeConfig: VIMModeConfig { get }
+    var vimModeEnabled: Bool { get }
 }

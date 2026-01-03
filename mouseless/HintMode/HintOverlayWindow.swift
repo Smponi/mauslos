@@ -25,22 +25,55 @@ class HintOverlayWindow: NSWindow {
     }
     
     // Parameter isContextMenu hinzugefügt
-        func showHints(_ elements: [HintableElement], typed: String = "", isContextMenu: Bool = false) {
-            guard let screen = NSScreen.main else { return }
-            setFrame(screen.frame, display: true)
-            
-            contentView = NSHostingView(
-                rootView: HintOverlayView(
-                    elements: elements,
-                    typedChars: typed,
-                    isContextMenu: isContextMenu // Weitergeben
-                )
+    func showHints(_ elements: [HintableElement], typed: String = "", isContextMenu: Bool = false) {
+        guard let screen = NSScreen.main else { return }
+
+        // Ensure window is properly configured
+        level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
+        alphaValue = 1
+
+        setFrame(screen.frame, display: true)
+
+        let hostingView = NSHostingView(
+            rootView: HintOverlayView(
+                elements: elements,
+                typedChars: typed,
+                isContextMenu: isContextMenu
             )
-            orderFrontRegardless()
-        }
+        )
+        contentView = hostingView
+        hostingView.needsDisplay = true
+        orderFrontRegardless()
+        displayIfNeeded()
+    }
     
     func dismiss() {
+        // Make fully transparent first
+        alphaValue = 0
+
+        // Replace SwiftUI content with empty view to break retain cycles
+        contentView = NSView()
+
+        // Lower window level
+        level = .normal
+
+        // Hide window
+        setIsVisible(false)
         orderOut(nil)
+
+        // Move off-screen as extra safety
+        setFrame(NSRect(x: -10000, y: -10000, width: 1, height: 1), display: false)
+
+        // Clear content completely
+        contentView = nil
+    }
+}
+
+extension HintOverlayWindow {
+    /// Force refresh the window content (helps with SwiftUI rendering issues)
+    func refreshContent() {
+        contentView?.needsDisplay = true
+        displayIfNeeded()
     }
 }
 

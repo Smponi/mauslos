@@ -6,6 +6,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var popover: NSPopover!
     private var eventTapManager: EventTapManager!
     private var statusOverlay: StatusOverlay!
+    private var vimIndicator: VIMIndicatorWindow?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenuBar()
@@ -64,6 +65,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if eventTapManager?.isRunning == true {
             eventTapManager?.stop()
             statusOverlay.hide()
+            vimIndicator?.hide()
         } else {
             startEventTap()
         }
@@ -73,11 +75,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func startEventTap() {
         eventTapManager = EventTapManager(
             onActionExecuted: { [weak self] action, keyCode in
+                guard UserSettings.shared.showDebugOverlay else { return }
                 self?.statusOverlay.logAction(action, keyCode: keyCode)
             }
         )
-        statusOverlay.setActive(true)
+        if UserSettings.shared.showDebugOverlay {
+            statusOverlay.setActive(true)
+        }
+
+        // Setup VIM mode indicator if enabled
+        setupVIMIndicator()
+
         eventTapManager.start()
+    }
+
+    private func setupVIMIndicator() {
+        let settings = UserSettings.shared
+        if settings.vimModeEnabled && settings.vimModeConfig.indicatorEnabled {
+            vimIndicator = VIMIndicatorWindow()
+            vimIndicator?.show()
+        } else {
+            vimIndicator?.hide()
+            vimIndicator = nil
+        }
     }
     
     

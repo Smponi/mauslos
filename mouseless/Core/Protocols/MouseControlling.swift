@@ -11,9 +11,11 @@ protocol MouseControlling: AnyObject {
     var currentPosition: CGPoint { get }
     func moveTo(_ point: CGPoint)
     func move(vector: CGVector, speedMultiplier: CGFloat)
-    func click()
-    func rightClick()
-    func doubleClick()
-    func toggleDrag()
+    func click(modifiers: CGEventFlags)
+    func rightClick(modifiers: CGEventFlags)
+    func doubleClick(modifiers: CGEventFlags)
+    func toggleDrag(modifiers: CGEventFlags)
     func scroll(vector: CGVector)
+    func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)
+    func stopScrolling()
 }

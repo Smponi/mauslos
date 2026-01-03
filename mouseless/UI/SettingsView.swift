@@ -16,9 +16,15 @@ struct SettingsView: View {
             KeybindingsSettingsView()
                 .tabItem { Label("Controls", systemImage: "keyboard") }
             GridSettingsView()
-                .tabItem{Label("Grid",systemImage: "square.grid.3x3")}
+                .tabItem { Label("Grid", systemImage: "square.grid.3x3") }
+            ClickActionsSettingsView()
+                .tabItem { Label("Clicks", systemImage: "cursorarrow.click") }
+            ScrollSettingsView()
+                .tabItem { Label("Scroll", systemImage: "scroll") }
+            VIMModeSettingsView()
+                .tabItem { Label("VIM", systemImage: "character.cursor.ibeam") }
         }
-        .frame(width: 500, height: 450)
+        .frame(width: 600, height: 550)
         .padding()
     }
 }
@@ -63,6 +69,11 @@ struct GeneralSettingsView: View {
             }
 
             Section("Developer") {
+                Toggle("Show Debug Overlay", isOn: $settings.showDebugOverlay)
+                    .onChange(of: settings.showDebugOverlay) { _, _ in
+                        // Changes take effect on next activation
+                    }
+
                 Toggle("Enable Debug Logging", isOn: $settings.loggingEnabled)
 
                 if settings.loggingEnabled {
@@ -253,6 +264,347 @@ struct KeyRecorder: View {
        }}
 
 // Hack um an das NSWindow für den LocalMonitor zu kommen (optional, für MVP gehts auch ohne)
+// MARK: - Scroll Settings
+
+struct ScrollSettingsView: View {
+    @ObservedObject var settings = UserSettings.shared
+
+    var body: some View {
+        Form {
+            Section {
+                KeyRecorder(action: .scrollUp, label: "Scroll Up")
+                KeyRecorder(action: .scrollDown, label: "Scroll Down")
+                KeyRecorder(action: .scrollLeft, label: "Scroll Left")
+                KeyRecorder(action: .scrollRight, label: "Scroll Right")
+
+                Text("Scroll Up = Scrollbar nach oben (Inhalt nach unten). Taste gedrückt halten für kontinuierliches Scrollen.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } header: {
+                Text("Scroll Keys")
+            }
+
+            Section {
+                HStack {
+                    Text("Base Speed")
+                        .frame(width: 120, alignment: .leading)
+
+                    Slider(value: $settings.scrollSpeed, in: 1...20, step: 1)
+
+                    Text("\(Int(settings.scrollSpeed))")
+                        .frame(width: 40, alignment: .trailing)
+                        .foregroundColor(.secondary)
+                }
+
+                Text("Higher values scroll faster per tick. Default: 5")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } header: {
+                Text("Scroll Speed")
+            }
+
+            Section {
+                Toggle("Enable Acceleration", isOn: $settings.scrollAcceleration)
+
+                if settings.scrollAcceleration {
+                    HStack {
+                        Text("Max Multiplier")
+                            .frame(width: 120, alignment: .leading)
+
+                        Slider(value: $settings.scrollAccelerationMax, in: 1.0...5.0, step: 0.5)
+
+                        Text(String(format: "%.1fx", settings.scrollAccelerationMax))
+                            .frame(width: 40, alignment: .trailing)
+                            .foregroundColor(.secondary)
+                    }
+
+                    Text("Hold scroll key for 0.3s+ to accelerate up to \(String(format: "%.1fx", settings.scrollAccelerationMax)) speed.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            } header: {
+                Text("Acceleration")
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Tap scroll key briefly → base speed", systemImage: "1.circle")
+                    Label("Hold scroll key → ramps from 1x to max over 2s", systemImage: "2.circle")
+                    Label("Release key → resets acceleration", systemImage: "3.circle")
+                }
+                .font(.caption)
+                .foregroundColor(.secondary)
+            } header: {
+                Text("How It Works")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Click Actions Settings
+
+struct ClickActionsSettingsView: View {
+    @ObservedObject var settings = UserSettings.shared
+    @State private var selectedMode: UserSettings.ClickConfigMode = .normal
+    @State private var showingAddSheet = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Configure", selection: $selectedMode) {
+                    ForEach(UserSettings.ClickConfigMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Text("Customize click actions per mode. Add modifiers to send ⌘+Click, ⇧+Click, etc.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } header: {
+                Text("Mode")
+            }
+
+            Section {
+                ClickMappingList(mode: selectedMode)
+
+                Button {
+                    showingAddSheet = true
+                } label: {
+                    Label("Add Click Mapping", systemImage: "plus.circle")
+                }
+                .buttonStyle(.bordered)
+            } header: {
+                Text("Click Mappings")
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $showingAddSheet) {
+            AddClickMappingSheet(mode: selectedMode, isPresented: $showingAddSheet)
+        }
+    }
+}
+
+struct ClickMappingList: View {
+    let mode: UserSettings.ClickConfigMode
+    @ObservedObject var settings = UserSettings.shared
+
+    private var configs: [UInt16: ClickActionConfig] {
+        switch mode {
+        case .normal: return settings.modeClickConfig.normalMode
+        case .grid: return settings.modeClickConfig.gridMode
+        case .hint: return settings.modeClickConfig.hintMode
+        }
+    }
+
+    var body: some View {
+        if configs.isEmpty {
+            Text("No custom click mappings for this mode")
+                .foregroundColor(.secondary)
+                .font(.caption)
+                .padding(.vertical, 8)
+        } else {
+            ForEach(Array(configs.keys.sorted()), id: \.self) { keyCode in
+                if let config = configs[keyCode] {
+                    HStack(spacing: 12) {
+                        Text(keyCodeLabel(keyCode))
+                            .font(.system(.body, design: .monospaced))
+                            .frame(width: 70, alignment: .leading)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.accentColor.opacity(0.1))
+                            .cornerRadius(6)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(config.displayName)
+                                .font(.body)
+                        }
+
+                        Spacer()
+
+                        Button {
+                            settings.removeClickConfig(mode: mode, keyCode: keyCode)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundColor(.red)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+    }
+
+    private func keyCodeLabel(_ code: UInt16) -> String {
+        switch code {
+        case 0x31: return "Space"
+        case 0x24: return "Return"
+        case 0x0C: return "Q"
+        case 0x0D: return "W"
+        case 0x0E: return "E"
+        case 0x0F: return "R"
+        case 0x00: return "A"
+        case 0x01: return "S"
+        case 0x02: return "D"
+        case 0x03: return "F"
+        default: return String(format: "0x%02X", code)
+        }
+    }
+}
+
+struct AddClickMappingSheet: View {
+    let mode: UserSettings.ClickConfigMode
+    @Binding var isPresented: Bool
+    @ObservedObject var settings = UserSettings.shared
+
+    @State private var isRecordingKey = false
+    @State private var recordedKeyCode: UInt16?
+    @State private var selectedButton: MouseButton = .left
+    @State private var selectedClickType: ClickType = .single
+    @State private var modifierCommand = false
+    @State private var modifierShift = false
+    @State private var modifierOption = false
+    @State private var modifierControl = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("Add Click Mapping")
+                .font(.headline)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Press key to map:")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                if isRecordingKey {
+                    Button("Press any key...") {
+                        stopRecording()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity)
+                } else {
+                    Button(recordedKeyCode.map { keyLabel($0) } ?? "Record Key") {
+                        startRecording()
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+
+            Divider()
+
+            Picker("Mouse Button", selection: $selectedButton) {
+                ForEach(MouseButton.allCases) { button in
+                    Text(button.label).tag(button)
+                }
+            }
+
+            Picker("Click Type", selection: $selectedClickType) {
+                ForEach(ClickType.allCases) { type in
+                    Text(type.label).tag(type)
+                }
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Modifiers to send WITH click:")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                Toggle("⌘ Command", isOn: $modifierCommand)
+                Toggle("⇧ Shift", isOn: $modifierShift)
+                Toggle("⌥ Option", isOn: $modifierOption)
+                Toggle("⌃ Control", isOn: $modifierControl)
+            }
+
+            Spacer()
+
+            HStack {
+                Button("Cancel") {
+                    stopRecording()
+                    isPresented = false
+                }
+                .buttonStyle(.bordered)
+
+                Spacer()
+
+                Button("Add") {
+                    saveMapping()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(recordedKeyCode == nil)
+            }
+        }
+        .padding()
+        .frame(width: 400, height: 480)
+    }
+
+    private func startRecording() {
+        stopRecording()
+        isRecordingKey = true
+
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 0x35 { // ESC
+                stopRecording()
+                return nil
+            }
+
+            recordedKeyCode = event.keyCode
+            stopRecording()
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        if let monitor = monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+        isRecordingKey = false
+    }
+
+    private func saveMapping() {
+        guard let keyCode = recordedKeyCode else { return }
+
+        var modifierFlags: UInt64 = 0
+        if modifierCommand { modifierFlags |= CGEventFlags.maskCommand.rawValue }
+        if modifierShift { modifierFlags |= CGEventFlags.maskShift.rawValue }
+        if modifierOption { modifierFlags |= CGEventFlags.maskAlternate.rawValue }
+        if modifierControl { modifierFlags |= CGEventFlags.maskControl.rawValue }
+
+        let config = ClickActionConfig(
+            mouseButton: selectedButton,
+            clickType: selectedClickType,
+            intentionalModifiers: modifierFlags
+        )
+
+        settings.updateClickConfig(mode: mode, keyCode: keyCode, config: config)
+
+        stopRecording()
+        isPresented = false
+    }
+
+    private func keyLabel(_ code: UInt16) -> String {
+        switch code {
+        case 0x31: return "Space"
+        case 0x24: return "Return"
+        case 0x0C: return "Q"
+        case 0x0D: return "W"
+        case 0x0E: return "E"
+        case 0x0F: return "R"
+        case 0x00: return "A"
+        case 0x01: return "S"
+        case 0x02: return "D"
+        case 0x03: return "F"
+        default: return String(format: "Key 0x%02X", code)
+        }
+    }
+}
+
 struct WindowAccessor: NSViewRepresentable {
     var callback: (NSWindow) -> Void
     func makeNSView(context: Context) -> NSView {

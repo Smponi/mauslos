@@ -15,11 +15,13 @@ protocol MouseControlling: AnyObject {
     var currentPosition: CGPoint { get }
     func moveTo(_ point: CGPoint)
     func move(vector: CGVector, speedMultiplier: CGFloat)
-    func click()
-    func rightClick()
-    func doubleClick()
-    func toggleDrag()
+    func click(modifiers: CGEventFlags)
+    func rightClick(modifiers: CGEventFlags)
+    func doubleClick(modifiers: CGEventFlags)
+    func toggleDrag(modifiers: CGEventFlags)
     func scroll(vector: CGVector)
+    func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)
+    func stopScrolling()
 }
 
 protocol SettingsProviding: AnyObject {
@@ -29,6 +31,14 @@ protocol SettingsProviding: AnyObject {
     var hintScanningDepth: Int { get }
     var gridRightClickModifier: ModifierKey { get }
     var keyMapping: [UInt16: MouseAction] { get }
+    var loggingEnabled: Bool { get }
+    var loggingLevel: Int { get }
+    var modeClickConfig: ModeClickConfig { get }
+    var scrollSpeed: Double { get }
+    var scrollAcceleration: Bool { get }
+    var scrollAccelerationMax: Double { get }
+    var vimModeConfig: VIMModeConfig { get }
+    var vimModeEnabled: Bool { get }
     func action(for keyCode: UInt16) -> MouseAction?
 }
 
@@ -64,11 +74,17 @@ final class MockMouseController: MouseControlling {
     var moveCalledWith: [(vector: CGVector, speed: CGFloat)] = []
 
     var clickCallCount = 0
+    var clickCalledWithModifiers: [CGEventFlags] = []
     var rightClickCallCount = 0
+    var rightClickCalledWithModifiers: [CGEventFlags] = []
     var doubleClickCallCount = 0
+    var doubleClickCalledWithModifiers: [CGEventFlags] = []
     var toggleDragCallCount = 0
     var scrollCallCount = 0
     var scrollCalledWith: [CGVector] = []
+    var performClickCallCount = 0
+    var performClickCalledWith: [(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)] = []
+    var stopScrollingCallCount = 0
 
     func moveTo(_ point: CGPoint) {
         moveToCallCount += 1
@@ -85,25 +101,37 @@ final class MockMouseController: MouseControlling {
         )
     }
 
-    func click() {
+    func click(modifiers: CGEventFlags) {
         clickCallCount += 1
+        clickCalledWithModifiers.append(modifiers)
     }
 
-    func rightClick() {
+    func rightClick(modifiers: CGEventFlags) {
         rightClickCallCount += 1
+        rightClickCalledWithModifiers.append(modifiers)
     }
 
-    func doubleClick() {
+    func doubleClick(modifiers: CGEventFlags) {
         doubleClickCallCount += 1
+        doubleClickCalledWithModifiers.append(modifiers)
     }
 
-    func toggleDrag() {
+    func toggleDrag(modifiers: CGEventFlags) {
         toggleDragCallCount += 1
     }
 
     func scroll(vector: CGVector) {
         scrollCallCount += 1
         scrollCalledWith.append(vector)
+    }
+
+    func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags) {
+        performClickCallCount += 1
+        performClickCalledWith.append((button, clickType, modifiers))
+    }
+
+    func stopScrolling() {
+        stopScrollingCallCount += 1
     }
 
     func reset() {
@@ -113,11 +141,17 @@ final class MockMouseController: MouseControlling {
         moveCallCount = 0
         moveCalledWith = []
         clickCallCount = 0
+        clickCalledWithModifiers = []
         rightClickCallCount = 0
+        rightClickCalledWithModifiers = []
         doubleClickCallCount = 0
+        doubleClickCalledWithModifiers = []
         toggleDragCallCount = 0
         scrollCallCount = 0
         scrollCalledWith = []
+        performClickCallCount = 0
+        performClickCalledWith = []
+        stopScrollingCallCount = 0
     }
 }
 
@@ -127,6 +161,12 @@ final class MockSettings: SettingsProviding {
     var hintCharacters: String = "asdfghjkl"
     var hintScanningDepth: Int = 15
     var gridRightClickModifier: ModifierKey = .shift
+    var loggingEnabled: Bool = false
+    var loggingLevel: Int = 0
+    var modeClickConfig: ModeClickConfig = .default
+    var scrollSpeed: Double = 5.0
+    var scrollAcceleration: Bool = true
+    var scrollAccelerationMax: Double = 3.0
     var keyMapping: [UInt16: MouseAction] = [
         0x10: .moveLeft,   // Y
         0x20: .moveDown,   // U
@@ -137,6 +177,10 @@ final class MockSettings: SettingsProviding {
         0x03: .hintMode,   // F
         0x05: .gridMode    // G
     ]
+
+    // VIM Mode
+    var vimModeConfig: VIMModeConfig = .default
+    var vimModeEnabled: Bool { vimModeConfig.enabled }
 
     func action(for keyCode: UInt16) -> MouseAction? {
         keyMapping[keyCode]
@@ -232,5 +276,79 @@ final class MockGridController: GridModeControlling {
         handleKeyCodeCallCount = 0
         handleKeyCodeCalledWith = []
         handleBackspaceCallCount = 0
+    }
+}
+
+// MARK: - Mock VIM Mode Controller
+
+final class MockVIMModeController: VIMModeControlling {
+    weak var delegate: VIMModeDelegate?
+    private(set) var state: VIMState = .insert
+
+    var isActive: Bool { state.isNormalOrPending }
+
+    var activateCallCount = 0
+    var deactivateCallCount = 0
+    var enterNormalCallCount = 0
+    var enterInsertCallCount = 0
+    var handleKeyEventCallCount = 0
+    var handleKeyEventCalledWith: [(keyCode: UInt16, flags: CGEventFlags, isKeyDown: Bool)] = []
+    var appDidActivateCallCount = 0
+    var appDidActivateCalledWith: [String] = []
+
+    // Configurable return values
+    var handleKeyEventReturnValue: VIMEventResult = .passThrough
+    var shouldAutoInsertReturnValue = false
+    var checkSecureFieldFocusReturnValue = false
+
+    func activate() {
+        activateCallCount += 1
+    }
+
+    func deactivate() {
+        deactivateCallCount += 1
+    }
+
+    func enterNormal() {
+        enterNormalCallCount += 1
+        state = .normal
+        delegate?.vimModeDidChangeState(.normal)
+    }
+
+    func enterInsert() {
+        enterInsertCallCount += 1
+        state = .insert
+        delegate?.vimModeDidChangeState(.insert)
+    }
+
+    func handleKeyEvent(keyCode: UInt16, flags: CGEventFlags, isKeyDown: Bool) -> VIMEventResult {
+        handleKeyEventCallCount += 1
+        handleKeyEventCalledWith.append((keyCode, flags, isKeyDown))
+        return handleKeyEventReturnValue
+    }
+
+    func shouldAutoInsert(bundleID: String) -> Bool {
+        shouldAutoInsertReturnValue
+    }
+
+    func appDidActivate(bundleID: String) {
+        appDidActivateCallCount += 1
+        appDidActivateCalledWith.append(bundleID)
+    }
+
+    func checkSecureFieldFocus() -> Bool {
+        checkSecureFieldFocusReturnValue
+    }
+
+    func reset() {
+        state = .insert
+        activateCallCount = 0
+        deactivateCallCount = 0
+        enterNormalCallCount = 0
+        enterInsertCallCount = 0
+        handleKeyEventCallCount = 0
+        handleKeyEventCalledWith = []
+        appDidActivateCallCount = 0
+        appDidActivateCalledWith = []
     }
 }

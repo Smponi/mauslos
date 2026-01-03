@@ -63,29 +63,34 @@ class HintModeController: HintModeControlling {
     
     func activate() {
         logInfo(.hintMode, "Activating")
+
+        // Clean up any existing overlay first
+        overlayWindow?.dismiss()
+        overlayWindow = nil
+
         isActive = true // Sofort blockieren, damit man nicht 2x drückt
-        
+
         // Async Task starten
         Task {
             // UI Thread entlasten
             let scannedElements = await scanner.scanClickableElements()
-            
+
             // Zurück auf Main Thread für UI Update
             await MainActor.run {
                 guard self.isActive else { return } // Falls user schon ESC gedrückt hat
-                
+
                 self.elements = scannedElements
-                
+
                 if self.elements.isEmpty {
                     logWarn(.hintMode, "No clickable elements found")
                     self.deactivate()
                     return
                 }
-                
+
                 self.matcher = HintMatcher(elements: self.elements)
                 self.overlayWindow = HintOverlayWindow()
                 self.overlayWindow?.showHints(self.elements)
-                
+
                 logInfo(.hintMode, "Active: \(self.elements.count) hints")
             }
         }
@@ -131,11 +136,30 @@ class HintModeController: HintModeControlling {
     }
     
     func deactivate() {
-        overlayWindow?.dismiss()
+        logInfo(.hintMode, "Deactivating")
+
+        // Ensure we run on main thread for UI cleanup
+        if Thread.isMainThread {
+            performDeactivation()
+        } else {
+            DispatchQueue.main.sync {
+                performDeactivation()
+            }
+        }
+    }
+
+    private func performDeactivation() {
+        // Dismiss and release window
+        if let window = overlayWindow {
+            window.dismiss()
+        }
         overlayWindow = nil
+
+        // Clear state
         matcher = nil
         elements = []
         isActive = false
+
         logInfo(.hintMode, "Deactivated")
     }
 }

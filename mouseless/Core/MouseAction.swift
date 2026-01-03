@@ -62,6 +62,142 @@ enum ModifierKey: Int, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Click Action Configuration
+
+enum MouseButton: Int, Codable, CaseIterable, Identifiable {
+    case left = 0
+    case right = 1
+    case middle = 2
+    case button4 = 3
+    case button5 = 4
+
+    var id: Int { rawValue }
+
+    var label: String {
+        switch self {
+        case .left: return "Left Click"
+        case .right: return "Right Click"
+        case .middle: return "Middle Click"
+        case .button4: return "Button 4"
+        case .button5: return "Button 5"
+        }
+    }
+
+    var cgButton: CGMouseButton {
+        switch self {
+        case .left: return .left
+        case .right: return .right
+        case .middle: return .center
+        case .button4, .button5: return .left
+        }
+    }
+
+    var eventTypes: (down: CGEventType, up: CGEventType) {
+        switch self {
+        case .left: return (.leftMouseDown, .leftMouseUp)
+        case .right: return (.rightMouseDown, .rightMouseUp)
+        case .middle, .button4, .button5: return (.otherMouseDown, .otherMouseUp)
+        }
+    }
+}
+
+enum ClickType: Int, Codable, CaseIterable, Identifiable {
+    case single = 1
+    case double = 2
+    case triple = 3
+
+    var id: Int { rawValue }
+
+    var label: String {
+        switch self {
+        case .single: return "Single"
+        case .double: return "Double"
+        case .triple: return "Triple"
+        }
+    }
+}
+
+struct ClickActionConfig: Codable, Equatable, Identifiable {
+    let id: UUID
+    let mouseButton: MouseButton
+    let clickType: ClickType
+    let intentionalModifiers: UInt64
+
+    init(
+        id: UUID = UUID(),
+        mouseButton: MouseButton,
+        clickType: ClickType,
+        intentionalModifiers: UInt64 = 0
+    ) {
+        self.id = id
+        self.mouseButton = mouseButton
+        self.clickType = clickType
+        self.intentionalModifiers = intentionalModifiers
+    }
+
+    var modifierFlags: CGEventFlags {
+        CGEventFlags(rawValue: intentionalModifiers)
+    }
+
+    var displayName: String {
+        var parts: [String] = []
+
+        let flags = CGEventFlags(rawValue: intentionalModifiers)
+        if flags.contains(.maskCommand) { parts.append("⌘") }
+        if flags.contains(.maskShift) { parts.append("⇧") }
+        if flags.contains(.maskAlternate) { parts.append("⌥") }
+        if flags.contains(.maskControl) { parts.append("⌃") }
+
+        if clickType != .single {
+            parts.append(clickType.label)
+        }
+        parts.append(mouseButton.label)
+
+        return parts.joined(separator: " ")
+    }
+}
+
+struct ModeClickConfig: Codable, Equatable {
+    var normalMode: [UInt16: ClickActionConfig] = [:]
+    var gridMode: [UInt16: ClickActionConfig] = [:]
+    var hintMode: [UInt16: ClickActionConfig] = [:]
+
+    static var `default`: ModeClickConfig {
+        var config = ModeClickConfig()
+
+        // Normal mode defaults
+        config.normalMode[0x0C] = ClickActionConfig(
+            mouseButton: .left,
+            clickType: .single
+        )
+        config.normalMode[0x31] = ClickActionConfig(
+            mouseButton: .left,
+            clickType: .single
+        )
+        config.normalMode[0x0E] = ClickActionConfig(
+            mouseButton: .right,
+            clickType: .single
+        )
+
+        // Grid mode defaults
+        config.gridMode[0x31] = ClickActionConfig(
+            mouseButton: .left,
+            clickType: .single
+        )
+        config.gridMode[0x24] = ClickActionConfig(
+            mouseButton: .left,
+            clickType: .single
+        )
+
+        // Hint mode defaults
+        config.hintMode[0x31] = ClickActionConfig(
+            mouseButton: .left,
+            clickType: .single
+        )
+
+        return config
+    }
+}
 
 class UserSettings: ObservableObject, SettingsProviding {
     static let shared = UserSettings()
@@ -84,10 +220,11 @@ class UserSettings: ObservableObject, SettingsProviding {
     // Logging Settings (opt-in)
     @AppStorage("loggingEnabled") var loggingEnabled: Bool = false
     @AppStorage("loggingLevel") var loggingLevel: Int = LogLevel.info.rawValue
+    @AppStorage("showDebugOverlay") var showDebugOverlay: Bool = true
 
     // Key Mapping Data
     @AppStorage("keyMapping") private var keyMappingData: Data = Data()
-    
+
     @Published var keyMapping: [UInt16: MouseAction] = [:]
     // In UserSettings.swift ergänzen:
     @AppStorage("selectedModifier") var selectedModifierRaw: Int = ModifierKey.option.rawValue
@@ -95,8 +232,28 @@ class UserSettings: ObservableObject, SettingsProviding {
     var selectedModifier: ModifierKey {
         ModifierKey(rawValue: selectedModifierRaw) ?? .option
     }
+
+    // Click Configuration
+    @AppStorage("modeClickConfigData") private var modeClickConfigData: Data = Data()
+    @Published var modeClickConfig: ModeClickConfig = .default
+
+    // Scroll Settings
+    @AppStorage("scrollSpeed") var scrollSpeed: Double = 5.0
+    @AppStorage("scrollAcceleration") var scrollAcceleration: Bool = true
+    @AppStorage("scrollAccelerationMax") var scrollAccelerationMax: Double = 3.0
+
+    // VIM Mode Settings
+    @AppStorage("vimModeConfigData") private var vimModeConfigData: Data = Data()
+    @Published var vimModeConfig: VIMModeConfig = .default
+
+    var vimModeEnabled: Bool {
+        vimModeConfig.enabled
+    }
+
     init() {
         loadMapping()
+        loadModeClickConfig()
+        loadVIMModeConfig()
     }
     
     // Helpers
@@ -148,7 +305,127 @@ class UserSettings: ObservableObject, SettingsProviding {
             saveMapping()
         }
     }
-    
+
+    // MARK: - Click Configuration Helpers
+
+    func saveModeClickConfig() {
+        if let encoded = try? JSONEncoder().encode(modeClickConfig) {
+            modeClickConfigData = encoded
+        }
+    }
+
+    private func loadModeClickConfig() {
+        if let decoded = try? JSONDecoder().decode(ModeClickConfig.self, from: modeClickConfigData) {
+            self.modeClickConfig = decoded
+        } else {
+            self.modeClickConfig = .default
+            saveModeClickConfig()
+        }
+    }
+
+    func updateClickConfig(mode: ClickConfigMode, keyCode: UInt16, config: ClickActionConfig) {
+        switch mode {
+        case .normal:
+            modeClickConfig.normalMode[keyCode] = config
+        case .grid:
+            modeClickConfig.gridMode[keyCode] = config
+        case .hint:
+            modeClickConfig.hintMode[keyCode] = config
+        }
+        saveModeClickConfig()
+    }
+
+    func removeClickConfig(mode: ClickConfigMode, keyCode: UInt16) {
+        switch mode {
+        case .normal:
+            modeClickConfig.normalMode.removeValue(forKey: keyCode)
+        case .grid:
+            modeClickConfig.gridMode.removeValue(forKey: keyCode)
+        case .hint:
+            modeClickConfig.hintMode.removeValue(forKey: keyCode)
+        }
+        saveModeClickConfig()
+    }
+
+    enum ClickConfigMode: String, CaseIterable, Identifiable {
+        case normal = "Normal Mode"
+        case grid = "Grid Mode"
+        case hint = "Hint Mode"
+
+        var id: String { rawValue }
+    }
+
+    // MARK: - VIM Mode Configuration
+
+    func saveVIMModeConfig() {
+        if let encoded = try? JSONEncoder().encode(vimModeConfig) {
+            vimModeConfigData = encoded
+        }
+    }
+
+    private func loadVIMModeConfig() {
+        if let decoded = try? JSONDecoder().decode(VIMModeConfig.self, from: vimModeConfigData) {
+            self.vimModeConfig = decoded
+        } else {
+            self.vimModeConfig = .default
+        }
+    }
+
+    func updateVIMEnabled(_ enabled: Bool) {
+        vimModeConfig.enabled = enabled
+        saveVIMModeConfig()
+    }
+
+    func updateVIMExitTarget(_ target: VIMExitTarget) {
+        vimModeConfig.exitModeTarget = target
+        saveVIMModeConfig()
+    }
+
+    func updateVIMLeaderTimeout(_ timeout: TimeInterval) {
+        vimModeConfig.leaderTimeout = timeout
+        saveVIMModeConfig()
+    }
+
+    func updateVIMIndicatorEnabled(_ enabled: Bool) {
+        vimModeConfig.indicatorEnabled = enabled
+        saveVIMModeConfig()
+    }
+
+    func updateVIMIndicatorPosition(_ position: VIMIndicatorPosition) {
+        vimModeConfig.indicatorPosition = position
+        saveVIMModeConfig()
+    }
+
+    func addVIMAutoInsertApp(_ bundleID: String) {
+        vimModeConfig.autoInsertBundleIDs.insert(bundleID)
+        saveVIMModeConfig()
+    }
+
+    func removeVIMAutoInsertApp(_ bundleID: String) {
+        vimModeConfig.autoInsertBundleIDs.remove(bundleID)
+        saveVIMModeConfig()
+    }
+
+    func updateVIMLeaderKey(_ keyCode: UInt16) {
+        vimModeConfig.leaderKey = keyCode
+        saveVIMModeConfig()
+    }
+
+    func updateVIMLeaderSequences(_ sequences: [LeaderAction: VIMAction]) {
+        vimModeConfig.leaderSequences = sequences
+        saveVIMModeConfig()
+    }
+
+    func addVIMLeaderSequence(_ action: LeaderAction, vimAction: VIMAction) {
+        vimModeConfig.leaderSequences[action] = vimAction
+        saveVIMModeConfig()
+    }
+
+    func removeVIMLeaderSequence(_ action: LeaderAction) {
+        vimModeConfig.leaderSequences.removeValue(forKey: action)
+        saveVIMModeConfig()
+    }
+
     // Simple Mapping Helper
     private func keyCodeToString(_ code: UInt16) -> String {
         switch code {

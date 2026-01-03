@@ -21,6 +21,7 @@ class EventTapManager {
     private let settings: SettingsProviding
     private let hintController: HintModeControlling
     private let gridController: GridModeControlling
+    private var vimController: VIMModeControlling?
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -30,11 +31,15 @@ class EventTapManager {
 
     /// Production initializer with default dependencies
     convenience init(onActionExecuted: ((String, UInt16) -> Void)? = nil) {
+        let settings = UserSettings.shared
+        let vimController = settings.vimModeEnabled ? VIMModeController(settings: settings) : nil
+
         self.init(
             mouseController: MouseController.shared,
-            settings: UserSettings.shared,
+            settings: settings,
             hintController: HintModeController(),
             gridController: GridModeController(),
+            vimController: vimController,
             onActionExecuted: onActionExecuted
         )
     }
@@ -45,16 +50,20 @@ class EventTapManager {
         settings: SettingsProviding,
         hintController: HintModeControlling,
         gridController: GridModeControlling,
+        vimController: VIMModeControlling? = nil,
         onActionExecuted: ((String, UInt16) -> Void)? = nil
     ) {
         self.mouseController = mouseController
         self.settings = settings
         self.hintController = hintController
         self.gridController = gridController
+        self.vimController = vimController
         self.onActionExecuted = onActionExecuted
 
         self.hintController.delegate = self
         self.gridController.delegate = self
+        self.vimController?.delegate = self
+        self.vimController?.activate()
     }
 
     func start() {
@@ -84,10 +93,94 @@ class EventTapManager {
         }
 
         let flags = event.flags
+        let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+        let isKeyDown = type == .keyDown
+
+        // VIM MODE HANDLING
+        // Lazily create VIM controller when enabled
+        if settings.vimModeEnabled && vimController == nil {
+            vimController = VIMModeController(settings: settings)
+            vimController?.delegate = self
+            vimController?.activate()
+        } else if !settings.vimModeEnabled && vimController != nil {
+            vimController?.deactivate()
+            vimController = nil
+        }
+
+        // Skip VIM handling when in Hint or Grid mode - let those handlers take over
+        let isInSpecialMode = (mode == .hint || mode == .grid)
+
+        // If VIM mode is enabled, route through VIM controller first
+        if let vimController = vimController, settings.vimModeEnabled, !isInSpecialMode {
+            // Check for secure text fields (password) -> force insert
+            if vimController.isActive && vimController.checkSecureFieldFocus() {
+                vimController.enterInsert()
+            }
+
+            // Only process keyDown/keyUp for VIM
+            if type == .keyDown || type == .keyUp {
+                let result = vimController.handleKeyEvent(keyCode: keyCode, flags: flags, isKeyDown: isKeyDown)
+
+                switch result {
+                case .consumed:
+                    return nil
+
+                case .passThrough:
+                    // In VIM Insert mode, let event through normally
+                    break
+
+                case .enterHint:
+                    enterHintMode()
+                    return nil
+
+                case .enterGrid:
+                    enterGridMode()
+                    return nil
+
+                case .movement(let vector):
+                    if isKeyDown {
+                        movementVectors[keyCode] = vector
+                        startTimerIfNeeded()
+                    } else {
+                        movementVectors.removeValue(forKey: keyCode)
+                        if movementVectors.isEmpty && scrollVectors.isEmpty { stopTimer() }
+                    }
+                    return nil
+
+                case .scroll(let vector):
+                    if isKeyDown {
+                        scrollVectors[keyCode] = vector
+                        startTimerIfNeeded()
+                    } else {
+                        scrollVectors.removeValue(forKey: keyCode)
+                        if movementVectors.isEmpty && scrollVectors.isEmpty {
+                            stopTimer()
+                            mouseController.stopScrolling()
+                        }
+                    }
+                    return nil
+
+                case .action(let action):
+                    handleVIMAction(action)
+                    return nil
+                }
+            }
+
+            // VIM Insert mode - continue with normal event handling (passthrough)
+            // This allows classic mode to work when VIM is in Insert mode
+            if case .insert = vimController.state {
+                // Fall through to classic mode handling
+            } else {
+                // VIM Normal/Pending mode - block all events except what VIM handles
+                // This includes flagsChanged events (modifier keys)
+                return nil
+            }
+        }
+
+        // CLASSIC MODE HANDLING (VIM disabled OR VIM in Insert mode)
         // HOLT DEN AKTUELLEN MODIFIER AUS DEN SETTINGS
         let targetModifier = settings.selectedModifier.flag
         let isModifierPressed = flags.contains(targetModifier)
-        let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
 
         // 1. STATE MANAGEMENT
         // Wenn Hint Mode aktiv ist, bleibt er aktiv, bis ESC oder Klick
@@ -197,19 +290,16 @@ class EventTapManager {
         }
 
         // Check activation modifier für Command Mode
-        let wasCommand = (mode == .command)
+        _ = (mode == .command)
         if isModifierPressed {
             mode = .command
         } else {
             mode = .inactive
         }
 
-        // Wenn wir den Command Mode verlassen, Timer stoppen und Keys leeren
-        if wasCommand, mode == .inactive {
-            movementVectors.removeAll()
-            scrollVectors.removeAll()
-            stopTimer()
-        }
+        // Wenn Command Mode verlassen wird, aber noch Bewegung/Scroll aktiv ist,
+        // Timer weiterlaufen lassen bis alle Keys losgelassen werden.
+        // Nur clearen wenn keine aktiven Vektoren mehr da sind.
 
         // 2. COMMAND HANDLING
         if mode == .command {
@@ -227,6 +317,25 @@ class EventTapManager {
             }
         }
 
+        // 3. Handle active keys even in inactive mode
+        // Keys that started an action in command mode should continue until released
+        // We must block BOTH keyDown (repeats) AND keyUp for these keys
+        if mode == .inactive {
+            // Check if THIS specific key is currently active (has a vector)
+            let isActiveKey = movementVectors[keyCode] != nil || scrollVectors[keyCode] != nil
+
+            if isActiveKey {
+                if type == .keyUp {
+                    // Key released - remove from active vectors
+                    if let action = settings.action(for: keyCode) {
+                        handleKeyUp(action: action, keyCode: keyCode)
+                    }
+                }
+                // Block both keyDown (repeats) and keyUp for active keys
+                return nil
+            }
+        }
+
         return Unmanaged.passUnretained(event)
     }
 
@@ -234,6 +343,17 @@ class EventTapManager {
         DispatchQueue.main.async {
             self.onActionExecuted?(action.label, keyCode)
         }
+
+        // Check for custom click config FIRST
+        if let clickConfig = settings.modeClickConfig.normalMode[keyCode] {
+            mouseController.performClick(
+                button: clickConfig.mouseButton,
+                clickType: clickConfig.clickType,
+                modifiers: clickConfig.modifierFlags
+            )
+            return
+        }
+
         switch action {
         case .moveUp:
             movementVectors[keyCode] = CGVector(dx: 0, dy: -1)
@@ -248,22 +368,22 @@ class EventTapManager {
             movementVectors[keyCode] = CGVector(dx: 1, dy: 0)
             startTimerIfNeeded()
         case .scrollUp:
-            scrollVectors[keyCode] = CGVector(dx: 0, dy: 1)
-            startTimerIfNeeded()
-        case .scrollDown:
             scrollVectors[keyCode] = CGVector(dx: 0, dy: -1)
             startTimerIfNeeded()
-        case .scrollLeft:
-            scrollVectors[keyCode] = CGVector(dx: 1, dy: 0)
+        case .scrollDown:
+            scrollVectors[keyCode] = CGVector(dx: 0, dy: 1)
             startTimerIfNeeded()
-        case .scrollRight:
+        case .scrollLeft:
             scrollVectors[keyCode] = CGVector(dx: -1, dy: 0)
             startTimerIfNeeded()
+        case .scrollRight:
+            scrollVectors[keyCode] = CGVector(dx: 1, dy: 0)
+            startTimerIfNeeded()
         case .click:
-                mouseController.click()
-        case .rightClick: mouseController.rightClick()
-        case .doubleClick: mouseController.doubleClick()
-        case .dragToggle: mouseController.toggleDrag()
+                mouseController.click(modifiers: [])
+        case .rightClick: mouseController.rightClick(modifiers: [])
+        case .doubleClick: mouseController.doubleClick(modifiers: [])
+        case .dragToggle: mouseController.toggleDrag(modifiers: [])
         case .hintMode:
             enterHintMode()
         case .gridMode:
@@ -277,6 +397,7 @@ class EventTapManager {
 
         if movementVectors.isEmpty, scrollVectors.isEmpty {
             stopTimer()
+            mouseController.stopScrolling()
         }
     }
 
@@ -284,10 +405,13 @@ class EventTapManager {
 
     private func startTimerIfNeeded() {
         guard keyRepeatTimer == nil else { return }
-        // 60 FPS Loop
-        keyRepeatTimer = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { [weak self] _ in
+        // 60 FPS Loop - explicitly add to main run loop with common modes
+        // to ensure timer fires regardless of which run loop mode is active
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             self?.tick()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        keyRepeatTimer = timer
     }
 
     private func stopTimer() {
@@ -323,6 +447,35 @@ class EventTapManager {
         }
     }
 
+    // MARK: - VIM Actions
+
+    private func handleVIMAction(_ action: VIMAction) {
+        switch action {
+        case .click:
+            mouseController.click(modifiers: [])
+        case .rightClick:
+            mouseController.rightClick(modifiers: [])
+        case .doubleClick:
+            mouseController.doubleClick(modifiers: [])
+        case .scrollUp:
+            mouseController.scroll(vector: CGVector(dx: 0, dy: -1))
+        case .scrollDown:
+            mouseController.scroll(vector: CGVector(dx: 0, dy: 1))
+        case .scrollLeft:
+            mouseController.scroll(vector: CGVector(dx: -1, dy: 0))
+        case .scrollRight:
+            mouseController.scroll(vector: CGVector(dx: 1, dy: 0))
+        case .dragToggle:
+            mouseController.toggleDrag(modifiers: [])
+        case .hintMode:
+            enterHintMode()
+        case .gridMode:
+            enterGridMode()
+        case .enterInsert:
+            vimController?.enterInsert()
+        }
+    }
+
     // MARK: - Hint Mode
 
     private func enterHintMode() {
@@ -334,7 +487,17 @@ class EventTapManager {
 
     private func exitHintMode() {
         hintController.deactivate()
-        mode = .inactive // Zurück zu inactive (User muss Modifier neu drücken für Command)
+        mode = .inactive
+
+        // VIM mode: respect exit target setting
+        if let vimController = vimController, settings.vimModeEnabled {
+            switch settings.vimModeConfig.exitModeTarget {
+            case .normal:
+                vimController.enterNormal()
+            case .insert:
+                vimController.enterInsert()
+            }
+        }
     }
 
     // MARK: - Grid Mode
@@ -349,6 +512,16 @@ class EventTapManager {
     private func exitGridMode() {
         gridController.deactivate()
         mode = .inactive
+
+        // VIM mode: respect exit target setting
+        if let vimController = vimController, settings.vimModeEnabled {
+            switch settings.vimModeConfig.exitModeTarget {
+            case .normal:
+                vimController.enterNormal()
+            case .insert:
+                vimController.enterInsert()
+            }
+        }
     }
 }
 
@@ -356,8 +529,23 @@ class EventTapManager {
 extension EventTapManager: HintModeDelegate {
     func hintModeDidSelectElement(at point: CGPoint) {
         mouseController.moveTo(point)
+
+        // Try config first (Space = 0x31)
+        if let clickConfig = settings.modeClickConfig.hintMode[0x31] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+                mouseController.performClick(
+                    button: clickConfig.mouseButton,
+                    clickType: clickConfig.clickType,
+                    modifiers: clickConfig.modifierFlags
+                )
+                exitHintMode()
+            }
+            return
+        }
+
+        // Legacy fallback
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            self.mouseController.click()
+            self.mouseController.click(modifiers: [])
             self.exitHintMode()
         }
     }
@@ -376,12 +564,26 @@ extension EventTapManager: GridModeDelegate {
     func gridModeDidSelectPosition(_ point: CGPoint, action: GridClickAction) {
         mouseController.moveTo(point)
 
+        // Try config first (Space = 0x31)
+        if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+                mouseController.performClick(
+                    button: clickConfig.mouseButton,
+                    clickType: clickConfig.clickType,
+                    modifiers: clickConfig.modifierFlags
+                )
+                exitGridMode()
+            }
+            return
+        }
+
+        // Legacy fallback
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
             switch action {
             case .leftClick:
-                mouseController.click()
+                mouseController.click(modifiers: [])
             case .rightClick:
-                mouseController.rightClick()
+                mouseController.rightClick(modifiers: [])
             }
             exitGridMode()
         }
@@ -389,14 +591,29 @@ extension EventTapManager: GridModeDelegate {
 
     func gridModeDidClick(action: GridClickAction) {
         logDebug(.gridMode, "didClick: \(action)")
+
+        // Try config first (Space = 0x31)
+        if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+                mouseController.performClick(
+                    button: clickConfig.mouseButton,
+                    clickType: clickConfig.clickType,
+                    modifiers: clickConfig.modifierFlags
+                )
+                exitGridMode()
+            }
+            return
+        }
+
+        // Legacy fallback
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
             switch action {
             case .leftClick:
                 logDebug(.mouse, "Click: left")
-                mouseController.click()
+                mouseController.click(modifiers: [])
             case .rightClick:
                 logDebug(.mouse, "Click: right")
-                mouseController.rightClick()
+                mouseController.rightClick(modifiers: [])
             }
             exitGridMode()
         }
@@ -405,4 +622,52 @@ extension EventTapManager: GridModeDelegate {
     func gridModeDidCancel() {
         exitGridMode()
     }
+}
+
+// MARK: - VIM Mode Delegate
+
+extension EventTapManager: VIMModeDelegate {
+    func vimModeDidChangeState(_ newState: VIMState) {
+        // Notify UI about state change (for indicator update)
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(
+                name: .vimModeStateChanged,
+                object: nil,
+                userInfo: ["state": newState]
+            )
+        }
+    }
+
+    func vimModeDidRequestHintMode() {
+        enterHintMode()
+    }
+
+    func vimModeDidRequestGridMode() {
+        enterGridMode()
+    }
+
+    func vimModeDidRequestMovement(_ vector: CGVector) {
+        // Movement handled via return value in handleKeyEvent
+    }
+
+    func vimModeDidRequestAction(_ action: VIMAction) {
+        handleVIMAction(action)
+    }
+
+    func vimModeDidUpdateLeaderSequence(_ keys: [UInt16]) {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(
+                name: .vimLeaderSequenceUpdated,
+                object: nil,
+                userInfo: ["keys": keys]
+            )
+        }
+    }
+}
+
+// MARK: - Notification Names
+
+extension Notification.Name {
+    static let vimModeStateChanged = Notification.Name("vimModeStateChanged")
+    static let vimLeaderSequenceUpdated = Notification.Name("vimLeaderSequenceUpdated")
 }
