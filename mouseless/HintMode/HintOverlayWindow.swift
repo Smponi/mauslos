@@ -22,6 +22,9 @@ class HintOverlayWindow: NSWindow {
         
         // Wichtig: Das Fenster darf nicht "aktiviert" werden, da sonst das Menü schließt
         self.canHide = false
+
+        // We manage the window lifecycle ourselves
+        self.isReleasedWhenClosed = false
     }
     
     // Parameter isContextMenu hinzugefügt
@@ -48,6 +51,8 @@ class HintOverlayWindow: NSWindow {
     }
     
     func dismiss() {
+        logInfo(.hintMode, "HintOverlayWindow.dismiss() called")
+
         // Make fully transparent first
         alphaValue = 0
 
@@ -57,7 +62,7 @@ class HintOverlayWindow: NSWindow {
         // Lower window level
         level = .normal
 
-        // Hide window
+        // Hide window multiple ways to ensure it works
         setIsVisible(false)
         orderOut(nil)
 
@@ -66,6 +71,11 @@ class HintOverlayWindow: NSWindow {
 
         // Clear content completely
         contentView = nil
+
+        // Force close the window to release it
+        close()
+
+        logInfo(.hintMode, "HintOverlayWindow.dismiss() completed")
     }
 }
 

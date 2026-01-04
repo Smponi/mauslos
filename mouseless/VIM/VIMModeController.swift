@@ -152,10 +152,10 @@ final class VIMModeController: VIMModeControlling {
             case .dragToggle:
                 return .action(.dragToggle)
             case .hintMode:
-                delegate?.vimModeDidRequestHintMode()
+                // Don't call delegate - return value handles it
                 return .enterHint
             case .gridMode:
-                delegate?.vimModeDidRequestGridMode()
+                // Don't call delegate - return value handles it
                 return .enterGrid
             case .moveUp, .moveDown, .moveLeft, .moveRight:
                 // These are handled by VIM movement keys above
@@ -288,11 +288,11 @@ final class VIMModeController: VIMModeControlling {
 
         switch action {
         case .hintMode:
-            delegate?.vimModeDidRequestHintMode()
+            // Don't call delegate - return value handles it
             return .enterHint
 
         case .gridMode:
-            delegate?.vimModeDidRequestGridMode()
+            // Don't call delegate - return value handles it
             return .enterGrid
 
         case .enterInsert:

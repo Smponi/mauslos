@@ -48,6 +48,7 @@ class HintModeController: HintModeControlling {
             overlayWindow?.showHints(elements, typed: matcher.typedChars)
             
         case .exactMatch(let element):
+            logInfo(.hintMode, "exactMatch: \(element.hint) at \(element.centerPoint)")
             let point = element.centerPoint
             deactivate()
             delegate?.hintModeDidSelectElement(at: point)
@@ -151,7 +152,10 @@ class HintModeController: HintModeControlling {
     private func performDeactivation() {
         // Dismiss and release window
         if let window = overlayWindow {
+            logInfo(.hintMode, "performDeactivation: dismissing window")
             window.dismiss()
+        } else {
+            logWarn(.hintMode, "performDeactivation: overlayWindow is nil!")
         }
         overlayWindow = nil
 
