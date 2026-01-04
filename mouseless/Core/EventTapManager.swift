@@ -14,7 +14,7 @@ class EventTapManager {
     // Cached action vectors for pressed keys (avoids lookup in 60fps tick)
     private var movementVectors: [UInt16: CGVector] = [:]
     private var scrollVectors: [UInt16: CGVector] = [:]
-    private var keyRepeatTimer: Timer?
+    private var displayTimer: DispatchSourceTimer?
 
     // Injected dependencies
     private let mouseController: MouseControlling
@@ -404,19 +404,28 @@ class EventTapManager {
     // MARK: - Lo
 
     private func startTimerIfNeeded() {
-        guard keyRepeatTimer == nil else { return }
-        // 60 FPS Loop - explicitly add to main run loop with common modes
-        // to ensure timer fires regardless of which run loop mode is active
-        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        guard displayTimer == nil else { return }
+
+        // Use DispatchSourceTimer for energy-efficient movement loop
+        // - Runs on main queue for UI safety
+        // - 16ms interval (~60 FPS) with 8ms leeway for timer coalescing
+        // - Suspends automatically when cancelled
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(
+            deadline: .now(),
+            repeating: .milliseconds(16),
+            leeway: .milliseconds(8)  // Allow OS to coalesce timers
+        )
+        timer.setEventHandler { [weak self] in
             self?.tick()
         }
-        RunLoop.main.add(timer, forMode: .common)
-        keyRepeatTimer = timer
+        timer.resume()
+        displayTimer = timer
     }
 
     private func stopTimer() {
-        keyRepeatTimer?.invalidate()
-        keyRepeatTimer = nil
+        displayTimer?.cancel()
+        displayTimer = nil
     }
 
     private func tick() {
@@ -436,14 +445,13 @@ class EventTapManager {
             sy += vector.dy
         }
 
+        // Execute movement - no callback here to avoid 60x/sec UI updates
         if dx != 0 || dy != 0 {
             mouseController.move(vector: CGVector(dx: dx, dy: dy), speedMultiplier: 1.0)
-            onActionExecuted?("Move", 0)
         }
 
         if sx != 0 || sy != 0 {
             mouseController.scroll(vector: CGVector(dx: sx, dy: sy))
-            onActionExecuted?("Scroll", 0)
         }
     }
 

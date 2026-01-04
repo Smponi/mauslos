@@ -1,5 +1,4 @@
-//
-//  OnboardingWindow.swift
+// //  OnboardingWindow.swift
 //  mouseless
 //
 //  Created by Smponi on 30.12.25.
@@ -7,7 +6,6 @@
 
 import Cocoa
 import SwiftUI
-
 class OnboardingWindow: NSWindow {
     init() {
         super.init(

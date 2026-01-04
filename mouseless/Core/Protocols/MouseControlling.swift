@@ -18,4 +18,5 @@ protocol MouseControlling: AnyObject {
     func scroll(vector: CGVector)
     func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)
     func stopScrolling()
+    func invalidatePositionCache()
 }

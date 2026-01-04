@@ -2,7 +2,7 @@ import SwiftUI
 
 /// SwiftUI view for VIM mode indicator pill with Liquid Glass styling
 struct VIMIndicatorView: View {
-    let state: VIMIndicatorWindow.VIMIndicatorState
+    @Bindable var stateObject: VIMIndicatorStateObject
 
     var body: some View {
         HStack(spacing: 8) {
@@ -18,7 +18,7 @@ struct VIMIndicatorView: View {
                 .tracking(0.5)
 
             // Leader sequence preview
-            if !state.leaderKeys.isEmpty {
+            if !stateObject.leaderKeys.isEmpty {
                 Text(leaderKeysString)
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundColor(.white.opacity(0.5))
@@ -31,13 +31,13 @@ struct VIMIndicatorView: View {
         .clipShape(Capsule())
         .overlay(pillBorder)
         .shadow(color: .black.opacity(0.25), radius: 10, x: 0, y: 5)
-        .animation(.easeInOut(duration: 0.15), value: state.mode)
+        .animation(.easeInOut(duration: 0.15), value: stateObject.mode)
     }
 
     // MARK: - Computed Properties
 
     private var modeColor: Color {
-        switch state.mode {
+        switch stateObject.mode {
         case .insert:
             return .green
         case .normal:
@@ -48,7 +48,7 @@ struct VIMIndicatorView: View {
     }
 
     private var modeLabel: String {
-        switch state.mode {
+        switch stateObject.mode {
         case .insert:
             return "INSERT"
         case .normal:
@@ -59,7 +59,7 @@ struct VIMIndicatorView: View {
     }
 
     private var leaderKeysString: String {
-        state.leaderKeys.map { keyCodeToChar($0) }.joined()
+        stateObject.leaderKeys.map { keyCodeToChar($0) }.joined()
     }
 
     private var pillBackground: some View {
@@ -125,7 +125,7 @@ struct VIMIndicatorView: View {
         case 0x07: return "x"
         case 0x10: return "y"
         case 0x06: return "z"
-        case 0x31: return "␣"
+        case 0x31: return " "
         default: return "?"
         }
     }
@@ -137,9 +137,22 @@ struct VIMIndicatorView: View {
 struct VIMIndicatorView_Previews: PreviewProvider {
     static var previews: some View {
         VStack(spacing: 20) {
-            VIMIndicatorView(state: .init(mode: .insert, leaderKeys: [], isVisible: true))
-            VIMIndicatorView(state: .init(mode: .normal, leaderKeys: [], isVisible: true))
-            VIMIndicatorView(state: .init(mode: .pending(.init()), leaderKeys: [0x04], isVisible: true))
+            VIMIndicatorView(stateObject: {
+                let state = VIMIndicatorStateObject()
+                state.mode = .insert
+                return state
+            }())
+            VIMIndicatorView(stateObject: {
+                let state = VIMIndicatorStateObject()
+                state.mode = .normal
+                return state
+            }())
+            VIMIndicatorView(stateObject: {
+                let state = VIMIndicatorStateObject()
+                state.mode = .pending(.init())
+                state.leaderKeys = [0x04]
+                return state
+            }())
         }
         .padding(40)
         .background(Color.gray.opacity(0.3))

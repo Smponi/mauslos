@@ -134,6 +134,10 @@ final class MockMouseController: MouseControlling {
         stopScrollingCallCount += 1
     }
 
+    func invalidatePositionCache() {
+        // No-op for mock
+    }
+
     func reset() {
         currentPosition = CGPoint(x: 500, y: 500)
         moveToCallCount = 0

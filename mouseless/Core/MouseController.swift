@@ -14,10 +14,25 @@ class MouseController: MouseControlling {
     private var isDragging = false
     private var scrollStartTime: CFTimeInterval = 0
     private var isScrolling = false
-    
-    // Berechnet aktuelle Mausposition
+
+    // Position caching for energy efficiency during continuous movement
+    private var _cachedPosition: CGPoint = .zero
+    private var _positionCacheValid = false
+
+    /// Returns current mouse position. Uses cache during movement sequences.
     var currentPosition: CGPoint {
-        CGEvent(source: nil)?.location ?? .zero
+        if _positionCacheValid {
+            return _cachedPosition
+        }
+        let pos = CGEvent(source: nil)?.location ?? .zero
+        _cachedPosition = pos
+        _positionCacheValid = true
+        return pos
+    }
+
+    /// Invalidate position cache when external cursor movement may have occurred
+    func invalidatePositionCache() {
+        _positionCacheValid = false
     }
 
     private func createCleanEventSource() -> CGEventSource? {
@@ -43,7 +58,11 @@ class MouseController: MouseControlling {
     
     func moveTo(_ point: CGPoint) {
         let clamped = clampToScreen(point)
-        
+
+        // Sync cache with actual position after move
+        _cachedPosition = clamped
+        _positionCacheValid = true
+
         if isDragging {
             let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: clamped, mouseButton: .left)
             event?.post(tap: .cghidEventTap)

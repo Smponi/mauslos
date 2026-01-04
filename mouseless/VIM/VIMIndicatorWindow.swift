@@ -1,18 +1,21 @@
 import Cocoa
 import SwiftUI
 
+/// Observable state object for VIM indicator - enables efficient SwiftUI updates
+@Observable
+final class VIMIndicatorStateObject {
+    var mode: VIMState = .insert
+    var leaderKeys: [UInt16] = []
+    var isVisible: Bool = true
+}
+
 /// Floating window for VIM mode indicator pill
 final class VIMIndicatorWindow {
     private var window: NSWindow?
-    private var currentState: VIMIndicatorState = .init()
+    private var hostingView: NSHostingView<VIMIndicatorView>?
+    private let stateObject = VIMIndicatorStateObject()
     private var stateObserver: NSObjectProtocol?
     private var leaderObserver: NSObjectProtocol?
-
-    struct VIMIndicatorState {
-        var mode: VIMState = .insert
-        var leaderKeys: [UInt16] = []
-        var isVisible: Bool = true
-    }
 
     init() {
         setupObservers()
@@ -33,24 +36,23 @@ final class VIMIndicatorWindow {
         if window == nil {
             createWindow()
         }
-        currentState.isVisible = true
-        updateWindow()
+        stateObject.isVisible = true
         window?.orderFrontRegardless()
     }
 
     func hide() {
-        currentState.isVisible = false
+        stateObject.isVisible = false
         window?.orderOut(nil)
     }
 
     func updateMode(_ mode: VIMState) {
-        currentState.mode = mode
+        stateObject.mode = mode
         if case .pending(let seq) = mode {
-            currentState.leaderKeys = seq.keys
+            stateObject.leaderKeys = seq.keys
         } else {
-            currentState.leaderKeys = []
+            stateObject.leaderKeys = []
         }
-        updateWindow()
+        // No need to call updateWindow() - @Observable triggers SwiftUI update automatically
     }
 
     func updatePosition(_ position: VIMIndicatorPosition, monitor: VIMIndicatorMonitor) {
@@ -80,8 +82,8 @@ final class VIMIndicatorWindow {
             queue: .main
         ) { [weak self] notification in
             if let keys = notification.userInfo?["keys"] as? [UInt16] {
-                self?.currentState.leaderKeys = keys
-                self?.updateWindow()
+                self?.stateObject.leaderKeys = keys
+                // @Observable triggers SwiftUI update automatically
             }
         }
     }
@@ -105,14 +107,12 @@ final class VIMIndicatorWindow {
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.hasShadow = true
 
-        window.contentView = NSHostingView(rootView: VIMIndicatorView(state: currentState))
+        // Create hosting view once - SwiftUI updates via @Observable
+        let view = VIMIndicatorView(stateObject: stateObject)
+        hostingView = NSHostingView(rootView: view)
+        window.contentView = hostingView
 
         self.window = window
-    }
-
-    private func updateWindow() {
-        guard let window = window, currentState.isVisible else { return }
-        window.contentView = NSHostingView(rootView: VIMIndicatorView(state: currentState))
     }
 
     private func targetScreen(for monitor: VIMIndicatorMonitor) -> NSScreen {

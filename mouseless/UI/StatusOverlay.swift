@@ -1,107 +1,107 @@
 import Cocoa
 import SwiftUI
 
+/// Observable state for StatusOverlay - enables efficient SwiftUI updates
+@Observable
+final class OverlayStateObject {
+    var isActive = false
+    var lastAction = "None"
+    var lastKeyCode: UInt16 = 0
+    var cursorPosition = CGPoint.zero
+}
+
 class StatusOverlay {
     private var window: NSWindow?
-    private var currentState = OverlayState()
-    
-    struct OverlayState {
-        var isActive = false
-        var lastAction = "None"
-        var lastKeyCode: UInt16 = 0
-        var cursorPosition = CGPoint.zero
-    }
-    
+    private var hostingView: NSHostingView<DebugOverlayView>?
+    private let stateObject = OverlayStateObject()
+
     func setActive(_ active: Bool) {
-        currentState.isActive = active
-        currentState.cursorPosition = MouseController.shared.currentPosition
-        updateWindow()
-        
+        stateObject.isActive = active
+        stateObject.cursorPosition = MouseController.shared.currentPosition
+
         if active {
             showWindow()
         }
     }
-    
+
     func logAction(_ action: String, keyCode: UInt16) {
-        currentState.lastAction = action
-        currentState.lastKeyCode = keyCode
-        currentState.cursorPosition = MouseController.shared.currentPosition
-        updateWindow()
+        stateObject.lastAction = action
+        stateObject.lastKeyCode = keyCode
+        stateObject.cursorPosition = MouseController.shared.currentPosition
+        // @Observable triggers SwiftUI update automatically - no view recreation needed
     }
-    
+
     private func showWindow() {
         if window == nil {
             createWindow()
         }
         window?.orderFrontRegardless()
     }
-    
+
     func hide() {
         window?.orderOut(nil)
     }
-    
-    private func updateWindow() {
-        guard let window = window else { return }
-        window.contentView = NSHostingView(rootView: DebugOverlayView(state: currentState))
-    }
-    
+
     private func createWindow() {
         let size = CGSize(width: 250, height: 100)
         guard let screen = NSScreen.main else { return }
-        
+
         let origin = CGPoint(
             x: screen.frame.width - size.width - 20,
             y: screen.frame.height - size.height - 60
         )
-        
+
         let window = NSWindow(
             contentRect: NSRect(origin: origin, size: size),
             styleMask: .borderless,
             backing: .buffered,
             defer: false
         )
-        
+
         window.level = .floating
         window.isOpaque = false
         window.backgroundColor = .clear
         window.ignoresMouseEvents = true
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        
-        window.contentView = NSHostingView(rootView: DebugOverlayView(state: currentState))
-        
+
+        // Create hosting view once - SwiftUI updates via @Observable
+        let view = DebugOverlayView(stateObject: stateObject)
+        hostingView = NSHostingView(rootView: view)
+        window.contentView = hostingView
+
         self.window = window
     }
 }
 
 struct DebugOverlayView: View {
-    let state: StatusOverlay.OverlayState
+    @Bindable var stateObject: OverlayStateObject
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             // Header mit pulsierendem Status
             HStack(spacing: 8) {
                 Circle()
-                    .fill(state.isActive ? Color.green : Color.red)
+                    .fill(stateObject.isActive ? Color.green : Color.red)
                     .frame(width: 8, height: 8)
                     .shadow(
-                        color: (state.isActive ? Color.green : Color.red)
+                        color: (stateObject.isActive ? Color.green : Color.red)
                             .opacity(0.6),
                         radius: 4
                     )
-                
-                Text(state.isActive ? "ACTIVE" : "INACTIVE")
+
+                Text(stateObject.isActive ? "ACTIVE" : "INACTIVE")
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .tracking(1)
             }
-            
+
             Rectangle()
                 .fill(Color.white.opacity(0.1))
                 .frame(height: 1)
-            
+
             VStack(alignment: .leading, spacing: 6) {
-                LabeledValue(label: "ACTION", value: state.lastAction)
-                LabeledValue(label: "CODE", value: String(format: "0x%02X", state.lastKeyCode))
-                LabeledValue(label: "CURSOR", value: String(format: "%.0f, %.0f", state.cursorPosition.x, state.cursorPosition.y))
+                LabeledValue(label: "ACTION", value: stateObject.lastAction)
+                LabeledValue(label: "CODE", value: String(format: "0x%02X", stateObject.lastKeyCode))
+                LabeledValue(label: "CURSOR", value: String(format: "%.0f, %.0f", stateObject.cursorPosition.x, stateObject.cursorPosition.y))
             }
         }
         .padding(14)
@@ -109,7 +109,6 @@ struct DebugOverlayView: View {
         .foregroundColor(.white.opacity(0.9))
         .background(LiquidGlassBackground())
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        // Äußerer Glow für die Objekttrennung
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(
@@ -131,7 +130,7 @@ struct LiquidGlassBackground: View {
         ZStack {
             // Natives macOS Material (Refraktion)
             VisualEffectView(material: .hudWindow, blendingMode: .withinWindow)
-            
+
             // "Liquid" Gloss Layer
             LinearGradient(
                 stops: [
@@ -149,7 +148,7 @@ struct LiquidGlassBackground: View {
 struct LabeledValue: View {
     let label: String
     let value: String
-    
+
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label)

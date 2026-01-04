@@ -271,6 +271,7 @@ final class VIMModeController: VIMModeControlling {
         leaderTimer = Timer.scheduledTimer(withTimeInterval: timeout, repeats: false) { [weak self] _ in
             self?.leaderSequenceTimedOut()
         }
+        leaderTimer?.tolerance = timeout * 0.1  // 10% tolerance for energy efficiency
     }
 
     private func restartLeaderTimer() {
