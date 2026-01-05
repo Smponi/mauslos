@@ -19,6 +19,8 @@ class MouseController: MouseControlling {
     private var _cachedPosition: CGPoint = .zero
     private var _positionCacheValid = false
 
+    // Task to invalidate position
+    private var invalidationItem: DispatchWorkItem?
     /// Returns current mouse position. Uses cache during movement sequences.
     var currentPosition: CGPoint {
         if _positionCacheValid {
@@ -69,6 +71,14 @@ class MouseController: MouseControlling {
         } else {
             CGWarpMouseCursorPosition(clamped)
         }
+        
+        invalidationItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            self?.invalidatePositionCache()
+        }
+        invalidationItem = item
+        // in 2 sekunden
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: item)
     }
     
     private func clampToScreen(_ point: CGPoint) -> CGPoint {

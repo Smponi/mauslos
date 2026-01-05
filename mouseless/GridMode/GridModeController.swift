@@ -11,7 +11,10 @@ class GridModeController: GridModeControlling {
     weak var delegate: GridModeDelegate?
 
     private let settings: SettingsProviding
-    private var overlayWindow: GridOverlayWindow?
+
+    // Reusable overlay window (created once, shown/hidden)
+    private lazy var overlayWindow: GridOverlayWindow = GridOverlayWindow()
+
     private var config: GridConfiguration?
     private(set) var state: GridModeState = .selectingColumn
     private(set) var isActive = false
@@ -40,15 +43,14 @@ class GridModeController: GridModeControlling {
         selectedColumn = nil
         selectedRow = nil
 
-        overlayWindow = GridOverlayWindow()
+        // Reuse existing window - just update and show
         updateOverlay()
 
         logInfo(.gridMode, "Activated - waiting for column")
     }
 
     func deactivate() {
-        overlayWindow?.dismiss()
-        overlayWindow = nil
+        overlayWindow.dismiss()
         config = nil
         state = .selectingColumn
         selectedColumn = nil
@@ -189,7 +191,7 @@ class GridModeController: GridModeControlling {
 
     private func updateOverlay() {
         guard let cfg = config else { return }
-        overlayWindow?.showGrid(
+        overlayWindow.showGrid(
             config: cfg,
             state: state,
             selectedColumn: selectedColumn,

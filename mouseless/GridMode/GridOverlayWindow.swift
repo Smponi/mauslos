@@ -2,13 +2,18 @@
 //  GridOverlayWindow.swift
 //  mouseless
 //
-//  Overlay window for Grid Mode display
+//  Optimized overlay window for Grid Mode display.
+//  Uses @Observable for efficient updates without view recreation.
 //
 
 import Cocoa
 import SwiftUI
 
 class GridOverlayWindow: NSWindow {
+    private var hostingView: NSHostingView<GridOverlayView>?
+    private let stateObject = GridOverlayState()
+    private var currentLayout: CachedGridLayout?
+    private var currentScreenSize: CGSize?
 
     init() {
         super.init(
@@ -33,20 +38,33 @@ class GridOverlayWindow: NSWindow {
         selectedRow: Int?
     ) {
         guard let screen = NSScreen.main else { return }
-        setFrame(screen.frame, display: true)
+        let screenSize = screen.frame.size
 
-        contentView = NSHostingView(
-            rootView: GridOverlayView(
-                config: config,
-                state: state,
-                selectedColumn: selectedColumn,
-                selectedRow: selectedRow
-            )
-        )
+        // Only recreate layout if screen size changed
+        if currentScreenSize != screenSize {
+            currentScreenSize = screenSize
+            currentLayout = GridLayoutCache.shared.layout(for: screenSize)
+
+            // Recreate hosting view with new layout
+            if let layout = currentLayout {
+                let view = GridOverlayView(stateObject: stateObject, layout: layout)
+                hostingView = NSHostingView(rootView: view)
+                contentView = hostingView
+            }
+        }
+
+        // Update state (triggers SwiftUI update via @Observable)
+        stateObject.state = state
+        stateObject.selectedColumn = selectedColumn
+        stateObject.selectedRow = selectedRow
+        stateObject.isVisible = true
+
+        setFrame(screen.frame, display: true)
         orderFrontRegardless()
     }
 
     func dismiss() {
+        stateObject.isVisible = false
         orderOut(nil)
     }
 }

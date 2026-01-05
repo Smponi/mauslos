@@ -2,100 +2,94 @@
 //  GridOverlayView.swift
 //  mouseless
 //
-//  SwiftUI views for Grid Mode overlay - Colorful cells with Glass highlights (macOS 26+)
+//  Optimized SwiftUI views for Grid Mode overlay.
+//  Uses Canvas for efficient cell rendering (no 600 individual views).
 //
 
 import SwiftUI
 
+/// Observable state for grid overlay - enables efficient SwiftUI updates
+@Observable
+final class GridOverlayState {
+    var state: GridModeState = .selectingColumn
+    var selectedColumn: Int?
+    var selectedRow: Int?
+    var isVisible: Bool = false
+}
+
 struct GridOverlayView: View {
-    let config: GridConfiguration
-    let state: GridModeState
-    let selectedColumn: Int?
-    let selectedRow: Int?
+    @Bindable var stateObject: GridOverlayState
+    let layout: CachedGridLayout
 
     var body: some View {
-        GeometryReader { geometry in
-            let cellWidth = geometry.size.width / CGFloat(config.columns)
-            let cellHeight = geometry.size.height / CGFloat(config.rows)
+        ZStack {
+            // Layer 1: Canvas for all colored cells (single draw call)
+            CellBackgroundCanvas(
+                layout: layout,
+                state: stateObject.state,
+                selectedColumn: stateObject.selectedColumn
+            )
 
-            ZStack {
-                // Layer 1: Colored cell backgrounds
-                ForEach(0..<config.columns, id: \.self) { col in
-                    ForEach(0..<config.rows, id: \.self) { row in
-                        ColoredCellView(
-                            column: col,
-                            row: row,
-                            state: state,
-                            selectedColumn: selectedColumn,
-                            cellWidth: cellWidth,
-                            cellHeight: cellHeight
-                        )
-                    }
-                }
+            // Layer 2: Glass highlight (only when needed)
+            if case .selectingCell(let col) = stateObject.state {
+                ColumnGlassHighlight(column: col, layout: layout)
+            } else if case .cellSelected(let col, let row) = stateObject.state {
+                CellGlassHighlight(column: col, row: row, layout: layout)
+            }
 
-                // Layer 2: Glass highlight on selected column/cell
-                GlassHighlightLayer(
-                    config: config,
-                    state: state,
-                    selectedColumn: selectedColumn,
-                    selectedRow: selectedRow,
-                    cellWidth: cellWidth,
-                    cellHeight: cellHeight
-                )
+            // Layer 3: Labels (Canvas-based for performance)
+            switch stateObject.state {
+            case .selectingColumn:
+                CellLabelsCanvas(layout: layout, selectedColumn: nil)
 
-                // Layer 3: Labels
-                if case .selectingColumn = state {
-                    CellLabelsView(config: config, selectedColumn: nil, cellWidth: cellWidth, cellHeight: cellHeight)
-                }
+            case .selectingCell(let col):
+                CellLabelsCanvas(layout: layout, selectedColumn: col)
 
-                if case .selectingCell(let col) = state {
-                    CellLabelsView(config: config, selectedColumn: col, cellWidth: cellWidth, cellHeight: cellHeight)
-                }
-
-                if case .cellSelected(let col, let row) = state {
-                    SubCellLabelsView(column: col, row: row, cellWidth: cellWidth, cellHeight: cellHeight)
-                }
+            case .cellSelected(let col, let row):
+                SubCellLabelsView(column: col, row: row, layout: layout)
             }
         }
         .ignoresSafeArea()
     }
 }
 
-// MARK: - Colored Cell Background
+// MARK: - Canvas-based Cell Background (Single Draw Call)
 
-struct ColoredCellView: View {
-    let column: Int
-    let row: Int
+struct CellBackgroundCanvas: View {
+    let layout: CachedGridLayout
     let state: GridModeState
     let selectedColumn: Int?
-    let cellWidth: CGFloat
-    let cellHeight: CGFloat
 
     var body: some View {
-        let x = CGFloat(column) * cellWidth
-        let y = CGFloat(row) * cellHeight
+        Canvas { context, size in
+            for cell in layout.cells {
+                let rect = CGRect(
+                    x: cell.frame.minX,
+                    y: cell.frame.minY,
+                    width: cell.frame.width - 1,
+                    height: cell.frame.height - 1
+                )
 
-        Rectangle()
-            .fill(cellColor)
-            .frame(width: cellWidth - 1, height: cellHeight - 1)
-            .position(x: x + cellWidth / 2, y: y + cellHeight / 2)
+                let color = cellColor(for: cell)
+                context.fill(Path(rect), with: .color(color))
+            }
+        }
     }
 
-    private var cellColor: Color {
+    private func cellColor(for cell: CachedCellData) -> Color {
         switch state {
         case .selectingColumn:
-            // Rainbow columns with good visibility
-            return GridColors.cellColor(column: column, row: row)
+            return layout.columnColors[cell.column].opacity(cell.colorOpacity)
 
         case .selectingCell(let selectedCol):
-            if column == selectedCol {
-                return GridColors.cellColor(column: column, row: row)
+            if cell.column == selectedCol {
+                return layout.columnColors[cell.column].opacity(cell.colorOpacity)
             } else {
                 return GridColors.fadedColor
             }
 
         case .cellSelected(let selectedCol, let selectedRow):
-            if column == selectedCol && row == selectedRow {
+            if cell.column == selectedCol && cell.row == selectedRow {
                 return GridColors.selectedColor.opacity(0.6)
             } else {
                 return GridColors.fadedColor
@@ -104,156 +98,195 @@ struct ColoredCellView: View {
     }
 }
 
-// MARK: - Glass Highlight Layer (only for selected elements)
+// MARK: - Canvas-based Labels (Single Draw Call)
 
-struct GlassHighlightLayer: View {
-    let config: GridConfiguration
-    let state: GridModeState
+struct CellLabelsCanvas: View {
+    let layout: CachedGridLayout
     let selectedColumn: Int?
-    let selectedRow: Int?
-    let cellWidth: CGFloat
-    let cellHeight: CGFloat
+
+    private let cache = GridLayoutCache.shared
 
     var body: some View {
-        GlassEffectContainer(spacing: 0) {
-            switch state {
-            case .selectingColumn:
-                // No glass highlight in initial state
-                EmptyView()
+        Canvas { context, size in
+            let fontSize = min(layout.cellHeight * 0.6, 14)
 
-            case .selectingCell(let col):
-                // Glass highlight on entire selected column
-                let x = CGFloat(col) * cellWidth
-                Rectangle()
-                    .fill(.clear)
-                    .frame(width: cellWidth, height: CGFloat(config.rows) * cellHeight)
-                    .glassEffect(.regular.tint(GridColors.columnTintColor(column: col)).interactive(), in: .rect(cornerRadius: 4))
-                    .position(x: x + cellWidth / 2, y: CGFloat(config.rows) * cellHeight / 2)
-
-            case .cellSelected(let col, let row):
-                // Glass highlight on selected cell only
-                let x = CGFloat(col) * cellWidth
-                let y = CGFloat(row) * cellHeight
-                Rectangle()
-                    .fill(.clear)
-                    .frame(width: cellWidth + 4, height: cellHeight + 4)
-                    .glassEffect(.regular.tint(.blue).interactive(), in: .rect(cornerRadius: 6))
-                    .position(x: x + cellWidth / 2, y: y + cellHeight / 2)
-            }
-        }
-    }
-}
-
-// MARK: - Cell Labels (white text, strong shadow)
-
-struct CellLabelsView: View {
-    let config: GridConfiguration
-    let selectedColumn: Int?
-    let cellWidth: CGFloat
-    let cellHeight: CGFloat
-
-    var body: some View {
-        let fontSize = min(cellHeight * 0.6, 14)
-
-        ForEach(0..<config.columns, id: \.self) { col in
-            ForEach(0..<config.rows, id: \.self) { row in
-                let columnChar = GridKeyMapping.columnCharacter(col)
-                let rowChar = GridKeyMapping.cellCharacter(row)
-
-                HStack(spacing: 0) {
-                    Text(columnChar)
-                        .foregroundColor(.white.opacity(selectedColumn != nil ? 0.5 : 1.0))
-                    Text(rowChar)
-                        .foregroundColor(.white)
+            for cell in layout.cells {
+                // Skip cells in non-selected columns when a column is selected
+                if let selected = selectedColumn, cell.column != selected {
+                    continue
                 }
-                .font(.system(size: fontSize, weight: .bold, design: .monospaced))
-                .shadow(color: .black.opacity(0.8), radius: 1, x: 0, y: 1)
-                .shadow(color: .black.opacity(0.5), radius: 3, x: 0, y: 1)
-                .position(
-                    x: CGFloat(col) * cellWidth + cellWidth / 2,
-                    y: CGFloat(row) * cellHeight + cellHeight / 2
+
+                let columnLabel = cache.columnLabels[cell.column]
+                let rowLabel = cache.cellLabels[cell.row]
+                let fullLabel = columnLabel + rowLabel
+
+                // Resolve text for drawing
+                var text = Text(fullLabel)
+                    .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                    .foregroundColor(.white)
+
+                let resolved = context.resolve(text)
+                let textSize = resolved.measure(in: size)
+
+                let point = CGPoint(
+                    x: cell.center.x - textSize.width / 2,
+                    y: cell.center.y - textSize.height / 2
                 )
-                .opacity(selectedColumn == nil || selectedColumn == col ? 1.0 : 0.0)
+
+                // Draw shadow
+                context.drawLayer { shadowCtx in
+                    shadowCtx.opacity = 0.5
+                    shadowCtx.addFilter(.blur(radius: 2))
+                    shadowCtx.draw(resolved, at: CGPoint(x: point.x, y: point.y + 1))
+                }
+
+                // Draw text
+                context.draw(resolved, at: point)
             }
         }
     }
 }
 
-// MARK: - Sub-Cell Labels
+// MARK: - Glass Highlights (Minimal Views)
+
+struct ColumnGlassHighlight: View {
+    let column: Int
+    let layout: CachedGridLayout
+
+    var body: some View {
+        let x = CGFloat(column) * layout.cellWidth
+
+        GlassEffectContainer(spacing: 0) {
+            Rectangle()
+                .fill(.clear)
+                .frame(width: layout.cellWidth, height: layout.screenSize.height)
+                .glassEffect(
+                    .regular.tint(layout.columnTintColors[column]).interactive(),
+                    in: .rect(cornerRadius: 4)
+                )
+                .position(x: x + layout.cellWidth / 2, y: layout.screenSize.height / 2)
+        }
+    }
+}
+
+struct CellGlassHighlight: View {
+    let column: Int
+    let row: Int
+    let layout: CachedGridLayout
+
+    var body: some View {
+        let x = CGFloat(column) * layout.cellWidth
+        let y = CGFloat(row) * layout.cellHeight
+
+        GlassEffectContainer(spacing: 0) {
+            Rectangle()
+                .fill(.clear)
+                .frame(width: layout.cellWidth + 4, height: layout.cellHeight + 4)
+                .glassEffect(.regular.tint(.blue).interactive(), in: .rect(cornerRadius: 6))
+                .position(x: x + layout.cellWidth / 2, y: y + layout.cellHeight / 2)
+        }
+    }
+}
+
+// MARK: - Sub-Cell Labels (Canvas-based, only shown when cell selected)
 
 struct SubCellLabelsView: View {
     let column: Int
     let row: Int
+    let layout: CachedGridLayout
+
+    private let cache = GridLayoutCache.shared
+
+    var body: some View {
+        let cellX = CGFloat(column) * layout.cellWidth
+        let cellY = CGFloat(row) * layout.cellHeight
+
+        ZStack {
+            // Canvas for 30 sub-cell labels (single draw call)
+            SubCellLabelsCanvas(
+                cellX: cellX,
+                cellY: cellY,
+                cellWidth: layout.cellWidth,
+                cellHeight: layout.cellHeight
+            )
+
+            // Center indicator with glass pill (single view)
+            Text("⏎")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white.opacity(0.8))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .position(
+                    x: cellX + layout.cellWidth / 2,
+                    y: cellY + layout.cellHeight / 2
+                )
+        }
+    }
+}
+
+struct SubCellLabelsCanvas: View {
+    let cellX: CGFloat
+    let cellY: CGFloat
     let cellWidth: CGFloat
     let cellHeight: CGFloat
 
+    private let cache = GridLayoutCache.shared
+
     var body: some View {
-        let cellX = CGFloat(column) * cellWidth
-        let cellY = CGFloat(row) * cellHeight
-        let subWidth = cellWidth / 10
-        let subHeight = cellHeight / 3
+        Canvas { context, size in
+            let subWidth = cellWidth / 10
+            let subHeight = cellHeight / 3
+            let fontSize = min(subHeight * 0.5, min(subWidth * 0.5, 10))
 
-        ForEach(0..<3, id: \.self) { subRow in
-            ForEach(0..<10, id: \.self) { subCol in
-                let index = subRow * 10 + subCol
-                let char = GridKeyMapping.cellCharacter(index)
+            for index in 0..<30 {
+                let subRow = index / 10
+                let subCol = index % 10
+                let label = cache.cellLabels[index]
 
-                Text(char)
-                    .font(.system(size: min(subHeight * 0.5, min(subWidth * 0.5, 10)), weight: .semibold, design: .monospaced))
+                let text = Text(label)
+                    .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
                     .foregroundColor(.white.opacity(0.9))
-                    .shadow(color: .black.opacity(0.8), radius: 1)
-                    .position(
-                        x: cellX + CGFloat(subCol) * subWidth + subWidth / 2,
-                        y: cellY + CGFloat(subRow) * subHeight + subHeight / 2
-                    )
+
+                let resolved = context.resolve(text)
+                let textSize = resolved.measure(in: size)
+
+                let x = cellX + CGFloat(subCol) * subWidth + subWidth / 2 - textSize.width / 2
+                let y = cellY + CGFloat(subRow) * subHeight + subHeight / 2 - textSize.height / 2
+
+                // Shadow
+                context.drawLayer { shadowCtx in
+                    shadowCtx.opacity = 0.8
+                    shadowCtx.addFilter(.blur(radius: 1))
+                    shadowCtx.draw(resolved, at: CGPoint(x: x, y: y + 0.5))
+                }
+
+                // Text
+                context.draw(resolved, at: CGPoint(x: x, y: y))
             }
         }
-
-        // Center indicator with glass pill
-        Text("⏎")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundColor(.white.opacity(0.8))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .position(
-                x: cellX + cellWidth / 2,
-                y: cellY + cellHeight / 2
-            )
     }
 }
 
 // MARK: - Previews
 
 #Preview("Selecting Column") {
-    GridOverlayView(
-        config: GridConfiguration(screenFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080)),
-        state: .selectingColumn,
-        selectedColumn: nil,
-        selectedRow: nil
-    )
-    .frame(width: 960, height: 540)
-    .background(Color.black.opacity(0.3))
+    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
+    let state = GridOverlayState()
+    state.state = .selectingColumn
+
+    return GridOverlayView(stateObject: state, layout: layout)
+        .frame(width: 960, height: 540)
+        .background(Color.black.opacity(0.3))
 }
 
 #Preview("Selecting Cell") {
-    GridOverlayView(
-        config: GridConfiguration(screenFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080)),
-        state: .selectingCell(column: 3),
-        selectedColumn: 3,
-        selectedRow: nil
-    )
-    .frame(width: 960, height: 540)
-    .background(Color.black.opacity(0.3))
-}
+    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
+    let state = GridOverlayState()
+    state.state = .selectingCell(column: 3)
+    state.selectedColumn = 3
 
-#Preview("Cell Selected") {
-    GridOverlayView(
-        config: GridConfiguration(screenFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080)),
-        state: .cellSelected(column: 3, row: 15),
-        selectedColumn: 3,
-        selectedRow: 15
-    )
-    .frame(width: 960, height: 540)
-    .background(Color.black.opacity(0.3))
+    return GridOverlayView(stateObject: state, layout: layout)
+        .frame(width: 960, height: 540)
+        .background(Color.black.opacity(0.3))
 }
