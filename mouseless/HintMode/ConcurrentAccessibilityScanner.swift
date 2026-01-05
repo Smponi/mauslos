@@ -228,12 +228,12 @@ class ConcurrentAccessibilityScanner {
         // Wenn count <= L -> Länge 1
         // Wenn count <= L * L -> Länge 2
         // Wenn count <= L * L * L -> Länge 3
-        var neccessaryLetters = 1
-        if count > countForHints {
-            neccessaryLetters = 2
-        }
-        if count > (countForHints * countForHints) {
-            neccessaryLetters = 3
+        let neccessaryLetters = if count > (countForHints * countForHints) {
+            3
+        } else if count > countForHints {
+            2
+        } else {
+            1
         }
         logDebug(.accessibility, "Neccessary characters: \(neccessaryLetters)")
         
