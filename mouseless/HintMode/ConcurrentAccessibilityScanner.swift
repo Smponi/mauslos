@@ -30,6 +30,7 @@ class ConcurrentAccessibilityScanner {
     
     // Diese Rollen betrachten wir als "Leaf Nodes". Wir schauen NICHT in sie hinein.
     // Das spart massiv Zeit (z.B. Text in Buttons ignorieren).
+    // Das gilt für die OverLay Methode.
     private let stopRecursionRoles: Set<String> = [
         "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
         "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider"
@@ -85,9 +86,11 @@ class ConcurrentAccessibilityScanner {
         guard let frame = getFrame(of: element) else { return }
         
         // Nur weitermachen, wenn sichtbar (und nicht winzig)
+        // TODO: Für pallette müssen wir das flaggable machen
         if !isOnScreen(frame) { return }
         
         // Hidden Check
+        // TODO: Für pallette müssen wir das flaggable machen
         var hiddenRef: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXHidden, &hiddenRef)
         if let hidden = hiddenRef as? Bool, hidden == true { return }
@@ -112,7 +115,8 @@ class ConcurrentAccessibilityScanner {
             // Wir fügen es hinzu. Da wir später deduplizieren, ist es okay wenn Container auch dabei sind.
             // Aber: ScrollAreas/Windows selbst wollen wir selten klicken.
             if role != "AXWindow", role != "AXScrollArea" {
-                results.append(HintableElement(element: element, frame: frame, hint: ""))
+                let description = element.bestDescription()
+                results.append(HintableElement(element: element, frame: frame, hint: "",description: description))
             }
         }
         
@@ -264,4 +268,26 @@ class ConcurrentAccessibilityScanner {
         }
         
         return hints    }
+}
+extension AXUIElement {
+    func bestDescription() -> String? {
+        // 1. Explizite Beschreibung (was das effektiv macht)
+        if let desc = getString(kAXDescriptionAttribute) { return desc }
+        
+        // 2. Titel (z.B. Text auf dem Button)
+        if let title = getString(kAXTitleAttribute) { return title }
+        
+        // 3. Hilfe-Text (Tooltip)
+        if let help = getString(kAXHelpAttribute) { return help }
+        
+        return nil
+    }
+
+    private func getString(_ attribute: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(self, attribute as CFString, &value) == .success else {
+            return nil
+        }
+        return value as? String
+    }
 }

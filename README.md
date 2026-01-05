@@ -60,6 +60,7 @@ Aktivierung: Halte **⌥ Option** (konfigurierbar) gedrückt.
 - [x] Basic Cursor Movement
 - [x] Click & Scroll Events
 - [x] Hint Mode (Async & Concurrent)
+    - [] Action Menu for EVERY POSSIBLE accessiblity Function within the current window -> We don't stop within menus, we DO support them! This will be a command pallete like in VSCode or Ghostty.
 - [x] Grid Mode (Liquid Glass, Two-Key Selection)
 - [ ] Multi-Monitor Support
 - [x] UI für Keybinding-Konfiguration

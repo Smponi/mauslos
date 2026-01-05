@@ -6,6 +6,7 @@ struct HintableElement: Identifiable {
     let element: AXUIElement
     let frame: CGRect
     var hint: String
+    let description: String?
     
     var centerPoint: CGPoint {
         CGPoint(x: frame.midX, y: frame.midY)
