@@ -272,8 +272,9 @@ struct ScrollSettingsView: View {
     var body: some View {
         Form {
             Section {
-                KeyRecorder(action: .scrollUp, label: "Scroll Up")
-                KeyRecorder(action: .scrollDown, label: "Scroll Down")
+                // MacOS: Scroll down is what you expect to be up. It drags the content down to scroll up... 
+                KeyRecorder(action: .scrollDown, label: "Scroll Up")
+                KeyRecorder(action: .scrollUp, label: "Scroll Down")
                 KeyRecorder(action: .scrollLeft, label: "Scroll Left")
                 KeyRecorder(action: .scrollRight, label: "Scroll Right")
 
