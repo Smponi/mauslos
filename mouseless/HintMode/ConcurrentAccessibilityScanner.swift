@@ -282,12 +282,24 @@ extension AXUIElement {
         
         return nil
     }
-
+    
     private func getString(_ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(self, attribute as CFString, &value) == .success else {
             return nil
         }
         return value as? String
+    }
+    
+    @discardableResult
+    func perform(action: CFString) -> Bool {
+        let result = AXUIElementPerformAction(self, action)
+        return result == .success
+    }
+
+    /// Der Allzweck-Klick (Buttons, Menü-Einträge, Links)
+    @discardableResult
+    func press() -> Bool {
+        return perform(action: kAXPressAction as CFString)
     }
 }
