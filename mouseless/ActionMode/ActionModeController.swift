@@ -19,6 +19,9 @@ protocol ActionModeControlling: AnyObject {
 
     /// Remove last character from query
     func handleBackspace()
+
+    /// Clear entire query (Cmd+A behavior)
+    func clearQuery()
 }
 
 protocol ActionModeDelegate: AnyObject {
@@ -92,10 +95,11 @@ final class ActionModeController: ActionModeControlling {
                 self.filteredItems = self.matcher.match(query: "")
                 self.isLoading = false
 
-                // Show hint overlay on screen so user sees where hints are
-                if !self.hintElements.isEmpty {
+                // Show hint overlay on screen if enabled
+                if self.settings.actionModeShowHintLabels && !self.hintElements.isEmpty {
                     self.hintOverlayWindow = HintOverlayWindow()
                     self.hintOverlayWindow?.showHints(self.hintElements)
+                    self.updateHintHighlight()
                 }
             }
         }
@@ -132,6 +136,7 @@ final class ActionModeController: ActionModeControlling {
             guard !Task.isCancelled else { return }
             self.filteredItems = self.matcher.match(query: newQuery)
             self.selectedIndex = 0
+            self.updateHintHighlight()
         }
     }
 
@@ -146,16 +151,40 @@ final class ActionModeController: ActionModeControlling {
         updateQuery(query)
     }
 
+    func clearQuery() {
+        query = ""
+        updateQuery("")
+    }
+
     // MARK: - Selection
 
     func selectNext() {
         guard !filteredItems.isEmpty else { return }
         selectedIndex = (selectedIndex + 1) % filteredItems.count
+        updateHintHighlight()
     }
 
     func selectPrevious() {
         guard !filteredItems.isEmpty else { return }
         selectedIndex = (selectedIndex - 1 + filteredItems.count) % filteredItems.count
+        updateHintHighlight()
+    }
+
+    /// Update hint overlay to highlight currently selected hint
+    private func updateHintHighlight() {
+        guard settings.actionModeShowHintLabels,
+              selectedIndex < filteredItems.count else { return }
+
+        let selected = filteredItems[selectedIndex].item
+
+        // Only highlight if it's a hint (not menu item)
+        if selected.source == .hint {
+            // Pass the hint code to highlight
+            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: selected.title.lowercased())
+        } else {
+            // Clear highlight for menu items
+            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: nil)
+        }
     }
 
     func executeSelected() {

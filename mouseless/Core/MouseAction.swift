@@ -254,6 +254,7 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     // Action Mode Settings
     @AppStorage("actionModeIncludeSystemMenu") var actionModeIncludeSystemMenu: Bool = false
+    @AppStorage("actionModeShowHintLabels") var actionModeShowHintLabels: Bool = true
 
     init() {
         loadMapping()

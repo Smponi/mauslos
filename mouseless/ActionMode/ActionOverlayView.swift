@@ -5,6 +5,7 @@ import SwiftUI
 
 struct ActionOverlayView: View {
     @Bindable var controller: ActionModeController
+    @State private var isAppearing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,6 +18,13 @@ struct ActionOverlayView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(glassStroke)
         .shadow(color: .black.opacity(0.5), radius: 40, x: 0, y: 20)
+        .scaleEffect(isAppearing ? 1.0 : 0.95)
+        .opacity(isAppearing ? 1.0 : 0.0)
+        .onAppear {
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                isAppearing = true
+            }
+        }
     }
 
     // MARK: - Search Field (display only - keyboard handled by EventTapManager)
@@ -27,23 +35,29 @@ struct ActionOverlayView: View {
                 .foregroundColor(.white.opacity(0.4))
                 .font(.system(size: 15, weight: .medium))
 
-            // Query text with cursor directly after
+            // Query text with cursor
             HStack(spacing: 0) {
                 if controller.query.isEmpty {
+                    // Cursor before placeholder
+                    Rectangle()
+                        .fill(Color.white.opacity(0.7))
+                        .frame(width: 2, height: 20)
+                        .opacity(cursorBlink ? 1 : 0)
+
                     Text("Search actions...")
                         .font(.system(size: 17, weight: .regular, design: .default))
                         .foregroundColor(.white.opacity(0.4))
                 } else {
+                    // Typed text with cursor after
                     Text(controller.query)
                         .font(.system(size: 17, weight: .regular, design: .default))
                         .foregroundColor(.white)
-                }
 
-                // Blinking cursor right after text
-                Rectangle()
-                    .fill(Color.white.opacity(0.7))
-                    .frame(width: 2, height: 20)
-                    .opacity(cursorBlink ? 1 : 0)
+                    Rectangle()
+                        .fill(Color.white.opacity(0.7))
+                        .frame(width: 2, height: 20)
+                        .opacity(cursorBlink ? 1 : 0)
+                }
 
                 Spacer()
             }
@@ -194,14 +208,27 @@ struct ActionRowView: View {
                 highlightedTitle
             }
 
-            // Subtitle: breadcrumb for menus
+            // Subtitle: breadcrumb for menus - styled path
             if !match.item.breadcrumb.isEmpty {
-                Text(match.item.breadcrumbText)
-                    .font(.system(size: 10, weight: .regular))
-                    .foregroundColor(.white.opacity(0.3))
-                    .lineLimit(1)
+                breadcrumbView
             }
         }
+    }
+
+    private var breadcrumbView: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(match.item.breadcrumb.enumerated()), id: \.offset) { index, item in
+                if index > 0 {
+                    Text("›")
+                        .font(.system(size: 9, weight: .regular))
+                        .foregroundColor(.white.opacity(0.2))
+                }
+                Text(item)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundColor(.white.opacity(0.35))
+            }
+        }
+        .lineLimit(1)
     }
 
     private var highlightedDescription: some View {
@@ -248,7 +275,15 @@ struct ActionRowView: View {
 
     @ViewBuilder
     private var badgeStack: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        HStack(spacing: 6) {
+            // Keyboard shortcut for menu items
+            if let shortcut = match.item.shortcut {
+                Text(shortcut)
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.4))
+            }
+
+            // Source badge
             if match.item.source == .menu {
                 Text("MENU")
                     .font(.system(size: 8, weight: .semibold))
@@ -258,7 +293,6 @@ struct ActionRowView: View {
                     .background(Color.white.opacity(0.06))
                     .clipShape(Capsule())
             } else {
-                // Hint badge
                 Text("HINT")
                     .font(.system(size: 8, weight: .semibold))
                     .foregroundColor(.cyan.opacity(0.4))

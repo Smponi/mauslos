@@ -69,8 +69,13 @@ struct GeneralSettingsView: View {
             }
 
             Section("Action Mode") {
+                Toggle("Show Hint Labels on Screen", isOn: $settings.actionModeShowHintLabels)
+                Text("Display visual hint labels at UI element positions.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
                 Toggle("Include System Menu Items", isOn: $settings.actionModeIncludeSystemMenu)
-                Text("When enabled, system menu items (About, Settings, Services, etc.) are included in search results.")
+                Text("Include Apple menu items (About, Settings, etc.) in search.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }

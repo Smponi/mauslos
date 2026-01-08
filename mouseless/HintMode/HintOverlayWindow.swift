@@ -27,8 +27,8 @@ class HintOverlayWindow: NSWindow {
         self.isReleasedWhenClosed = false
     }
     
-    // Parameter isContextMenu hinzugefügt
-    func showHints(_ elements: [HintableElement], typed: String = "", isContextMenu: Bool = false) {
+    // Parameter isContextMenu + selectedHint for ActionMode highlighting
+    func showHints(_ elements: [HintableElement], typed: String = "", isContextMenu: Bool = false, selectedHint: String? = nil) {
         guard let screen = NSScreen.main else { return }
 
         // Ensure window is properly configured
@@ -41,7 +41,8 @@ class HintOverlayWindow: NSWindow {
             rootView: HintOverlayView(
                 elements: elements,
                 typedChars: typed,
-                isContextMenu: isContextMenu
+                isContextMenu: isContextMenu,
+                selectedHint: selectedHint
             )
         )
         contentView = hostingView
@@ -90,27 +91,31 @@ extension HintOverlayWindow {
 struct HintOverlayView: View {
     let elements: [HintableElement]
     let typedChars: String
-    let isContextMenu: Bool // NEU
-    
+    let isContextMenu: Bool
+    let selectedHint: String?  // For ActionMode highlight
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(elements.filter { $0.hint.hasPrefix(typedChars) }) { element in
-                
+
                 if isContextMenu {
                     // CONTEXT MENU STYLE
                     ContextMenuHintLabel(hint: element.hint, typed: typedChars)
                         .position(
-                            // Links ausgerichtet im Menu Item (X + 20px padding)
                             x: element.frame.minX + 25,
                             y: element.frame.midY
                         )
                 } else {
                     // STANDARD STYLE (Zentriert)
-                    HintLabel(hint: element.hint, typed: typedChars)
-                        .position(
-                            x: element.frame.midX,
-                            y: element.frame.midY
-                        )
+                    HintLabel(
+                        hint: element.hint,
+                        typed: typedChars,
+                        isSelected: element.hint == selectedHint
+                    )
+                    .position(
+                        x: element.frame.midX,
+                        y: element.frame.midY
+                    )
                 }
             }
         }
@@ -148,20 +153,27 @@ struct ContextMenuHintLabel: View {
 struct HintLabel: View {
     let hint: String
     let typed: String
-    
+    var isSelected: Bool = false
+
     var body: some View {
         HStack(spacing: 0) {
             Text(typed.uppercased())
-                .foregroundColor(.white.opacity(0.5))
-            
+                .foregroundColor(isSelected ? .black.opacity(0.5) : .white.opacity(0.5))
+
             Text(String(hint.dropFirst(typed.count)).uppercased())
-                .foregroundColor(.white)
+                .foregroundColor(isSelected ? .black : .white)
         }
-        .font(.system(size: 12, weight: .bold, design: .monospaced))
-        .padding(.horizontal, 5)
-        .padding(.vertical, 3)
-        .background(Color.orange)
-        .cornerRadius(4)
-        .shadow(color: .black.opacity(0.3), radius: 3)
+        .font(.system(size: isSelected ? 14 : 12, weight: .bold, design: .monospaced))
+        .padding(.horizontal, isSelected ? 8 : 5)
+        .padding(.vertical, isSelected ? 5 : 3)
+        .background(isSelected ? Color.cyan : Color.orange)
+        .cornerRadius(isSelected ? 6 : 4)
+        .shadow(color: .black.opacity(isSelected ? 0.5 : 0.3), radius: isSelected ? 8 : 3)
+        .overlay(
+            RoundedRectangle(cornerRadius: isSelected ? 6 : 4)
+                .stroke(Color.white.opacity(isSelected ? 0.8 : 0), lineWidth: 2)
+        )
+        .scaleEffect(isSelected ? 1.1 : 1.0)
+        .animation(.easeOut(duration: 0.15), value: isSelected)
     }
 }

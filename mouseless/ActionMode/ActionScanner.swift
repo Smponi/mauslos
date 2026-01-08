@@ -8,6 +8,15 @@ actor ActionScanner {
     private let hintScanner: ConcurrentAccessibilityScanner
     private let settings: SettingsProviding
 
+    // Menu cache for performance (per app, 5 second TTL)
+    private struct MenuCache {
+        let items: [ActionItem]
+        let timestamp: Date
+        let includeSystemMenu: Bool
+    }
+    private var menuCache: [String: MenuCache] = [:]  // bundleID -> cache
+    private let cacheTTL: TimeInterval = 5.0
+
     // Cached attribute names
     private let kAXMenuBar = kAXMenuBarAttribute as CFString
     private let kAXChildren = kAXChildrenAttribute as CFString
@@ -57,7 +66,8 @@ actor ActionScanner {
                 description: label,
                 breadcrumb: [],
                 source: .hint,
-                frame: hint.frame
+                frame: hint.frame,
+                shortcut: nil
             )
         }
 
@@ -72,9 +82,19 @@ actor ActionScanner {
 
     // MARK: - Menu Bar Scanning
 
-    /// Scan the entire menu bar of the frontmost app
+    /// Scan the entire menu bar of the frontmost app (with caching)
     private func scanMenuBar(includeSystemMenu: Bool) async -> [ActionItem] {
-        guard let frontApp = NSWorkspace.shared.frontmostApplication else { return [] }
+        guard let frontApp = NSWorkspace.shared.frontmostApplication,
+              let bundleID = frontApp.bundleIdentifier else { return [] }
+
+        // Check cache
+        if let cached = menuCache[bundleID],
+           cached.includeSystemMenu == includeSystemMenu,
+           Date().timeIntervalSince(cached.timestamp) < cacheTTL {
+            return cached.items
+        }
+
+        // Scan fresh
         let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
 
         var menuBarRef: CFTypeRef?
@@ -83,6 +103,10 @@ actor ActionScanner {
 
         var results: [ActionItem] = []
         scanMenuChildren(of: menuBar, breadcrumb: [], into: &results, includeSystemMenu: includeSystemMenu, isAppleMenu: false)
+
+        // Update cache
+        menuCache[bundleID] = MenuCache(items: results, timestamp: Date(), includeSystemMenu: includeSystemMenu)
+
         return results
     }
 
@@ -127,9 +151,10 @@ actor ActionScanner {
                     element: child,
                     title: title,
                     description: child.bestDescription(),
-                    breadcrumb: Array(breadcrumb.dropFirst()), // Drop app name from breadcrumb
+                    breadcrumb: breadcrumb,  // Full path: Editor > SwiftFormat
                     source: .menu,
-                    frame: nil
+                    frame: nil,
+                    shortcut: getMenuShortcut(child)
                 )
                 results.append(item)
 
@@ -158,6 +183,42 @@ actor ActionScanner {
         // Menu separators often have empty or dash-only titles
         title.trimmingCharacters(in: .whitespaces).isEmpty ||
         title.allSatisfy { $0 == "-" }
+    }
+
+    /// Extract keyboard shortcut from menu item (e.g., "⌘N")
+    private func getMenuShortcut(_ element: AXUIElement) -> String? {
+        // Get the command character
+        var cmdCharRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, "AXMenuItemCmdChar" as CFString, &cmdCharRef) == .success,
+              let cmdChar = cmdCharRef as? String, !cmdChar.isEmpty else {
+            return nil
+        }
+
+        // Get the modifiers (bitmask)
+        var modifiersRef: CFTypeRef?
+        var modifiers: Int = 0
+        if AXUIElementCopyAttributeValue(element, "AXMenuItemCmdModifiers" as CFString, &modifiersRef) == .success,
+           let modValue = modifiersRef as? Int {
+            modifiers = modValue
+        }
+
+        // Build shortcut string
+        var shortcut = ""
+
+        // kAXMenuItemModifierControl = 0x4
+        if modifiers & 0x4 != 0 { shortcut += "⌃" }
+        // kAXMenuItemModifierOption = 0x2
+        if modifiers & 0x2 != 0 { shortcut += "⌥" }
+        // kAXMenuItemModifierShift = 0x1
+        if modifiers & 0x1 != 0 { shortcut += "⇧" }
+        // Command is default (modifiers == 0 means Cmd only)
+        // But if no modifiers bit set for Cmd, it's still Cmd
+        // Actually: 0 = Cmd, bits are for additional modifiers
+        shortcut += "⌘"
+
+        shortcut += cmdChar.uppercased()
+
+        return shortcut
     }
 }
 

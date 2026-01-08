@@ -30,4 +30,5 @@ protocol SettingsProviding: AnyObject {
     // MARK: - Action Mode
 
     var actionModeIncludeSystemMenu: Bool { get }
+    var actionModeShowHintLabels: Bool { get }
 }

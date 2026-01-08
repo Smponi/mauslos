@@ -305,15 +305,42 @@ class EventTapManager {
         if mode == .action {
             if type == .keyDown {
                 let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+                let hasCmd = flags.contains(.maskCommand)
 
                 // Special keys handled by controller (Escape, Enter, arrows)
                 if actionController.handleKeyCode(keyCode, flags: flags) {
                     return nil
                 }
 
-                // Backspace - remove last character
+                // Cmd+A - select all (clear query for fresh start)
+                if hasCmd && keyCode == 0x00 {
+                    actionController.clearQuery()
+                    return nil
+                }
+
+                // Cmd+V - paste from clipboard
+                if hasCmd && keyCode == 0x09 {
+                    if let clipboard = NSPasteboard.general.string(forType: .string) {
+                        let firstLine = clipboard.components(separatedBy: .newlines).first ?? clipboard
+                        actionController.appendToQuery(firstLine.trimmingCharacters(in: .whitespaces))
+                    }
+                    return nil
+                }
+
+                // Cmd+Backspace - clear entire query
+                if hasCmd && keyCode == 0x33 {
+                    actionController.clearQuery()
+                    return nil
+                }
+
+                // Regular Backspace - remove last character
                 if keyCode == 0x33 {
                     actionController.handleBackspace()
+                    return nil
+                }
+
+                // Skip other Cmd combinations (don't type them)
+                if hasCmd {
                     return nil
                 }
 

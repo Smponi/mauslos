@@ -20,9 +20,10 @@ struct ActionItem: Identifiable {
     let breadcrumb: [String]    // Menu path: ["File", "New", "Document"]
     let source: ActionSource
     let frame: CGRect?          // nil for menu items (not visible on screen)
+    let shortcut: String?       // Keyboard shortcut like "⌘N" for menu items
 
     var breadcrumbText: String {
-        breadcrumb.joined(separator: " > ")
+        breadcrumb.joined(separator: " › ")
     }
 
     /// Execute the action by pressing the element
