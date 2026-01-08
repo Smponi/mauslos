@@ -1,0 +1,316 @@
+import AppKit
+import SwiftUI
+
+// MARK: - Action Overlay View
+
+struct ActionOverlayView: View {
+    @Bindable var controller: ActionModeController
+
+    var body: some View {
+        VStack(spacing: 0) {
+            searchField
+            divider
+            contentArea
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DarkLiquidGlassBackground())
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(glassStroke)
+        .shadow(color: .black.opacity(0.5), radius: 40, x: 0, y: 20)
+    }
+
+    // MARK: - Search Field (display only - keyboard handled by EventTapManager)
+
+    private var searchField: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .foregroundColor(.white.opacity(0.4))
+                .font(.system(size: 15, weight: .medium))
+
+            // Query text with cursor directly after
+            HStack(spacing: 0) {
+                if controller.query.isEmpty {
+                    Text("Search actions...")
+                        .font(.system(size: 17, weight: .regular, design: .default))
+                        .foregroundColor(.white.opacity(0.4))
+                } else {
+                    Text(controller.query)
+                        .font(.system(size: 17, weight: .regular, design: .default))
+                        .foregroundColor(.white)
+                }
+
+                // Blinking cursor right after text
+                Rectangle()
+                    .fill(Color.white.opacity(0.7))
+                    .frame(width: 2, height: 20)
+                    .opacity(cursorBlink ? 1 : 0)
+
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .onAppear { startCursorBlink() }
+    }
+
+    @State private var cursorBlink: Bool = true
+
+    private func startCursorBlink() {
+        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            cursorBlink.toggle()
+        }
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.08))
+            .frame(height: 1)
+    }
+
+    // MARK: - Content Area
+
+    @ViewBuilder
+    private var contentArea: some View {
+        if controller.isLoading {
+            loadingView
+        } else if controller.filteredItems.isEmpty {
+            emptyView
+        } else {
+            resultsList
+        }
+    }
+
+    private var resultsList: some View {
+        let items = controller.filteredItems
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 1) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, match in
+                        ActionRowView(match: match,
+                                      isSelected: index == controller.selectedIndex)
+                            .id(match.id)
+                            .onTapGesture {
+                                controller.selectedIndex = index
+                                controller.executeSelected()
+                            }
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            .onChange(of: controller.selectedIndex) { _, newIndex in
+                guard newIndex >= 0, newIndex < items.count else { return }
+                withAnimation(.easeOut(duration: 0.08)) {
+                    proxy.scrollTo(items[newIndex].id, anchor: .center)
+                }
+            }
+        }
+    }
+
+    // MARK: - States
+
+    private var loadingView: some View {
+        VStack(spacing: 14) {
+            ProgressView()
+                .progressViewStyle(.circular)
+                .scaleEffect(0.9)
+                .tint(.white.opacity(0.6))
+            Text("Scanning actions...")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white.opacity(0.4))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyView: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 28, weight: .light))
+                .foregroundColor(.white.opacity(0.2))
+            Text("No matching actions")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(.white.opacity(0.4))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Glass Styling
+
+    private var glassStroke: some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(
+                LinearGradient(
+                    colors: [.white.opacity(0.25), .white.opacity(0.05), .clear],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 0.5
+            )
+    }
+}
+
+// MARK: - Action Row
+
+struct ActionRowView: View {
+    let match: FuzzyMatch
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            sourceIcon
+            contentStack
+            Spacer()
+            badgeStack
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(isSelected ? Color.white.opacity(0.1) : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 6)
+    }
+
+    private var sourceIcon: some View {
+        Group {
+            switch match.item.source {
+            case .menu:
+                Image(systemName: "menubar.rectangle")
+            case .hint:
+                // Show hint code as badge-style
+                Text(match.item.title)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundColor(.cyan.opacity(0.9))
+            }
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundColor(.white.opacity(0.35))
+        .frame(width: 28, alignment: .center)
+    }
+
+    private var contentStack: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // For hints: show description with highlighting; for menu: show title with highlighting
+            if match.item.source == .hint {
+                highlightedDescription
+            } else {
+                highlightedTitle
+            }
+
+            // Subtitle: breadcrumb for menus
+            if !match.item.breadcrumb.isEmpty {
+                Text(match.item.breadcrumbText)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundColor(.white.opacity(0.3))
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var highlightedDescription: some View {
+        let desc = match.item.description ?? "UI Element"
+        var result = AttributedString(desc)
+        result.foregroundColor = .white.opacity(0.85)
+        result.font = .system(size: 13, weight: .regular)
+
+        for index in match.matchedDescriptionIndices {
+            guard index >= 0, index < desc.count else { continue }
+            let stringIndex = desc.index(desc.startIndex, offsetBy: index)
+            let nextIndex = desc.index(after: stringIndex)
+            let range = stringIndex..<nextIndex
+            if let attrRange = Range(range, in: result) {
+                result[attrRange].foregroundColor = .cyan
+                result[attrRange].font = .system(size: 13, weight: .semibold)
+            }
+        }
+
+        return Text(result)
+            .lineLimit(1)
+    }
+
+    private var highlightedTitle: some View {
+        let title = match.item.title
+        var result = AttributedString(title)
+        result.foregroundColor = .white.opacity(0.85)
+        result.font = .system(size: 13, weight: .regular)
+
+        for index in match.matchedIndices {
+            guard index >= 0, index < title.count else { continue }
+            let stringIndex = title.index(title.startIndex, offsetBy: index)
+            let nextIndex = title.index(after: stringIndex)
+            let range = stringIndex..<nextIndex
+            if let attrRange = Range(range, in: result) {
+                result[attrRange].foregroundColor = .cyan
+                result[attrRange].font = .system(size: 13, weight: .semibold)
+            }
+        }
+
+        return Text(result)
+            .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private var badgeStack: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if match.item.source == .menu {
+                Text("MENU")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.25))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(Capsule())
+            } else {
+                // Hint badge
+                Text("HINT")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundColor(.cyan.opacity(0.4))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color.cyan.opacity(0.08))
+                    .clipShape(Capsule())
+            }
+        }
+    }
+}
+
+// MARK: - Dark Liquid Glass Background
+
+struct DarkLiquidGlassBackground: View {
+    var body: some View {
+        ZStack {
+            // Lighter blur material
+            ActionVisualEffectView(material: .popover, blendingMode: .behindWindow)
+
+            // Subtle dark tint
+            Color.black.opacity(0.25)
+
+            // Subtle top highlight
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.06), location: 0),
+                    .init(color: .clear, location: 0.4)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+    }
+}
+
+// MARK: - Visual Effect View
+
+struct ActionVisualEffectView: NSViewRepresentable {
+    let material: NSVisualEffectView.Material
+    let blendingMode: NSVisualEffectView.BlendingMode
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
+    }
+}

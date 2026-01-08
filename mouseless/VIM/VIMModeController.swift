@@ -157,6 +157,9 @@ final class VIMModeController: VIMModeControlling {
             case .gridMode:
                 // Don't call delegate - return value handles it
                 return .enterGrid
+            case .actionMode:
+                // Don't call delegate - return value handles it
+                return .enterAction
             case .moveUp, .moveDown, .moveLeft, .moveRight:
                 // These are handled by VIM movement keys above
                 break
@@ -294,6 +297,10 @@ final class VIMModeController: VIMModeControlling {
         case .gridMode:
             // Don't call delegate - return value handles it
             return .enterGrid
+
+        case .actionMode:
+            // Don't call delegate - return value handles it
+            return .enterAction
 
         case .enterInsert:
             enterInsert()

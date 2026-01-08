@@ -58,6 +58,7 @@ struct LeaderAction: Codable, Hashable {
 enum VIMAction: String, Codable, CaseIterable {
     case hintMode
     case gridMode
+    case actionMode
     case click
     case rightClick
     case doubleClick
@@ -176,8 +177,9 @@ struct VIMModeConfig: Codable, Equatable {
     var indicatorMonitor: VIMIndicatorMonitor = .primary
 
     static let defaultLeaderSequences: [LeaderAction: VIMAction] = [
-        LeaderAction(keys: [0x04]): .hintMode,  // Leader+h
-        LeaderAction(keys: [0x05]): .gridMode,  // Leader+g
+        LeaderAction(keys: [0x04]): .hintMode,   // Leader+h
+        LeaderAction(keys: [0x05]): .gridMode,   // Leader+g
+        LeaderAction(keys: [0x00]): .actionMode, // Leader+a
     ]
 
     static let defaultAutoInsertApps: Set<String> = [
@@ -200,6 +202,7 @@ enum VIMEventResult {
     case passThrough           // Let event through to app
     case enterHint             // Trigger hint mode
     case enterGrid             // Trigger grid mode
+    case enterAction           // Trigger action mode
     case movement(CGVector)    // Apply movement vector (continuous)
     case scroll(CGVector)      // Apply scroll vector (continuous)
     case action(VIMAction)     // Execute VIM action (one-shot)

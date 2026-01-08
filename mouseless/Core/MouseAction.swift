@@ -17,6 +17,7 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
     case dragToggle
     case hintMode
     case gridMode
+    case actionMode
 
     var id: String { rawValue }
     
@@ -36,6 +37,7 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
         case .dragToggle: return "Toggle Drag"
         case .hintMode: return "Hint Mode"
         case .gridMode: return "Grid Mode"
+        case .actionMode: return "Action Mode"
         }
     }
 }
@@ -250,6 +252,9 @@ class UserSettings: ObservableObject, SettingsProviding {
         vimModeConfig.enabled
     }
 
+    // Action Mode Settings
+    @AppStorage("actionModeIncludeSystemMenu") var actionModeIncludeSystemMenu: Bool = false
+
     init() {
         loadMapping()
         loadModeClickConfig()
@@ -299,8 +304,8 @@ class UserSettings: ObservableObject, SettingsProviding {
                 0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x1F: .moveRight, // Y U I O
                 0x31: .click, 0x0C: .click,        // Space, Q
                 0x0E: .rightClick,                 // E
-                0x0B: .scrollUp, 0x09: .scrollDown // B, V
-                // ... Rest der Defaults
+                0x0B: .scrollUp, 0x09: .scrollDown, // B, V
+                0x00: .actionMode                   // A
             ]
             saveMapping()
         }

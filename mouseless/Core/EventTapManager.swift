@@ -8,6 +8,7 @@ class EventTapManager {
         case command // Modifier gehalten
         case hint // Hint Mode aktiv (Modifier egal)
         case grid // Grid Mode aktiv
+        case action // Action Mode aktiv (Spotlight-style overlay)
     }
 
     private var mode: AppMode = .inactive
@@ -22,6 +23,7 @@ class EventTapManager {
     private let hintController: HintModeControlling
     private let gridController: GridModeControlling
     private var vimController: VIMModeControlling?
+    private let actionController: ActionModeControlling
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -40,6 +42,7 @@ class EventTapManager {
             hintController: HintModeController(),
             gridController: GridModeController(),
             vimController: vimController,
+            actionController: ActionModeController(),
             onActionExecuted: onActionExecuted
         )
     }
@@ -51,6 +54,7 @@ class EventTapManager {
         hintController: HintModeControlling,
         gridController: GridModeControlling,
         vimController: VIMModeControlling? = nil,
+        actionController: ActionModeControlling,
         onActionExecuted: ((String, UInt16) -> Void)? = nil
     ) {
         self.mouseController = mouseController
@@ -58,12 +62,14 @@ class EventTapManager {
         self.hintController = hintController
         self.gridController = gridController
         self.vimController = vimController
+        self.actionController = actionController
         self.onActionExecuted = onActionExecuted
 
         self.hintController.delegate = self
         self.gridController.delegate = self
         self.vimController?.delegate = self
         self.vimController?.activate()
+        self.actionController.delegate = self
     }
 
     func start() {
@@ -107,8 +113,8 @@ class EventTapManager {
             vimController = nil
         }
 
-        // Skip VIM handling when in Hint or Grid mode - let those handlers take over
-        let isInSpecialMode = (mode == .hint || mode == .grid)
+        // Skip VIM handling when in Hint, Grid, or Action mode - let those handlers take over
+        let isInSpecialMode = (mode == .hint || mode == .grid || mode == .action)
 
         // If VIM mode is enabled, route through VIM controller first
         if let vimController = vimController, settings.vimModeEnabled, !isInSpecialMode {
@@ -135,6 +141,10 @@ class EventTapManager {
 
                 case .enterGrid:
                     enterGridMode()
+                    return nil
+
+                case .enterAction:
+                    enterActionMode()
                     return nil
 
                 case .movement(let vector):
@@ -289,6 +299,34 @@ class EventTapManager {
             return nil // Block all other keys in grid mode
         }
 
+        // Action Mode handling
+        // We consume ALL events and manually forward characters to the controller
+        // (passing through doesn't work - events go to focused app, not our overlay)
+        if mode == .action {
+            if type == .keyDown {
+                let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+
+                // Special keys handled by controller (Escape, Enter, arrows)
+                if actionController.handleKeyCode(keyCode, flags: flags) {
+                    return nil
+                }
+
+                // Backspace - remove last character
+                if keyCode == 0x33 {
+                    actionController.handleBackspace()
+                    return nil
+                }
+
+                // Convert keycode to character and add to query
+                if let nsEvent = NSEvent(cgEvent: event),
+                   let chars = nsEvent.characters,
+                   !chars.isEmpty {
+                    actionController.appendToQuery(chars)
+                }
+            }
+            return nil // Consume all events in action mode
+        }
+
         // Check activation modifier für Command Mode
         _ = (mode == .command)
         if isModifierPressed {
@@ -388,6 +426,8 @@ class EventTapManager {
             enterHintMode()
         case .gridMode:
             enterGridMode()
+        case .actionMode:
+            enterActionMode()
         }
     }
 
@@ -479,6 +519,8 @@ class EventTapManager {
             enterHintMode()
         case .gridMode:
             enterGridMode()
+        case .actionMode:
+            enterActionMode()
         case .enterInsert:
             vimController?.enterInsert()
         }
@@ -519,6 +561,30 @@ class EventTapManager {
 
     private func exitGridMode() {
         gridController.deactivate()
+        mode = .inactive
+
+        // VIM mode: respect exit target setting
+        if let vimController = vimController, settings.vimModeEnabled {
+            switch settings.vimModeConfig.exitModeTarget {
+            case .normal:
+                vimController.enterNormal()
+            case .insert:
+                vimController.enterInsert()
+            }
+        }
+    }
+
+    // MARK: - Action Mode
+
+    private func enterActionMode() {
+        mode = .action
+        movementVectors.removeAll()
+        stopTimer()
+        actionController.activate()
+    }
+
+    private func exitActionMode() {
+        actionController.deactivate()
         mode = .inactive
 
         // VIM mode: respect exit target setting
@@ -670,6 +736,18 @@ extension EventTapManager: VIMModeDelegate {
                 userInfo: ["keys": keys]
             )
         }
+    }
+}
+
+// MARK: - Action Mode Delegate
+
+extension EventTapManager: ActionModeDelegate {
+    func actionModeDidExecute(action: ActionItem) {
+        exitActionMode()
+    }
+
+    func actionModeDidCancel() {
+        exitActionMode()
     }
 }
 

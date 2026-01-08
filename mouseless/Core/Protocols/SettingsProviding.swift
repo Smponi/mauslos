@@ -26,4 +26,8 @@ protocol SettingsProviding: AnyObject {
 
     var vimModeConfig: VIMModeConfig { get }
     var vimModeEnabled: Bool { get }
+
+    // MARK: - Action Mode
+
+    var actionModeIncludeSystemMenu: Bool { get }
 }

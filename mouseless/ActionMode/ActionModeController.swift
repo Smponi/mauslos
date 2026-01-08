@@ -1,0 +1,222 @@
+import Cocoa
+import CoreGraphics
+
+// MARK: - Protocol
+
+protocol ActionModeControlling: AnyObject {
+    var delegate: ActionModeDelegate? { get set }
+    var isActive: Bool { get }
+
+    func activate()
+    func deactivate()
+
+    /// Handle raw key events (Escape, Enter, arrows)
+    /// Returns true if event was consumed
+    func handleKeyCode(_ keyCode: UInt16, flags: CGEventFlags) -> Bool
+
+    /// Append characters to the search query
+    func appendToQuery(_ chars: String)
+
+    /// Remove last character from query
+    func handleBackspace()
+}
+
+protocol ActionModeDelegate: AnyObject {
+    func actionModeDidExecute(action: ActionItem)
+    func actionModeDidCancel()
+}
+
+// MARK: - Controller
+
+@Observable
+final class ActionModeController: ActionModeControlling {
+    weak var delegate: ActionModeDelegate?
+    private(set) var isActive = false
+
+    // State
+    var query: String = ""
+    var items: [ActionItem] = []
+    var filteredItems: [FuzzyMatch] = []
+    var selectedIndex: Int = 0
+    var isLoading = true
+
+    private var overlayWindow: ActionOverlayWindow?
+    private var hintOverlayWindow: HintOverlayWindow?  // Shows hints on screen
+    private let scanner: ActionScanner
+    private let settings: SettingsProviding
+    private let matcher = FuzzyMatcher()
+    private var debounceTask: Task<Void, Never>?
+    private var appSwitchObserver: NSObjectProtocol?
+    private var hintElements: [HintableElement] = []
+
+    init(settings: SettingsProviding = UserSettings.shared) {
+        self.settings = settings
+        self.scanner = ActionScanner(settings: settings)
+    }
+
+    // Key codes
+    private let escKeyCode: UInt16 = 0x35
+    private let returnKeyCode: UInt16 = 0x24
+    private let upArrowKeyCode: UInt16 = 0x7E
+    private let downArrowKeyCode: UInt16 = 0x7D
+    private let tabKeyCode: UInt16 = 0x30
+
+    // MARK: - Lifecycle
+
+    func activate() {
+        guard !isActive else { return }
+        isActive = true
+        isLoading = true
+        query = ""
+        selectedIndex = 0
+        items = []
+        filteredItems = []
+        hintElements = []
+
+        // Show action overlay immediately with loading state
+        overlayWindow = ActionOverlayWindow(controller: self)
+        overlayWindow?.show()
+
+        // Observe app switch to auto-cancel
+        setupAppSwitchObserver()
+
+        // Scan in background
+        Task {
+            let includeSystem = settings.actionModeIncludeSystemMenu
+            let result = await scanner.scanAllActions(includeSystemMenu: includeSystem)
+
+            await MainActor.run {
+                self.items = result.items
+                self.hintElements = result.hintElements
+                self.matcher.setItems(result.items)
+                self.filteredItems = self.matcher.match(query: "")
+                self.isLoading = false
+
+                // Show hint overlay on screen so user sees where hints are
+                if !self.hintElements.isEmpty {
+                    self.hintOverlayWindow = HintOverlayWindow()
+                    self.hintOverlayWindow?.showHints(self.hintElements)
+                }
+            }
+        }
+    }
+
+    func deactivate() {
+        guard isActive else { return }
+        isActive = false
+        debounceTask?.cancel()
+        debounceTask = nil
+
+        removeAppSwitchObserver()
+
+        // Dismiss both overlays
+        overlayWindow?.dismiss()
+        overlayWindow = nil
+        hintOverlayWindow?.dismiss()
+        hintOverlayWindow = nil
+
+        items = []
+        filteredItems = []
+        hintElements = []
+    }
+
+    // MARK: - Query Handling
+
+    func updateQuery(_ newQuery: String) {
+        query = newQuery
+
+        // Debounce for performance
+        debounceTask?.cancel()
+        debounceTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(30))
+            guard !Task.isCancelled else { return }
+            self.filteredItems = self.matcher.match(query: newQuery)
+            self.selectedIndex = 0
+        }
+    }
+
+    func appendToQuery(_ chars: String) {
+        query += chars
+        updateQuery(query)
+    }
+
+    func handleBackspace() {
+        guard !query.isEmpty else { return }
+        query.removeLast()
+        updateQuery(query)
+    }
+
+    // MARK: - Selection
+
+    func selectNext() {
+        guard !filteredItems.isEmpty else { return }
+        selectedIndex = (selectedIndex + 1) % filteredItems.count
+    }
+
+    func selectPrevious() {
+        guard !filteredItems.isEmpty else { return }
+        selectedIndex = (selectedIndex - 1 + filteredItems.count) % filteredItems.count
+    }
+
+    func executeSelected() {
+        guard selectedIndex < filteredItems.count else { return }
+        let match = filteredItems[selectedIndex]
+        let item = match.item
+
+        deactivate()
+
+        // Execute after overlay dismissed (slight delay for UI cleanup)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            item.execute()
+        }
+
+        delegate?.actionModeDidExecute(action: item)
+    }
+
+    // MARK: - Key Handling
+
+    func handleKeyCode(_ keyCode: UInt16, flags: CGEventFlags) -> Bool {
+        switch keyCode {
+        case escKeyCode:
+            deactivate()
+            delegate?.actionModeDidCancel()
+            return true
+
+        case returnKeyCode:
+            executeSelected()
+            return true
+
+        case upArrowKeyCode:
+            selectPrevious()
+            return true
+
+        case downArrowKeyCode, tabKeyCode:
+            selectNext()
+            return true
+
+        default:
+            return false  // Let TextField handle it
+        }
+    }
+
+    // MARK: - App Switch Observer
+
+    private func setupAppSwitchObserver() {
+        appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            // Auto-cancel when user switches apps
+            self?.deactivate()
+            self?.delegate?.actionModeDidCancel()
+        }
+    }
+
+    private func removeAppSwitchObserver() {
+        if let observer = appSwitchObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            appSwitchObserver = nil
+        }
+    }
+}

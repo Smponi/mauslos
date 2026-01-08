@@ -68,6 +68,13 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            Section("Action Mode") {
+                Toggle("Include System Menu Items", isOn: $settings.actionModeIncludeSystemMenu)
+                Text("When enabled, system menu items (About, Settings, Services, etc.) are included in search results.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("Developer") {
                 Toggle("Show Debug Overlay", isOn: $settings.showDebugOverlay)
                     .onChange(of: settings.showDebugOverlay) { _, _ in
