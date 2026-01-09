@@ -30,7 +30,8 @@ class ConcurrentAccessibilityScanner {
     
     // Diese Rollen betrachten wir als "Leaf Nodes". Wir schauen NICHT in sie hinein.
     // Das spart massiv Zeit (z.B. Text in Buttons ignorieren).
-    // Das gilt für die OverLay Methode.
+    // Note: We DO recurse into AXOutlineRow, AXTreeItem, AXListItem because Electron
+    // apps often nest clickable elements inside these containers.
     private let stopRecursionRoles: Set<String> = [
         "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
         "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider"
@@ -141,7 +142,12 @@ class ConcurrentAccessibilityScanner {
         let alwaysClickableRoles: Set<String> = [
             "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
             "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
-            "AXMenuItem", "AXTabButton"
+            "AXMenuItem", "AXTabButton",
+            // Electron/Chromium tree and list items
+            "AXOutlineRow", "AXTreeItem", "AXListItem",
+            // Additional Chromium/web roles
+            "AXTab", "AXTabGroup", "AXDisclosureTriangle",
+            "AXComboBox", "AXIncrementor", "AXColorWell"
         ]
 
         if alwaysClickableRoles.contains(role) { return true }
@@ -149,20 +155,35 @@ class ConcurrentAccessibilityScanner {
         // Standard Window Buttons
         if subrole == "AXCloseButton" || subrole == "AXMinimizeButton" || subrole == "AXFullScreenButton" { return true }
 
-        // Chromium/Electron web content roles (VSCode, Discord, etc.)
-        // These apps use generic roles but support AXPress
+        // Get available actions for this element
+        var actionsRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXActions, &actionsRef)
+        let actionNames = actionsRef as? [String] ?? []
+
+        // Clickable actions - check for any of these
+        let clickableActions: Set<String> = [
+            "AXPress", "AXShowMenu", "AXPick", "AXConfirm",
+            "AXOpen", "AXCancel", "AXRaise", "AXShowAlternateUI"
+        ]
+        let hasClickableAction = !actionNames.isEmpty && actionNames.contains(where: { clickableActions.contains($0) })
+
+        // Chromium/Electron web content roles - check for clickable action
         let webContentRoles: Set<String> = [
             "AXGroup", "AXImage", "AXStaticText",
-            "AXCell", "AXRow",           // List/tree items in VSCode
-            "AXHeading", "AXParagraph",   // Web content elements
-            "AXGenericElement"            // Catch-all for web elements
+            "AXCell", "AXRow",              // List/tree items in VSCode
+            "AXHeading", "AXParagraph",      // Web content elements
+            "AXGenericElement",              // Catch-all for web elements
+            "AXWebArea",                     // Web view container (for tabs)
+            "AXOutline", "AXList", "AXTree"  // Container types that might be clickable
         ]
 
-        if webContentRoles.contains(role) {
-            var actionsRef: CFTypeRef?
-            AXUIElementCopyAttributeValue(element, kAXActions, &actionsRef)
-            let actionNames = actionsRef as? [String] ?? []
-            return actionNames.contains("AXPress") || actionNames.contains("AXShowMenu")
+        if webContentRoles.contains(role) && hasClickableAction {
+            return true
+        }
+
+        // Fallback: Any element with AXPress is clickable
+        if actionNames.contains("AXPress") {
+            return true
         }
 
         return false
@@ -203,22 +224,32 @@ class ConcurrentAccessibilityScanner {
     private func getFrame(of element: AXUIElement) -> CGRect? {
         var posVal: CGPoint = .zero
         var sizeVal: CGSize = .zero
-        
-        // Hier nutzen wir Pointer direkt für Speed
+
+        // Try AXFrame first (some Chromium elements use this)
+        var frameRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, "AXFrame" as CFString, &frameRef) == .success,
+           let frameValue = frameRef, CFGetTypeID(frameValue) == AXValueGetTypeID() {
+            var rect: CGRect = .zero
+            if AXValueGetValue(frameValue as! AXValue, .cgRect, &rect) {
+                return rect
+            }
+        }
+
+        // Fallback to AXPosition + AXSize
         var posRef: CFTypeRef?
         var sizeRef: CFTypeRef?
-        
+
         AXUIElementCopyAttributeValue(element, kAXPosition, &posRef)
         AXUIElementCopyAttributeValue(element, kAXSize, &sizeRef)
-        
+
         if let pos = posRef, CFGetTypeID(pos) == AXValueGetTypeID() {
             AXValueGetValue(pos as! AXValue, .cgPoint, &posVal)
         } else { return nil }
-        
+
         if let size = sizeRef, CFGetTypeID(size) == AXValueGetTypeID() {
             AXValueGetValue(size as! AXValue, .cgSize, &sizeVal)
         } else { return nil }
-        
+
         return CGRect(origin: posVal, size: sizeVal)
     }
     

@@ -59,7 +59,7 @@ class GridOverlayWindow: NSWindow {
         stateObject.selectedRow = selectedRow
         stateObject.isVisible = true
 
-        setFrame(screen.frame, display: true)
+        setFrame(screen.frame, display: false)
         orderFrontRegardless()
     }
 

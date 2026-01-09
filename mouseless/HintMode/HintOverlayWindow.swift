@@ -35,7 +35,8 @@ class HintOverlayWindow: NSWindow {
         level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
         alphaValue = 1
 
-        setFrame(screen.frame, display: true)
+        // Set frame without forcing display to avoid layout recursion
+        setFrame(screen.frame, display: false)
 
         let hostingView = NSHostingView(
             rootView: HintOverlayView(
@@ -46,9 +47,7 @@ class HintOverlayWindow: NSWindow {
             )
         )
         contentView = hostingView
-        hostingView.needsDisplay = true
         orderFrontRegardless()
-        displayIfNeeded()
     }
     
     func dismiss() {
@@ -83,8 +82,10 @@ class HintOverlayWindow: NSWindow {
 extension HintOverlayWindow {
     /// Force refresh the window content (helps with SwiftUI rendering issues)
     func refreshContent() {
-        contentView?.needsDisplay = true
-        displayIfNeeded()
+        // Avoid layout recursion by deferring the display update
+        DispatchQueue.main.async { [weak self] in
+            self?.contentView?.needsDisplay = true
+        }
     }
 }
 

@@ -10,32 +10,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenuBar()
-        statusOverlay = StatusOverlay()
-        
+
+        // Defer StatusOverlay creation to avoid layout issues during app launch
+        DispatchQueue.main.async { [self] in
+            statusOverlay = StatusOverlay()
+        }
+
         let trusted = AccessibilityManager.checkAccess()
-        
+
         if !trusted {
             logWarn(.accessibility, "Not trusted - requesting access")
             AccessibilityManager.requestAccess()
             showOnboarding()
         } else {
             logInfo(.accessibility, "Trusted - starting event tap")
-            startEventTap()
+            // Defer event tap start to avoid layout recursion during app launch
+            DispatchQueue.main.async { [self] in
+                startEventTap()
+            }
         }
     }
     
     private func setupMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        
+
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: "cursorarrow.motionlines", accessibilityDescription: "Mouseless")
             button.action = #selector(togglePopover)
         }
-        
+
         popover = NSPopover()
         popover.contentSize = NSSize(width: 280, height: 200)
         popover.behavior = .transient
-        updatePopoverContent()
+        // Defer popover content creation to avoid layout recursion during app launch
+        // Content will be created on first toggle
     }
     
     @objc private func togglePopover() {
@@ -103,8 +111,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     
     private func showOnboarding() {
-        let window = OnboardingWindow()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // Defer window creation to avoid layout recursion during app launch
+        DispatchQueue.main.async {
+            let window = OnboardingWindow()
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 }

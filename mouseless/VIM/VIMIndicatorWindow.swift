@@ -60,7 +60,10 @@ final class VIMIndicatorWindow {
 
         let screen = targetScreen(for: monitor)
         let frame = calculateFrame(position: position, screen: screen)
-        window.setFrame(frame, display: true, animate: true)
+        // Defer to avoid layout recursion
+        DispatchQueue.main.async {
+            window.setFrame(frame, display: false, animate: true)
+        }
     }
 
     // MARK: - Private

@@ -51,8 +51,16 @@ Das Overlay ist ein `NSWindow`, das den gesamten Bildschirm abdeckt (`.fullScree
 
 ### Electron Apps (VS Code, Discord)
 *   **Problem:** Diese Apps nutzen oft nicht standardkonforme AX-Rollen oder verschachteln Inhalte tief in `AXWebArea`.
-*   **Lösung:** Der Scanner prüft explizit auf `AXActions` ("AXPress" oder "AXShowMenu"), auch wenn die Rolle generisch ist.
-*   **Unterstützte Rollen:** `AXGroup`, `AXImage`, `AXStaticText`, `AXCell`, `AXRow`, `AXHeading`, `AXParagraph`, `AXGenericElement`
+*   **Lösung:** Der Scanner prüft explizit auf `AXActions` ("AXPress", "AXShowMenu", "AXPick", etc.), auch wenn die Rolle generisch ist.
+*   **Unterstützte Rollen:** `AXGroup`, `AXImage`, `AXStaticText`, `AXCell`, `AXRow`, `AXOutlineRow`, `AXTreeItem`, `AXListItem`, `AXHeading`, `AXParagraph`, `AXGenericElement`
+*   **Frame Detection:** Fallback zu `AXFrame` Attribut wenn `AXPosition`/`AXSize` nicht verfügbar.
+
+**VSCode Accessibility aktivieren:**
+1. Öffne Settings (⌘,)
+2. Suche nach "accessibility"
+3. Setze "Editor: Accessibility Support" auf "on"
+4. Alternativ: `"editor.accessibilitySupport": "on"` in settings.json
+
 *   **Tipp:** Falls Elemente nicht erkannt werden, Scan Depth in Settings erhöhen (Default: 15, max: 50).
 
 ### Sandbox Permission

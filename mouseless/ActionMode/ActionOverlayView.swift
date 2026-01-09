@@ -22,8 +22,11 @@ struct ActionOverlayView: View {
         .scaleEffect(isAppearing ? 1.0 : 0.95)
         .opacity(isAppearing ? 1.0 : 0.0)
         .onAppear {
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                isAppearing = true
+            // Defer animation to avoid layout recursion during initial layout pass
+            DispatchQueue.main.async {
+                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                    isAppearing = true
+                }
             }
         }
     }
@@ -100,18 +103,23 @@ struct ActionOverlayView: View {
     }
 
     @State private var cursorBlink: Bool = true
-    @State private var cursorTimer: Timer?
+    @State private var cursorTask: Task<Void, Never>?
 
     private func startCursorBlink() {
-        cursorTimer?.invalidate()
-        cursorTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [self] _ in
-            cursorBlink.toggle()
+        cursorTask?.cancel()
+        cursorTask = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled {
+                    cursorBlink.toggle()
+                }
+            }
         }
     }
 
     private func stopCursorBlink() {
-        cursorTimer?.invalidate()
-        cursorTimer = nil
+        cursorTask?.cancel()
+        cursorTask = nil
     }
 
     private var divider: some View {
@@ -383,7 +391,12 @@ struct ActionVisualEffectView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.material = material
-        nsView.blendingMode = blendingMode
+        // Only update if changed to avoid layout recursion
+        if nsView.material != material {
+            nsView.material = material
+        }
+        if nsView.blendingMode != blendingMode {
+            nsView.blendingMode = blendingMode
+        }
     }
 }
