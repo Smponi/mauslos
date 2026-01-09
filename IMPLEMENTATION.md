@@ -51,7 +51,9 @@ Das Overlay ist ein `NSWindow`, das den gesamten Bildschirm abdeckt (`.fullScree
 
 ### Electron Apps (VS Code, Discord)
 *   **Problem:** Diese Apps nutzen oft nicht standardkonforme AX-Rollen oder verschachteln Inhalte tief in `AXWebArea`.
-*   **Lösung:** Der Scanner prüft explizit auf `AXActions` ("AXPress"), auch wenn die Rolle generisch (`AXGroup`) ist.
+*   **Lösung:** Der Scanner prüft explizit auf `AXActions` ("AXPress" oder "AXShowMenu"), auch wenn die Rolle generisch ist.
+*   **Unterstützte Rollen:** `AXGroup`, `AXImage`, `AXStaticText`, `AXCell`, `AXRow`, `AXHeading`, `AXParagraph`, `AXGenericElement`
+*   **Tipp:** Falls Elemente nicht erkannt werden, Scan Depth in Settings erhöhen (Default: 15, max: 50).
 
 ### Sandbox Permission
 *   **Problem:** `AXErrorCannotComplete` (-25211).

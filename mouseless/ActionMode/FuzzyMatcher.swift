@@ -16,16 +16,15 @@ final class FuzzyMatcher {
     func match(query: String) -> [FuzzyMatch] {
         guard !query.isEmpty else {
             // No query = show all, menus first
-            return allItems
+            return Array(allItems
                 .map { FuzzyMatch(item: $0, score: 0, matchedIndices: [], matchedDescriptionIndices: []) }
                 .sorted { $0.item.source == .menu && $1.item.source != .menu }
-                .prefix(100)
-                .map { $0 }
+                .prefix(100))
         }
 
         let queryLower = query.lowercased()
 
-        return allItems
+        return Array(allItems
             .compactMap { item -> FuzzyMatch? in
                 // Try matching title (hint code for hints, menu title for menus)
                 let titleMatch = fuzzyScore(query: queryLower, target: item.title.lowercased())
@@ -74,8 +73,7 @@ final class FuzzyMatcher {
                 )
             }
             .sorted { $0.score > $1.score }
-            .prefix(100)
-            .map { $0 }
+            .prefix(100))  // Array() wraps prefix result
     }
 
     // MARK: - Scoring Algorithm

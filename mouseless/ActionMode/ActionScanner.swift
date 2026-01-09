@@ -8,14 +8,15 @@ actor ActionScanner {
     private let hintScanner: ConcurrentAccessibilityScanner
     private let settings: SettingsProviding
 
-    // Menu cache for performance (per app, 5 second TTL)
+    // Menu cache for performance (per app, 5 second TTL, max 10 apps)
     private struct MenuCache {
         let items: [ActionItem]
         let timestamp: Date
         let includeSystemMenu: Bool
     }
-    private var menuCache: [String: MenuCache] = [:]  // bundleID -> cache
+    private var menuCache: [String: MenuCache] = [:]
     private let cacheTTL: TimeInterval = 5.0
+    private let maxCacheEntries = 10
 
     // Cached attribute names
     private let kAXMenuBar = kAXMenuBarAttribute as CFString
@@ -23,20 +24,6 @@ actor ActionScanner {
     private let kAXRole = kAXRoleAttribute as CFString
     private let kAXEnabled = kAXEnabledAttribute as CFString
     private let kAXTitle = kAXTitleAttribute as CFString
-
-    // System menu items to filter (Apple menu)
-    private let systemMenuTitles: Set<String> = [
-        "About This Mac", "Über diesen Mac",
-        "System Preferences", "System Settings", "Systemeinstellungen",
-        "App Store",
-        "Recent Items", "Benutzte Objekte",
-        "Force Quit", "Sofort beenden",
-        "Sleep", "Ruhezustand",
-        "Restart", "Neustart",
-        "Shut Down", "Ausschalten",
-        "Lock Screen", "Bildschirm sperren",
-        "Log Out", "Abmelden"
-    ]
 
     init(settings: SettingsProviding = UserSettings.shared) {
         self.settings = settings
@@ -99,15 +86,28 @@ actor ActionScanner {
 
         var menuBarRef: CFTypeRef?
         let result = AXUIElementCopyAttributeValue(appElement, kAXMenuBar, &menuBarRef)
-        guard result == .success, let menuBar = menuBarRef as! AXUIElement? else { return [] }
+        guard result == .success, let ref = menuBarRef else { return [] }
+        // AXUIElement is a CFTypeRef typealias - safe to cast after success check
+        let menuBar = ref as! AXUIElement
 
         var results: [ActionItem] = []
         scanMenuChildren(of: menuBar, breadcrumb: [], into: &results, includeSystemMenu: includeSystemMenu, isAppleMenu: false)
 
-        // Update cache
+        // Update cache with eviction
         menuCache[bundleID] = MenuCache(items: results, timestamp: Date(), includeSystemMenu: includeSystemMenu)
+        evictOldCacheEntries()
 
         return results
+    }
+
+    /// Evict oldest entries when cache exceeds limit
+    private func evictOldCacheEntries() {
+        guard menuCache.count > maxCacheEntries else { return }
+        let sorted = menuCache.sorted { $0.value.timestamp < $1.value.timestamp }
+        let toRemove = sorted.prefix(menuCache.count - maxCacheEntries)
+        for (key, _) in toRemove {
+            menuCache.removeValue(forKey: key)
+        }
     }
 
     /// Recursively scan menu children
@@ -219,25 +219,5 @@ actor ActionScanner {
         shortcut += cmdChar.uppercased()
 
         return shortcut
-    }
-}
-
-// MARK: - AXUIElement Extensions
-
-extension AXUIElement {
-    /// Get the best label for display (title preferred)
-    func bestLabel() -> String? {
-        if let title = axStringLabel(kAXTitleAttribute) { return title }
-        if let desc = axStringLabel(kAXDescriptionAttribute) { return desc }
-        if let help = axStringLabel(kAXHelpAttribute) { return help }
-        return nil
-    }
-
-    private func axStringLabel(_ attribute: String) -> String? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(self, attribute as CFString, &value) == .success else {
-            return nil
-        }
-        return value as? String
     }
 }

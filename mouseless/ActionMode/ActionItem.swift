@@ -31,6 +31,12 @@ struct ActionItem: Identifiable {
     func execute() -> Bool {
         element.press()
     }
+
+    /// Show context menu (right-click) for the element
+    @discardableResult
+    func showContextMenu() -> Bool {
+        element.showMenu()
+    }
 }
 
 // MARK: - Fuzzy Match Result

@@ -143,20 +143,28 @@ class ConcurrentAccessibilityScanner {
             "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
             "AXMenuItem", "AXTabButton"
         ]
-        
+
         if alwaysClickableRoles.contains(role) { return true }
-        
+
         // Standard Window Buttons
         if subrole == "AXCloseButton" || subrole == "AXMinimizeButton" || subrole == "AXFullScreenButton" { return true }
-        
-        // Bei generischen Gruppen/Images: Prüfen ob AXPress Action existiert
-        if role == "AXGroup" || role == "AXImage" || role == "AXStaticText" {
+
+        // Chromium/Electron web content roles (VSCode, Discord, etc.)
+        // These apps use generic roles but support AXPress
+        let webContentRoles: Set<String> = [
+            "AXGroup", "AXImage", "AXStaticText",
+            "AXCell", "AXRow",           // List/tree items in VSCode
+            "AXHeading", "AXParagraph",   // Web content elements
+            "AXGenericElement"            // Catch-all for web elements
+        ]
+
+        if webContentRoles.contains(role) {
             var actionsRef: CFTypeRef?
             AXUIElementCopyAttributeValue(element, kAXActions, &actionsRef)
             let actionNames = actionsRef as? [String] ?? []
-            return actionNames.contains("AXPress")
+            return actionNames.contains("AXPress") || actionNames.contains("AXShowMenu")
         }
-        
+
         return false
     }
     
@@ -270,36 +278,52 @@ class ConcurrentAccessibilityScanner {
         return hints    }
 }
 extension AXUIElement {
-    func bestDescription() -> String? {
-        // 1. Explizite Beschreibung (was das effektiv macht)
-        if let desc = getString(kAXDescriptionAttribute) { return desc }
-        
-        // 2. Titel (z.B. Text auf dem Button)
+    /// Best label for display (title preferred, then description, then help, then value)
+    /// Extended for Chromium/Electron apps which often use AXValue for text content
+    nonisolated func bestLabel() -> String? {
         if let title = getString(kAXTitleAttribute) { return title }
-        
-        // 3. Hilfe-Text (Tooltip)
+        if let desc = getString(kAXDescriptionAttribute) { return desc }
         if let help = getString(kAXHelpAttribute) { return help }
-        
+        // Chromium/Electron fallbacks
+        if let value = getString(kAXValueAttribute) { return value }
         return nil
     }
-    
-    private func getString(_ attribute: String) -> String? {
+
+    /// Best description (description preferred, then title, then help, then value)
+    /// Extended for Chromium/Electron apps which often use AXValue for text content
+    nonisolated func bestDescription() -> String? {
+        if let desc = getString(kAXDescriptionAttribute) { return desc }
+        if let title = getString(kAXTitleAttribute) { return title }
+        if let help = getString(kAXHelpAttribute) { return help }
+        // Chromium/Electron fallbacks
+        if let value = getString(kAXValueAttribute) { return value }
+        if let roleDesc = getString("AXRoleDescription") { return roleDesc }
+        return nil
+    }
+
+    private nonisolated func getString(_ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(self, attribute as CFString, &value) == .success else {
             return nil
         }
         return value as? String
     }
-    
+
     @discardableResult
-    func perform(action: CFString) -> Bool {
+    nonisolated func perform(action: CFString) -> Bool {
         let result = AXUIElementPerformAction(self, action)
         return result == .success
     }
 
     /// Der Allzweck-Klick (Buttons, Menü-Einträge, Links)
     @discardableResult
-    func press() -> Bool {
+    nonisolated func press() -> Bool {
         return perform(action: kAXPressAction as CFString)
+    }
+
+    /// Kontextmenü anzeigen (Rechtsklick)
+    @discardableResult
+    nonisolated func showMenu() -> Bool {
+        return perform(action: kAXShowMenuAction as CFString)
     }
 }

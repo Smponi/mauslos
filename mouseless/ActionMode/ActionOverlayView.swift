@@ -12,6 +12,7 @@ struct ActionOverlayView: View {
             searchField
             divider
             contentArea
+            footerHints
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DarkLiquidGlassBackground())
@@ -24,6 +25,36 @@ struct ActionOverlayView: View {
             withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
                 isAppearing = true
             }
+        }
+    }
+
+    // MARK: - Footer Hints
+
+    private var footerHints: some View {
+        HStack(spacing: 16) {
+            keyboardHint(key: "↩", label: "Select")
+            keyboardHint(key: "⇧↩", label: "Right-click")
+            keyboardHint(key: "↑↓", label: "Navigate")
+            keyboardHint(key: "esc", label: "Cancel")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Color.black.opacity(0.15))
+    }
+
+    private func keyboardHint(key: String, label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(key)
+                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .foregroundColor(.white.opacity(0.5))
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(Color.white.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+            Text(label)
+                .font(.system(size: 9, weight: .regular))
+                .foregroundColor(.white.opacity(0.35))
         }
     }
 
@@ -65,14 +96,22 @@ struct ActionOverlayView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .onAppear { startCursorBlink() }
+        .onDisappear { stopCursorBlink() }
     }
 
     @State private var cursorBlink: Bool = true
+    @State private var cursorTimer: Timer?
 
     private func startCursorBlink() {
-        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+        cursorTimer?.invalidate()
+        cursorTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [self] _ in
             cursorBlink.toggle()
         }
+    }
+
+    private func stopCursorBlink() {
+        cursorTimer?.invalidate()
+        cursorTimer = nil
     }
 
     private var divider: some View {

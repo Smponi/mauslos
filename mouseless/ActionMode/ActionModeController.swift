@@ -202,9 +202,27 @@ final class ActionModeController: ActionModeControlling {
         delegate?.actionModeDidExecute(action: item)
     }
 
+    /// Execute right-click (context menu) on selected item
+    func executeSelectedContextMenu() {
+        guard selectedIndex < filteredItems.count else { return }
+        let match = filteredItems[selectedIndex]
+        let item = match.item
+
+        deactivate()
+
+        // Show context menu after overlay dismissed
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            item.showContextMenu()
+        }
+
+        delegate?.actionModeDidExecute(action: item)
+    }
+
     // MARK: - Key Handling
 
     func handleKeyCode(_ keyCode: UInt16, flags: CGEventFlags) -> Bool {
+        let hasShift = flags.contains(.maskShift)
+
         switch keyCode {
         case escKeyCode:
             deactivate()
@@ -212,7 +230,11 @@ final class ActionModeController: ActionModeControlling {
             return true
 
         case returnKeyCode:
-            executeSelected()
+            if hasShift {
+                executeSelectedContextMenu()  // Shift+Enter = right-click
+            } else {
+                executeSelected()
+            }
             return true
 
         case upArrowKeyCode:
