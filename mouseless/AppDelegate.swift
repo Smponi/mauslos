@@ -7,14 +7,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var eventTapManager: EventTapManager!
     private var statusOverlay: StatusOverlay!
     private var vimIndicator: VIMIndicatorWindow?
+    private var settingsObservers: [NSObjectProtocol] = []
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenuBar()
-
-        // Defer StatusOverlay creation to avoid layout issues during app launch
-        DispatchQueue.main.async { [self] in
-            statusOverlay = StatusOverlay()
-        }
+        setupSettingsObservers()
 
         let trusted = AccessibilityManager.checkAccess()
 
@@ -24,8 +21,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             showOnboarding()
         } else {
             logInfo(.accessibility, "Trusted - starting event tap")
-            // Defer event tap start to avoid layout recursion during app launch
-            DispatchQueue.main.async { [self] in
+        }
+
+        // Defer all UI creation to next run loop to avoid layout recursion
+        DispatchQueue.main.async { [self] in
+            statusOverlay = StatusOverlay()
+            if trusted {
                 startEventTap()
             }
         }
@@ -107,9 +108,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             vimIndicator = nil
         }
     }
-    
-    
-    
+
     private func showOnboarding() {
         // Defer window creation to avoid layout recursion during app launch
         DispatchQueue.main.async {
@@ -117,5 +116,39 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    // MARK: - Settings Observers
+
+    private func setupSettingsObservers() {
+        // Debug overlay toggle
+        let overlayObserver = NotificationCenter.default.addObserver(
+            forName: .debugOverlaySettingChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self, self.eventTapManager?.isRunning == true else { return }
+            if UserSettings.shared.showDebugOverlay {
+                self.statusOverlay?.setActive(true)
+            } else {
+                self.statusOverlay?.hide()
+            }
+        }
+        settingsObservers.append(overlayObserver)
+
+        // VIM indicator toggle
+        let vimObserver = NotificationCenter.default.addObserver(
+            forName: .vimIndicatorSettingChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self, self.eventTapManager?.isRunning == true else { return }
+            self.setupVIMIndicator()
+        }
+        settingsObservers.append(vimObserver)
+    }
+
+    deinit {
+        settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 }

@@ -10,7 +10,10 @@ struct VIMModeSettingsView: View {
             Section {
                 Toggle("Enable VIM Mode", isOn: Binding(
                     get: { settings.vimModeConfig.enabled },
-                    set: { settings.updateVIMEnabled($0) }
+                    set: {
+                        settings.updateVIMEnabled($0)
+                        SettingsNotification.postVIMIndicatorChanged()
+                    }
                 ))
 
                 Text("When enabled, use Option+Esc to toggle between Insert and Normal mode. In Normal mode, use h/j/k/l to move without holding the modifier key.")
@@ -96,13 +99,19 @@ struct VIMModeSettingsView: View {
                 Section {
                     Toggle("Show Mode Indicator", isOn: Binding(
                         get: { settings.vimModeConfig.indicatorEnabled },
-                        set: { settings.updateVIMIndicatorEnabled($0) }
+                        set: {
+                            settings.updateVIMIndicatorEnabled($0)
+                            SettingsNotification.postVIMIndicatorChanged()
+                        }
                     ))
 
                     if settings.vimModeConfig.indicatorEnabled {
                         Picker("Position", selection: Binding(
                             get: { settings.vimModeConfig.indicatorPosition },
-                            set: { settings.updateVIMIndicatorPosition($0) }
+                            set: {
+                                settings.updateVIMIndicatorPosition($0)
+                                SettingsNotification.postVIMIndicatorChanged()
+                            }
                         )) {
                             ForEach(VIMIndicatorPosition.allCases) { pos in
                                 Text(pos.displayName).tag(pos)

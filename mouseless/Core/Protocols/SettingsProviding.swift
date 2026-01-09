@@ -31,4 +31,10 @@ protocol SettingsProviding: AnyObject {
 
     var actionModeIncludeSystemMenu: Bool { get }
     var actionModeShowHintLabels: Bool { get }
+
+    // MARK: - Mode Enable/Disable
+
+    var hintModeEnabled: Bool { get }
+    var gridModeEnabled: Bool { get }
+    var actionModeEnabled: Bool { get }
 }

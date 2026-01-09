@@ -31,19 +31,41 @@ struct SettingsView: View {
 
 struct GeneralSettingsView: View {
     @ObservedObject var settings = UserSettings.shared
-    
+    @State private var launchAtLogin = false
+
     var body: some View {
         Form {
+            Section("Startup") {
+                Toggle("Launch at Login", isOn: $launchAtLogin)
+                    .onAppear {
+                        launchAtLogin = LaunchAtLoginManager.isEnabled
+                    }
+                    .onChange(of: launchAtLogin) { _, newValue in
+                        LaunchAtLoginManager.setEnabled(newValue)
+                    }
+            }
+
             Section("Activation") {
-                            Picker("Modifier Key", selection: $settings.selectedModifierRaw) {
-                                ForEach(ModifierKey.allCases) { mod in
-                                    Text(mod.label).tag(mod.rawValue)
-                                }
-                            }
-                            Text("Hold this key to enable Mouseless commands.")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
+                Picker("Modifier Key", selection: $settings.selectedModifierRaw) {
+                    ForEach(ModifierKey.allCases) { mod in
+                        Text(mod.label).tag(mod.rawValue)
+                    }
+                }
+                Text("Hold this key to enable Mouseless commands.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Section("Modes") {
+                Toggle("Hint Mode", isOn: $settings.hintModeEnabled)
+                Toggle("Grid Mode", isOn: $settings.gridModeEnabled)
+                Toggle("Action Mode", isOn: $settings.actionModeEnabled)
+
+                Text("Disabled modes cannot be triggered via keybindings or VIM sequences.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("Cursor") {
                 Slider(value: $settings.cursorSpeed, in: 5...50) {
                     Text("Speed")
@@ -83,7 +105,7 @@ struct GeneralSettingsView: View {
             Section("Developer") {
                 Toggle("Show Debug Overlay", isOn: $settings.showDebugOverlay)
                     .onChange(of: settings.showDebugOverlay) { _, _ in
-                        // Changes take effect on next activation
+                        SettingsNotification.postDebugOverlayChanged()
                     }
 
                 Toggle("Enable Debug Logging", isOn: $settings.loggingEnabled)

@@ -256,6 +256,11 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("actionModeIncludeSystemMenu") var actionModeIncludeSystemMenu: Bool = false
     @AppStorage("actionModeShowHintLabels") var actionModeShowHintLabels: Bool = true
 
+    // Mode Enable/Disable
+    @AppStorage("hintModeEnabled") var hintModeEnabled: Bool = true
+    @AppStorage("gridModeEnabled") var gridModeEnabled: Bool = true
+    @AppStorage("actionModeEnabled") var actionModeEnabled: Bool = true
+
     init() {
         loadMapping()
         loadModeClickConfig()

@@ -450,10 +450,13 @@ class EventTapManager {
         case .doubleClick: mouseController.doubleClick(modifiers: [])
         case .dragToggle: mouseController.toggleDrag(modifiers: [])
         case .hintMode:
+            guard settings.hintModeEnabled else { return }
             enterHintMode()
         case .gridMode:
+            guard settings.gridModeEnabled else { return }
             enterGridMode()
         case .actionMode:
+            guard settings.actionModeEnabled else { return }
             enterActionMode()
         }
     }
@@ -543,10 +546,13 @@ class EventTapManager {
         case .dragToggle:
             mouseController.toggleDrag(modifiers: [])
         case .hintMode:
+            guard settings.hintModeEnabled else { return }
             enterHintMode()
         case .gridMode:
+            guard settings.gridModeEnabled else { return }
             enterGridMode()
         case .actionMode:
+            guard settings.actionModeEnabled else { return }
             enterActionMode()
         case .enterInsert:
             vimController?.enterInsert()
@@ -776,11 +782,4 @@ extension EventTapManager: ActionModeDelegate {
     func actionModeDidCancel() {
         exitActionMode()
     }
-}
-
-// MARK: - Notification Names
-
-extension Notification.Name {
-    static let vimModeStateChanged = Notification.Name("vimModeStateChanged")
-    static let vimLeaderSequenceUpdated = Notification.Name("vimLeaderSequenceUpdated")
 }
