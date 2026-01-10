@@ -1,0 +1,203 @@
+---
+const features = [
+  {
+    icon: 'grid',
+    title: 'Grid Mode',
+    description: 'Two-key selection: pick a column, then a cell. Pixel-perfect cursor positioning in under a second.',
+    keys: ['G'],
+  },
+  {
+    icon: 'hint',
+    title: 'Hint Mode',
+    description: 'Every clickable element gets a letter label. Type the letters to click instantly.',
+    keys: ['F'],
+  },
+  {
+    icon: 'action',
+    title: 'Action Mode',
+    description: 'Spotlight-like command palette. Search menus, buttons, and actions across any app.',
+    keys: ['A'],
+  },
+  {
+    icon: 'vim',
+    title: 'Vim Navigation',
+    description: 'Move the cursor with H/J/K/L. Fast and precise, just like in your editor.',
+    keys: ['H', 'J', 'K', 'L'],
+  },
+  {
+    icon: 'click',
+    title: 'Click Simulation',
+    description: 'Left click, right click, double click. All from your keyboard, no mouse needed.',
+    keys: ['Space', 'E'],
+  },
+  {
+    icon: 'drag',
+    title: 'Drag & Drop',
+    description: 'Hold D to start dragging, move with arrow keys or Vim keys, release to drop.',
+    keys: ['D'],
+  },
+];
+---
+
+<section class="features" id="features" aria-labelledby="features-heading">
+  <div class="features-content">
+    <h2 id="features-heading" class="features-title">
+      Everything you need.
+      <span class="text-gradient">Nothing you don't.</span>
+    </h2>
+    <p class="features-subtitle">
+      Six powerful modes, one goal: keep your hands on the keyboard.
+    </p>
+
+    <div class="features-grid">
+      {features.map((feature) => (
+        <article class="feature-card glass">
+          <div class="feature-icon" data-icon={feature.icon}>
+            {feature.icon === 'grid' && (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/>
+              </svg>
+            )}
+            {feature.icon === 'hint' && (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 8v4l3 3"/>
+              </svg>
+            )}
+            {feature.icon === 'action' && (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="M21 21l-4.35-4.35"/>
+              </svg>
+            )}
+            {feature.icon === 'vim' && (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            )}
+            {feature.icon === 'click' && (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M6 4v16l5-4 3 6 2-1-3-6h7L6 4z"/>
+              </svg>
+            )}
+            {feature.icon === 'drag' && (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 14l-4 4M6 6l12 12M18 14v4h-4"/>
+              </svg>
+            )}
+          </div>
+          <h3 class="feature-title">{feature.title}</h3>
+          <p class="feature-description">{feature.description}</p>
+          <div class="feature-keys">
+            {feature.keys.map((key) => (
+              <kbd class="kbd">{key}</kbd>
+            ))}
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <p class="features-note">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" class="note-icon">
+        <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 5v4M8 11h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Hint Mode and Action Mode rely on the app's accessibility implementation. Apps without proper accessibility support may have limited functionality.
+    </p>
+  </div>
+</section>
+
+<style>
+  .features {
+    padding: var(--section-gap) 1.5rem;
+  }
+
+  .features-content {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .features-title {
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-weight: 600;
+    text-align: center;
+    margin: 0 0 0.75rem;
+    letter-spacing: -0.02em;
+  }
+
+  .features-subtitle {
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: 1.125rem;
+    margin: 0 0 3rem;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .feature-card {
+    padding: 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .feature-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--color-cyan), var(--color-orange));
+    border-radius: 10px;
+    color: var(--color-bg-dark);
+  }
+
+  .feature-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .feature-description {
+    font-size: 0.9375rem;
+    color: var(--color-text-secondary);
+    margin: 0;
+    line-height: 1.6;
+    flex-grow: 1;
+  }
+
+  .feature-keys {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .features-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    max-width: 600px;
+    margin: 3rem auto 0;
+    padding: 1rem 1.25rem;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    line-height: 1.5;
+  }
+
+  .note-icon {
+    flex-shrink: 0;
+    margin-top: 0.125rem;
+    opacity: 0.6;
+  }
+</style>
