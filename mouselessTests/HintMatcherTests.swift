@@ -14,13 +14,13 @@ final class HintMatcherTests: XCTestCase {
     func createMockElements() -> [HintableElement] {
         // Wir brauchen AXUIElement nicht für Matcher-Tests
         let dummyElement = AXUIElementCreateSystemWide()
-        
+
         return [
-            HintableElement(element: dummyElement, frame: CGRect(x: 0, y: 0, width: 100, height: 50), hint: "a"),
-            HintableElement(element: dummyElement, frame: CGRect(x: 100, y: 0, width: 100, height: 50), hint: "s"),
-            HintableElement(element: dummyElement, frame: CGRect(x: 200, y: 0, width: 100, height: 50), hint: "d"),
-            HintableElement(element: dummyElement, frame: CGRect(x: 0, y: 50, width: 100, height: 50), hint: "as"),
-            HintableElement(element: dummyElement, frame: CGRect(x: 100, y: 50, width: 100, height: 50), hint: "ad"),
+            HintableElement(element: dummyElement, frame: CGRect(x: 0, y: 0, width: 100, height: 50), hint: "a", description: nil),
+            HintableElement(element: dummyElement, frame: CGRect(x: 100, y: 0, width: 100, height: 50), hint: "s", description: nil),
+            HintableElement(element: dummyElement, frame: CGRect(x: 200, y: 0, width: 100, height: 50), hint: "d", description: nil),
+            HintableElement(element: dummyElement, frame: CGRect(x: 0, y: 50, width: 100, height: 50), hint: "as", description: nil),
+            HintableElement(element: dummyElement, frame: CGRect(x: 100, y: 50, width: 100, height: 50), hint: "ad", description: nil),
         ]
     }
     

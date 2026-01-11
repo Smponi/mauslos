@@ -97,7 +97,7 @@ final class AccessibilityScannerTests: XCTestCase {
     private func createMockElement(frame: CGRect, hint: String) -> HintableElement {
         // Create a dummy AXUIElement for testing
         let dummyApp = AXUIElementCreateSystemWide()
-        return HintableElement(element: dummyApp, frame: frame, hint: hint)
+        return HintableElement(element: dummyApp, frame: frame, hint: hint, description: nil)
     }
 
     /// Mirror of isValidFrame logic for testing

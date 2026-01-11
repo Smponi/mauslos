@@ -267,4 +267,24 @@ final class MockGridDelegate: GridModeDelegate {
     func gridModeDidCancel() {
         cancelCallCount += 1
     }
+
+    // MARK: - Drag Operations
+
+    var startDragCallCount = 0
+    var completeDragCallCount = 0
+    var lastCompleteDragPoint: CGPoint?
+    var cancelDragCallCount = 0
+
+    func gridModeDidStartDrag() {
+        startDragCallCount += 1
+    }
+
+    func gridModeDidCompleteDrag(at point: CGPoint) {
+        completeDragCallCount += 1
+        lastCompleteDragPoint = point
+    }
+
+    func gridModeDidCancelDrag() {
+        cancelDragCallCount += 1
+    }
 }

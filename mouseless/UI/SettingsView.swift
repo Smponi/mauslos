@@ -232,6 +232,16 @@ struct KeybindingsSettingsView: View {
                 KeyRecorder(action: .hintMode, label: "Hint Mode")
                 KeyRecorder(action: .gridMode, label: "Grid Mode")
             }
+            Section {
+                KeyRecorder(action: .hintModeDrag, label: "Hint Mode (Drag)")
+                KeyRecorder(action: .gridModeDrag, label: "Grid Mode (Drag)")
+
+                Text("Drag modes start with mouse button held at current cursor. Select target to drop.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } header: {
+                Text("Drag & Drop")
+            }
         }
         .formStyle(.grouped)
     }
@@ -412,6 +422,17 @@ struct ClickActionsSettingsView: View {
                 .buttonStyle(.bordered)
             } header: {
                 Text("Click Mappings")
+            }
+
+            // Drag mode info (only for Grid/Hint modes)
+            if selectedMode == .grid || selectedMode == .hint {
+                Section {
+                    Text("To drag-and-drop, map a hotkey to '\(selectedMode == .grid ? "Grid Mode (Drag)" : "Hint Mode (Drag)")' in your keybindings. When activated, the drag starts at your current cursor position - then select the target to drop.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } header: {
+                    Text("Drag & Drop")
+                }
             }
         }
         .formStyle(.grouped)

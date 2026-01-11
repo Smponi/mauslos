@@ -1,0 +1,112 @@
+# SwiftFormat Configuration
+# https://github.com/nicklockwood/SwiftFormat
+
+# ============================================
+# FILE OPTIONS
+# ============================================
+--exclude landing,.build,DerivedData,Pods,Carthage
+
+# ============================================
+# FORMAT OPTIONS
+# ============================================
+
+# Indentation
+--indent 4
+--tabwidth 4
+--smarttabs enabled
+--indentcase false
+--ifdef indent
+
+# Wrapping
+--maxwidth 120
+--wraparguments before-first
+--wrapparameters before-first
+--wrapcollections before-first
+--wrapconditions after-first
+--wrapreturntype if-multiline
+--wrapeffects if-multiline
+--wraptypealiases before-first
+--closingparen balanced
+
+# Spacing
+--operatorfunc spaced
+--nospaceoperators ..<,...
+--ranges spaced
+--typeattributes prev-line
+--varattributes same-line
+--funcattributes prev-line
+--storedvarattrs same-line
+--computedvarattrs same-line
+
+# Braces
+--allman false
+--elseposition same-line
+--guardelse next-line
+
+# Semicolons
+--semicolons never
+
+# Imports
+--importgrouping alpha
+
+# Misc
+--self remove
+--selfrequired
+--extensionacl on-declarations
+--redundanttype inferred
+--emptybraces no-space
+--trimwhitespace always
+--linebreaks lf
+
+# Marks
+--marktypes always
+--markextensions always
+--markcategories true
+--categorymark "MARK: - %c"
+--extensionmark "MARK: - %t + %c"
+--groupedextension "MARK: %c"
+
+# Organization
+--organizetypes class,actor,struct,enum
+--structthreshold 0
+--classthreshold 0
+--enumthreshold 0
+--extensionlength 0
+
+# Comments
+--commas always
+--decimalgrouping 3,4
+--binarygrouping 4,8
+--octalgrouping 4,8
+--hexgrouping 2,4
+--fractiongrouping disabled
+--exponentgrouping disabled
+
+# Modernization
+--swiftversion 5.9
+
+# ============================================
+# ENABLED RULES
+# ============================================
+--enable blankLineAfterImports
+--enable blankLinesBetweenImports
+--enable blockComments
+--enable docComments
+--enable isEmpty
+--enable markTypes
+--enable organizeDeclarations
+--enable sortImports
+--enable wrapConditionalBodies
+--enable wrapEnumCases
+--enable wrapMultilineConditionalAssignment
+--enable wrapSwitchCases
+
+# ============================================
+# DISABLED RULES
+# ============================================
+--disable andOperator
+--disable initCoderUnavailable
+--disable preferKeyPath
+--disable sortedSwitchCases
+--disable wrapMultilineStatementBraces
+--disable acronyms

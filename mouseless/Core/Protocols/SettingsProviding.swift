@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CoreGraphics
 
 protocol SettingsProviding: AnyObject {
     var cursorSpeed: Double { get }
@@ -37,4 +38,8 @@ protocol SettingsProviding: AnyObject {
     var hintModeEnabled: Bool { get }
     var gridModeEnabled: Bool { get }
     var actionModeEnabled: Bool { get }
+
+    // MARK: - Drag Mode
+
+    var dragModeModifierFlags: CGEventFlags { get }
 }

@@ -59,6 +59,8 @@ enum VIMAction: String, Codable, CaseIterable {
     case hintMode
     case gridMode
     case actionMode
+    case hintModeDrag    // Start Hint Mode in drag mode (mouseDown at cursor)
+    case gridModeDrag    // Start Grid Mode in drag mode (mouseDown at cursor)
     case click
     case rightClick
     case doubleClick
@@ -203,6 +205,8 @@ enum VIMEventResult {
     case enterHint             // Trigger hint mode
     case enterGrid             // Trigger grid mode
     case enterAction           // Trigger action mode
+    case enterHintDrag         // Trigger hint mode in drag mode
+    case enterGridDrag         // Trigger grid mode in drag mode
     case movement(CGVector)    // Apply movement vector (continuous)
     case scroll(CGVector)      // Apply scroll vector (continuous)
     case action(VIMAction)     // Execute VIM action (one-shot)

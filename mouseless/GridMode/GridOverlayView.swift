@@ -31,10 +31,15 @@ struct GridOverlayView: View {
             )
 
             // Layer 2: Glass highlight (only when needed)
-            if case .selectingCell(let col) = stateObject.state {
+            switch stateObject.state {
+            case .selectingCell(let col):
                 ColumnGlassHighlight(column: col, layout: layout)
-            } else if case .cellSelected(let col, let row) = stateObject.state {
+
+            case .cellSelected(let col, let row):
                 CellGlassHighlight(column: col, row: row, layout: layout)
+
+            default:
+                EmptyView()
             }
 
             // Layer 3: Labels (Canvas-based for performance)

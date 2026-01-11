@@ -157,6 +157,10 @@ final class VIMModeController: VIMModeControlling {
             case .gridMode:
                 // Don't call delegate - return value handles it
                 return .enterGrid
+            case .hintModeDrag:
+                return .enterHintDrag
+            case .gridModeDrag:
+                return .enterGridDrag
             case .actionMode:
                 // Don't call delegate - return value handles it
                 return .enterAction
@@ -297,6 +301,12 @@ final class VIMModeController: VIMModeControlling {
         case .gridMode:
             // Don't call delegate - return value handles it
             return .enterGrid
+
+        case .hintModeDrag:
+            return .enterHintDrag
+
+        case .gridModeDrag:
+            return .enterGridDrag
 
         case .actionMode:
             // Don't call delegate - return value handles it

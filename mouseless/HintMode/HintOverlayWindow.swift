@@ -28,7 +28,15 @@ class HintOverlayWindow: NSWindow {
     }
     
     // Parameter isContextMenu + selectedHint for ActionMode highlighting
-    func showHints(_ elements: [HintableElement], typed: String = "", isContextMenu: Bool = false, selectedHint: String? = nil) {
+    // targetHint + isDragging for drag-and-drop mode
+    func showHints(
+        _ elements: [HintableElement],
+        typed: String = "",
+        isContextMenu: Bool = false,
+        selectedHint: String? = nil,
+        targetHint: String? = nil,
+        isDragging: Bool = false
+    ) {
         guard let screen = NSScreen.main else { return }
 
         // Ensure window is properly configured
@@ -43,7 +51,9 @@ class HintOverlayWindow: NSWindow {
                 elements: elements,
                 typedChars: typed,
                 isContextMenu: isContextMenu,
-                selectedHint: selectedHint
+                selectedHint: selectedHint,
+                targetHint: targetHint,
+                isDragging: isDragging
             )
         )
         contentView = hostingView
@@ -93,7 +103,9 @@ struct HintOverlayView: View {
     let elements: [HintableElement]
     let typedChars: String
     let isContextMenu: Bool
-    let selectedHint: String?  // For ActionMode highlight
+    let selectedHint: String?  // For ActionMode highlight or drag source
+    var targetHint: String? = nil  // For drag target
+    var isDragging: Bool = false  // Whether in drag mode
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -111,7 +123,9 @@ struct HintOverlayView: View {
                     HintLabel(
                         hint: element.hint,
                         typed: typedChars,
-                        isSelected: element.hint == selectedHint
+                        isSelected: element.hint == selectedHint,
+                        isTarget: element.hint == targetHint,
+                        isDragSource: isDragging && element.hint == selectedHint
                     )
                     .position(
                         x: element.frame.midX,
@@ -155,26 +169,55 @@ struct HintLabel: View {
     let hint: String
     let typed: String
     var isSelected: Bool = false
+    var isTarget: Bool = false
+    var isDragSource: Bool = false
+
+    private var backgroundColor: Color {
+        if isDragSource {
+            return Color.orange  // Drag source = orange
+        } else if isTarget {
+            return Color.green   // Drag target = green
+        } else if isSelected {
+            return Color.cyan    // Selected (action mode) = cyan
+        } else {
+            return Color.orange  // Default
+        }
+    }
+
+    private var isHighlighted: Bool {
+        isSelected || isTarget || isDragSource
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             Text(typed.uppercased())
-                .foregroundColor(isSelected ? .black.opacity(0.5) : .white.opacity(0.5))
+                .foregroundColor(isHighlighted ? .black.opacity(0.5) : .white.opacity(0.5))
 
             Text(String(hint.dropFirst(typed.count)).uppercased())
-                .foregroundColor(isSelected ? .black : .white)
+                .foregroundColor(isHighlighted ? .black : .white)
         }
-        .font(.system(size: isSelected ? 14 : 12, weight: .bold, design: .monospaced))
-        .padding(.horizontal, isSelected ? 8 : 5)
-        .padding(.vertical, isSelected ? 5 : 3)
-        .background(isSelected ? Color.cyan : Color.orange)
-        .cornerRadius(isSelected ? 6 : 4)
-        .shadow(color: .black.opacity(isSelected ? 0.5 : 0.3), radius: isSelected ? 8 : 3)
+        .font(.system(size: isHighlighted ? 14 : 12, weight: .bold, design: .monospaced))
+        .padding(.horizontal, isHighlighted ? 8 : 5)
+        .padding(.vertical, isHighlighted ? 5 : 3)
+        .background(backgroundColor)
+        .cornerRadius(isHighlighted ? 6 : 4)
+        .shadow(color: .black.opacity(isHighlighted ? 0.5 : 0.3), radius: isHighlighted ? 8 : 3)
         .overlay(
-            RoundedRectangle(cornerRadius: isSelected ? 6 : 4)
-                .stroke(Color.white.opacity(isSelected ? 0.8 : 0), lineWidth: 2)
+            RoundedRectangle(cornerRadius: isHighlighted ? 6 : 4)
+                .stroke(Color.white.opacity(isHighlighted ? 0.8 : 0), lineWidth: 2)
         )
-        .scaleEffect(isSelected ? 1.1 : 1.0)
-        .animation(.easeOut(duration: 0.15), value: isSelected)
+        .overlay(
+            // Drag indicator icon for source
+            Group {
+                if isDragSource {
+                    Image(systemName: "hand.draw.fill")
+                        .font(.system(size: 10))
+                        .foregroundColor(.white)
+                        .offset(x: 20, y: -10)
+                }
+            }
+        )
+        .scaleEffect(isHighlighted ? 1.1 : 1.0)
+        .animation(.easeOut(duration: 0.15), value: isHighlighted)
     }
 }

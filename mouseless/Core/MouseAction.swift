@@ -18,9 +18,11 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
     case hintMode
     case gridMode
     case actionMode
+    case hintModeDrag  // Start Hint Mode in drag mode (mouseDown at cursor)
+    case gridModeDrag  // Start Grid Mode in drag mode (mouseDown at cursor)
 
     var id: String { rawValue }
-    
+
     var label: String {
         switch self {
         case .moveUp: return "Move Up"
@@ -38,6 +40,19 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
         case .hintMode: return "Hint Mode"
         case .gridMode: return "Grid Mode"
         case .actionMode: return "Action Mode"
+        case .hintModeDrag: return "Hint Mode (Drag)"
+        case .gridModeDrag: return "Grid Mode (Drag)"
+        }
+    }
+
+    /// Movement vector for cursor movement actions, nil for non-movement actions
+    var movementVector: CGVector? {
+        switch self {
+        case .moveUp: return CGVector(dx: 0, dy: -1)
+        case .moveDown: return CGVector(dx: 0, dy: 1)
+        case .moveLeft: return CGVector(dx: -1, dy: 0)
+        case .moveRight: return CGVector(dx: 1, dy: 0)
+        default: return nil
         }
     }
 }
@@ -163,6 +178,10 @@ struct ModeClickConfig: Codable, Equatable {
     var normalMode: [UInt16: ClickActionConfig] = [:]
     var gridMode: [UInt16: ClickActionConfig] = [:]
     var hintMode: [UInt16: ClickActionConfig] = [:]
+
+    // Modifiers to hold during drag operation (e.g., Shift for constrained movement)
+    // These are applied to mouseDown/mouseDrag/mouseUp events
+    var dragModeModifiers: UInt64 = 0
 
     static var `default`: ModeClickConfig {
         var config = ModeClickConfig()
@@ -364,6 +383,17 @@ class UserSettings: ObservableObject, SettingsProviding {
         case hint = "Hint Mode"
 
         var id: String { rawValue }
+    }
+
+    // MARK: - Drag Mode Configuration
+
+    func updateDragModeModifiers(_ modifiers: UInt64) {
+        modeClickConfig.dragModeModifiers = modifiers
+        saveModeClickConfig()
+    }
+
+    var dragModeModifierFlags: CGEventFlags {
+        CGEventFlags(rawValue: modeClickConfig.dragModeModifiers)
     }
 
     // MARK: - VIM Mode Configuration

@@ -263,6 +263,9 @@ extension VIMAction {
         switch self {
         case .hintMode: return "Hint Mode"
         case .gridMode: return "Grid Mode"
+        case .actionMode: return "Action Mode"
+        case .hintModeDrag: return "Hint Mode (Drag)"
+        case .gridModeDrag: return "Grid Mode (Drag)"
         case .click: return "Click"
         case .rightClick: return "Right Click"
         case .doubleClick: return "Double Click"
@@ -272,7 +275,7 @@ extension VIMAction {
         case .scrollRight: return "Scroll Right"
         case .dragToggle: return "Drag Toggle"
         case .enterInsert: return "Enter Insert Mode"
-        case .actionMode: return "Action Mode"
         }
     }
 }
+

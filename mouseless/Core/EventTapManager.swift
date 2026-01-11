@@ -136,15 +136,23 @@ class EventTapManager {
                     break
 
                 case .enterHint:
-                    enterHintMode()
+                    enterHintMode(inDragMode: false)
                     return nil
 
                 case .enterGrid:
-                    enterGridMode()
+                    enterGridMode(inDragMode: false)
                     return nil
 
                 case .enterAction:
                     enterActionMode()
+                    return nil
+
+                case .enterHintDrag:
+                    enterHintMode(inDragMode: true)
+                    return nil
+
+                case .enterGridDrag:
+                    enterGridMode(inDragMode: true)
                     return nil
 
                 case .movement(let vector):
@@ -232,49 +240,15 @@ class EventTapManager {
             let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
 
             // Allow movement when cell is selected
-            if gridController.allowsMovement {
-                if let action = settings.action(for: keyCode) {
-                    switch action {
-                    case .moveUp:
-                        if type == .keyDown {
-                            movementVectors[keyCode] = CGVector(dx: 0, dy: -1)
-                            startTimerIfNeeded()
-                        } else if type == .keyUp {
-                            movementVectors.removeValue(forKey: keyCode)
-                            if movementVectors.isEmpty { stopTimer() }
-                        }
-                        return nil
-                    case .moveDown:
-                        if type == .keyDown {
-                            movementVectors[keyCode] = CGVector(dx: 0, dy: 1)
-                            startTimerIfNeeded()
-                        } else if type == .keyUp {
-                            movementVectors.removeValue(forKey: keyCode)
-                            if movementVectors.isEmpty { stopTimer() }
-                        }
-                        return nil
-                    case .moveLeft:
-                        if type == .keyDown {
-                            movementVectors[keyCode] = CGVector(dx: -1, dy: 0)
-                            startTimerIfNeeded()
-                        } else if type == .keyUp {
-                            movementVectors.removeValue(forKey: keyCode)
-                            if movementVectors.isEmpty { stopTimer() }
-                        }
-                        return nil
-                    case .moveRight:
-                        if type == .keyDown {
-                            movementVectors[keyCode] = CGVector(dx: 1, dy: 0)
-                            startTimerIfNeeded()
-                        } else if type == .keyUp {
-                            movementVectors.removeValue(forKey: keyCode)
-                            if movementVectors.isEmpty { stopTimer() }
-                        }
-                        return nil
-                    default:
-                        break
-                    }
+            if gridController.allowsMovement, let vector = settings.action(for: keyCode)?.movementVector {
+                if type == .keyDown {
+                    movementVectors[keyCode] = vector
+                    startTimerIfNeeded()
+                } else if type == .keyUp {
+                    movementVectors.removeValue(forKey: keyCode)
+                    if movementVectors.isEmpty { stopTimer() }
                 }
+                return nil
             }
 
             if type == .keyDown {
@@ -355,7 +329,6 @@ class EventTapManager {
         }
 
         // Check activation modifier für Command Mode
-        _ = (mode == .command)
         if isModifierPressed {
             mode = .command
         } else {
@@ -451,10 +424,16 @@ class EventTapManager {
         case .dragToggle: mouseController.toggleDrag(modifiers: [])
         case .hintMode:
             guard settings.hintModeEnabled else { return }
-            enterHintMode()
+            enterHintMode(inDragMode: false)
         case .gridMode:
             guard settings.gridModeEnabled else { return }
-            enterGridMode()
+            enterGridMode(inDragMode: false)
+        case .hintModeDrag:
+            guard settings.hintModeEnabled else { return }
+            enterHintMode(inDragMode: true)
+        case .gridModeDrag:
+            guard settings.gridModeEnabled else { return }
+            enterGridMode(inDragMode: true)
         case .actionMode:
             guard settings.actionModeEnabled else { return }
             enterActionMode()
@@ -547,10 +526,16 @@ class EventTapManager {
             mouseController.toggleDrag(modifiers: [])
         case .hintMode:
             guard settings.hintModeEnabled else { return }
-            enterHintMode()
+            enterHintMode(inDragMode: false)
         case .gridMode:
             guard settings.gridModeEnabled else { return }
-            enterGridMode()
+            enterGridMode(inDragMode: false)
+        case .hintModeDrag:
+            guard settings.hintModeEnabled else { return }
+            enterHintMode(inDragMode: true)
+        case .gridModeDrag:
+            guard settings.gridModeEnabled else { return }
+            enterGridMode(inDragMode: true)
         case .actionMode:
             guard settings.actionModeEnabled else { return }
             enterActionMode()
@@ -561,50 +546,42 @@ class EventTapManager {
 
     // MARK: - Hint Mode
 
-    private func enterHintMode() {
+    private func enterHintMode(inDragMode: Bool = false) {
         mode = .hint
         movementVectors.removeAll() // Bewegung stoppen
         stopTimer()
-        hintController.activate()
+
+        // In drag mode, perform mouseDown at current cursor position first
+        if inDragMode {
+            mouseController.toggleDrag(modifiers: settings.dragModeModifierFlags)
+        }
+
+        hintController.activate(inDragMode: inDragMode)
     }
 
     private func exitHintMode() {
         hintController.deactivate()
-        mode = .inactive
-
-        // VIM mode: respect exit target setting
-        if let vimController = vimController, settings.vimModeEnabled {
-            switch settings.vimModeConfig.exitModeTarget {
-            case .normal:
-                vimController.enterNormal()
-            case .insert:
-                vimController.enterInsert()
-            }
-        }
+        exitToVIMTarget()
     }
 
     // MARK: - Grid Mode
 
-    private func enterGridMode() {
+    private func enterGridMode(inDragMode: Bool = false) {
         mode = .grid
         movementVectors.removeAll()
         stopTimer()
-        gridController.activate()
+
+        // In drag mode, perform mouseDown at current cursor position first
+        if inDragMode {
+            mouseController.toggleDrag(modifiers: settings.dragModeModifierFlags)
+        }
+
+        gridController.activate(inDragMode: inDragMode)
     }
 
     private func exitGridMode() {
         gridController.deactivate()
-        mode = .inactive
-
-        // VIM mode: respect exit target setting
-        if let vimController = vimController, settings.vimModeEnabled {
-            switch settings.vimModeConfig.exitModeTarget {
-            case .normal:
-                vimController.enterNormal()
-            case .insert:
-                vimController.enterInsert()
-            }
-        }
+        exitToVIMTarget()
     }
 
     // MARK: - Action Mode
@@ -618,22 +595,26 @@ class EventTapManager {
 
     private func exitActionMode() {
         actionController.deactivate()
-        mode = .inactive
+        exitToVIMTarget()
+    }
 
-        // VIM mode: respect exit target setting
-        if let vimController = vimController, settings.vimModeEnabled {
-            switch settings.vimModeConfig.exitModeTarget {
-            case .normal:
-                vimController.enterNormal()
-            case .insert:
-                vimController.enterInsert()
-            }
+    /// Common exit handler - returns to VIM target state or inactive
+    private func exitToVIMTarget() {
+        mode = .inactive
+        guard let vimController = vimController, settings.vimModeEnabled else { return }
+        switch settings.vimModeConfig.exitModeTarget {
+        case .normal: vimController.enterNormal()
+        case .insert: vimController.enterInsert()
         }
     }
 }
 
 // Delegate Conformance für EventTapManager
 extension EventTapManager: HintModeDelegate {
+    func hintModeDidMoveCursor(to point: CGPoint) {
+        mouseController.moveTo(point)
+    }
+
     func hintModeDidSelectElement(at point: CGPoint) {
         mouseController.moveTo(point)
 
@@ -659,6 +640,27 @@ extension EventTapManager: HintModeDelegate {
 
     func hintModeDidCancel() {
         exitHintMode()
+    }
+
+    // MARK: - Hint Mode Drag Operations
+
+    func hintModeDidStartDrag() {
+        logInfo(.hintMode, "Starting drag")
+        mouseController.toggleDrag(modifiers: [])
+    }
+
+    func hintModeDidCompleteDrag(at point: CGPoint) {
+        logInfo(.hintMode, "Completing drag at \(point)")
+        mouseController.moveTo(point)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+            mouseController.toggleDrag(modifiers: [])  // Release drag
+            exitHintMode()
+        }
+    }
+
+    func hintModeDidCancelDrag() {
+        logInfo(.hintMode, "Cancelling drag")
+        mouseController.toggleDrag(modifiers: [])  // Release drag
     }
 }
 
@@ -728,6 +730,27 @@ extension EventTapManager: GridModeDelegate {
 
     func gridModeDidCancel() {
         exitGridMode()
+    }
+
+    // MARK: - Grid Mode Drag Operations
+
+    func gridModeDidStartDrag() {
+        logInfo(.gridMode, "Starting drag")
+        mouseController.toggleDrag(modifiers: [])
+    }
+
+    func gridModeDidCompleteDrag(at point: CGPoint) {
+        logInfo(.gridMode, "Completing drag at \(point)")
+        mouseController.moveTo(point)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+            mouseController.toggleDrag(modifiers: [])  // Release drag
+            exitGridMode()
+        }
+    }
+
+    func gridModeDidCancelDrag() {
+        logInfo(.gridMode, "Cancelling drag")
+        mouseController.toggleDrag(modifiers: [])  // Release drag
     }
 }
 

@@ -18,6 +18,7 @@ class GridModeController: GridModeControlling {
     private var config: GridConfiguration?
     private(set) var state: GridModeState = .selectingColumn
     private(set) var isActive = false
+    private(set) var isDragMode = false  // True when started via drag hotkey
 
     // Currently selected column and row
     private var selectedColumn: Int?
@@ -29,9 +30,10 @@ class GridModeController: GridModeControlling {
 
     // MARK: - Public Interface
 
-    func activate() {
+    func activate(inDragMode: Bool = false) {
         guard !isActive else { return }
         isActive = true
+        isDragMode = inDragMode
 
         guard let screen = NSScreen.main else {
             deactivate()
@@ -43,19 +45,31 @@ class GridModeController: GridModeControlling {
         selectedColumn = nil
         selectedRow = nil
 
+        // In drag mode, mouseDown has already happened at current cursor position
+        // User will select target, then mouseUp on action
+        if inDragMode {
+            delegate?.gridModeDidStartDrag()
+        }
+
         // Reuse existing window - just update and show
         updateOverlay()
 
-        logInfo(.gridMode, "Activated - waiting for column")
+        logInfo(.gridMode, "Activated\(inDragMode ? " (drag mode)" : "") - waiting for column")
     }
 
     func deactivate() {
+        // Cancel any ongoing drag before deactivating
+        if isDragMode {
+            delegate?.gridModeDidCancelDrag()
+        }
+
         overlayWindow.dismiss()
         config = nil
         state = .selectingColumn
         selectedColumn = nil
         selectedRow = nil
         isActive = false
+        isDragMode = false
         logInfo(.gridMode, "Deactivated")
     }
 
@@ -157,20 +171,44 @@ class GridModeController: GridModeControlling {
     private func handleCellAction(keyCode: UInt16, modifiers: CGEventFlags, column: Int, row: Int) -> Bool {
         guard let cfg = config else { return false }
 
-        // Space (0x31) or Enter (0x24) = click at current cursor position
+        // Space (0x31) or Enter (0x24) = action at current cursor position
         if keyCode == 0x31 || keyCode == 0x24 {
-            let action = determineClickAction(modifiers: modifiers)
-            deactivate()
-            delegate?.gridModeDidClick(action: action)
+            if isDragMode {
+                // In drag mode: complete drag (mouseUp) - delegate handles deactivation
+                let wasInDragMode = isDragMode
+                isDragMode = false  // Clear before deactivate to prevent cancel
+                deactivate()
+                if wasInDragMode {
+                    delegate?.gridModeDidCompleteDrag(at: cfg.cellCenter(column: column, row: row) ?? .zero)
+                }
+                logInfo(.gridMode, "Drag completed at cell (\(column), \(row))")
+            } else {
+                // Normal mode: click
+                let action = determineClickAction(modifiers: modifiers)
+                deactivate()
+                delegate?.gridModeDidClick(action: action)
+            }
             return true
         }
 
-        // Any cell key = click at sub-position within cell
+        // Any cell key = action at sub-position within cell
         if let subIndex = GridKeyMapping.cellIndex(for: keyCode) {
             if let position = cfg.positionInCell(column: column, row: row, subIndex: subIndex) {
-                let action = determineClickAction(modifiers: modifiers)
-                deactivate()
-                delegate?.gridModeDidSelectPosition(position, action: action)
+                if isDragMode {
+                    // In drag mode: complete drag at sub-position
+                    let wasInDragMode = isDragMode
+                    isDragMode = false
+                    deactivate()
+                    if wasInDragMode {
+                        delegate?.gridModeDidCompleteDrag(at: position)
+                    }
+                    logInfo(.gridMode, "Drag completed at sub-position in cell (\(column), \(row))")
+                } else {
+                    // Normal mode: click at sub-position
+                    let action = determineClickAction(modifiers: modifiers)
+                    deactivate()
+                    delegate?.gridModeDidSelectPosition(position, action: action)
+                }
                 return true
             }
         }
