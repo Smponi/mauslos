@@ -5,22 +5,14 @@
 //  Created by Smponi on 30.12.25.
 //
 
-import CoreGraphics
 import Cocoa
+import CoreGraphics
 
 class MouseController: MouseControlling {
+    // MARK: - Internal
+
     static let shared = MouseController()
 
-    private var isDragging = false
-    private var scrollStartTime: CFTimeInterval = 0
-    private var isScrolling = false
-
-    // Position caching for energy efficiency during continuous movement
-    private var _cachedPosition: CGPoint = .zero
-    private var _positionCacheValid = false
-
-    // Task to invalidate position
-    private var invalidationItem: DispatchWorkItem?
     /// Returns current mouse position. Uses cache during movement sequences.
     var currentPosition: CGPoint {
         if _positionCacheValid {
@@ -37,27 +29,25 @@ class MouseController: MouseControlling {
         _positionCacheValid = false
     }
 
-    private func createCleanEventSource() -> CGEventSource? {
-        CGEventSource(stateID: .hidSystemState)
-    }
-    
     // Neu: Vektor-basierte Bewegung
     func move(vector: CGVector, speedMultiplier: CGFloat = 1.0) {
-        guard vector.dx != 0 || vector.dy != 0 else { return }
-        
+        guard vector.dx != 0 || vector.dy != 0 else {
+            return
+        }
+
         let baseSpeed = UserSettings.shared.cursorSpeed
         let speed = baseSpeed * speedMultiplier
-        
+
         // Pythagaros Normalisierung für diagonale Bewegung (damit schräg nicht schneller ist)
         // Einfachheitshalber hier linear:
         let dx = vector.dx * speed
         let dy = vector.dy * speed
-        
+
         let current = currentPosition
         let newPos = CGPoint(x: current.x + dx, y: current.y + dy)
         moveTo(newPos)
     }
-    
+
     func moveTo(_ point: CGPoint) {
         let clamped = clampToScreen(point)
 
@@ -66,12 +56,17 @@ class MouseController: MouseControlling {
         _positionCacheValid = true
 
         if isDragging {
-            let event = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: clamped, mouseButton: .left)
+            let event = CGEvent(
+                mouseEventSource: nil,
+                mouseType: .leftMouseDragged,
+                mouseCursorPosition: clamped,
+                mouseButton: .left
+            )
             event?.post(tap: .cghidEventTap)
         } else {
             CGWarpMouseCursorPosition(clamped)
         }
-        
+
         invalidationItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
             self?.invalidatePositionCache()
@@ -80,13 +75,7 @@ class MouseController: MouseControlling {
         // in 2 sekunden
         DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: item)
     }
-    
-    private func clampToScreen(_ point: CGPoint) -> CGPoint {
-        guard let screen = NSScreen.main else { return point }
-        let frame = screen.frame
-        return CGPoint(x: max(0, min(point.x, frame.width - 1)), y: max(0, min(point.y, frame.height - 1)))
-    }
-    
+
     func click(modifiers: CGEventFlags = []) {
         let pos = currentPosition
         postMouseEvent(type: .leftMouseDown, at: pos, modifiers: modifiers)
@@ -98,11 +87,19 @@ class MouseController: MouseControlling {
         postMouseEvent(type: .rightMouseDown, at: pos, button: .right, modifiers: modifiers)
         postMouseEvent(type: .rightMouseUp, at: pos, button: .right, modifiers: modifiers)
     }
+
     func doubleClick(modifiers: CGEventFlags = []) {
         let pos = currentPosition
-        guard let src = createCleanEventSource() else { return }
+        guard let src = createCleanEventSource() else {
+            return
+        }
 
-        let ev1 = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pos, mouseButton: .left)
+        let ev1 = CGEvent(
+            mouseEventSource: src,
+            mouseType: .leftMouseDown,
+            mouseCursorPosition: pos,
+            mouseButton: .left
+        )
         ev1?.flags = modifiers
         ev1?.setIntegerValueField(.mouseEventClickState, value: 1)
         ev1?.post(tap: .cghidEventTap)
@@ -112,7 +109,12 @@ class MouseController: MouseControlling {
         ev2?.setIntegerValueField(.mouseEventClickState, value: 1)
         ev2?.post(tap: .cghidEventTap)
 
-        let ev3 = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pos, mouseButton: .left)
+        let ev3 = CGEvent(
+            mouseEventSource: src,
+            mouseType: .leftMouseDown,
+            mouseCursorPosition: pos,
+            mouseButton: .left
+        )
         ev3?.flags = modifiers
         ev3?.setIntegerValueField(.mouseEventClickState, value: 2)
         ev3?.post(tap: .cghidEventTap)
@@ -122,6 +124,7 @@ class MouseController: MouseControlling {
         ev4?.setIntegerValueField(.mouseEventClickState, value: 2)
         ev4?.post(tap: .cghidEventTap)
     }
+
     func toggleDrag(modifiers: CGEventFlags = []) {
         if isDragging {
             postMouseEvent(type: .leftMouseUp, at: currentPosition, modifiers: modifiers)
@@ -146,98 +149,6 @@ class MouseController: MouseControlling {
             performDoubleClick(button: button, modifiers: modifiers)
         case .triple:
             performTripleClick(button: button, modifiers: modifiers)
-        }
-    }
-
-    private func performSingleClick(button: MouseButton, modifiers: CGEventFlags) {
-        let pos = currentPosition
-        let (downType, upType) = button.eventTypes
-        let cgButton = button.cgButton
-
-        guard let source = createCleanEventSource() else { return }
-
-        guard let downEvent = CGEvent(
-            mouseEventSource: source,
-            mouseType: downType,
-            mouseCursorPosition: pos,
-            mouseButton: cgButton
-        ) else { return }
-
-        if button == .button4 || button == .button5 {
-            let buttonNumber = button == .button4 ? 3 : 4
-            downEvent.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
-        }
-
-        downEvent.flags = modifiers
-        downEvent.post(tap: .cghidEventTap)
-
-        guard let upEvent = CGEvent(
-            mouseEventSource: source,
-            mouseType: upType,
-            mouseCursorPosition: pos,
-            mouseButton: cgButton
-        ) else { return }
-
-        if button == .button4 || button == .button5 {
-            let buttonNumber = button == .button4 ? 3 : 4
-            upEvent.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
-        }
-
-        upEvent.flags = modifiers
-        upEvent.post(tap: .cghidEventTap)
-    }
-
-    private func performDoubleClick(button: MouseButton, modifiers: CGEventFlags) {
-        let pos = currentPosition
-        let (downType, upType) = button.eventTypes
-        let cgButton = button.cgButton
-        guard let source = createCleanEventSource() else { return }
-
-        for clickNum in 1...2 {
-            let down = CGEvent(mouseEventSource: source, mouseType: downType, mouseCursorPosition: pos, mouseButton: cgButton)
-            if button == .button4 || button == .button5 {
-                let buttonNumber = button == .button4 ? 3 : 4
-                down?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
-            }
-            down?.flags = modifiers
-            down?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
-            down?.post(tap: .cghidEventTap)
-
-            let up = CGEvent(mouseEventSource: source, mouseType: upType, mouseCursorPosition: pos, mouseButton: cgButton)
-            if button == .button4 || button == .button5 {
-                let buttonNumber = button == .button4 ? 3 : 4
-                up?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
-            }
-            up?.flags = modifiers
-            up?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
-            up?.post(tap: .cghidEventTap)
-        }
-    }
-
-    private func performTripleClick(button: MouseButton, modifiers: CGEventFlags) {
-        let pos = currentPosition
-        let (downType, upType) = button.eventTypes
-        let cgButton = button.cgButton
-        guard let source = createCleanEventSource() else { return }
-
-        for clickNum in 1...3 {
-            let down = CGEvent(mouseEventSource: source, mouseType: downType, mouseCursorPosition: pos, mouseButton: cgButton)
-            if button == .button4 || button == .button5 {
-                let buttonNumber = button == .button4 ? 3 : 4
-                down?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
-            }
-            down?.flags = modifiers
-            down?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
-            down?.post(tap: .cghidEventTap)
-
-            let up = CGEvent(mouseEventSource: source, mouseType: upType, mouseCursorPosition: pos, mouseButton: cgButton)
-            if button == .button4 || button == .button5 {
-                let buttonNumber = button == .button4 ? 3 : 4
-                up?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
-            }
-            up?.flags = modifiers
-            up?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
-            up?.post(tap: .cghidEventTap)
         }
     }
 
@@ -284,6 +195,155 @@ class MouseController: MouseControlling {
         scrollStartTime = 0
     }
 
+    // MARK: - Private
+
+    private var isDragging = false
+    private var scrollStartTime: CFTimeInterval = 0
+    private var isScrolling = false
+
+    // Position caching for energy efficiency during continuous movement
+    private var _cachedPosition: CGPoint = .zero
+    private var _positionCacheValid = false
+
+    /// Task to invalidate position
+    private var invalidationItem: DispatchWorkItem?
+
+    private func createCleanEventSource() -> CGEventSource? {
+        CGEventSource(stateID: .hidSystemState)
+    }
+
+    private func clampToScreen(_ point: CGPoint) -> CGPoint {
+        guard let screen = NSScreen.main else {
+            return point
+        }
+        let frame = screen.frame
+        return CGPoint(x: max(0, min(point.x, frame.width - 1)), y: max(0, min(point.y, frame.height - 1)))
+    }
+
+    private func performSingleClick(button: MouseButton, modifiers: CGEventFlags) {
+        let pos = currentPosition
+        let (downType, upType) = button.eventTypes
+        let cgButton = button.cgButton
+
+        guard let source = createCleanEventSource() else {
+            return
+        }
+
+        guard let downEvent = CGEvent(
+            mouseEventSource: source,
+            mouseType: downType,
+            mouseCursorPosition: pos,
+            mouseButton: cgButton
+        )
+        else {
+            return
+        }
+
+        if button == .button4 || button == .button5 {
+            let buttonNumber = button == .button4 ? 3 : 4
+            downEvent.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
+        }
+
+        downEvent.flags = modifiers
+        downEvent.post(tap: .cghidEventTap)
+
+        guard let upEvent = CGEvent(
+            mouseEventSource: source,
+            mouseType: upType,
+            mouseCursorPosition: pos,
+            mouseButton: cgButton
+        )
+        else {
+            return
+        }
+
+        if button == .button4 || button == .button5 {
+            let buttonNumber = button == .button4 ? 3 : 4
+            upEvent.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
+        }
+
+        upEvent.flags = modifiers
+        upEvent.post(tap: .cghidEventTap)
+    }
+
+    private func performDoubleClick(button: MouseButton, modifiers: CGEventFlags) {
+        let pos = currentPosition
+        let (downType, upType) = button.eventTypes
+        let cgButton = button.cgButton
+        guard let source = createCleanEventSource() else {
+            return
+        }
+
+        for clickNum in 1...2 {
+            let down = CGEvent(
+                mouseEventSource: source,
+                mouseType: downType,
+                mouseCursorPosition: pos,
+                mouseButton: cgButton
+            )
+            if button == .button4 || button == .button5 {
+                let buttonNumber = button == .button4 ? 3 : 4
+                down?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
+            }
+            down?.flags = modifiers
+            down?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
+            down?.post(tap: .cghidEventTap)
+
+            let up = CGEvent(
+                mouseEventSource: source,
+                mouseType: upType,
+                mouseCursorPosition: pos,
+                mouseButton: cgButton
+            )
+            if button == .button4 || button == .button5 {
+                let buttonNumber = button == .button4 ? 3 : 4
+                up?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
+            }
+            up?.flags = modifiers
+            up?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
+            up?.post(tap: .cghidEventTap)
+        }
+    }
+
+    private func performTripleClick(button: MouseButton, modifiers: CGEventFlags) {
+        let pos = currentPosition
+        let (downType, upType) = button.eventTypes
+        let cgButton = button.cgButton
+        guard let source = createCleanEventSource() else {
+            return
+        }
+
+        for clickNum in 1...3 {
+            let down = CGEvent(
+                mouseEventSource: source,
+                mouseType: downType,
+                mouseCursorPosition: pos,
+                mouseButton: cgButton
+            )
+            if button == .button4 || button == .button5 {
+                let buttonNumber = button == .button4 ? 3 : 4
+                down?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
+            }
+            down?.flags = modifiers
+            down?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
+            down?.post(tap: .cghidEventTap)
+
+            let up = CGEvent(
+                mouseEventSource: source,
+                mouseType: upType,
+                mouseCursorPosition: pos,
+                mouseButton: cgButton
+            )
+            if button == .button4 || button == .button5 {
+                let buttonNumber = button == .button4 ? 3 : 4
+                up?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
+            }
+            up?.flags = modifiers
+            up?.setIntegerValueField(.mouseEventClickState, value: Int64(clickNum))
+            up?.post(tap: .cghidEventTap)
+        }
+    }
+
     private func postMouseEvent(
         type: CGEventType,
         at point: CGPoint,
@@ -296,7 +356,10 @@ class MouseController: MouseControlling {
                   mouseType: type,
                   mouseCursorPosition: point,
                   mouseButton: button
-              ) else { return }
+              )
+        else {
+            return
+        }
 
         event.flags = modifiers
         event.post(tap: .cghidEventTap)

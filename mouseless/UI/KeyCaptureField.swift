@@ -1,5 +1,7 @@
-import SwiftUI
 import AppKit
+import SwiftUI
+
+// MARK: - KeyCaptureField
 
 /// A field that captures a single key press for keybinding configuration
 struct KeyCaptureField: View {
@@ -31,12 +33,14 @@ struct KeyCaptureField: View {
     }
 }
 
+// MARK: - KeyCaptureView
+
 /// NSViewRepresentable that captures keyboard events
 struct KeyCaptureView: NSViewRepresentable {
     @Binding var isCapturing: Bool
     @Binding var keyCode: UInt16
 
-    func makeNSView(context: Context) -> KeyCaptureNSView {
+    func makeNSView(context _: Context) -> KeyCaptureNSView {
         let view = KeyCaptureNSView()
         view.onKeyPressed = { code in
             keyCode = code
@@ -48,7 +52,7 @@ struct KeyCaptureView: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ nsView: KeyCaptureNSView, context: Context) {
+    func updateNSView(_ nsView: KeyCaptureNSView, context _: Context) {
         if isCapturing {
             DispatchQueue.main.async {
                 nsView.window?.makeFirstResponder(nsView)
@@ -57,12 +61,14 @@ struct KeyCaptureView: NSViewRepresentable {
     }
 }
 
+// MARK: - KeyCaptureNSView
+
 /// Custom NSView that receives key events
 final class KeyCaptureNSView: NSView {
+    override var acceptsFirstResponder: Bool { true }
+
     var onKeyPressed: ((UInt16) -> Void)?
     var onCancel: (() -> Void)?
-
-    override var acceptsFirstResponder: Bool { true }
 
     override func keyDown(with event: NSEvent) {
         // Escape cancels
@@ -73,7 +79,7 @@ final class KeyCaptureNSView: NSView {
 
         // Ignore modifier-only keys
         let modifierKeyCodes: Set<UInt16> = [
-            0x37, 0x38, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F  // Cmd, Shift, Option, Control (L/R)
+            0x37, 0x38, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, // Cmd, Shift, Option, Control (L/R)
         ]
         if modifierKeyCodes.contains(event.keyCode) {
             return
@@ -83,7 +89,7 @@ final class KeyCaptureNSView: NSView {
     }
 }
 
-// MARK: - Leader Sequence Editor
+// MARK: - LeaderSequenceEditorRow
 
 /// Row displaying and editing a single leader sequence
 struct LeaderSequenceEditorRow: View {
@@ -126,14 +132,14 @@ struct LeaderSequenceEditorRow: View {
     }
 }
 
+// MARK: - AddLeaderSequenceView
+
 /// View for adding a new leader sequence
 struct AddLeaderSequenceView: View {
+    // MARK: - Internal
+
     @ObservedObject var settings = UserSettings.shared
     @Binding var isPresented: Bool
-
-    @State private var capturedKeys: [UInt16] = []
-    @State private var selectedAction: VIMAction = .click
-    @State private var isCapturing = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -192,7 +198,9 @@ struct AddLeaderSequenceView: View {
                 .buttonStyle(.bordered)
 
                 Button("Add") {
-                    guard !capturedKeys.isEmpty else { return }
+                    guard !capturedKeys.isEmpty else {
+                        return
+                    }
                     settings.addVIMLeaderSequence(
                         LeaderAction(keys: capturedKeys),
                         vimAction: selectedAction
@@ -206,24 +214,32 @@ struct AddLeaderSequenceView: View {
         .padding()
         .frame(width: 300)
     }
+
+    // MARK: - Private
+
+    @State private var capturedKeys: [UInt16] = []
+    @State private var selectedAction: VIMAction = .click
+    @State private var isCapturing = false
 }
+
+// MARK: - SequenceCaptureView
 
 /// NSViewRepresentable for capturing a sequence of keys
 struct SequenceCaptureView: NSViewRepresentable {
     @Binding var isCapturing: Bool
     @Binding var keys: [UInt16]
 
-    func makeNSView(context: Context) -> SequenceCaptureNSView {
+    func makeNSView(context _: Context) -> SequenceCaptureNSView {
         let view = SequenceCaptureNSView()
         view.onKeyPressed = { code in
-            if keys.count < 4 {  // Max 4 keys in sequence
+            if keys.count < 4 { // Max 4 keys in sequence
                 keys.append(code)
             }
         }
         return view
     }
 
-    func updateNSView(_ nsView: SequenceCaptureNSView, context: Context) {
+    func updateNSView(_ nsView: SequenceCaptureNSView, context _: Context) {
         if isCapturing {
             DispatchQueue.main.async {
                 nsView.window?.makeFirstResponder(nsView)
@@ -232,16 +248,18 @@ struct SequenceCaptureView: NSViewRepresentable {
     }
 }
 
+// MARK: - SequenceCaptureNSView
+
 /// NSView for sequence capture
 final class SequenceCaptureNSView: NSView {
-    var onKeyPressed: ((UInt16) -> Void)?
-
     override var acceptsFirstResponder: Bool { true }
+
+    var onKeyPressed: ((UInt16) -> Void)?
 
     override func keyDown(with event: NSEvent) {
         // Ignore modifier-only keys
         let modifierKeyCodes: Set<UInt16> = [
-            0x37, 0x38, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F
+            0x37, 0x38, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F,
         ]
         if modifierKeyCodes.contains(event.keyCode) {
             return
@@ -261,21 +279,20 @@ final class SequenceCaptureNSView: NSView {
 extension VIMAction {
     var displayName: String {
         switch self {
-        case .hintMode: return "Hint Mode"
-        case .gridMode: return "Grid Mode"
-        case .actionMode: return "Action Mode"
-        case .hintModeDrag: return "Hint Mode (Drag)"
-        case .gridModeDrag: return "Grid Mode (Drag)"
-        case .click: return "Click"
-        case .rightClick: return "Right Click"
-        case .doubleClick: return "Double Click"
-        case .scrollUp: return "Scroll Up"
-        case .scrollDown: return "Scroll Down"
-        case .scrollLeft: return "Scroll Left"
-        case .scrollRight: return "Scroll Right"
-        case .dragToggle: return "Drag Toggle"
-        case .enterInsert: return "Enter Insert Mode"
+        case .hintMode: "Hint Mode"
+        case .gridMode: "Grid Mode"
+        case .actionMode: "Action Mode"
+        case .hintModeDrag: "Hint Mode (Drag)"
+        case .gridModeDrag: "Grid Mode (Drag)"
+        case .click: "Click"
+        case .rightClick: "Right Click"
+        case .doubleClick: "Double Click"
+        case .scrollUp: "Scroll Up"
+        case .scrollDown: "Scroll Down"
+        case .scrollLeft: "Scroll Left"
+        case .scrollRight: "Scroll Right"
+        case .dragToggle: "Drag Toggle"
+        case .enterInsert: "Enter Insert Mode"
         }
     }
 }
-

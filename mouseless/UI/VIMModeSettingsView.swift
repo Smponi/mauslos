@@ -1,6 +1,8 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
+
+// MARK: - VIMModeSettingsView
 
 struct VIMModeSettingsView: View {
     @ObservedObject var settings = UserSettings.shared
@@ -16,9 +18,11 @@ struct VIMModeSettingsView: View {
                     }
                 ))
 
-                Text("When enabled, use Option+Esc to toggle between Insert and Normal mode. In Normal mode, use h/j/k/l to move without holding the modifier key.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                Text(
+                    "When enabled, use Option+Esc to toggle between Insert and Normal mode. In Normal mode, use h/j/k/l to move without holding the modifier key."
+                )
+                .font(.caption)
+                .foregroundColor(.secondary)
             } header: {
                 Text("VIM Mode")
             }
@@ -125,9 +129,11 @@ struct VIMModeSettingsView: View {
                 Section {
                     AutoInsertAppsList()
 
-                    Text("Apps where VIM mode automatically switches to Insert mode when focused. Useful for terminal emulators and code editors with their own VIM mode.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Text(
+                        "Apps where VIM mode automatically switches to Insert mode when focused. Useful for terminal emulators and code editors with their own VIM mode."
+                    )
+                    .font(.caption)
+                    .foregroundColor(.secondary)
                 } header: {
                     Text("Auto-Insert Apps")
                 }
@@ -137,15 +143,12 @@ struct VIMModeSettingsView: View {
     }
 }
 
-// MARK: - Helper Views
+// MARK: - LeaderSequencesEditor
 
 struct LeaderSequencesEditor: View {
-    @ObservedObject var settings = UserSettings.shared
-    @State private var showingAddSheet = false
+    // MARK: - Internal
 
-    private var sortedSequences: [(LeaderAction, VIMAction)] {
-        settings.vimModeConfig.leaderSequences.sorted { $0.key.keys.first ?? 0 < $1.key.keys.first ?? 0 }
-    }
+    @ObservedObject var settings = UserSettings.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -154,7 +157,7 @@ struct LeaderSequencesEditor: View {
                     .foregroundColor(.secondary)
                     .font(.caption)
             } else {
-                ForEach(sortedSequences, id: \.0) { (action, vimAction) in
+                ForEach(sortedSequences, id: \.0) { action, vimAction in
                     LeaderSequenceEditorRow(
                         action: action,
                         vimAction: vimAction,
@@ -176,7 +179,17 @@ struct LeaderSequencesEditor: View {
             }
         }
     }
+
+    // MARK: - Private
+
+    @State private var showingAddSheet = false
+
+    private var sortedSequences: [(LeaderAction, VIMAction)] {
+        settings.vimModeConfig.leaderSequences.sorted { $0.key.keys.first ?? 0 < $1.key.keys.first ?? 0 }
+    }
 }
+
+// MARK: - MovementKeyDisplay
 
 struct MovementKeyDisplay: View {
     let label: String
@@ -196,13 +209,12 @@ struct MovementKeyDisplay: View {
     }
 }
 
-struct AutoInsertAppsList: View {
-    @ObservedObject var settings = UserSettings.shared
-    @State private var showingAppPicker = false
+// MARK: - AutoInsertAppsList
 
-    private var sortedApps: [String] {
-        Array(settings.vimModeConfig.autoInsertBundleIDs).sorted()
-    }
+struct AutoInsertAppsList: View {
+    // MARK: - Internal
+
+    @ObservedObject var settings = UserSettings.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -249,6 +261,14 @@ struct AutoInsertAppsList: View {
         }
     }
 
+    // MARK: - Private
+
+    @State private var showingAppPicker = false
+
+    private var sortedApps: [String] {
+        Array(settings.vimModeConfig.autoInsertBundleIDs).sorted()
+    }
+
     private func pickApplication() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
@@ -280,10 +300,10 @@ struct AutoInsertAppsList: View {
 }
 
 #if DEBUG
-struct VIMModeSettingsView_Previews: PreviewProvider {
-    static var previews: some View {
-        VIMModeSettingsView()
-            .frame(width: 600, height: 600)
+    struct VIMModeSettingsView_Previews: PreviewProvider {
+        static var previews: some View {
+            VIMModeSettingsView()
+                .frame(width: 600, height: 600)
+        }
     }
-}
 #endif

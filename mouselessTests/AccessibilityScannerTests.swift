@@ -5,11 +5,12 @@
 //  Tests for hint generation and frame validation logic
 //
 
-import XCTest
 import CoreGraphics
 @testable import mouseless
+import XCTest
 
 final class AccessibilityScannerTests: XCTestCase {
+    // MARK: - Internal
 
     // MARK: - HintableElement Tests
 
@@ -29,6 +30,7 @@ final class AccessibilityScannerTests: XCTestCase {
     }
 
     // MARK: - Hint Generation Tests
+
     // Note: HintMatcher tests are in HintMatcherTests.swift
     // These tests focus on pure generation logic
 
@@ -92,6 +94,8 @@ final class AccessibilityScannerTests: XCTestCase {
         XCTAssertTrue(hints.allSatisfy { !$0.isEmpty })
     }
 
+    // MARK: - Private
+
     // MARK: - Helpers
 
     private func createMockElement(frame: CGRect, hint: String) -> HintableElement {
@@ -102,7 +106,9 @@ final class AccessibilityScannerTests: XCTestCase {
 
     /// Mirror of isValidFrame logic for testing
     private func isValidTestFrame(_ frame: CGRect) -> Bool {
-        guard frame.width > 0 && frame.height > 0 else { return false }
+        guard frame.width > 0 && frame.height > 0 else {
+            return false
+        }
         // Minimum useful size
         return frame.width > 2 && frame.height > 2
     }
@@ -115,14 +121,18 @@ final class AccessibilityScannerTests: XCTestCase {
         // Single chars first
         for c in baseChars {
             hints.append(String(c))
-            if hints.count >= count { return hints }
+            if hints.count >= count {
+                return hints
+            }
         }
 
         // Two-char combos
         for c1 in baseChars {
             for c2 in baseChars {
                 hints.append("\(c1)\(c2)")
-                if hints.count >= count { return hints }
+                if hints.count >= count {
+                    return hints
+                }
             }
         }
 

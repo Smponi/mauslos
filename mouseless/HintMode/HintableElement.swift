@@ -1,5 +1,5 @@
-import CoreGraphics
 import ApplicationServices
+import CoreGraphics
 
 struct HintableElement: Identifiable {
     let id = UUID()
@@ -7,7 +7,7 @@ struct HintableElement: Identifiable {
     let frame: CGRect
     var hint: String
     let description: String?
-    
+
     var centerPoint: CGPoint {
         CGPoint(x: frame.midX, y: frame.midY)
     }

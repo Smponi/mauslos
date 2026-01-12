@@ -5,20 +5,18 @@
 //  Created by Smponi on 30.12.25.
 //
 
-
-import XCTest
 @testable import mouseless
+import XCTest
 
 final class MouseControllerTests: XCTestCase {
-    
     func testCurrentPositionIsValid() {
         let position = MouseController.shared.currentPosition
-        
+
         // Position sollte innerhalb des Bildschirms sein
         XCTAssertGreaterThanOrEqual(position.x, 0)
         XCTAssertGreaterThanOrEqual(position.y, 0)
     }
-    
+
     func testMoveChangesPosition() {
         let controller = MouseController.shared
         let initialPosition = controller.currentPosition

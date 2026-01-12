@@ -17,7 +17,7 @@ excluded:
   - "**/.build"
 
 # ============================================
-# ENABLED RULES (opt-in)
+# ENABLED RULES
 # ============================================
 opt_in_rules:
   # Idiomatic
@@ -51,10 +51,12 @@ opt_in_rules:
   - yoda_condition
 
   # Style
+  - attributes
   - closure_body_length
   - closure_end_indentation
   - closure_spacing
   - collection_alignment
+  - conditional_returns_on_newline
   - contains_over_filter_count
   - contains_over_filter_is_empty
   - contains_over_first_not_nil
@@ -65,14 +67,26 @@ opt_in_rules:
   - flatmap_over_map_reduce
   - identical_operands
   - joined_default_parameter
+  - multiline_arguments
   - multiline_function_chains
   - multiline_literal_brackets
+  - multiline_parameters
+  - number_separator
   - operator_usage_whitespace
   - optional_enum_case_matching
   - prefer_zero_over_explicit_init
+  - redundant_type_annotation
+  - single_test_class
+  - sorted_imports
+  - trailing_closure
+  - unneeded_parentheses_in_closure_argument
   - vertical_parameter_alignment_on_call
+  - vertical_whitespace_between_cases
+  - vertical_whitespace_closing_braces
+  - vertical_whitespace_opening_braces
 
   # Lint
+  - anyobject_protocol
   - array_init
   - discarded_notification_center_observer
   - duplicate_enum_cases
@@ -82,17 +96,17 @@ opt_in_rules:
   - ibinspectable_in_extension
   - lower_acl_than_parent
   - override_in_extension
+  - unused_declaration
+  - unused_import
+
+  # Performance
+  - empty_collection_literal
+  - first_where
   - reduce_boolean
+  - sorted_first_last
 
   # Metrics
   - enum_case_associated_values_count
-
-# ============================================
-# ANALYZER RULES (run with swiftlint analyze)
-# ============================================
-analyzer_rules:
-  - unused_declaration
-  - unused_import
 
 # ============================================
 # DISABLED RULES
@@ -105,33 +119,15 @@ disabled_rules:
   - identifier_name               # Too restrictive for macOS keycodes
   - type_name                     # Allow short type names
   - nesting                       # Sometimes necessary
-  - conditional_returns_on_newline # Too strict for simple guards
-  - vertical_whitespace_between_cases # Personal preference
-  - vertical_whitespace_opening_braces # Personal preference
-  - vertical_whitespace_closing_braces # Personal preference
-  - attributes                    # Conflicts with common patterns
-  - multiline_arguments           # Too strict
-  - multiline_parameters          # Too strict
-  - trailing_closure              # Not always clearer
-  - trailing_comma                # Personal preference
-  - sorted_imports                # SwiftFormat handles this
-  - unneeded_parentheses_in_closure_argument # Minor issue
-  - implicitly_unwrapped_optional  # Common in AppKit patterns
-  - notification_center_detachment # Not always applicable
-  - discarded_notification_center_observer # Not always applicable
-  - convenience_type               # struct with only static is valid
-  - pattern_matching_keywords      # Minor style preference
-  - redundant_type_annotation      # Explicit types can improve clarity
-  - single_test_class              # Multiple test classes per file is fine
 
 # ============================================
 # RULE CONFIGURATION
 # ============================================
 
-# Cyclomatic complexity (relaxed - handleEvent is complex by nature)
+# Cyclomatic complexity
 cyclomatic_complexity:
-  warning: 20
-  error: 60
+  warning: 15
+  error: 25
   ignores_case_statements: true
 
 # File length
@@ -140,10 +136,10 @@ file_length:
   error: 1000
   ignore_comment_only_lines: true
 
-# Function body length (relaxed - event handlers can be long)
+# Function body length
 function_body_length:
-  warning: 80
-  error: 250
+  warning: 60
+  error: 100
 
 # Function parameter count
 function_parameter_count:
@@ -160,15 +156,23 @@ large_tuple:
   warning: 4
   error: 5
 
-# Closure body length (relaxed for SwiftUI views)
+# Closure body length
 closure_body_length:
-  warning: 80
-  error: 120
+  warning: 30
+  error: 50
 
 # Enum case associated values count
 enum_case_associated_values_count:
   warning: 5
   error: 6
+
+# Multiline arguments
+multiline_arguments:
+  only_enforce_after_first_closure_on_first_line: true
+
+# Number separator
+number_separator:
+  minimum_length: 5
 
 # Vertical whitespace
 vertical_whitespace:
@@ -181,6 +185,10 @@ force_cast:
 # Force try - allow in tests
 force_try:
   severity: warning
+
+# Trailing comma
+trailing_comma:
+  mandatory_comma: false
 
 # Statement position
 statement_position:

@@ -1,8 +1,11 @@
 import Cocoa
 import SwiftUI
 
+// MARK: - HintOverlayWindow
+
 class HintOverlayWindow: NSWindow {
-    
+    // MARK: - Lifecycle
+
     init() {
         super.init(
             contentRect: NSScreen.main?.frame ?? .zero,
@@ -10,25 +13,27 @@ class HintOverlayWindow: NSWindow {
             backing: .buffered,
             defer: false
         )
-        
+
         // Setze das Level extrem hoch, damit es über Menüs erscheint
-        self.level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
+        level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
         // Alternative falls statusBar nicht reicht: .screenSaver
-        
-        self.isOpaque = false
-        self.backgroundColor = .clear
-        self.ignoresMouseEvents = true
-        self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        
+
+        isOpaque = false
+        backgroundColor = .clear
+        ignoresMouseEvents = true
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
         // Wichtig: Das Fenster darf nicht "aktiviert" werden, da sonst das Menü schließt
-        self.canHide = false
+        canHide = false
 
         // We manage the window lifecycle ourselves
-        self.isReleasedWhenClosed = false
+        isReleasedWhenClosed = false
     }
-    
-    // Parameter isContextMenu + selectedHint for ActionMode highlighting
-    // targetHint + isDragging for drag-and-drop mode
+
+    // MARK: - Internal
+
+    /// Parameter isContextMenu + selectedHint for ActionMode highlighting
+    /// targetHint + isDragging for drag-and-drop mode
     func showHints(
         _ elements: [HintableElement],
         typed: String = "",
@@ -37,7 +42,9 @@ class HintOverlayWindow: NSWindow {
         targetHint: String? = nil,
         isDragging: Bool = false
     ) {
-        guard let screen = NSScreen.main else { return }
+        guard let screen = NSScreen.main else {
+            return
+        }
 
         // Ensure window is properly configured
         level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
@@ -59,7 +66,7 @@ class HintOverlayWindow: NSWindow {
         contentView = hostingView
         orderFrontRegardless()
     }
-    
+
     func dismiss() {
         logInfo(.hintMode, "HintOverlayWindow.dismiss() called")
 
@@ -77,7 +84,7 @@ class HintOverlayWindow: NSWindow {
         orderOut(nil)
 
         // Move off-screen as extra safety
-        setFrame(NSRect(x: -10000, y: -10000, width: 1, height: 1), display: false)
+        setFrame(NSRect(x: -10_000, y: -10_000, width: 1, height: 1), display: false)
 
         // Clear content completely
         contentView = nil
@@ -99,18 +106,19 @@ extension HintOverlayWindow {
     }
 }
 
+// MARK: - HintOverlayView
+
 struct HintOverlayView: View {
     let elements: [HintableElement]
     let typedChars: String
     let isContextMenu: Bool
-    let selectedHint: String?  // For ActionMode highlight or drag source
-    var targetHint: String? = nil  // For drag target
-    var isDragging: Bool = false  // Whether in drag mode
+    let selectedHint: String? // For ActionMode highlight or drag source
+    var targetHint: String? // For drag target
+    var isDragging = false // Whether in drag mode
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(elements.filter { $0.hint.hasPrefix(typedChars) }) { element in
-
                 if isContextMenu {
                     // CONTEXT MENU STYLE
                     ContextMenuHintLabel(hint: element.hint, typed: typedChars)
@@ -138,16 +146,18 @@ struct HintOverlayView: View {
     }
 }
 
-// Neues natives Design Label
+// MARK: - ContextMenuHintLabel
+
+/// Neues natives Design Label
 struct ContextMenuHintLabel: View {
     let hint: String
     let typed: String
-    
+
     var body: some View {
         HStack(spacing: 0) {
             Text(typed.uppercased())
                 .foregroundColor(.blue.opacity(0.6)) // Getipptes leicht transparent
-            
+
             Text(String(hint.dropFirst(typed.count)).uppercased())
                 .foregroundColor(.blue) // Hauptfarbe Blau (Mac System Style)
         }
@@ -161,32 +171,21 @@ struct ContextMenuHintLabel: View {
         )
         // Kleiner Indicator Pfeil nach rechts?
         .overlay(alignment: .trailing) {
-             // Optional: kleiner Punkt oder Pfeil
+            // Optional: kleiner Punkt oder Pfeil
         }
     }
 }
+
+// MARK: - HintLabel
+
 struct HintLabel: View {
+    // MARK: - Internal
+
     let hint: String
     let typed: String
-    var isSelected: Bool = false
-    var isTarget: Bool = false
-    var isDragSource: Bool = false
-
-    private var backgroundColor: Color {
-        if isDragSource {
-            return Color.orange  // Drag source = orange
-        } else if isTarget {
-            return Color.green   // Drag target = green
-        } else if isSelected {
-            return Color.cyan    // Selected (action mode) = cyan
-        } else {
-            return Color.orange  // Default
-        }
-    }
-
-    private var isHighlighted: Bool {
-        isSelected || isTarget || isDragSource
-    }
+    var isSelected = false
+    var isTarget = false
+    var isDragSource = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -219,5 +218,23 @@ struct HintLabel: View {
         )
         .scaleEffect(isHighlighted ? 1.1 : 1.0)
         .animation(.easeOut(duration: 0.15), value: isHighlighted)
+    }
+
+    // MARK: - Private
+
+    private var backgroundColor: Color {
+        if isDragSource {
+            Color.orange // Drag source = orange
+        } else if isTarget {
+            Color.green // Drag target = green
+        } else if isSelected {
+            Color.cyan // Selected (action mode) = cyan
+        } else {
+            Color.orange // Default
+        }
+    }
+
+    private var isHighlighted: Bool {
+        isSelected || isTarget || isDragSource
     }
 }

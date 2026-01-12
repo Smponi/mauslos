@@ -8,17 +8,22 @@
 
 import SwiftUI
 
+// MARK: - GridOverlayState
+
 /// Observable state for grid overlay - enables efficient SwiftUI updates
 @Observable
 final class GridOverlayState {
     var state: GridModeState = .selectingColumn
     var selectedColumn: Int?
     var selectedRow: Int?
-    var isVisible: Bool = false
+    var isVisible = false
 }
+
+// MARK: - GridOverlayView
 
 struct GridOverlayView: View {
     @Bindable var stateObject: GridOverlayState
+
     let layout: CachedGridLayout
 
     var body: some View {
@@ -32,10 +37,10 @@ struct GridOverlayView: View {
 
             // Layer 2: Glass highlight (only when needed)
             switch stateObject.state {
-            case .selectingCell(let col):
+            case let .selectingCell(col):
                 ColumnGlassHighlight(column: col, layout: layout)
 
-            case .cellSelected(let col, let row):
+            case let .cellSelected(col, row):
                 CellGlassHighlight(column: col, row: row, layout: layout)
 
             default:
@@ -47,10 +52,10 @@ struct GridOverlayView: View {
             case .selectingColumn:
                 CellLabelsCanvas(layout: layout, selectedColumn: nil)
 
-            case .selectingCell(let col):
+            case let .selectingCell(col):
                 CellLabelsCanvas(layout: layout, selectedColumn: col)
 
-            case .cellSelected(let col, let row):
+            case let .cellSelected(col, row):
                 SubCellLabelsView(column: col, row: row, layout: layout)
             }
         }
@@ -58,15 +63,17 @@ struct GridOverlayView: View {
     }
 }
 
-// MARK: - Canvas-based Cell Background (Single Draw Call)
+// MARK: - CellBackgroundCanvas
 
 struct CellBackgroundCanvas: View {
+    // MARK: - Internal
+
     let layout: CachedGridLayout
     let state: GridModeState
     let selectedColumn: Int?
 
     var body: some View {
-        Canvas { context, size in
+        Canvas { context, _ in
             for cell in layout.cells {
                 let rect = CGRect(
                     x: cell.frame.minX,
@@ -81,35 +88,37 @@ struct CellBackgroundCanvas: View {
         }
     }
 
+    // MARK: - Private
+
     private func cellColor(for cell: CachedCellData) -> Color {
         switch state {
         case .selectingColumn:
-            return layout.columnColors[cell.column].opacity(cell.colorOpacity)
+            layout.columnColors[cell.column].opacity(cell.colorOpacity)
 
-        case .selectingCell(let selectedCol):
+        case let .selectingCell(selectedCol):
             if cell.column == selectedCol {
-                return layout.columnColors[cell.column].opacity(cell.colorOpacity)
+                layout.columnColors[cell.column].opacity(cell.colorOpacity)
             } else {
-                return GridColors.fadedColor
+                GridColors.fadedColor
             }
 
-        case .cellSelected(let selectedCol, let selectedRow):
+        case let .cellSelected(selectedCol, selectedRow):
             if cell.column == selectedCol && cell.row == selectedRow {
-                return GridColors.selectedColor.opacity(0.6)
+                GridColors.selectedColor.opacity(0.6)
             } else {
-                return GridColors.fadedColor
+                GridColors.fadedColor
             }
         }
     }
 }
 
-// MARK: - Canvas-based Labels (Single Draw Call)
+// MARK: - CellLabelsCanvas
 
 struct CellLabelsCanvas: View {
+    // MARK: - Internal
+
     let layout: CachedGridLayout
     let selectedColumn: Int?
-
-    private let cache = GridLayoutCache.shared
 
     var body: some View {
         Canvas { context, size in
@@ -150,9 +159,13 @@ struct CellLabelsCanvas: View {
             }
         }
     }
+
+    // MARK: - Private
+
+    private let cache = GridLayoutCache.shared
 }
 
-// MARK: - Glass Highlights (Minimal Views)
+// MARK: - ColumnGlassHighlight
 
 struct ColumnGlassHighlight: View {
     let column: Int
@@ -174,6 +187,8 @@ struct ColumnGlassHighlight: View {
     }
 }
 
+// MARK: - CellGlassHighlight
+
 struct CellGlassHighlight: View {
     let column: Int
     let row: Int
@@ -193,14 +208,14 @@ struct CellGlassHighlight: View {
     }
 }
 
-// MARK: - Sub-Cell Labels (Canvas-based, only shown when cell selected)
+// MARK: - SubCellLabelsView
 
 struct SubCellLabelsView: View {
+    // MARK: - Internal
+
     let column: Int
     let row: Int
     let layout: CachedGridLayout
-
-    private let cache = GridLayoutCache.shared
 
     var body: some View {
         let cellX = CGFloat(column) * layout.cellWidth
@@ -228,15 +243,21 @@ struct SubCellLabelsView: View {
                 )
         }
     }
+
+    // MARK: - Private
+
+    private let cache = GridLayoutCache.shared
 }
 
+// MARK: - SubCellLabelsCanvas
+
 struct SubCellLabelsCanvas: View {
+    // MARK: - Internal
+
     let cellX: CGFloat
     let cellY: CGFloat
     let cellWidth: CGFloat
     let cellHeight: CGFloat
-
-    private let cache = GridLayoutCache.shared
 
     var body: some View {
         Canvas { context, size in
@@ -271,12 +292,16 @@ struct SubCellLabelsCanvas: View {
             }
         }
     }
+
+    // MARK: - Private
+
+    private let cache = GridLayoutCache.shared
 }
 
 // MARK: - Previews
 
 #Preview("Selecting Column") {
-    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
+    let layout = CachedGridLayout(screenSize: CGSize(width: 1_920, height: 1_080), columns: 10, rows: 30)
     let state = GridOverlayState()
     state.state = .selectingColumn
 
@@ -286,7 +311,7 @@ struct SubCellLabelsCanvas: View {
 }
 
 #Preview("Selecting Cell") {
-    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
+    let layout = CachedGridLayout(screenSize: CGSize(width: 1_920, height: 1_080), columns: 10, rows: 30)
     let state = GridOverlayState()
     state.state = .selectingCell(column: 3)
     state.selectedColumn = 3

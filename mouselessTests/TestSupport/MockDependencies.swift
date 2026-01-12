@@ -5,11 +5,11 @@
 //  Test mocks and protocols for DI testing
 //
 
-import Foundation
 import CoreGraphics
+import Foundation
 @testable import mouseless
 
-// MARK: - Protocols (will move to main target in Phase 3)
+// MARK: - MouseControlling
 
 protocol MouseControlling: AnyObject {
     var currentPosition: CGPoint { get }
@@ -23,6 +23,8 @@ protocol MouseControlling: AnyObject {
     func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)
     func stopScrolling()
 }
+
+// MARK: - SettingsProviding
 
 protocol SettingsProviding: AnyObject {
     var cursorSpeed: Double { get }
@@ -42,6 +44,8 @@ protocol SettingsProviding: AnyObject {
     func action(for keyCode: UInt16) -> MouseAction?
 }
 
+// MARK: - HintModeControlling
+
 protocol HintModeControlling: AnyObject {
     var delegate: HintModeDelegate? { get set }
     var isActive: Bool { get }
@@ -52,6 +56,8 @@ protocol HintModeControlling: AnyObject {
     func handleBackspace() -> Bool
     func handleActionKey() -> Bool
 }
+
+// MARK: - GridModeControlling
 
 protocol GridModeControlling: AnyObject {
     var delegate: GridModeDelegate? { get set }
@@ -64,10 +70,10 @@ protocol GridModeControlling: AnyObject {
     func handleBackspace() -> Bool
 }
 
-// MARK: - Mock Implementations
+// MARK: - MockMouseController
 
 final class MockMouseController: MouseControlling {
-    var currentPosition: CGPoint = CGPoint(x: 500, y: 500)
+    var currentPosition = CGPoint(x: 500, y: 500)
 
     // Call tracking
     var moveToCallCount = 0
@@ -119,7 +125,7 @@ final class MockMouseController: MouseControlling {
         doubleClickCalledWithModifiers.append(modifiers)
     }
 
-    func toggleDrag(modifiers: CGEventFlags) {
+    func toggleDrag(modifiers _: CGEventFlags) {
         toggleDragCallCount += 1
     }
 
@@ -162,45 +168,49 @@ final class MockMouseController: MouseControlling {
     }
 }
 
+// MARK: - MockSettings
+
 final class MockSettings: SettingsProviding {
-    var cursorSpeed: Double = 20.0
+    var cursorSpeed = 20.0
     var selectedModifier: ModifierKey = .option
-    var hintCharacters: String = "asdfghjkl"
-    var hintScanningDepth: Int = 15
+    var hintCharacters = "asdfghjkl"
+    var hintScanningDepth = 15
     var gridRightClickModifier: ModifierKey = .shift
-    var loggingEnabled: Bool = false
-    var loggingLevel: Int = 0
+    var loggingEnabled = false
+    var loggingLevel = 0
     var modeClickConfig: ModeClickConfig = .default
-    var scrollSpeed: Double = 5.0
-    var scrollAcceleration: Bool = true
-    var scrollAccelerationMax: Double = 3.0
+    var scrollSpeed = 5.0
+    var scrollAcceleration = true
+    var scrollAccelerationMax = 3.0
     var keyMapping: [UInt16: MouseAction] = [
-        0x10: .moveLeft,   // Y
-        0x20: .moveDown,   // U
-        0x22: .moveUp,     // I
-        0x1F: .moveRight,  // O
-        0x31: .click,      // Space
+        0x10: .moveLeft, // Y
+        0x20: .moveDown, // U
+        0x22: .moveUp, // I
+        0x1F: .moveRight, // O
+        0x31: .click, // Space
         0x0E: .rightClick, // E
-        0x03: .hintMode,   // F
-        0x05: .gridMode    // G
+        0x03: .hintMode, // F
+        0x05: .gridMode, // G
     ]
 
-    // VIM Mode
+    /// VIM Mode
     var vimModeConfig: VIMModeConfig = .default
-    var vimModeEnabled: Bool { vimModeConfig.enabled }
-
-    // Drag Mode
+    /// Drag Mode
     var dragModeModifierFlags: CGEventFlags = []
+
+    var vimModeEnabled: Bool { vimModeConfig.enabled }
 
     func action(for keyCode: UInt16) -> MouseAction? {
         keyMapping[keyCode]
     }
 }
 
+// MARK: - MockHintController
+
 final class MockHintController: HintModeControlling {
     weak var delegate: HintModeDelegate?
-    private(set) var isActive: Bool = false
-    private(set) var isDragMode: Bool = false
+    private(set) var isActive = false
+    private(set) var isDragMode = false
 
     var activateCallCount = 0
     var activateCalledWithDragMode: [Bool] = []
@@ -212,6 +222,9 @@ final class MockHintController: HintModeControlling {
     // Configurable return values
     var handleCharReturnValue = true
     var handleBackspaceReturnValue = true
+
+    var handleActionKeyCallCount = 0
+    var handleActionKeyReturnValue = false
 
     func activate(inDragMode: Bool = false) {
         activateCallCount += 1
@@ -237,9 +250,6 @@ final class MockHintController: HintModeControlling {
         return handleBackspaceReturnValue
     }
 
-    var handleActionKeyCallCount = 0
-    var handleActionKeyReturnValue = false
-
     func handleActionKey() -> Bool {
         handleActionKeyCallCount += 1
         return handleActionKeyReturnValue
@@ -258,11 +268,13 @@ final class MockHintController: HintModeControlling {
     }
 }
 
+// MARK: - MockGridController
+
 final class MockGridController: GridModeControlling {
     weak var delegate: GridModeDelegate?
-    private(set) var isActive: Bool = false
-    private(set) var isDragMode: Bool = false
-    var allowsMovement: Bool = false
+    private(set) var isActive = false
+    private(set) var isDragMode = false
+    var allowsMovement = false
 
     var activateCallCount = 0
     var activateCalledWithDragMode: [Bool] = []
@@ -312,13 +324,11 @@ final class MockGridController: GridModeControlling {
     }
 }
 
-// MARK: - Mock VIM Mode Controller
+// MARK: - MockVIMModeController
 
 final class MockVIMModeController: VIMModeControlling {
     weak var delegate: VIMModeDelegate?
     private(set) var state: VIMState = .insert
-
-    var isActive: Bool { state.isNormalOrPending }
 
     var activateCallCount = 0
     var deactivateCallCount = 0
@@ -333,6 +343,8 @@ final class MockVIMModeController: VIMModeControlling {
     var handleKeyEventReturnValue: VIMEventResult = .passThrough
     var shouldAutoInsertReturnValue = false
     var checkSecureFieldFocusReturnValue = false
+
+    var isActive: Bool { state.isNormalOrPending }
 
     func activate() {
         activateCallCount += 1
@@ -360,7 +372,7 @@ final class MockVIMModeController: VIMModeControlling {
         return handleKeyEventReturnValue
     }
 
-    func shouldAutoInsert(bundleID: String) -> Bool {
+    func shouldAutoInsert(bundleID _: String) -> Bool {
         shouldAutoInsertReturnValue
     }
 

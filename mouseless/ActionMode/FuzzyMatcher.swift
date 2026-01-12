@@ -4,7 +4,7 @@ import Foundation
 
 /// fzf-style fuzzy matching with scoring for ActionItems
 final class FuzzyMatcher {
-    private var allItems: [ActionItem] = []
+    // MARK: - Internal
 
     func setItems(_ items: [ActionItem]) {
         allItems = items
@@ -31,13 +31,17 @@ final class FuzzyMatcher {
 
                 // Try matching description (element label for hints)
                 let descMatch: (Int, [Int])? = {
-                    guard let desc = item.description, !desc.isEmpty else { return nil }
+                    guard let desc = item.description, !desc.isEmpty else {
+                        return nil
+                    }
                     return fuzzyScore(query: queryLower, target: desc.lowercased())
                 }()
 
                 // Try matching breadcrumb
                 let breadcrumbMatch: (Int, [Int])? = {
-                    guard !item.breadcrumb.isEmpty else { return nil }
+                    guard !item.breadcrumb.isEmpty else {
+                        return nil
+                    }
                     return fuzzyScore(query: queryLower, target: item.breadcrumbText.lowercased())
                 }()
 
@@ -53,7 +57,7 @@ final class FuzzyMatcher {
 
                 if let (score, indices) = descMatch, score > bestScore {
                     bestScore = score
-                    titleIndices = []  // Clear title match
+                    titleIndices = [] // Clear title match
                     descIndices = indices
                 }
 
@@ -63,7 +67,9 @@ final class FuzzyMatcher {
                     descIndices = []
                 }
 
-                guard bestScore > 0 || titleMatch != nil || descMatch != nil else { return nil }
+                guard bestScore > 0 || titleMatch != nil || descMatch != nil else {
+                    return nil
+                }
 
                 return FuzzyMatch(
                     item: item,
@@ -73,8 +79,12 @@ final class FuzzyMatcher {
                 )
             }
             .sorted { $0.score > $1.score }
-            .prefix(100))  // Array() wraps prefix result
+            .prefix(100)) // Array() wraps prefix result
     }
+
+    // MARK: - Private
+
+    private var allItems: [ActionItem] = []
 
     // MARK: - Scoring Algorithm
 
@@ -85,7 +95,7 @@ final class FuzzyMatcher {
         var matchedIndices: [Int] = []
         var targetIndex = target.startIndex
         var queryIndex = query.startIndex
-        var prevMatchIndex: Int? = nil
+        var prevMatchIndex: Int?
 
         while queryIndex < query.endIndex && targetIndex < target.endIndex {
             let queryChar = query[queryIndex]
@@ -102,7 +112,7 @@ final class FuzzyMatcher {
 
                 // Bonus: word boundary (after space, dash, underscore)
                 if currentIndex == 0 {
-                    score += 20  // Start of string
+                    score += 20 // Start of string
                 } else {
                     let prevIdx = target.index(before: targetIndex)
                     let prevChar = target[prevIdx]
@@ -111,7 +121,7 @@ final class FuzzyMatcher {
                     }
                 }
 
-                score += 5  // Base match score
+                score += 5 // Base match score
                 prevMatchIndex = currentIndex
                 queryIndex = query.index(after: queryIndex)
             }
@@ -120,11 +130,15 @@ final class FuzzyMatcher {
         }
 
         // All query chars must match
-        guard queryIndex == query.endIndex else { return nil }
+        guard queryIndex == query.endIndex else {
+            return nil
+        }
 
         // Penalty: gaps between matches
-        if matchedIndices.count > 1 {
-            let totalGap = matchedIndices.last! - matchedIndices.first! - (matchedIndices.count - 1)
+        if matchedIndices.count > 1,
+           let first = matchedIndices.first,
+           let last = matchedIndices.last {
+            let totalGap = last - first - (matchedIndices.count - 1)
             score -= totalGap
         }
 

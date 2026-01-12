@@ -15,7 +15,7 @@ extension Notification.Name {
     static let vimLeaderSequenceUpdated = Notification.Name("vimLeaderSequenceUpdated")
 }
 
-// MARK: - Posting Helpers
+// MARK: - SettingsNotification
 
 enum SettingsNotification {
     static func postVIMIndicatorChanged() {

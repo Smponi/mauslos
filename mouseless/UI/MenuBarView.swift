@@ -7,12 +7,14 @@
 
 import SwiftUI
 
+// MARK: - MenuBarView
+
 struct MenuBarView: View {
     let isEnabled: Bool
     let onToggle: () -> Void
     let onQuit: () -> Void
 
-    // Notwendig um die keys zu holen
+    /// Notwendig um die keys zu holen
     @ObservedObject var settings = UserSettings.shared
 
     var body: some View {
@@ -57,7 +59,7 @@ struct MenuBarView: View {
                     )
                 }.font(.caption2)
 
-                HStack(spacing: 12){
+                HStack(spacing: 12) {
                     KeyHint(keys: settings.keyLabel(for: .rightClick), label: "Right Click")
 
                     KeyHint(keys: settings.keyLabel(for: .doubleClick), label: "Double Click")
@@ -90,10 +92,12 @@ struct MenuBarView: View {
     }
 }
 
+// MARK: - KeyHint
+
 struct KeyHint: View {
     let keys: String
     let label: String
-    
+
     var body: some View {
         HStack(spacing: 4) {
             Text(keys)

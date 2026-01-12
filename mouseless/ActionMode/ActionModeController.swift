@@ -1,7 +1,7 @@
 import Cocoa
 import CoreGraphics
 
-// MARK: - Protocol
+// MARK: - ActionModeControlling
 
 protocol ActionModeControlling: AnyObject {
     var delegate: ActionModeDelegate? { get set }
@@ -24,50 +24,40 @@ protocol ActionModeControlling: AnyObject {
     func clearQuery()
 }
 
+// MARK: - ActionModeDelegate
+
 protocol ActionModeDelegate: AnyObject {
     func actionModeDidExecute(action: ActionItem)
     func actionModeDidCancel()
 }
 
-// MARK: - Controller
+// MARK: - ActionModeController
 
 @Observable
 final class ActionModeController: ActionModeControlling {
+    // MARK: - Lifecycle
+
+    init(settings: SettingsProviding = UserSettings.shared) {
+        self.settings = settings
+        scanner = ActionScanner(settings: settings)
+    }
+
+    // MARK: - Internal
+
     weak var delegate: ActionModeDelegate?
     private(set) var isActive = false
 
     // State
-    var query: String = ""
+    var query = ""
     var items: [ActionItem] = []
     var filteredItems: [FuzzyMatch] = []
-    var selectedIndex: Int = 0
+    var selectedIndex = 0
     var isLoading = true
 
-    private var overlayWindow: ActionOverlayWindow?
-    private var hintOverlayWindow: HintOverlayWindow?  // Shows hints on screen
-    private let scanner: ActionScanner
-    private let settings: SettingsProviding
-    private let matcher = FuzzyMatcher()
-    private var debounceTask: Task<Void, Never>?
-    private var appSwitchObserver: NSObjectProtocol?
-    private var hintElements: [HintableElement] = []
-
-    init(settings: SettingsProviding = UserSettings.shared) {
-        self.settings = settings
-        self.scanner = ActionScanner(settings: settings)
-    }
-
-    // Key codes
-    private let escKeyCode: UInt16 = 0x35
-    private let returnKeyCode: UInt16 = 0x24
-    private let upArrowKeyCode: UInt16 = 0x7E
-    private let downArrowKeyCode: UInt16 = 0x7D
-    private let tabKeyCode: UInt16 = 0x30
-
-    // MARK: - Lifecycle
-
     func activate() {
-        guard !isActive else { return }
+        guard !isActive else {
+            return
+        }
         isActive = true
         isLoading = true
         query = ""
@@ -106,7 +96,9 @@ final class ActionModeController: ActionModeControlling {
     }
 
     func deactivate() {
-        guard isActive else { return }
+        guard isActive else {
+            return
+        }
         isActive = false
         debounceTask?.cancel()
         debounceTask = nil
@@ -133,7 +125,9 @@ final class ActionModeController: ActionModeControlling {
         debounceTask?.cancel()
         debounceTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(30))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                return
+            }
             self.filteredItems = self.matcher.match(query: newQuery)
             self.selectedIndex = 0
             self.updateHintHighlight()
@@ -146,7 +140,9 @@ final class ActionModeController: ActionModeControlling {
     }
 
     func handleBackspace() {
-        guard !query.isEmpty else { return }
+        guard !query.isEmpty else {
+            return
+        }
         query.removeLast()
         updateQuery(query)
     }
@@ -159,36 +155,25 @@ final class ActionModeController: ActionModeControlling {
     // MARK: - Selection
 
     func selectNext() {
-        guard !filteredItems.isEmpty else { return }
+        guard !filteredItems.isEmpty else {
+            return
+        }
         selectedIndex = (selectedIndex + 1) % filteredItems.count
         updateHintHighlight()
     }
 
     func selectPrevious() {
-        guard !filteredItems.isEmpty else { return }
+        guard !filteredItems.isEmpty else {
+            return
+        }
         selectedIndex = (selectedIndex - 1 + filteredItems.count) % filteredItems.count
         updateHintHighlight()
     }
 
-    /// Update hint overlay to highlight currently selected hint
-    private func updateHintHighlight() {
-        guard settings.actionModeShowHintLabels,
-              selectedIndex < filteredItems.count else { return }
-
-        let selected = filteredItems[selectedIndex].item
-
-        // Only highlight if it's a hint (not menu item)
-        if selected.source == .hint {
-            // Pass the hint code to highlight
-            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: selected.title.lowercased())
-        } else {
-            // Clear highlight for menu items
-            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: nil)
-        }
-    }
-
     func executeSelected() {
-        guard selectedIndex < filteredItems.count else { return }
+        guard selectedIndex < filteredItems.count else {
+            return
+        }
         let match = filteredItems[selectedIndex]
         let item = match.item
 
@@ -204,7 +189,9 @@ final class ActionModeController: ActionModeControlling {
 
     /// Execute right-click (context menu) on selected item
     func executeSelectedContextMenu() {
-        guard selectedIndex < filteredItems.count else { return }
+        guard selectedIndex < filteredItems.count else {
+            return
+        }
         let match = filteredItems[selectedIndex]
         let item = match.item
 
@@ -231,7 +218,7 @@ final class ActionModeController: ActionModeControlling {
 
         case returnKeyCode:
             if hasShift {
-                executeSelectedContextMenu()  // Shift+Enter = right-click
+                executeSelectedContextMenu() // Shift+Enter = right-click
             } else {
                 executeSelected()
             }
@@ -241,12 +228,51 @@ final class ActionModeController: ActionModeControlling {
             selectPrevious()
             return true
 
-        case downArrowKeyCode, tabKeyCode:
+        case downArrowKeyCode,
+             tabKeyCode:
             selectNext()
             return true
 
         default:
-            return false  // Let TextField handle it
+            return false // Let TextField handle it
+        }
+    }
+
+    // MARK: - Private
+
+    private var overlayWindow: ActionOverlayWindow?
+    private var hintOverlayWindow: HintOverlayWindow? // Shows hints on screen
+    private let scanner: ActionScanner
+    private let settings: SettingsProviding
+    private let matcher = FuzzyMatcher()
+    private var debounceTask: Task<Void, Never>?
+    private var appSwitchObserver: NSObjectProtocol?
+    private var hintElements: [HintableElement] = []
+
+    // Key codes
+    private let escKeyCode: UInt16 = 0x35
+    private let returnKeyCode: UInt16 = 0x24
+    private let upArrowKeyCode: UInt16 = 0x7E
+    private let downArrowKeyCode: UInt16 = 0x7D
+    private let tabKeyCode: UInt16 = 0x30
+
+    /// Update hint overlay to highlight currently selected hint
+    private func updateHintHighlight() {
+        guard settings.actionModeShowHintLabels,
+              selectedIndex < filteredItems.count
+        else {
+            return
+        }
+
+        let selected = filteredItems[selectedIndex].item
+
+        // Only highlight if it's a hint (not menu item)
+        if selected.source == .hint {
+            // Pass the hint code to highlight
+            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: selected.title.lowercased())
+        } else {
+            // Clear highlight for menu items
+            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: nil)
         }
     }
 

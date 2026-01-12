@@ -10,10 +10,7 @@ import Cocoa
 import SwiftUI
 
 class GridOverlayWindow: NSWindow {
-    private var hostingView: NSHostingView<GridOverlayView>?
-    private let stateObject = GridOverlayState()
-    private var currentLayout: CachedGridLayout?
-    private var currentScreenSize: CGSize?
+    // MARK: - Lifecycle
 
     init() {
         super.init(
@@ -23,21 +20,25 @@ class GridOverlayWindow: NSWindow {
             defer: false
         )
 
-        self.level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
-        self.isOpaque = false
-        self.backgroundColor = .clear
-        self.ignoresMouseEvents = true
-        self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        self.canHide = false
+        level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
+        isOpaque = false
+        backgroundColor = .clear
+        ignoresMouseEvents = true
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        canHide = false
     }
 
+    // MARK: - Internal
+
     func showGrid(
-        config: GridConfiguration,
+        config _: GridConfiguration,
         state: GridModeState,
         selectedColumn: Int?,
         selectedRow: Int?
     ) {
-        guard let screen = NSScreen.main else { return }
+        guard let screen = NSScreen.main else {
+            return
+        }
         let screenSize = screen.frame.size
 
         // Only recreate layout if screen size changed
@@ -67,4 +68,11 @@ class GridOverlayWindow: NSWindow {
         stateObject.isVisible = false
         orderOut(nil)
     }
+
+    // MARK: - Private
+
+    private var hostingView: NSHostingView<GridOverlayView>?
+    private let stateObject = GridOverlayState()
+    private var currentLayout: CachedGridLayout?
+    private var currentScreenSize: CGSize?
 }

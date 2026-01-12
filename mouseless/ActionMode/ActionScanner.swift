@@ -5,37 +5,19 @@ import Cocoa
 
 /// Concurrent scanner for all actionable elements: visible hints + menu bar
 actor ActionScanner {
-    private let hintScanner: ConcurrentAccessibilityScanner
-    private let settings: SettingsProviding
-
-    // Menu cache for performance (per app, 5 second TTL, max 10 apps)
-    private struct MenuCache {
-        let items: [ActionItem]
-        let timestamp: Date
-        let includeSystemMenu: Bool
-    }
-    private var menuCache: [String: MenuCache] = [:]
-    private let cacheTTL: TimeInterval = 5.0
-    private let maxCacheEntries = 10
-
-    // Cached attribute names
-    private let kAXMenuBar = kAXMenuBarAttribute as CFString
-    private let kAXChildren = kAXChildrenAttribute as CFString
-    private let kAXRole = kAXRoleAttribute as CFString
-    private let kAXEnabled = kAXEnabledAttribute as CFString
-    private let kAXTitle = kAXTitleAttribute as CFString
+    // MARK: - Lifecycle
 
     init(settings: SettingsProviding = UserSettings.shared) {
         self.settings = settings
-        self.hintScanner = ConcurrentAccessibilityScanner(settings: settings)
+        hintScanner = ConcurrentAccessibilityScanner(settings: settings)
     }
 
-    // MARK: - Public API
+    // MARK: - Internal
 
     /// Result containing both ActionItems and raw HintableElements for overlay
     struct ScanResult {
         let items: [ActionItem]
-        let hintElements: [HintableElement]  // For visual overlay
+        let hintElements: [HintableElement] // For visual overlay
     }
 
     /// Scan all actionable elements concurrently (hints + menus)
@@ -46,7 +28,9 @@ actor ActionScanner {
         let hintItems = rawHints.compactMap { hint -> ActionItem? in
             let hintCode = hint.hint
             let label = hint.element.bestLabel() ?? hint.description
-            guard !hintCode.isEmpty else { return nil }
+            guard !hintCode.isEmpty else {
+                return nil
+            }
             return ActionItem(
                 element: hint.element,
                 title: hintCode.uppercased(),
@@ -67,12 +51,38 @@ actor ActionScanner {
         )
     }
 
+    // MARK: - Private
+
+    /// Menu cache for performance (per app, 5 second TTL, max 10 apps)
+    private struct MenuCache {
+        let items: [ActionItem]
+        let timestamp: Date
+        let includeSystemMenu: Bool
+    }
+
+    private let hintScanner: ConcurrentAccessibilityScanner
+    private let settings: SettingsProviding
+
+    private var menuCache: [String: MenuCache] = [:]
+    private let cacheTTL: TimeInterval = 5.0
+    private let maxCacheEntries = 10
+
+    // Cached attribute names
+    private let kAXMenuBar = kAXMenuBarAttribute as CFString
+    private let kAXChildren = kAXChildrenAttribute as CFString
+    private let kAXRole = kAXRoleAttribute as CFString
+    private let kAXEnabled = kAXEnabledAttribute as CFString
+    private let kAXTitle = kAXTitleAttribute as CFString
+
     // MARK: - Menu Bar Scanning
 
     /// Scan the entire menu bar of the frontmost app (with caching)
     private func scanMenuBar(includeSystemMenu: Bool) async -> [ActionItem] {
         guard let frontApp = NSWorkspace.shared.frontmostApplication,
-              let bundleID = frontApp.bundleIdentifier else { return [] }
+              let bundleID = frontApp.bundleIdentifier
+        else {
+            return []
+        }
 
         // Check cache
         if let cached = menuCache[bundleID],
@@ -86,12 +96,20 @@ actor ActionScanner {
 
         var menuBarRef: CFTypeRef?
         let result = AXUIElementCopyAttributeValue(appElement, kAXMenuBar, &menuBarRef)
-        guard result == .success, let ref = menuBarRef else { return [] }
-        // AXUIElement is a CFTypeRef typealias - safe to cast after success check
-        let menuBar = ref as! AXUIElement
+        guard result == .success, let menuBarRef else {
+            return []
+        }
+        // swiftlint:disable:next force_cast
+        let menuBar = menuBarRef as! AXUIElement
 
         var results: [ActionItem] = []
-        scanMenuChildren(of: menuBar, breadcrumb: [], into: &results, includeSystemMenu: includeSystemMenu, isAppleMenu: false)
+        scanMenuChildren(
+            of: menuBar,
+            breadcrumb: [],
+            into: &results,
+            includeSystemMenu: includeSystemMenu,
+            isAppleMenu: false
+        )
 
         // Update cache with eviction
         menuCache[bundleID] = MenuCache(items: results, timestamp: Date(), includeSystemMenu: includeSystemMenu)
@@ -102,7 +120,9 @@ actor ActionScanner {
 
     /// Evict oldest entries when cache exceeds limit
     private func evictOldCacheEntries() {
-        guard menuCache.count > maxCacheEntries else { return }
+        guard menuCache.count > maxCacheEntries else {
+            return
+        }
         let sorted = menuCache.sorted { $0.value.timestamp < $1.value.timestamp }
         let toRemove = sorted.prefix(menuCache.count - maxCacheEntries)
         for (key, _) in toRemove {
@@ -120,7 +140,9 @@ actor ActionScanner {
     ) {
         var childrenRef: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
-        guard let children = childrenRef as? [AXUIElement] else { return }
+        guard let children = childrenRef as? [AXUIElement] else {
+            return
+        }
 
         for (index, child) in children.enumerated() {
             var roleRef: CFTypeRef?
@@ -134,13 +156,22 @@ actor ActionScanner {
             let isThisAppleMenu = isAppleMenu || (role == "AXMenuBarItem" && index == 0 && breadcrumb.isEmpty)
 
             switch role {
-            case "AXMenuBarItem", "AXMenu":
+            case "AXMenuBarItem",
+                 "AXMenu":
                 // Container - recurse into children
-                scanMenuChildren(of: child, breadcrumb: newBreadcrumb, into: &results, includeSystemMenu: includeSystemMenu, isAppleMenu: isThisAppleMenu)
+                scanMenuChildren(
+                    of: child,
+                    breadcrumb: newBreadcrumb,
+                    into: &results,
+                    includeSystemMenu: includeSystemMenu,
+                    isAppleMenu: isThisAppleMenu
+                )
 
             case "AXMenuItem":
                 // Skip separators and disabled items
-                guard !title.isEmpty, !isSeparator(title), !isDisabled(child) else { continue }
+                guard !title.isEmpty, !isSeparator(title), !isDisabled(child) else {
+                    continue
+                }
 
                 // Filter system menu items if not included
                 if !includeSystemMenu && isAppleMenu {
@@ -151,7 +182,7 @@ actor ActionScanner {
                     element: child,
                     title: title,
                     description: child.bestDescription(),
-                    breadcrumb: breadcrumb,  // Full path: Editor > SwiftFormat
+                    breadcrumb: breadcrumb, // Full path: Editor > SwiftFormat
                     source: .menu,
                     frame: nil,
                     shortcut: getMenuShortcut(child)
@@ -162,7 +193,13 @@ actor ActionScanner {
                 var subChildrenRef: CFTypeRef?
                 AXUIElementCopyAttributeValue(child, kAXChildren, &subChildrenRef)
                 if let subChildren = subChildrenRef as? [AXUIElement], !subChildren.isEmpty {
-                    scanMenuChildren(of: child, breadcrumb: newBreadcrumb, into: &results, includeSystemMenu: includeSystemMenu, isAppleMenu: isThisAppleMenu)
+                    scanMenuChildren(
+                        of: child,
+                        breadcrumb: newBreadcrumb,
+                        into: &results,
+                        includeSystemMenu: includeSystemMenu,
+                        isAppleMenu: isThisAppleMenu
+                    )
                 }
 
             default:
@@ -182,7 +219,7 @@ actor ActionScanner {
     private func isSeparator(_ title: String) -> Bool {
         // Menu separators often have empty or dash-only titles
         title.trimmingCharacters(in: .whitespaces).isEmpty ||
-        title.allSatisfy { $0 == "-" }
+            title.allSatisfy { $0 == "-" }
     }
 
     /// Extract keyboard shortcut from menu item (e.g., "⌘N")
@@ -190,13 +227,14 @@ actor ActionScanner {
         // Get the command character
         var cmdCharRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, "AXMenuItemCmdChar" as CFString, &cmdCharRef) == .success,
-              let cmdChar = cmdCharRef as? String, !cmdChar.isEmpty else {
+              let cmdChar = cmdCharRef as? String, !cmdChar.isEmpty
+        else {
             return nil
         }
 
         // Get the modifiers (bitmask)
         var modifiersRef: CFTypeRef?
-        var modifiers: Int = 0
+        var modifiers = 0
         if AXUIElementCopyAttributeValue(element, "AXMenuItemCmdModifiers" as CFString, &modifiersRef) == .success,
            let modValue = modifiersRef as? Int {
             modifiers = modValue
@@ -206,11 +244,17 @@ actor ActionScanner {
         var shortcut = ""
 
         // kAXMenuItemModifierControl = 0x4
-        if modifiers & 0x4 != 0 { shortcut += "⌃" }
+        if modifiers & 0x4 != 0 {
+            shortcut += "⌃"
+        }
         // kAXMenuItemModifierOption = 0x2
-        if modifiers & 0x2 != 0 { shortcut += "⌥" }
+        if modifiers & 0x2 != 0 {
+            shortcut += "⌥"
+        }
         // kAXMenuItemModifierShift = 0x1
-        if modifiers & 0x1 != 0 { shortcut += "⇧" }
+        if modifiers & 0x1 != 0 {
+            shortcut += "⇧"
+        }
         // Command is default (modifiers == 0 means Cmd only)
         // But if no modifiers bit set for Cmd, it's still Cmd
         // Actually: 0 = Cmd, bits are for additional modifiers

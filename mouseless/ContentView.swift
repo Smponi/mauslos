@@ -5,12 +5,11 @@
 //  Created by Smponi on 30.12.25.
 //
 
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    // MARK: - Internal
 
     var body: some View {
         NavigationSplitView {
@@ -36,6 +35,11 @@ struct ContentView: View {
             Text("Select an item")
         }
     }
+
+    // MARK: - Private
+
+    @Environment(\.modelContext) private var modelContext
+    @Query private var items: [Item]
 
     private func addItem() {
         withAnimation {

@@ -8,30 +8,37 @@
 import Cocoa
 
 class GridModeController: GridModeControlling {
-    weak var delegate: GridModeDelegate?
-
-    private let settings: SettingsProviding
-
-    // Reusable overlay window (created once, shown/hidden)
-    private lazy var overlayWindow: GridOverlayWindow = GridOverlayWindow()
-
-    private var config: GridConfiguration?
-    private(set) var state: GridModeState = .selectingColumn
-    private(set) var isActive = false
-    private(set) var isDragMode = false  // True when started via drag hotkey
-
-    // Currently selected column and row
-    private var selectedColumn: Int?
-    private var selectedRow: Int?
+    // MARK: - Lifecycle
 
     init(settings: SettingsProviding = UserSettings.shared) {
         self.settings = settings
     }
 
+    // MARK: - Internal
+
+    weak var delegate: GridModeDelegate?
+
+    private(set) var state: GridModeState = .selectingColumn
+    private(set) var isActive = false
+    private(set) var isDragMode = false // True when started via drag hotkey
+
+    /// Check if movement should be allowed (cell is selected)
+    var allowsMovement: Bool {
+        guard isActive else {
+            return false
+        }
+        if case .cellSelected = state {
+            return true
+        }
+        return false
+    }
+
     // MARK: - Public Interface
 
     func activate(inDragMode: Bool = false) {
-        guard !isActive else { return }
+        guard !isActive else {
+            return
+        }
         isActive = true
         isDragMode = inDragMode
 
@@ -75,7 +82,9 @@ class GridModeController: GridModeControlling {
 
     /// Handle a key press. Returns true if the key was consumed.
     func handleKeyCode(_ keyCode: UInt16, modifiers: CGEventFlags) -> Bool {
-        guard isActive else { return false }
+        guard isActive else {
+            return false
+        }
 
         switch state {
         case .selectingColumn:
@@ -84,14 +93,16 @@ class GridModeController: GridModeControlling {
         case .selectingCell:
             return handleCellSelection(keyCode: keyCode, modifiers: modifiers)
 
-        case .cellSelected(let column, let row):
+        case let .cellSelected(column, row):
             return handleCellAction(keyCode: keyCode, modifiers: modifiers, column: column, row: row)
         }
     }
 
     /// Handle backspace - go back one step
     func handleBackspace() -> Bool {
-        guard isActive else { return false }
+        guard isActive else {
+            return false
+        }
 
         switch state {
         case .selectingColumn:
@@ -120,19 +131,25 @@ class GridModeController: GridModeControlling {
     }
 
     /// Handle movement keys when cell is selected
-    func handleMovement(dx: CGFloat, dy: CGFloat) {
-        guard isActive, case .cellSelected = state else { return }
+    func handleMovement(dx _: CGFloat, dy _: CGFloat) {
+        guard isActive, case .cellSelected = state else {
+            return
+        }
         // Movement is handled by EventTapManager, we just need to be in the right state
     }
 
-    /// Check if movement should be allowed (cell is selected)
-    var allowsMovement: Bool {
-        guard isActive else { return false }
-        if case .cellSelected = state {
-            return true
-        }
-        return false
-    }
+    // MARK: - Private
+
+    private let settings: SettingsProviding
+
+    /// Reusable overlay window (created once, shown/hidden)
+    private lazy var overlayWindow = GridOverlayWindow()
+
+    private var config: GridConfiguration?
+
+    // Currently selected column and row
+    private var selectedColumn: Int?
+    private var selectedRow: Int?
 
     // MARK: - Private Handlers
 
@@ -148,10 +165,11 @@ class GridModeController: GridModeControlling {
         return true
     }
 
-    private func handleCellSelection(keyCode: UInt16, modifiers: CGEventFlags) -> Bool {
+    private func handleCellSelection(keyCode: UInt16, modifiers _: CGEventFlags) -> Bool {
         guard let column = selectedColumn,
               let rowIndex = GridKeyMapping.cellIndex(for: keyCode),
-              let cfg = config else {
+              let cfg = config
+        else {
             return false
         }
 
@@ -169,14 +187,16 @@ class GridModeController: GridModeControlling {
     }
 
     private func handleCellAction(keyCode: UInt16, modifiers: CGEventFlags, column: Int, row: Int) -> Bool {
-        guard let cfg = config else { return false }
+        guard let cfg = config else {
+            return false
+        }
 
         // Space (0x31) or Enter (0x24) = action at current cursor position
         if keyCode == 0x31 || keyCode == 0x24 {
             if isDragMode {
                 // In drag mode: complete drag (mouseUp) - delegate handles deactivation
                 let wasInDragMode = isDragMode
-                isDragMode = false  // Clear before deactivate to prevent cancel
+                isDragMode = false // Clear before deactivate to prevent cancel
                 deactivate()
                 if wasInDragMode {
                     delegate?.gridModeDidCompleteDrag(at: cfg.cellCenter(column: column, row: row) ?? .zero)
@@ -228,7 +248,9 @@ class GridModeController: GridModeControlling {
     // MARK: - Overlay Update
 
     private func updateOverlay() {
-        guard let cfg = config else { return }
+        guard let cfg = config else {
+            return
+        }
         overlayWindow.showGrid(
             config: cfg,
             state: state,

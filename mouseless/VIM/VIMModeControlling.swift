@@ -1,7 +1,7 @@
-import Foundation
 import CoreGraphics
+import Foundation
 
-// MARK: - VIM Mode Controller Protocol
+// MARK: - VIMModeControlling
 
 /// Protocol for VIM mode control, enabling dependency injection and testing
 protocol VIMModeControlling: AnyObject {
@@ -39,7 +39,7 @@ protocol VIMModeControlling: AnyObject {
     func checkSecureFieldFocus() -> Bool
 }
 
-// MARK: - VIM Mode Delegate
+// MARK: - VIMModeDelegate
 
 /// Delegate protocol for VIM mode state changes
 protocol VIMModeDelegate: AnyObject {
@@ -65,5 +65,5 @@ protocol VIMModeDelegate: AnyObject {
 // MARK: - Default Implementations
 
 extension VIMModeDelegate {
-    func vimModeDidUpdateLeaderSequence(_ keys: [UInt16]) {}
+    func vimModeDidUpdateLeaderSequence(_: [UInt16]) {}
 }

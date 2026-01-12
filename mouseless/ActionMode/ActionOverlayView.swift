@@ -1,11 +1,12 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Action Overlay View
+// MARK: - ActionOverlayView
 
 struct ActionOverlayView: View {
+    // MARK: - Internal
+
     @Bindable var controller: ActionModeController
-    @State private var isAppearing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +32,13 @@ struct ActionOverlayView: View {
         }
     }
 
+    // MARK: - Private
+
+    @State private var isAppearing = false
+
+    @State private var cursorBlink = true
+    @State private var cursorTask: Task<Void, Never>?
+
     // MARK: - Footer Hints
 
     private var footerHints: some View {
@@ -44,21 +52,6 @@ struct ActionOverlayView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(Color.black.opacity(0.15))
-    }
-
-    private func keyboardHint(key: String, label: String) -> some View {
-        HStack(spacing: 4) {
-            Text(key)
-                .font(.system(size: 9, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.5))
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
-                .background(Color.white.opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: 3))
-            Text(label)
-                .font(.system(size: 9, weight: .regular))
-                .foregroundColor(.white.opacity(0.35))
-        }
     }
 
     // MARK: - Search Field (display only - keyboard handled by EventTapManager)
@@ -102,26 +95,6 @@ struct ActionOverlayView: View {
         .onDisappear { stopCursorBlink() }
     }
 
-    @State private var cursorBlink: Bool = true
-    @State private var cursorTask: Task<Void, Never>?
-
-    private func startCursorBlink() {
-        cursorTask?.cancel()
-        cursorTask = Task { @MainActor in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(500))
-                if !Task.isCancelled {
-                    cursorBlink.toggle()
-                }
-            }
-        }
-    }
-
-    private func stopCursorBlink() {
-        cursorTask?.cancel()
-        cursorTask = nil
-    }
-
     private var divider: some View {
         Rectangle()
             .fill(Color.white.opacity(0.08))
@@ -130,8 +103,7 @@ struct ActionOverlayView: View {
 
     // MARK: - Content Area
 
-    @ViewBuilder
-    private var contentArea: some View {
+    @ViewBuilder private var contentArea: some View {
         if controller.isLoading {
             loadingView
         } else if controller.filteredItems.isEmpty {
@@ -147,19 +119,23 @@ struct ActionOverlayView: View {
             ScrollView {
                 LazyVStack(spacing: 1) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, match in
-                        ActionRowView(match: match,
-                                      isSelected: index == controller.selectedIndex)
-                            .id(match.id)
-                            .onTapGesture {
-                                controller.selectedIndex = index
-                                controller.executeSelected()
-                            }
+                        ActionRowView(
+                            match: match,
+                            isSelected: index == controller.selectedIndex
+                        )
+                        .id(match.id)
+                        .onTapGesture {
+                            controller.selectedIndex = index
+                            controller.executeSelected()
+                        }
                     }
                 }
                 .padding(.vertical, 6)
             }
             .onChange(of: controller.selectedIndex) { _, newIndex in
-                guard newIndex >= 0, newIndex < items.count else { return }
+                guard newIndex >= 0, newIndex < items.count else {
+                    return
+                }
                 withAnimation(.easeOut(duration: 0.08)) {
                     proxy.scrollTo(items[newIndex].id, anchor: .center)
                 }
@@ -207,11 +183,45 @@ struct ActionOverlayView: View {
                 lineWidth: 0.5
             )
     }
+
+    private func keyboardHint(key: String, label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(key)
+                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .foregroundColor(.white.opacity(0.5))
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(Color.white.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+            Text(label)
+                .font(.system(size: 9, weight: .regular))
+                .foregroundColor(.white.opacity(0.35))
+        }
+    }
+
+    private func startCursorBlink() {
+        cursorTask?.cancel()
+        cursorTask = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled {
+                    cursorBlink.toggle()
+                }
+            }
+        }
+    }
+
+    private func stopCursorBlink() {
+        cursorTask?.cancel()
+        cursorTask = nil
+    }
 }
 
-// MARK: - Action Row
+// MARK: - ActionRowView
 
 struct ActionRowView: View {
+    // MARK: - Internal
+
     let match: FuzzyMatch
     let isSelected: Bool
 
@@ -228,6 +238,8 @@ struct ActionRowView: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .padding(.horizontal, 6)
     }
+
+    // MARK: - Private
 
     private var sourceIcon: some View {
         Group {
@@ -285,7 +297,9 @@ struct ActionRowView: View {
         result.font = .system(size: 13, weight: .regular)
 
         for index in match.matchedDescriptionIndices {
-            guard index >= 0, index < desc.count else { continue }
+            guard index >= 0, index < desc.count else {
+                continue
+            }
             let stringIndex = desc.index(desc.startIndex, offsetBy: index)
             let nextIndex = desc.index(after: stringIndex)
             let range = stringIndex..<nextIndex
@@ -306,7 +320,9 @@ struct ActionRowView: View {
         result.font = .system(size: 13, weight: .regular)
 
         for index in match.matchedIndices {
-            guard index >= 0, index < title.count else { continue }
+            guard index >= 0, index < title.count else {
+                continue
+            }
             let stringIndex = title.index(title.startIndex, offsetBy: index)
             let nextIndex = title.index(after: stringIndex)
             let range = stringIndex..<nextIndex
@@ -320,8 +336,7 @@ struct ActionRowView: View {
             .lineLimit(1)
     }
 
-    @ViewBuilder
-    private var badgeStack: some View {
+    @ViewBuilder private var badgeStack: some View {
         HStack(spacing: 6) {
             // Keyboard shortcut for menu items
             if let shortcut = match.item.shortcut {
@@ -352,7 +367,7 @@ struct ActionRowView: View {
     }
 }
 
-// MARK: - Dark Liquid Glass Background
+// MARK: - DarkLiquidGlassBackground
 
 struct DarkLiquidGlassBackground: View {
     var body: some View {
@@ -367,7 +382,7 @@ struct DarkLiquidGlassBackground: View {
             LinearGradient(
                 stops: [
                     .init(color: .white.opacity(0.06), location: 0),
-                    .init(color: .clear, location: 0.4)
+                    .init(color: .clear, location: 0.4),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -376,13 +391,13 @@ struct DarkLiquidGlassBackground: View {
     }
 }
 
-// MARK: - Visual Effect View
+// MARK: - ActionVisualEffectView
 
 struct ActionVisualEffectView: NSViewRepresentable {
     let material: NSVisualEffectView.Material
     let blendingMode: NSVisualEffectView.BlendingMode
 
-    func makeNSView(context: Context) -> NSVisualEffectView {
+    func makeNSView(context _: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = material
         view.blendingMode = blendingMode
@@ -390,7 +405,7 @@ struct ActionVisualEffectView: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+    func updateNSView(_ nsView: NSVisualEffectView, context _: Context) {
         // Only update if changed to avoid layout recursion
         if nsView.material != material {
             nsView.material = material

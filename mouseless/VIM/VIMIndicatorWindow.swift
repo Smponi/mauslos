@@ -1,21 +1,21 @@
 import Cocoa
 import SwiftUI
 
+// MARK: - VIMIndicatorStateObject
+
 /// Observable state object for VIM indicator - enables efficient SwiftUI updates
 @Observable
 final class VIMIndicatorStateObject {
     var mode: VIMState = .insert
     var leaderKeys: [UInt16] = []
-    var isVisible: Bool = true
+    var isVisible = true
 }
+
+// MARK: - VIMIndicatorWindow
 
 /// Floating window for VIM mode indicator pill
 final class VIMIndicatorWindow {
-    private var window: NSWindow?
-    private var hostingView: NSHostingView<VIMIndicatorView>?
-    private let stateObject = VIMIndicatorStateObject()
-    private var stateObserver: NSObjectProtocol?
-    private var leaderObserver: NSObjectProtocol?
+    // MARK: - Lifecycle
 
     init() {
         setupObservers()
@@ -30,7 +30,7 @@ final class VIMIndicatorWindow {
         }
     }
 
-    // MARK: - Public API
+    // MARK: - Internal
 
     func show() {
         if window == nil {
@@ -47,7 +47,7 @@ final class VIMIndicatorWindow {
 
     func updateMode(_ mode: VIMState) {
         stateObject.mode = mode
-        if case .pending(let seq) = mode {
+        if case let .pending(seq) = mode {
             stateObject.leaderKeys = seq.keys
         } else {
             stateObject.leaderKeys = []
@@ -56,7 +56,9 @@ final class VIMIndicatorWindow {
     }
 
     func updatePosition(_ position: VIMIndicatorPosition, monitor: VIMIndicatorMonitor) {
-        guard let window = window else { return }
+        guard let window else {
+            return
+        }
 
         let screen = targetScreen(for: monitor)
         let frame = calculateFrame(position: position, screen: screen)
@@ -67,6 +69,12 @@ final class VIMIndicatorWindow {
     }
 
     // MARK: - Private
+
+    private var window: NSWindow?
+    private var hostingView: NSHostingView<VIMIndicatorView>?
+    private let stateObject = VIMIndicatorStateObject()
+    private var stateObserver: NSObjectProtocol?
+    private var leaderObserver: NSObjectProtocol?
 
     private func setupObservers() {
         stateObserver = NotificationCenter.default.addObserver(

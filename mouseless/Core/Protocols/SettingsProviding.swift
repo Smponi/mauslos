@@ -5,8 +5,8 @@
 //  Protocol for settings abstraction
 //
 
-import Foundation
 import CoreGraphics
+import Foundation
 
 protocol SettingsProviding: AnyObject {
     var cursorSpeed: Double { get }

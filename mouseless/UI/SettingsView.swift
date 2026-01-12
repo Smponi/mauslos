@@ -5,8 +5,9 @@
 //  Created by Smponi on 30.12.25.
 //
 
-
 import SwiftUI
+
+// MARK: - SettingsView
 
 struct SettingsView: View {
     var body: some View {
@@ -29,9 +30,12 @@ struct SettingsView: View {
     }
 }
 
+// MARK: - GeneralSettingsView
+
 struct GeneralSettingsView: View {
+    // MARK: - Internal
+
     @ObservedObject var settings = UserSettings.shared
-    @State private var launchAtLogin = false
 
     var body: some View {
         Form {
@@ -71,7 +75,7 @@ struct GeneralSettingsView: View {
                     Text("Speed")
                 }
             }
-            
+
             Section("Hint Mode") {
                 TextField("Characters", text: $settings.hintCharacters)
                     .font(.monospaced(.body)())
@@ -84,9 +88,11 @@ struct GeneralSettingsView: View {
                         Stepper("", value: $settings.hintScanningDepth, in: 5...50)
                     }
 
-                    Text("Higher values find deeper nested elements but increase CPU usage and scan time significantly. Default is 15.")
-                        .font(.caption)
-                        .foregroundColor(settings.hintScanningDepth > 20 ? .orange : .secondary)
+                    Text(
+                        "Higher values find deeper nested elements but increase CPU usage and scan time significantly. Default is 15."
+                    )
+                    .font(.caption)
+                    .foregroundColor(settings.hintScanningDepth > 20 ? .orange : .secondary)
                 }
             }
 
@@ -125,7 +131,13 @@ struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
     }
+
+    // MARK: - Private
+
+    @State private var launchAtLogin = false
 }
+
+// MARK: - GridSettingsView
 
 struct GridSettingsView: View {
     @ObservedObject var settings = UserSettings.shared
@@ -217,6 +229,8 @@ struct GridSettingsView: View {
     }
 }
 
+// MARK: - KeybindingsSettingsView
+
 struct KeybindingsSettingsView: View {
     var body: some View {
         Form {
@@ -247,84 +261,89 @@ struct KeybindingsSettingsView: View {
     }
 }
 
+// MARK: - KeyRecorder
+
 struct KeyRecorder: View {
     let action: MouseAction
     let label: String
     @ObservedObject var settings = UserSettings.shared
     @State private var isRecording = false
     @State private var monitor: Any?
-    
+
     var body: some View {
         HStack {
             Text(label)
             Spacer()
             // Wir verwenden ein if-else, da Styles unterschiedliche Typen sind
-                       if isRecording {
-                           Button("Press Key...") {
-                               stopRecording()
-                           }
-                           .buttonStyle(.borderedProminent) // Aktiviert (Blau)
-                       } else {
-                           Button(settings.keyLabel(for: action)) {
-                               startRecording()
-                           }
-                           .buttonStyle(.bordered) // Standard
-                       }
+            if isRecording {
+                Button("Press Key...") {
+                    stopRecording()
+                }
+                .buttonStyle(.borderedProminent) // Aktiviert (Blau)
+            } else {
+                Button(settings.keyLabel(for: action)) {
+                    startRecording()
+                }
+                .buttonStyle(.bordered) // Standard
+            }
         }
     }
-    
+
     func startRecording() {
-           // Sicherstellen, dass kein alter Monitor läuft
-           stopRecording()
-           
-           isRecording = true
-           
-           // Wir fangen den Key-Down Event ab
-           monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-               // ESC bricht die Aufnahme ab
-               if event.keyCode == 0x35 {
-                   stopRecording()
-                   return nil
-               }
-               
-               // Speichern
-               settings.updateKeybinding(action: action, keyCode: event.keyCode)
-               
-               // Beenden
-               stopRecording()
-               
-               // Wir geben nil zurück, damit die Taste nicht "getippt" wird
-               // (z.B. würde ein 'A' sonst ein Signalton erzeugen oder ein Feld füllen)
-               return nil
-           }
-       }
-       
-       func stopRecording() {
-           if let monitor = monitor {
-               NSEvent.removeMonitor(monitor)
-               self.monitor = nil
-           }
-           isRecording = false
-       }}
+        // Sicherstellen, dass kein alter Monitor läuft
+        stopRecording()
 
-// Hack um an das NSWindow für den LocalMonitor zu kommen (optional, für MVP gehts auch ohne)
-// MARK: - Scroll Settings
+        isRecording = true
 
+        // Wir fangen den Key-Down Event ab
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            // ESC bricht die Aufnahme ab
+            if event.keyCode == 0x35 {
+                stopRecording()
+                return nil
+            }
+
+            // Speichern
+            settings.updateKeybinding(action: action, keyCode: event.keyCode)
+
+            // Beenden
+            stopRecording()
+
+            // Wir geben nil zurück, damit die Taste nicht "getippt" wird
+            // (z.B. würde ein 'A' sonst ein Signalton erzeugen oder ein Feld füllen)
+            return nil
+        }
+    }
+
+    func stopRecording() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+        isRecording = false
+    }
+}
+
+// MARK: - ScrollSettingsView
+
+/// Hack um an das NSWindow für den LocalMonitor zu kommen (optional, für MVP gehts auch ohne)
 struct ScrollSettingsView: View {
     @ObservedObject var settings = UserSettings.shared
 
     var body: some View {
         Form {
             Section {
-                // MacOS: Scroll down is what you expect to be up. It drags the content down to scroll up... 
+                // MacOS: Scroll down is what you expect to be up. It drags the content down to scroll up...
                 KeyRecorder(action: .scrollDown, label: "Scroll Up")
                 KeyRecorder(action: .scrollUp, label: "Scroll Down")
                 KeyRecorder(action: .scrollLeft, label: "Scroll Left")
                 KeyRecorder(action: .scrollRight, label: "Scroll Right")
 
-                Text("Scroll Up = Scrollbar nach oben (Inhalt nach unten). Taste gedrückt halten für kontinuierliches Scrollen.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                Text(
+                    "Scroll Up = Scrollbar nach oben (Inhalt nach unten). Taste gedrückt halten für kontinuierliches Scrollen."
+                )
+                .font(.caption)
+                .foregroundColor(.secondary)
             } header: {
                 Text("Scroll Keys")
             }
@@ -363,9 +382,11 @@ struct ScrollSettingsView: View {
                             .foregroundColor(.secondary)
                     }
 
-                    Text("Hold scroll key for 0.3s+ to accelerate up to \(String(format: "%.1fx", settings.scrollAccelerationMax)) speed.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Text(
+                        "Hold scroll key for 0.3s+ to accelerate up to \(String(format: "%.1fx", settings.scrollAccelerationMax)) speed."
+                    )
+                    .font(.caption)
+                    .foregroundColor(.secondary)
                 }
             } header: {
                 Text("Acceleration")
@@ -387,12 +408,12 @@ struct ScrollSettingsView: View {
     }
 }
 
-// MARK: - Click Actions Settings
+// MARK: - ClickActionsSettingsView
 
 struct ClickActionsSettingsView: View {
+    // MARK: - Internal
+
     @ObservedObject var settings = UserSettings.shared
-    @State private var selectedMode: UserSettings.ClickConfigMode = .normal
-    @State private var showingAddSheet = false
 
     var body: some View {
         Form {
@@ -427,9 +448,11 @@ struct ClickActionsSettingsView: View {
             // Drag mode info (only for Grid/Hint modes)
             if selectedMode == .grid || selectedMode == .hint {
                 Section {
-                    Text("To drag-and-drop, map a hotkey to '\(selectedMode == .grid ? "Grid Mode (Drag)" : "Hint Mode (Drag)")' in your keybindings. When activated, the drag starts at your current cursor position - then select the target to drop.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Text(
+                        "To drag-and-drop, map a hotkey to '\(selectedMode == .grid ? "Grid Mode (Drag)" : "Hint Mode (Drag)")' in your keybindings. When activated, the drag starts at your current cursor position - then select the target to drop."
+                    )
+                    .font(.caption)
+                    .foregroundColor(.secondary)
                 } header: {
                     Text("Drag & Drop")
                 }
@@ -440,7 +463,14 @@ struct ClickActionsSettingsView: View {
             AddClickMappingSheet(mode: selectedMode, isPresented: $showingAddSheet)
         }
     }
+
+    // MARK: - Private
+
+    @State private var selectedMode: UserSettings.ClickConfigMode = .normal
+    @State private var showingAddSheet = false
 }
+
+// MARK: - ClickMappingList
 
 struct ClickMappingList: View {
     let mode: UserSettings.ClickConfigMode
@@ -448,9 +478,9 @@ struct ClickMappingList: View {
 
     private var configs: [UInt16: ClickActionConfig] {
         switch mode {
-        case .normal: return settings.modeClickConfig.normalMode
-        case .grid: return settings.modeClickConfig.gridMode
-        case .hint: return settings.modeClickConfig.hintMode
+        case .normal: settings.modeClickConfig.normalMode
+        case .grid: settings.modeClickConfig.gridMode
+        case .hint: settings.modeClickConfig.hintMode
         }
     }
 
@@ -495,20 +525,22 @@ struct ClickMappingList: View {
 
     private func keyCodeLabel(_ code: UInt16) -> String {
         switch code {
-        case 0x31: return "Space"
-        case 0x24: return "Return"
-        case 0x0C: return "Q"
-        case 0x0D: return "W"
-        case 0x0E: return "E"
-        case 0x0F: return "R"
-        case 0x00: return "A"
-        case 0x01: return "S"
-        case 0x02: return "D"
-        case 0x03: return "F"
-        default: return String(format: "0x%02X", code)
+        case 0x31: "Space"
+        case 0x24: "Return"
+        case 0x0C: "Q"
+        case 0x0D: "W"
+        case 0x0E: "E"
+        case 0x0F: "R"
+        case 0x00: "A"
+        case 0x01: "S"
+        case 0x02: "D"
+        case 0x03: "F"
+        default: String(format: "0x%02X", code)
         }
     }
 }
+
+// MARK: - AddClickMappingSheet
 
 struct AddClickMappingSheet: View {
     let mode: UserSettings.ClickConfigMode
@@ -616,7 +648,7 @@ struct AddClickMappingSheet: View {
     }
 
     private func stopRecording() {
-        if let monitor = monitor {
+        if let monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
         }
@@ -624,13 +656,23 @@ struct AddClickMappingSheet: View {
     }
 
     private func saveMapping() {
-        guard let keyCode = recordedKeyCode else { return }
+        guard let keyCode = recordedKeyCode else {
+            return
+        }
 
         var modifierFlags: UInt64 = 0
-        if modifierCommand { modifierFlags |= CGEventFlags.maskCommand.rawValue }
-        if modifierShift { modifierFlags |= CGEventFlags.maskShift.rawValue }
-        if modifierOption { modifierFlags |= CGEventFlags.maskAlternate.rawValue }
-        if modifierControl { modifierFlags |= CGEventFlags.maskControl.rawValue }
+        if modifierCommand {
+            modifierFlags |= CGEventFlags.maskCommand.rawValue
+        }
+        if modifierShift {
+            modifierFlags |= CGEventFlags.maskShift.rawValue
+        }
+        if modifierOption {
+            modifierFlags |= CGEventFlags.maskAlternate.rawValue
+        }
+        if modifierControl {
+            modifierFlags |= CGEventFlags.maskControl.rawValue
+        }
 
         let config = ClickActionConfig(
             mouseButton: selectedButton,
@@ -646,27 +688,33 @@ struct AddClickMappingSheet: View {
 
     private func keyLabel(_ code: UInt16) -> String {
         switch code {
-        case 0x31: return "Space"
-        case 0x24: return "Return"
-        case 0x0C: return "Q"
-        case 0x0D: return "W"
-        case 0x0E: return "E"
-        case 0x0F: return "R"
-        case 0x00: return "A"
-        case 0x01: return "S"
-        case 0x02: return "D"
-        case 0x03: return "F"
-        default: return String(format: "Key 0x%02X", code)
+        case 0x31: "Space"
+        case 0x24: "Return"
+        case 0x0C: "Q"
+        case 0x0D: "W"
+        case 0x0E: "E"
+        case 0x0F: "R"
+        case 0x00: "A"
+        case 0x01: "S"
+        case 0x02: "D"
+        case 0x03: "F"
+        default: String(format: "Key 0x%02X", code)
         }
     }
 }
 
+// MARK: - WindowAccessor
+
 struct WindowAccessor: NSViewRepresentable {
     var callback: (NSWindow) -> Void
-    func makeNSView(context: Context) -> NSView {
+
+    func makeNSView(context _: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { if let window = view.window { callback(window) } }
+        DispatchQueue.main.async { if let window = view.window {
+            callback(window)
+        } }
         return view
     }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    func updateNSView(_: NSView, context _: Context) {}
 }

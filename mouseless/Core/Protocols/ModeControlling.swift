@@ -7,6 +7,8 @@
 
 import CoreGraphics
 
+// MARK: - HintModeControlling
+
 protocol HintModeControlling: AnyObject {
     var delegate: HintModeDelegate? { get set }
     var isActive: Bool { get }
@@ -17,6 +19,8 @@ protocol HintModeControlling: AnyObject {
     func handleBackspace() -> Bool
     func handleActionKey() -> Bool
 }
+
+// MARK: - GridModeControlling
 
 protocol GridModeControlling: AnyObject {
     var delegate: GridModeDelegate? { get set }

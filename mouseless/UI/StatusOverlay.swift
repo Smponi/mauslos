@@ -1,6 +1,8 @@
 import Cocoa
 import SwiftUI
 
+// MARK: - OverlayStateObject
+
 /// Observable state for StatusOverlay - enables efficient SwiftUI updates
 @Observable
 final class OverlayStateObject {
@@ -10,10 +12,10 @@ final class OverlayStateObject {
     var cursorPosition = CGPoint.zero
 }
 
+// MARK: - StatusOverlay
+
 class StatusOverlay {
-    private var window: NSWindow?
-    private var hostingView: NSHostingView<DebugOverlayView>?
-    private let stateObject = OverlayStateObject()
+    // MARK: - Internal
 
     func setActive(_ active: Bool) {
         stateObject.isActive = active
@@ -31,6 +33,16 @@ class StatusOverlay {
         // @Observable triggers SwiftUI update automatically - no view recreation needed
     }
 
+    func hide() {
+        window?.orderOut(nil)
+    }
+
+    // MARK: - Private
+
+    private var window: NSWindow?
+    private var hostingView: NSHostingView<DebugOverlayView>?
+    private let stateObject = OverlayStateObject()
+
     private func showWindow() {
         if window == nil {
             createWindow()
@@ -38,13 +50,11 @@ class StatusOverlay {
         window?.orderFrontRegardless()
     }
 
-    func hide() {
-        window?.orderOut(nil)
-    }
-
     private func createWindow() {
         let size = CGSize(width: 250, height: 100)
-        guard let screen = NSScreen.main else { return }
+        guard let screen = NSScreen.main else {
+            return
+        }
 
         let origin = CGPoint(
             x: screen.frame.width - size.width - 20,
@@ -72,6 +82,8 @@ class StatusOverlay {
         self.window = window
     }
 }
+
+// MARK: - DebugOverlayView
 
 struct DebugOverlayView: View {
     @Bindable var stateObject: OverlayStateObject
@@ -101,7 +113,10 @@ struct DebugOverlayView: View {
             VStack(alignment: .leading, spacing: 6) {
                 LabeledValue(label: "ACTION", value: stateObject.lastAction)
                 LabeledValue(label: "CODE", value: String(format: "0x%02X", stateObject.lastKeyCode))
-                LabeledValue(label: "CURSOR", value: String(format: "%.0f, %.0f", stateObject.cursorPosition.x, stateObject.cursorPosition.y))
+                LabeledValue(
+                    label: "CURSOR",
+                    value: String(format: "%.0f, %.0f", stateObject.cursorPosition.x, stateObject.cursorPosition.y)
+                )
             }
         }
         .padding(14)
@@ -125,6 +140,8 @@ struct DebugOverlayView: View {
     }
 }
 
+// MARK: - LiquidGlassBackground
+
 struct LiquidGlassBackground: View {
     var body: some View {
         ZStack {
@@ -136,7 +153,7 @@ struct LiquidGlassBackground: View {
                 stops: [
                     .init(color: .white.opacity(0.12), location: 0),
                     .init(color: .white.opacity(0.04), location: 0.4),
-                    .init(color: .clear, location: 1)
+                    .init(color: .clear, location: 1),
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -144,6 +161,8 @@ struct LiquidGlassBackground: View {
         }
     }
 }
+
+// MARK: - LabeledValue
 
 struct LabeledValue: View {
     let label: String
@@ -161,12 +180,14 @@ struct LabeledValue: View {
     }
 }
 
-// Helper für das native Material
+// MARK: - VisualEffectView
+
+/// Helper für das native Material
 struct VisualEffectView: NSViewRepresentable {
     let material: NSVisualEffectView.Material
     let blendingMode: NSVisualEffectView.BlendingMode
 
-    func makeNSView(context: Context) -> NSVisualEffectView {
+    func makeNSView(context _: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = material
         view.blendingMode = blendingMode
@@ -174,7 +195,7 @@ struct VisualEffectView: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+    func updateNSView(_ nsView: NSVisualEffectView, context _: Context) {
         // Only update if changed to avoid layout recursion
         if nsView.material != material {
             nsView.material = material

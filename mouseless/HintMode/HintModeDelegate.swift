@@ -5,8 +5,9 @@
 //  Created by Smponi on 30.12.25.
 //
 
-
 import Cocoa
+
+// MARK: - HintModeDelegate
 
 protocol HintModeDelegate: AnyObject {
     /// Called when cursor should move to element position (no click yet)
@@ -30,21 +31,22 @@ protocol HintModeDelegate: AnyObject {
     func hintModeDidCancelDrag()
 }
 
+// MARK: - HintModeController
+
 class HintModeController: HintModeControlling {
+    // MARK: - Internal
+
     weak var delegate: HintModeDelegate?
 
-    private var overlayWindow: HintOverlayWindow?
-    private var scanner = ConcurrentAccessibilityScanner()
-    private var matcher: HintMatcher?
-    private var elements: [HintableElement] = []
-
     private(set) var isActive = false
-    private(set) var isDragMode = false  // True when started via drag hotkey
+    private(set) var isDragMode = false // True when started via drag hotkey
 
     // MARK: - Public Interface
 
     func handleBackspace() -> Bool {
-        guard isActive, let matcher = matcher else { return false }
+        guard isActive, let matcher else {
+            return false
+        }
 
         if matcher.typedChars.isEmpty {
             return false
@@ -57,7 +59,9 @@ class HintModeController: HintModeControlling {
     }
 
     func handleChar(_ char: Character) -> Bool {
-        guard isActive, let matcher = matcher else { return false }
+        guard isActive, let matcher else {
+            return false
+        }
 
         logDebug(.hintMode, "Char: \(char)")
 
@@ -67,14 +71,14 @@ class HintModeController: HintModeControlling {
         case .partial:
             overlayWindow?.showHints(elements, typed: matcher.typedChars)
 
-        case .exactMatch(let element):
+        case let .exactMatch(element):
             logInfo(.hintMode, "Element selected: \(element.hint) at \(element.centerPoint)")
 
             if isDragMode {
                 // In drag mode: move cursor + drop (mouseUp)
                 let point = element.centerPoint
                 let wasInDragMode = isDragMode
-                isDragMode = false  // Clear before deactivate
+                isDragMode = false // Clear before deactivate
                 deactivate()
                 delegate?.hintModeDidMoveCursor(to: point)
                 if wasInDragMode {
@@ -99,7 +103,7 @@ class HintModeController: HintModeControlling {
     /// Handle action key (Space/Enter) - not used in simplified flow
     func handleActionKey() -> Bool {
         // In simplified flow, action happens automatically on exact match
-        return false
+        false
     }
 
     func activate(inDragMode: Bool = false) {
@@ -122,7 +126,9 @@ class HintModeController: HintModeControlling {
             let scannedElements = await scanner.scanClickableElements()
 
             await MainActor.run {
-                guard self.isActive else { return }
+                guard self.isActive else {
+                    return
+                }
 
                 self.elements = scannedElements
 
@@ -142,7 +148,9 @@ class HintModeController: HintModeControlling {
     }
 
     func handleKey(_ keyCode: UInt16) -> Bool {
-        guard isActive else { return false }
+        guard isActive else {
+            return false
+        }
 
         // Escape cancels
         if keyCode == 0x35 {
@@ -180,6 +188,13 @@ class HintModeController: HintModeControlling {
             }
         }
     }
+
+    // MARK: - Private
+
+    private var overlayWindow: HintOverlayWindow?
+    private var scanner = ConcurrentAccessibilityScanner()
+    private var matcher: HintMatcher?
+    private var elements: [HintableElement] = []
 
     private func performDeactivation() {
         if let window = overlayWindow {

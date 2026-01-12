@@ -2,14 +2,15 @@ import Cocoa
 import SwiftUI
 
 class AppDelegate: NSObject, NSApplicationDelegate {
-    private var statusItem: NSStatusItem!
-    private var popover: NSPopover!
-    private var eventTapManager: EventTapManager!
-    private var statusOverlay: StatusOverlay!
-    private var vimIndicator: VIMIndicatorWindow?
-    private var settingsObservers: [NSObjectProtocol] = []
-    
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    // MARK: - Lifecycle
+
+    deinit {
+        settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
+
+    // MARK: - Internal
+
+    func applicationDidFinishLaunching(_: Notification) {
         setupMenuBar()
         setupSettingsObservers()
 
@@ -31,7 +32,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
     }
-    
+
+    @objc
+    func openSettings() {
+        SettingsWindowManager.shared.showSettings()
+    }
+
+    // MARK: - Private
+
+    private var statusItem: NSStatusItem!
+    private var popover: NSPopover!
+    private var eventTapManager: EventTapManager!
+    private var statusOverlay: StatusOverlay!
+    private var vimIndicator: VIMIndicatorWindow?
+    private var settingsObservers: [NSObjectProtocol] = []
+
     private func setupMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
@@ -46,10 +61,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Defer popover content creation to avoid layout recursion during app launch
         // Content will be created on first toggle
     }
-    
-    @objc private func togglePopover() {
-        guard let button = statusItem.button else { return }
-        
+
+    @objc
+    private func togglePopover() {
+        guard let button = statusItem.button else {
+            return
+        }
+
         if popover.isShown {
             popover.performClose(nil)
         } else {
@@ -57,11 +75,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }
-    
-    @objc func openSettings() {
-        SettingsWindowManager.shared.showSettings()
-    }
-    
+
     private func updatePopoverContent() {
         popover.contentViewController = NSHostingController(rootView: MenuBarView(
             isEnabled: eventTapManager?.isRunning ?? false,
@@ -69,7 +83,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             onQuit: { NSApp.terminate(nil) }
         ))
     }
-    
+
     private func toggleMouseless() {
         if eventTapManager?.isRunning == true {
             eventTapManager?.stop()
@@ -80,11 +94,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         updatePopoverContent()
     }
-    
+
     private func startEventTap() {
         eventTapManager = EventTapManager(
             onActionExecuted: { [weak self] action, keyCode in
-                guard UserSettings.shared.showDebugOverlay else { return }
+                guard UserSettings.shared.showDebugOverlay else {
+                    return
+                }
                 self?.statusOverlay.logAction(action, keyCode: keyCode)
             }
         )
@@ -127,11 +143,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, self.eventTapManager?.isRunning == true else { return }
+            guard let self, eventTapManager?.isRunning == true else {
+                return
+            }
             if UserSettings.shared.showDebugOverlay {
-                self.statusOverlay?.setActive(true)
+                statusOverlay?.setActive(true)
             } else {
-                self.statusOverlay?.hide()
+                statusOverlay?.hide()
             }
         }
         settingsObservers.append(overlayObserver)
@@ -142,13 +160,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, self.eventTapManager?.isRunning == true else { return }
-            self.setupVIMIndicator()
+            guard let self, eventTapManager?.isRunning == true else {
+                return
+            }
+            setupVIMIndicator()
         }
         settingsObservers.append(vimObserver)
-    }
-
-    deinit {
-        settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 }

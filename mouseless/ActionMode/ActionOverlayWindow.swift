@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: - Action Overlay Window
 
 final class ActionOverlayWindow: NSWindow {
-    private weak var controller: ActionModeController?
+    // MARK: - Lifecycle
 
     init(controller: ActionModeController) {
         self.controller = controller
@@ -12,7 +12,9 @@ final class ActionOverlayWindow: NSWindow {
         // Centered overlay, not full screen
         let width: CGFloat = 580
         let height: CGFloat = 420
-        let screen = NSScreen.main ?? NSScreen.screens.first!
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+            fatalError("No screen available")
+        }
         // NSWindow uses bottom-left origin, so midY + offset moves UP
         let origin = CGPoint(
             x: screen.frame.midX - width / 2,
@@ -41,19 +43,25 @@ final class ActionOverlayWindow: NSWindow {
         contentView = hostingView
     }
 
+    // MARK: - Internal
+
     // Required for text field focus
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
     func show() {
         orderFrontRegardless()
-        makeKey()  // Essential for TextField to receive keyboard input
+        makeKey() // Essential for TextField to receive keyboard input
     }
 
     func dismiss() {
         alphaValue = 0
-        contentView = NSView()  // Break SwiftUI retain cycles
+        contentView = NSView() // Break SwiftUI retain cycles
         orderOut(nil)
         close()
     }
+
+    // MARK: - Private
+
+    private weak var controller: ActionModeController?
 }

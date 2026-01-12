@@ -5,13 +5,12 @@
 //  Provides keyboard layout detection and key-to-grid mapping
 //
 
-import Cocoa
 import Carbon
+import Cocoa
 
 /// Detects the current system keyboard layout and provides key-to-grid mapping
 /// Uses physical keycodes for layout-independent positioning
 class SystemKeyboardLayout {
-
     /// Physical keycodes by row (same physical positions regardless of layout)
     /// Row 0: Q W E R T Y U I O P (top row)
     /// Row 1: A S D F G H J K L ; (home row)
@@ -22,7 +21,7 @@ class SystemKeyboardLayout {
         // Home row (A S D F G H J K L ;)
         [0x00, 0x01, 0x02, 0x03, 0x05, 0x04, 0x26, 0x28, 0x25, 0x29],
         // Bottom row (Z X C V B N M , . /)
-        [0x06, 0x07, 0x08, 0x09, 0x0B, 0x2D, 0x2E, 0x2B, 0x2F, 0x2C]
+        [0x06, 0x07, 0x08, 0x09, 0x0B, 0x2D, 0x2E, 0x2B, 0x2F, 0x2C],
     ]
 
     /// Number of rows in the keyboard grid
@@ -45,7 +44,8 @@ class SystemKeyboardLayout {
     /// Gets the keycode at a specific grid position
     static func keyCode(at row: Int, column: Int) -> UInt16? {
         guard row >= 0, row < physicalRows.count,
-              column >= 0, column < physicalRows[row].count else {
+              column >= 0, column < physicalRows[row].count
+        else {
             return nil
         }
         return physicalRows[row][column]
@@ -60,7 +60,8 @@ class SystemKeyboardLayout {
 
         guard let nsEvent = NSEvent(cgEvent: event),
               let chars = nsEvent.charactersIgnoringModifiers?.lowercased(),
-              let char = chars.first else {
+              let char = chars.first
+        else {
             return nil
         }
 
@@ -69,13 +70,15 @@ class SystemKeyboardLayout {
 
     /// Gets the display character for a grid position
     static func displayCharacter(row: Int, column: Int) -> String {
-        guard let keyCode = keyCode(at: row, column: column) else { return "" }
+        guard let keyCode = keyCode(at: row, column: column) else {
+            return ""
+        }
         return character(for: keyCode).map { String($0).uppercased() } ?? ""
     }
 
     /// Returns all grid keys with their resolved characters for the current layout
     static func getAllGridKeys() -> [[String]] {
-        return physicalRows.map { row in
+        physicalRows.map { row in
             row.map { keyCode in
                 character(for: keyCode).map { String($0).uppercased() } ?? "?"
             }
@@ -84,6 +87,6 @@ class SystemKeyboardLayout {
 
     /// Checks if a keycode is part of the grid
     static func isGridKey(_ keyCode: UInt16) -> Bool {
-        return gridPosition(for: keyCode) != nil
+        gridPosition(for: keyCode) != nil
     }
 }

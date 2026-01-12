@@ -1,26 +1,12 @@
-import Foundation
-import CoreGraphics
 import AppKit
+import CoreGraphics
+import Foundation
 
-// MARK: - VIM Mode Controller
+// MARK: - VIMModeController
 
 /// Controls VIM mode state machine, leader key handling, and auto-insert detection
 final class VIMModeController: VIMModeControlling {
-
-    // MARK: - Properties
-
-    private(set) var state: VIMState = .insert
-    weak var delegate: VIMModeDelegate?
-
-    var isActive: Bool { state.isNormalOrPending }
-
-    private let settings: SettingsProviding
-    private var leaderTimer: Timer?
-    private var workspaceObserver: NSObjectProtocol?
-
-    // MARK: - Key Codes
-
-    private let escKeyCode: UInt16 = 0x35
+    // MARK: - Lifecycle
 
     // MARK: - Init
 
@@ -32,7 +18,12 @@ final class VIMModeController: VIMModeControlling {
         deactivate()
     }
 
-    // MARK: - Lifecycle
+    // MARK: - Internal
+
+    private(set) var state: VIMState = .insert
+    weak var delegate: VIMModeDelegate?
+
+    var isActive: Bool { state.isNormalOrPending }
 
     func activate() {
         setupWorkspaceObserver()
@@ -54,14 +45,18 @@ final class VIMModeController: VIMModeControlling {
     // MARK: - State Changes
 
     func enterNormal() {
-        guard state != .normal else { return }
+        guard state != .normal else {
+            return
+        }
         cancelLeaderSequence()
         state = .normal
         delegate?.vimModeDidChangeState(.normal)
     }
 
     func enterInsert() {
-        guard state != .insert else { return }
+        guard state != .insert else {
+            return
+        }
         cancelLeaderSequence()
         state = .insert
         delegate?.vimModeDidChangeState(.insert)
@@ -87,10 +82,53 @@ final class VIMModeController: VIMModeControlling {
         case .normal:
             return handleNormalMode(keyCode: keyCode, flags: flags)
 
-        case .pending(let sequence):
+        case let .pending(sequence):
             return handlePendingMode(keyCode: keyCode, sequence: sequence)
         }
     }
+
+    // MARK: - Auto-Insert Detection
+
+    func shouldAutoInsert(bundleID: String) -> Bool {
+        let autoInsertApps = settings.vimModeConfig.autoInsertBundleIDs
+        return autoInsertApps.contains(bundleID) ||
+            autoInsertApps.contains { bundleID.hasPrefix($0.replacingOccurrences(of: "*", with: "")) }
+    }
+
+    func appDidActivate(bundleID: String) {
+        guard isActive else {
+            return
+        }
+
+        if shouldAutoInsert(bundleID: bundleID) {
+            enterInsert()
+        }
+    }
+
+    func checkSecureFieldFocus() -> Bool {
+        guard let focusedElement = AXUIElementCreateSystemWide().focusedElement else {
+            return false
+        }
+
+        var role: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(focusedElement, kAXRoleAttribute as CFString, &role)
+
+        guard result == .success, let roleString = role as? String else {
+            return false
+        }
+
+        return roleString == "AXSecureTextField"
+    }
+
+    // MARK: - Private
+
+    private let settings: SettingsProviding
+    private var leaderTimer: Timer?
+    private var workspaceObserver: NSObjectProtocol?
+
+    // MARK: - Key Codes
+
+    private let escKeyCode: UInt16 = 0x35
 
     // MARK: - Insert Mode
 
@@ -164,7 +202,10 @@ final class VIMModeController: VIMModeControlling {
             case .actionMode:
                 // Don't call delegate - return value handles it
                 return .enterAction
-            case .moveUp, .moveDown, .moveLeft, .moveRight:
+            case .moveUp,
+                 .moveDown,
+                 .moveLeft,
+                 .moveRight:
                 // These are handled by VIM movement keys above
                 break
             }
@@ -201,11 +242,9 @@ final class VIMModeController: VIMModeControlling {
         newSequence.keys.append(keyCode)
 
         // Check for complete match
-        for (action, vimAction) in config.leaderSequences {
-            if action.matches(newSequence.keys) {
-                cancelLeaderSequence()
-                return executeAction(vimAction)
-            }
+        for (action, vimAction) in config.leaderSequences where action.matches(newSequence.keys) {
+            cancelLeaderSequence()
+            return executeAction(vimAction)
         }
 
         // Check for partial match (prefix)
@@ -231,17 +270,21 @@ final class VIMModeController: VIMModeControlling {
         switch state {
         case .insert:
             return .passThrough
-        case .normal, .pending:
+        case .normal,
+             .pending:
             // Check if it's a movement key - those need special handling
             let config = settings.vimModeConfig
             if config.movementKeys.isMovementKey(keyCode) {
                 // Return movement with zero vector to signal key up
-                return .movement(CGVector(dx: 0, dy: 0))
+                return .movement(.zero)
             }
             // Check if it's a scroll key - return zero scroll to stop
             if let action = settings.action(for: keyCode) {
                 switch action {
-                case .scrollUp, .scrollDown, .scrollLeft, .scrollRight:
+                case .scrollUp,
+                     .scrollDown,
+                     .scrollLeft,
+                     .scrollRight:
                     return .scroll(.zero)
                 default:
                     break
@@ -278,7 +321,7 @@ final class VIMModeController: VIMModeControlling {
         leaderTimer = Timer.scheduledTimer(withTimeInterval: timeout, repeats: false) { [weak self] _ in
             self?.leaderSequenceTimedOut()
         }
-        leaderTimer?.tolerance = timeout * 0.1  // 10% tolerance for energy efficiency
+        leaderTimer?.tolerance = timeout * 0.1 // 10% tolerance for energy efficiency
     }
 
     private func restartLeaderTimer() {
@@ -292,7 +335,6 @@ final class VIMModeController: VIMModeControlling {
     // MARK: - Action Execution
 
     private func executeAction(_ action: VIMAction) -> VIMEventResult {
-
         switch action {
         case .hintMode:
             // Don't call delegate - return value handles it
@@ -316,43 +358,17 @@ final class VIMModeController: VIMModeControlling {
             enterInsert()
             return .consumed
 
-        case .click, .rightClick, .doubleClick,
-             .scrollUp, .scrollDown, .scrollLeft, .scrollRight,
+        case .click,
+             .rightClick,
+             .doubleClick,
+             .scrollUp,
+             .scrollDown,
+             .scrollLeft,
+             .scrollRight,
              .dragToggle:
             delegate?.vimModeDidRequestAction(action)
             return .action(action)
         }
-    }
-
-    // MARK: - Auto-Insert Detection
-
-    func shouldAutoInsert(bundleID: String) -> Bool {
-        let autoInsertApps = settings.vimModeConfig.autoInsertBundleIDs
-        return autoInsertApps.contains(bundleID) ||
-               autoInsertApps.contains { bundleID.hasPrefix($0.replacingOccurrences(of: "*", with: "")) }
-    }
-
-    func appDidActivate(bundleID: String) {
-        guard isActive else { return }
-
-        if shouldAutoInsert(bundleID: bundleID) {
-            enterInsert()
-        }
-    }
-
-    func checkSecureFieldFocus() -> Bool {
-        guard let focusedElement = AXUIElementCreateSystemWide().focusedElement else {
-            return false
-        }
-
-        var role: CFTypeRef?
-        let result = AXUIElementCopyAttributeValue(focusedElement, kAXRoleAttribute as CFString, &role)
-
-        guard result == .success, let roleString = role as? String else {
-            return false
-        }
-
-        return roleString == "AXSecureTextField"
     }
 
     // MARK: - Observers
@@ -364,7 +380,10 @@ final class VIMModeController: VIMModeControlling {
             queue: .main
         ) { [weak self] notification in
             guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  let bundleID = app.bundleIdentifier else { return }
+                  let bundleID = app.bundleIdentifier
+            else {
+                return
+            }
             self?.appDidActivate(bundleID: bundleID)
         }
     }
@@ -384,18 +403,21 @@ final class VIMModeController: VIMModeControlling {
     private func isFunctionKey(_ keyCode: UInt16) -> Bool {
         // F1-F12: 0x7A-0x7F, 0x60-0x65, 0x67, 0x6D, 0x6F
         (0x7A...0x7F).contains(keyCode) ||
-        (0x60...0x65).contains(keyCode) ||
-        keyCode == 0x67 || keyCode == 0x6D || keyCode == 0x6F
+            (0x60...0x65).contains(keyCode) ||
+            keyCode == 0x67 || keyCode == 0x6D || keyCode == 0x6F
     }
 }
 
 // MARK: - AXUIElement Extension
 
-private extension AXUIElement {
-    var focusedElement: AXUIElement? {
+extension AXUIElement {
+    fileprivate var focusedElement: AXUIElement? {
         var element: CFTypeRef?
         let result = AXUIElementCopyAttributeValue(self, kAXFocusedUIElementAttribute as CFString, &element)
-        guard result == .success else { return nil }
+        guard result == .success, let element else {
+            return nil
+        }
+        // swiftlint:disable:next force_cast
         return (element as! AXUIElement)
     }
 }

@@ -6,6 +6,9 @@
 
 import Cocoa
 import SwiftUI
+
+// MARK: - OnboardingWindow
+
 class OnboardingWindow: NSWindow {
     init() {
         super.init(
@@ -14,7 +17,7 @@ class OnboardingWindow: NSWindow {
             backing: .buffered,
             defer: false
         )
-        
+
         title = "Mouseless Setup"
         contentView = NSHostingView(rootView: OnboardingView {
             self.close()
@@ -23,28 +26,31 @@ class OnboardingWindow: NSWindow {
     }
 }
 
+// MARK: - OnboardingView
+
 struct OnboardingView: View {
+    // MARK: - Internal
+
     let onComplete: () -> Void
-    @State private var hasAccess = AccessibilityManager.checkAccess()
-    
+
     var body: some View {
         VStack(spacing: 24) {
             Image(systemName: "hand.raised.circle.fill")
                 .font(.system(size: 48))
                 .foregroundColor(.accentColor)
-            
+
             Text("Accessibility Permission Required")
                 .font(.title2)
                 .fontWeight(.semibold)
-            
+
             Text("Mouseless needs accessibility access to control your cursor and capture keyboard input.")
                 .multilineTextAlignment(.center)
                 .foregroundColor(.secondary)
-            
+
             if hasAccess {
                 Label("Permission Granted", systemImage: "checkmark.circle.fill")
                     .foregroundColor(.green)
-                
+
                 Button("Get Started") {
                     onComplete()
                     NSApp.terminate(nil)
@@ -56,7 +62,7 @@ struct OnboardingView: View {
                     AccessibilityManager.openAccessibilitySettings()
                 }
                 .buttonStyle(.borderedProminent)
-                
+
                 Button("Check Again") {
                     hasAccess = AccessibilityManager.checkAccess()
                 }
@@ -66,4 +72,8 @@ struct OnboardingView: View {
         .padding(32)
         .frame(width: 400, height: 300)
     }
+
+    // MARK: - Private
+
+    @State private var hasAccess = AccessibilityManager.checkAccess()
 }

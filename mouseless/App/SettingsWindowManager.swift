@@ -5,17 +5,17 @@
 //  Created by Smponi on 30.12.25.
 //
 
-
-import SwiftUI
 import AppKit
+import SwiftUI
 
 class SettingsWindowManager {
+    // MARK: - Internal
+
     static let shared = SettingsWindowManager()
-    private var window: NSWindow?
 
     func showSettings() {
         // Falls das Fenster bereits offen ist, bring es in den Vordergrund
-        if let window = window {
+        if let window {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
@@ -31,17 +31,17 @@ class SettingsWindowManager {
             backing: .buffered,
             defer: false
         )
-        
+
         newWindow.title = "Mouseless Settings"
         newWindow.center()
         newWindow.isReleasedWhenClosed = false // Wichtig, damit wir die Referenz kontrollieren
         newWindow.contentView = NSHostingView(rootView: settingsView)
-        
-        self.window = newWindow
-        
+
+        window = newWindow
+
         newWindow.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        
+
         // Listener für das Schließen des Fensters, um die Referenz zu leeren
         NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification,
@@ -51,4 +51,8 @@ class SettingsWindowManager {
             self?.window = nil
         }
     }
+
+    // MARK: - Private
+
+    private var window: NSWindow?
 }

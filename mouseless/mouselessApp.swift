@@ -9,12 +9,16 @@ import SwiftUI
 
 @main
 struct MouselessApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    // MARK: - Lifecycle
 
     init() {
         // Prevent default window from appearing for menu bar app
         NSApp?.setActivationPolicy(.accessory)
     }
+
+    // MARK: - Internal
+
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
         // Empty Settings scene - actual settings use SettingsWindowManager

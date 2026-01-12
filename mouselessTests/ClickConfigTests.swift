@@ -5,11 +5,12 @@
 //  Tests for click configuration and scroll acceleration
 //
 
-import XCTest
 @testable import mouseless
+import XCTest
+
+// MARK: - ClickConfigTests
 
 final class ClickConfigTests: XCTestCase {
-
     // MARK: - Data Model Tests
 
     func testClickActionConfigCreation() {
@@ -128,7 +129,7 @@ final class ClickConfigTests: XCTestCase {
     }
 }
 
-// MARK: - Mock Integration Tests
+// MARK: - ClickIntegrationTests
 
 final class ClickIntegrationTests: XCTestCase {
     var mockMouse: MockMouseController!
