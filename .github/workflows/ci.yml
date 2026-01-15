@@ -16,7 +16,7 @@ jobs:
   # ============================================
   lint:
     name: SwiftLint
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +40,7 @@ jobs:
   # ============================================
   format:
     name: SwiftFormat
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -80,7 +80,7 @@ jobs:
   # ============================================
   build:
     name: Build
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -125,7 +125,7 @@ jobs:
   # ============================================
   test:
     name: Test
-    runs-on: macos-14
+    runs-on: macos-26
     needs: build
     steps:
       - uses: actions/checkout@v4
@@ -188,7 +188,7 @@ jobs:
   # ============================================
   analyze:
     name: Code Analysis
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
