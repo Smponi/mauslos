@@ -1,0 +1,310 @@
+//
+//  AccessibilityTreeDumper.swift
+//  mouseless
+//
+//  Diagnostik-Tool zum Vergleichen von AX-Trees zwischen Apps (Firefox vs Electron)
+//
+
+import ApplicationServices
+import Cocoa
+
+// MARK: - AccessibilityTreeDumper
+
+class AccessibilityTreeDumper {
+    // MARK: - Types
+
+    struct DumpedElement {
+        let depth: Int
+        let role: String
+        let subrole: String
+        let title: String?
+        let description: String?
+        let value: String?
+        let frame: CGRect?
+        let actions: [String]
+        let childCount: Int
+        let visibleChildCount: Int
+        let allAttributes: [String]
+        let interestingAttributes: [String: String]
+    }
+
+    struct DumpStats {
+        var totalElements: Int = 0
+        var maxDepth: Int = 0
+        var roleCount: [String: Int] = [:]
+        var elementsWithActions: Int = 0
+        var elementsWithChildren: Int = 0
+        var elementsWithVisibleChildren: Int = 0
+        var emptyChildrenButVisibleChildren: Int = 0
+    }
+
+    // MARK: - Public
+
+    /// Dumpt den kompletten AX-Tree der frontmost App
+    func dumpFrontmostApp(maxDepth: Int = 50) -> (elements: [DumpedElement], stats: DumpStats, appInfo: String) {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else {
+            return ([], DumpStats(), "No frontmost app")
+        }
+
+        let bundleID = frontApp.bundleIdentifier ?? "unknown"
+        let appName = frontApp.localizedName ?? "Unknown"
+        let appInfo = "\(appName) (\(bundleID)) - PID: \(frontApp.processIdentifier)"
+
+        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
+
+        var elements: [DumpedElement] = []
+        var stats = DumpStats()
+
+        // Versuche verschiedene Einstiegspunkte
+        var windowsRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowsRef)
+
+        if let windows = windowsRef as? [AXUIElement], !windows.isEmpty {
+            for (idx, window) in windows.enumerated() {
+                print("[DEBUG] --- Window \(idx + 1) ---")
+                dumpRecursively(element: window, depth: 0, maxDepth: maxDepth, into: &elements, stats: &stats)
+            }
+        } else {
+            print("[DEBUG] No AXWindows found, scanning app root directly")
+            dumpRecursively(element: appElement, depth: 0, maxDepth: maxDepth, into: &elements, stats: &stats)
+        }
+
+        return (elements, stats, appInfo)
+    }
+
+    /// Gibt einen lesbaren Report aus
+    func printReport(elements: [DumpedElement], stats: DumpStats, appInfo: String) {
+        print("\n" + String(repeating: "=", count: 80))
+        print("ACCESSIBILITY TREE DUMP")
+        print("App: \(appInfo)")
+        print(String(repeating: "=", count: 80))
+
+        print("\n--- STATISTICS ---")
+        print("Total elements: \(stats.totalElements)")
+        print("Max depth reached: \(stats.maxDepth)")
+        print("Elements with actions: \(stats.elementsWithActions)")
+        print("Elements with AXChildren: \(stats.elementsWithChildren)")
+        print("Elements with AXVisibleChildren: \(stats.elementsWithVisibleChildren)")
+        print("Empty AXChildren BUT has AXVisibleChildren: \(stats.emptyChildrenButVisibleChildren)")
+
+        print("\n--- ROLE DISTRIBUTION ---")
+        let sortedRoles = stats.roleCount.sorted { $0.value > $1.value }
+        for (role, count) in sortedRoles.prefix(30) {
+            print("  \(role): \(count)")
+        }
+
+        print("\n--- FIRST 100 ELEMENTS (showing clickable candidates) ---")
+        for (idx, el) in elements.prefix(100).enumerated() {
+            let indent = String(repeating: "  ", count: el.depth)
+            let frameStr = el.frame.map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
+            let actionsStr = el.actions.isEmpty ? "" : " actions=[\(el.actions.joined(separator: ","))]"
+            let titleStr = el.title.map { " title=\"\($0.prefix(30))\"" } ?? ""
+            let childInfo = "children=\(el.childCount) visible=\(el.visibleChildCount)"
+
+            print("\(idx): \(indent)\(el.role)\(el.subrole.isEmpty ? "" : "/\(el.subrole)") \(frameStr)\(actionsStr)\(titleStr) \(childInfo)")
+        }
+
+        // Besonders interessant: Elemente ohne AXChildren aber mit AXVisibleChildren
+        if stats.emptyChildrenButVisibleChildren > 0 {
+            print("\n--- CRITICAL: Elements with empty AXChildren but AXVisibleChildren present ---")
+            for el in elements where el.childCount == 0 && el.visibleChildCount > 0 {
+                let frameStr = el.frame.map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
+                print("  \(el.role) \(frameStr) - visibleChildren=\(el.visibleChildCount)")
+            }
+        }
+
+        print(String(repeating: "=", count: 80))
+    }
+
+    /// Kompakter JSON-artiger Export für Vergleiche
+    func exportJSON(elements: [DumpedElement], stats: DumpStats, appInfo: String) -> String {
+        var output = "{\n"
+        output += "  \"app\": \"\(appInfo)\",\n"
+        output += "  \"stats\": {\n"
+        output += "    \"total\": \(stats.totalElements),\n"
+        output += "    \"maxDepth\": \(stats.maxDepth),\n"
+        output += "    \"withActions\": \(stats.elementsWithActions),\n"
+        output += "    \"withChildren\": \(stats.elementsWithChildren),\n"
+        output += "    \"withVisibleChildren\": \(stats.elementsWithVisibleChildren),\n"
+        output += "    \"emptyChildrenButVisible\": \(stats.emptyChildrenButVisibleChildren)\n"
+        output += "  },\n"
+        output += "  \"roles\": {\n"
+        let sortedRoles = stats.roleCount.sorted { $0.value > $1.value }
+        let roleLines = sortedRoles.prefix(20).map { "    \"\($0.key)\": \($0.value)" }
+        output += roleLines.joined(separator: ",\n")
+        output += "\n  }\n"
+        output += "}"
+        return output
+    }
+
+    // MARK: - Private
+
+    private func dumpRecursively(
+        element: AXUIElement,
+        depth: Int,
+        maxDepth: Int,
+        into elements: inout [DumpedElement],
+        stats: inout DumpStats
+    ) {
+        guard depth < maxDepth else { return }
+
+        stats.totalElements += 1
+        stats.maxDepth = max(stats.maxDepth, depth)
+
+        // Alle verfügbaren Attribute abrufen
+        var attrNamesRef: CFArray?
+        AXUIElementCopyAttributeNames(element, &attrNamesRef)
+        let allAttributes = (attrNamesRef as? [String]) ?? []
+
+        // Standard-Attribute
+        let role = getString(element, kAXRoleAttribute) ?? ""
+        let subrole = getString(element, kAXSubroleAttribute) ?? ""
+        let title = getString(element, kAXTitleAttribute)
+        let description = getString(element, kAXDescriptionAttribute)
+        let value = getString(element, kAXValueAttribute)
+
+        // Frame
+        let frame = getFrame(of: element)
+
+        // Actions
+        var actionsRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, "AXActions" as CFString, &actionsRef)
+        let actions = (actionsRef as? [String]) ?? []
+        if !actions.isEmpty {
+            stats.elementsWithActions += 1
+        }
+
+        // AXChildren (was der Scanner nutzt)
+        var childrenRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenRef)
+        let children = (childrenRef as? [AXUIElement]) ?? []
+        let childCount = children.count
+        if childCount > 0 {
+            stats.elementsWithChildren += 1
+        }
+
+        // AXVisibleChildren (Alternative!)
+        var visibleChildrenRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, "AXVisibleChildren" as CFString, &visibleChildrenRef)
+        let visibleChildren = (visibleChildrenRef as? [AXUIElement]) ?? []
+        let visibleChildCount = visibleChildren.count
+        if visibleChildCount > 0 {
+            stats.elementsWithVisibleChildren += 1
+        }
+
+        // Kritisch: AXChildren leer aber AXVisibleChildren vorhanden
+        if childCount == 0 && visibleChildCount > 0 {
+            stats.emptyChildrenButVisibleChildren += 1
+        }
+
+        // Interessante Attribute sammeln
+        var interestingAttrs: [String: String] = [:]
+        let interestingKeys = ["AXEnabled", "AXFocused", "AXSelected", "AXIdentifier", "AXDOMIdentifier", "AXDOMClassList"]
+        for key in interestingKeys {
+            if let val = getString(element, key) {
+                interestingAttrs[key] = val
+            }
+        }
+
+        // Role count
+        stats.roleCount[role, default: 0] += 1
+
+        let dumped = DumpedElement(
+            depth: depth,
+            role: role,
+            subrole: subrole,
+            title: title,
+            description: description,
+            value: value,
+            frame: frame,
+            actions: actions,
+            childCount: childCount,
+            visibleChildCount: visibleChildCount,
+            allAttributes: allAttributes,
+            interestingAttributes: interestingAttrs
+        )
+        elements.append(dumped)
+
+        // Rekursion - nutze AXChildren (wie Scanner) aber auch AXVisibleChildren als Fallback
+        var childrenToScan = children
+        if childrenToScan.isEmpty && !visibleChildren.isEmpty {
+            // WICHTIG: Wenn AXChildren leer, aber AXVisibleChildren vorhanden
+            childrenToScan = visibleChildren
+        }
+
+        for child in childrenToScan {
+            dumpRecursively(element: child, depth: depth + 1, maxDepth: maxDepth, into: &elements, stats: &stats)
+        }
+    }
+
+    private func getString(_ element: AXUIElement, _ attribute: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
+            return nil
+        }
+        if let str = value as? String {
+            return str
+        }
+        if let bool = value as? Bool {
+            return bool ? "true" : "false"
+        }
+        if let num = value as? NSNumber {
+            return num.stringValue
+        }
+        return nil
+    }
+
+    private func getFrame(of element: AXUIElement) -> CGRect? {
+        var posVal: CGPoint = .zero
+        var sizeVal: CGSize = .zero
+
+        // Try AXFrame first
+        var frameRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, "AXFrame" as CFString, &frameRef) == .success,
+           let frameRef, CFGetTypeID(frameRef) == AXValueGetTypeID() {
+            var rect: CGRect = .zero
+            // swiftlint:disable:next force_cast
+            if AXValueGetValue(frameRef as! AXValue, .cgRect, &rect) {
+                return rect
+            }
+        }
+
+        // Fallback
+        var posRef: CFTypeRef?
+        var sizeRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef)
+        AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef)
+
+        guard let posRef, CFGetTypeID(posRef) == AXValueGetTypeID() else { return nil }
+        // swiftlint:disable:next force_cast
+        AXValueGetValue(posRef as! AXValue, .cgPoint, &posVal)
+
+        guard let sizeRef, CFGetTypeID(sizeRef) == AXValueGetTypeID() else { return nil }
+        // swiftlint:disable:next force_cast
+        AXValueGetValue(sizeRef as! AXValue, .cgSize, &sizeVal)
+
+        return CGRect(origin: posVal, size: sizeVal)
+    }
+}
+
+// MARK: - Debug Command Extension
+
+extension AccessibilityTreeDumper {
+    /// Führt Diagnose aus und printet Report
+    static func runDiagnostic(toFile path: String? = nil) {
+        let dumper = AccessibilityTreeDumper()
+        let (elements, stats, appInfo) = dumper.dumpFrontmostApp(maxDepth: 50)
+
+        if let path {
+            let json = dumper.exportJSON(elements: elements, stats: stats, appInfo: appInfo)
+            do {
+                try json.write(toFile: path, atomically: true, encoding: .utf8)
+                print("Exported to: \(path)")
+            } catch {
+                print("Failed to write: \(error)")
+            }
+        }
+
+        dumper.printReport(elements: elements, stats: stats, appInfo: appInfo)
+    }
+}

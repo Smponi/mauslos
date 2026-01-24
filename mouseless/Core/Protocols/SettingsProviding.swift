@@ -42,4 +42,8 @@ protocol SettingsProviding: AnyObject {
     // MARK: - Drag Mode
 
     var dragModeModifierFlags: CGEventFlags { get }
+
+    // MARK: - Electron/Chromium Support
+
+    var electronAccessibilityEnabled: Bool { get }
 }

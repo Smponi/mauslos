@@ -127,7 +127,8 @@ struct HintOverlayView: View {
                             y: element.frame.midY
                         )
                 } else {
-                    // STANDARD STYLE (Zentriert)
+                    // STANDARD STYLE - Position at top-left with small offset
+                    // This prevents the label from covering the element's content
                     HintLabel(
                         hint: element.hint,
                         typed: typedChars,
@@ -136,8 +137,8 @@ struct HintOverlayView: View {
                         isDragSource: isDragging && element.hint == selectedHint
                     )
                     .position(
-                        x: element.frame.midX,
-                        y: element.frame.midY
+                        x: element.frame.minX + 12,
+                        y: element.frame.minY + 10
                     )
                 }
             }

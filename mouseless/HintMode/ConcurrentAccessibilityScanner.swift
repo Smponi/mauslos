@@ -26,6 +26,11 @@ class ConcurrentAccessibilityScanner {
         }
         let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
 
+        // Enable accessibility for Electron/Chromium apps (they disable it by default)
+        // This sets AXManualAccessibility which triggers Electron to build its AX tree
+        // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
+        enableAccessibilityForElectronIfNeeded(app: frontApp, element: appElement)
+
         // 1. Fenster holen
         var windowsRef: CFTypeRef?
         AXUIElementCopyAttributeValue(appElement, kAXWindows, &windowsRef)
@@ -82,15 +87,57 @@ class ConcurrentAccessibilityScanner {
     private func scanTree(root: AXUIElement) async -> [HintableElement] {
         var results: [HintableElement] = []
         let maxDepth = settings.hintScanningDepth
-        scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth)
+
+        // Optimization: Find AXWebArea elements and scan them with reset depth
+        // This skips Electron/Chromium wrapper layers (~10 levels) and starts fresh at web content
+        let webAreas = findWebAreas(in: root, maxSearchDepth: 15)
+
+        if !webAreas.isEmpty {
+            // Scan web areas with reset depth (they contain the actual clickable content)
+            for webArea in webAreas {
+                scanRecursively(element: webArea, into: &results, depth: 0, maxDepth: maxDepth)
+            }
+            // Also scan non-web parts of the window (toolbars, etc.) but shallow
+            scanRecursively(element: root, into: &results, depth: 0, maxDepth: min(maxDepth, 10), skipWebAreas: true)
+        } else {
+            // Normal app - scan from root
+            scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth)
+        }
+
         return results
+    }
+
+    /// Fast search for AXWebArea elements (Electron/Chromium web content containers)
+    private func findWebAreas(in element: AXUIElement, maxSearchDepth: Int, currentDepth: Int = 0) -> [AXUIElement] {
+        guard currentDepth < maxSearchDepth else { return [] }
+
+        var roleRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXRole, &roleRef)
+        let role = roleRef as? String ?? ""
+
+        // Found a web area - return it (don't recurse into it here)
+        if role == "AXWebArea" {
+            return [element]
+        }
+
+        // Recurse into children
+        var childrenRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
+        guard let children = childrenRef as? [AXUIElement] else { return [] }
+
+        var webAreas: [AXUIElement] = []
+        for child in children {
+            webAreas.append(contentsOf: findWebAreas(in: child, maxSearchDepth: maxSearchDepth, currentDepth: currentDepth + 1))
+        }
+        return webAreas
     }
 
     private func scanRecursively(
         element: AXUIElement,
         into results: inout [HintableElement],
         depth: Int,
-        maxDepth: Int
+        maxDepth: Int,
+        skipWebAreas: Bool = false
     ) {
         // Hard Limit für Tiefe
         guard depth < maxDepth else {
@@ -128,9 +175,23 @@ class ConcurrentAccessibilityScanner {
         let role = roleRef as? String ?? ""
         let subrole = subroleRef as? String ?? ""
 
-        // IGNORE
-//        if role == "AXMenuBar" || role == "AXScrollBar" { return }
-        if role == "AXScrollBar" {
+        // Skip AXWebArea if we're scanning non-web parts (they're scanned separately with reset depth)
+        if skipWebAreas && role == "AXWebArea" {
+            return
+        }
+
+        // IGNORE - Skip roles that are never interesting
+        let ignoreRoles: Set<String> = [
+            "AXScrollBar",      // Scrollbars
+            "AXSplitter",       // Splitter handles
+            "AXGrowArea",       // Window resize area
+            "AXRuler",          // Rulers
+            "AXValueIndicator", // Slider indicators
+            "AXMatte",          // Background mattes
+            "AXLayoutArea",     // Layout containers
+            "AXLayoutItem",     // Layout items
+        ]
+        if ignoreRoles.contains(role) {
             return
         }
 
@@ -152,10 +213,14 @@ class ConcurrentAccessibilityScanner {
             AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
 
             if let children = childrenRef as? [AXUIElement] {
-                // Bei extrem vielen Kindern (z.B. Liste mit 1000 items) nur sichtbare nehmen?
-                // Der isOnScreen Check am Anfang der Funktion regelt das effizient.
+                // Smart depth: Don't count pure container roles (AXGroup, AXGenericElement)
+                // These are just wrappers in Electron/web apps and inflate depth artificially
+                // This allows depth=15 to reach much deeper into the actual UI structure
+                let isContainerRole = role == "AXGroup" || role == "AXGenericElement"
+                let nextDepth = isContainerRole ? depth : depth + 1
+
                 for child in children {
-                    scanRecursively(element: child, into: &results, depth: depth + 1, maxDepth: maxDepth)
+                    scanRecursively(element: child, into: &results, depth: nextDepth, maxDepth: maxDepth, skipWebAreas: skipWebAreas)
                 }
             }
         }
@@ -297,6 +362,41 @@ class ConcurrentAccessibilityScanner {
         // Puffer von 2px, um 1px Linien zu ignorieren
         return frame.width > 2 && frame.height > 2 &&
             frame.intersects(screen.frame)
+    }
+
+    // MARK: - Electron/Chromium Support
+
+    /// Cache to track which apps we've already enabled accessibility for
+    /// (to avoid setting it repeatedly on every scan)
+    private static var enabledApps: Set<pid_t> = []
+
+    /// Enables accessibility for Electron/Chromium apps by setting AXManualAccessibility.
+    /// We simply try this for ALL apps - if unsupported, nothing happens.
+    /// See: https://www.electronjs.org/docs/latest/tutorial/accessibility
+    private func enableAccessibilityForElectronIfNeeded(app: NSRunningApplication, element: AXUIElement) {
+        let pid = app.processIdentifier
+
+        // Skip if already tried for this process
+        guard !Self.enabledApps.contains(pid) else { return }
+
+        // Check if Electron support is enabled in settings
+        guard settings.electronAccessibilityEnabled else { return }
+
+        // Mark as tried (regardless of outcome)
+        Self.enabledApps.insert(pid)
+
+        // Try to set AXManualAccessibility - works for Electron, ignored by others
+        let result = AXUIElementSetAttributeValue(
+            element,
+            "AXManualAccessibility" as CFString,
+            true as CFTypeRef
+        )
+
+        // Log only on success (Electron apps)
+        if result == .success || result == .attributeUnsupported {
+            let bundleID = app.bundleIdentifier ?? "unknown"
+            logDebug(.accessibility, "AXManualAccessibility set for \(bundleID)")
+        }
     }
 
     private func generateHints(count: Int) -> [String] {

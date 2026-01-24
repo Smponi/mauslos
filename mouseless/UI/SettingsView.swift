@@ -80,7 +80,7 @@ struct GeneralSettingsView: View {
                 TextField("Characters", text: $settings.hintCharacters)
                     .font(.monospaced(.body)())
 
-                // NEU: Depth Setting
+                // Depth Setting
                 VStack(alignment: .leading) {
                     HStack {
                         Text("Scan Depth: \(settings.hintScanningDepth)")
@@ -94,6 +94,14 @@ struct GeneralSettingsView: View {
                     .font(.caption)
                     .foregroundColor(settings.hintScanningDepth > 20 ? .orange : .secondary)
                 }
+
+                // Electron Support
+                Toggle("Enable Electron App Support", isOn: $settings.electronAccessibilityEnabled)
+                Text(
+                    "Enables accessibility for Electron apps (VS Code, Discord, Slack, etc.) by setting AXManualAccessibility. Required for Hint/Action mode to work in these apps."
+                )
+                .font(.caption)
+                .foregroundColor(.secondary)
             }
 
             Section("Action Mode") {

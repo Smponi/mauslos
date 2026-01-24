@@ -279,8 +279,8 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("cursorSpeed") var cursorSpeed = 20.0
     @AppStorage("hintCharacters") var hintCharacters = "asdfghjkl"
 
-    /// Hint Tiefe
-    @AppStorage("hintScanningDepth") var hintScanningDepth = 15
+    /// Hint Tiefe (30 default wegen Electron-Apps mit tiefer Verschachtelung)
+    @AppStorage("hintScanningDepth") var hintScanningDepth = 30
 
     /// Grid Mode Settings
     @AppStorage("gridRightClickModifier") var gridRightClickModifierRaw: Int = ModifierKey.shift.rawValue
@@ -305,6 +305,11 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("hintModeEnabled") var hintModeEnabled = true
     @AppStorage("gridModeEnabled") var gridModeEnabled = true
     @AppStorage("actionModeEnabled") var actionModeEnabled = true
+
+    // Electron/Chromium Support
+    // Enables AXManualAccessibility for Electron apps (VS Code, Discord, etc.)
+    // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
+    @AppStorage("electronAccessibilityEnabled") var electronAccessibilityEnabled = true
 
     @Published var keyMapping: [UInt16: MouseAction] = [:]
 
