@@ -121,7 +121,15 @@ class HintModeController: HintModeControlling {
             delegate?.hintModeDidStartDrag()
         }
 
-        // Async Task starten
+        // Try cache first for instant response
+        if let cachedElements = HintCacheManager.shared.getCachedElements(), !cachedElements.isEmpty {
+            showElements(cachedElements)
+            // Trigger background refresh for next time
+            HintCacheManager.shared.invalidateCache()
+            return
+        }
+
+        // No cache - scan now
         Task {
             let scannedElements = await scanner.scanClickableElements()
 
@@ -129,22 +137,25 @@ class HintModeController: HintModeControlling {
                 guard self.isActive else {
                     return
                 }
-
-                self.elements = scannedElements
-
-                if self.elements.isEmpty {
-                    logWarn(.hintMode, "No clickable elements found")
-                    self.deactivate()
-                    return
-                }
-
-                self.matcher = HintMatcher(elements: self.elements)
-                self.overlayWindow = HintOverlayWindow()
-                self.overlayWindow?.showHints(self.elements)
-
-                logInfo(.hintMode, "Active: \(self.elements.count) hints")
+                self.showElements(scannedElements)
             }
         }
+    }
+
+    private func showElements(_ scannedElements: [HintableElement]) {
+        elements = scannedElements
+
+        if elements.isEmpty {
+            logWarn(.hintMode, "No clickable elements found")
+            deactivate()
+            return
+        }
+
+        matcher = HintMatcher(elements: elements)
+        overlayWindow = HintOverlayWindow()
+        overlayWindow?.showHints(elements)
+
+        logInfo(.hintMode, "Active: \(elements.count) hints")
     }
 
     func handleKey(_ keyCode: UInt16) -> Bool {

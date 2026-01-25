@@ -5,7 +5,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Lifecycle
 
     deinit {
-        settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        settingsObservers.forEach {NotificationCenter.default.removeObserver($0) }
     }
 
     // MARK: - Internal
@@ -110,6 +110,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Setup VIM mode indicator if enabled
         setupVIMIndicator()
+
+        // Start hint pre-caching for faster hint mode
+        HintCacheManager.shared.startWatching()
 
         eventTapManager.start()
     }

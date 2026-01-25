@@ -27,7 +27,7 @@ actor ActionScanner {
         let rawHints = await hintScanner.scanClickableElements()
         let hintItems = rawHints.compactMap { hint -> ActionItem? in
             let hintCode = hint.hint
-            let label = hint.element.bestLabel() ?? hint.description
+            let label = hint.description ?? hint.element.bestLabel()
             guard !hintCode.isEmpty else {
                 return nil
             }

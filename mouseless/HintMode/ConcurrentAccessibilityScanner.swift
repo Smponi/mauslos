@@ -196,13 +196,14 @@ class ConcurrentAccessibilityScanner {
         }
 
         // 2. Ist es klickbar?
-        let isClickable = isElementClickable(element: element, role: role, subrole: subrole)
+        let isClickable = isElementClickable(element: element, role: role, subrole: subrole) ||
+            isElementClickableByHeuristics(element: element, role: role, frame: frame)
 
         if isClickable {
             // Wir fügen es hinzu. Da wir später deduplizieren, ist es okay wenn Container auch dabei sind.
             // Aber: ScrollAreas/Windows selbst wollen wir selten klicken.
             if role != "AXWindow", role != "AXScrollArea" {
-                let description = element.bestDescription()
+                let description = getEnhancedDescription(element: element, role: role)
                 results.append(HintableElement(element: element, frame: frame, hint: "", description: description))
             }
         }
@@ -284,31 +285,145 @@ class ConcurrentAccessibilityScanner {
         return false
     }
 
-    private func postProcess(elements: [HintableElement]) -> [HintableElement] {
-        // 1. Deduplizierung (Spatial De-duping)
-        // Wenn zwei Elemente fast den gleichen Frame haben, nimm das kleinere (wahrscheinlich das Kind/Button)
-        // oder wenn identisch, bevorzuge bestimmte Rollen.
-        // Vereinfacht: Wir entfernen Elemente, die andere Elemente komplett umschließen und fast gleich groß sind.
+    /// Heuristic-based clickability detection for apps with poor AX implementation (Obsidian, etc.)
+    /// Optimized: frame check first (free), then minimal AX calls with early returns
+    private func isElementClickableByHeuristics(element: AXUIElement, role: String, frame: CGRect) -> Bool {
+        guard settings.experimentalHeuristicsEnabled else { return false }
 
-        let sorted = elements.sorted { ($0.frame.width * $0.frame.height) < ($1.frame.width * $1.frame.height) }
-        var unique: [HintableElement] = []
+        // 1. Frame check FIRST (no AX call) - most elements will fail here
+        let isButtonSized = frame.width >= 16 && frame.width <= 400 &&
+            frame.height >= 16 && frame.height <= 60
 
-        for element in sorted {
-            // Prüfe ob dieses Element schon von einem bereits hinzugefügten (kleineren) Element "abgedeckt" wird
-            // (Center distance < X)
-            let isDuplicate = unique.contains { existing in
-                abs(existing.frame.midX - element.frame.midX) < 5 &&
-                    abs(existing.frame.midY - element.frame.midY) < 5 &&
-                    abs(existing.frame.width - element.frame.width) < 5 &&
-                    abs(existing.frame.height - element.frame.height) < 5
-            }
+        // Skip if not button-sized (unless static text which can be any size)
+        guard isButtonSized || role == "AXStaticText" else { return false }
 
-            if !isDuplicate {
-                unique.append(element)
+        // 2. For button-sized groups/images, check focusable (single AX call)
+        if isButtonSized && (role == "AXGroup" || role == "AXImage") {
+            var focusableRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, "AXFocusable" as CFString, &focusableRef) == .success,
+               (focusableRef as? Bool) == true {
+                return true
             }
         }
 
-        // 2. Hints generieren
+        // 3. Check DOM classes only for specific roles (Electron apps)
+        if role == "AXStaticText" || role == "AXGroup" || role == "AXGenericElement" {
+            var domClassRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, "AXDOMClassList" as CFString, &domClassRef) == .success,
+               let domClasses = domClassRef as? [String] {
+                for cls in domClasses {
+                    // Fast prefix/contains checks
+                    if cls.hasPrefix("btn") || cls.contains("button") || cls.contains("click") ||
+                       cls.contains("link") || cls.contains("tab") || cls.contains("action") {
+                        return true
+                    }
+                }
+            }
+        }
+
+        return false
+    }
+
+    /// Enhanced description extraction - optimized for speed
+    /// Only does essential AX calls, returns early on first good result
+    private func getEnhancedDescription(element: AXUIElement, role: String) -> String? {
+        // Batch fetch the most important attributes in one conceptual pass
+        // Priority 1: AXDescription (aria-label) - most valuable for Electron
+        var descRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXDescriptionAttribute as CFString, &descRef) == .success,
+           let desc = descRef as? String, !desc.isEmpty {
+            return desc
+        }
+
+        // Priority 2: AXTitle - standard label
+        var titleRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &titleRef) == .success,
+           let title = titleRef as? String, !title.isEmpty {
+            return title
+        }
+
+        // Priority 3: AXValue - for text elements (skip if role is container-like)
+        if role != "AXGroup" && role != "AXGenericElement" {
+            var valueRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success,
+               let value = valueRef as? String, !value.isEmpty, value.count < 40 {
+                return value
+            }
+        }
+
+        // Skip expensive DOM attribute lookups and role description
+        // Just return nil - the element will still work, just without a nice label
+        return nil
+    }
+
+    private func postProcess(elements: [HintableElement]) -> [HintableElement] {
+        // 1. Pre-compute quality scores (NO AX calls here - description already extracted)
+        struct ScoredElement {
+            let element: HintableElement
+            let hasGoodDesc: Bool
+            let area: CGFloat
+        }
+
+        let scored = elements.map { el -> ScoredElement in
+            let hasGoodDesc = el.description != nil && el.description!.count >= 3
+            let area = el.frame.width * el.frame.height
+            return ScoredElement(element: el, hasGoodDesc: hasGoodDesc, area: area)
+        }
+
+        // 2. Sort: good descriptions first, then smaller elements
+        let sorted = scored.sorted { a, b in
+            if a.hasGoodDesc != b.hasGoodDesc {
+                return a.hasGoodDesc
+            }
+            return a.area < b.area
+        }
+
+        // 3. Spatial hash deduplication - O(n) instead of O(n²)
+        // Grid cell size of 15px - elements in same/adjacent cells are potential duplicates
+        let cellSize: CGFloat = 15
+        var grid: [Int: Int] = [:] // grid key -> index in unique array
+        var unique: [HintableElement] = []
+
+        func gridKey(for point: CGPoint) -> Int {
+            let x = Int(point.x / cellSize)
+            let y = Int(point.y / cellSize)
+            return x &* 73856093 ^ y &* 19349663 // Spatial hash
+        }
+
+        for scored in sorted {
+            let el = scored.element
+            let key = gridKey(for: el.centerPoint)
+
+            // Check this cell and adjacent cells
+            var isDuplicate = false
+            for dx in -1...1 {
+                for dy in -1...1 {
+                    let neighborKey = key &+ dx &* 73856093 &+ dy &* 19349663
+                    if let existingIdx = grid[neighborKey] {
+                        let existing = unique[existingIdx]
+                        // Quick center distance check
+                        let dist = abs(existing.frame.midX - el.frame.midX) +
+                                   abs(existing.frame.midY - el.frame.midY)
+                        if dist < 15 {
+                            isDuplicate = true
+                            // Replace if new one has better description
+                            if scored.hasGoodDesc && (existing.description == nil || existing.description!.count < 3) {
+                                unique[existingIdx] = el
+                            }
+                            break
+                        }
+                    }
+                }
+                if isDuplicate { break }
+            }
+
+            if !isDuplicate {
+                grid[key] = unique.count
+                unique.append(el)
+            }
+        }
+
+        // 4. Generate hints
         let hints = generateHints(count: unique.count)
         return zip(unique, hints).map { el, hint in
             var newEl = el
@@ -503,7 +618,10 @@ extension AXUIElement {
         guard AXUIElementCopyAttributeValue(self, attribute as CFString, &value) == .success else {
             return nil
         }
-        return value as? String
+        guard let str = value as? String, !str.isEmpty else {
+            return nil
+        }
+        return str
     }
 
     @discardableResult

@@ -198,6 +198,21 @@ final class MockSettings: SettingsProviding {
     /// Drag Mode
     var dragModeModifierFlags: CGEventFlags = []
 
+    /// Action Mode
+    var actionModeIncludeSystemMenu = false
+    var actionModeShowHintLabels = true
+
+    /// Mode Enable/Disable
+    var hintModeEnabled = true
+    var gridModeEnabled = true
+    var actionModeEnabled = true
+
+    /// Electron/Chromium Support
+    var electronAccessibilityEnabled = true
+
+    /// Experimental Heuristics
+    var experimentalHeuristicsEnabled = false
+
     var vimModeEnabled: Bool { vimModeConfig.enabled }
 
     func action(for keyCode: UInt16) -> MouseAction? {

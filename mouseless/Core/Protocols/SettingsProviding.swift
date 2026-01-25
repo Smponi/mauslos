@@ -46,4 +46,8 @@ protocol SettingsProviding: AnyObject {
     // MARK: - Electron/Chromium Support
 
     var electronAccessibilityEnabled: Bool { get }
+
+    // MARK: - Experimental Heuristics
+
+    var experimentalHeuristicsEnabled: Bool { get }
 }

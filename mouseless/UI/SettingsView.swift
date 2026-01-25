@@ -102,6 +102,14 @@ struct GeneralSettingsView: View {
                 )
                 .font(.caption)
                 .foregroundColor(.secondary)
+
+                // Experimental Heuristics
+                Toggle("Experimental Heuristics", isOn: $settings.experimentalHeuristicsEnabled)
+                Text(
+                    "Detects clickable elements using size/DOM patterns for apps with poor accessibility (Obsidian, etc.). May produce false positives."
+                )
+                .font(.caption)
+                .foregroundColor(.secondary)
             }
 
             Section("Action Mode") {

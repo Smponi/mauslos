@@ -311,6 +311,10 @@ class UserSettings: ObservableObject, SettingsProviding {
     // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
     @AppStorage("electronAccessibilityEnabled") var electronAccessibilityEnabled = true
 
+    // Experimental Heuristics for poorly-accessible apps (Obsidian, etc.)
+    // Detects clickable elements via size/DOM patterns when standard AX fails
+    @AppStorage("experimentalHeuristicsEnabled") var experimentalHeuristicsEnabled = false
+
     @Published var keyMapping: [UInt16: MouseAction] = [:]
 
     @Published var modeClickConfig: ModeClickConfig = .default
