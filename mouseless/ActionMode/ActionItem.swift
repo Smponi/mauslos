@@ -14,7 +14,18 @@ enum ActionSource: Equatable {
 /// Represents an executable action discovered via accessibility
 struct ActionItem: Identifiable {
     let id = UUID()
-    let element: AXUIElement
+
+    /// Wrapper für den AXUIElement mit korrektem Memory Management.
+    /// Siehe AXElementRef.swift für Details.
+    ///
+    /// ActionItem wird oft kopiert (z.B. in Arrays, beim Filtern).
+    /// Ohne den Wrapper würde der AXUIElement-Pointer kopiert werden,
+    /// aber nicht der Reference Count → Double-Free Crash.
+    let elementRef: AXElementRef
+
+    /// Convenience accessor für den rohen AXUIElement.
+    var element: AXUIElement { elementRef.element }
+
     let title: String
     let description: String?
     let breadcrumb: [String] // Menu path: ["File", "New", "Document"]

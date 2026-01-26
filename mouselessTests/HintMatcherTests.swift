@@ -8,21 +8,118 @@
 @testable import mouseless
 import XCTest
 
-/// NOTE: Tests temporarily disabled due to AXUIElement memory management issues.
-/// See: docs/axuielement-memory-issue.md for full details and fix options.
+/// Tests für HintMatcher - matcht Hint-Codes gegen UI-Elemente.
+///
+/// **Memory Management Fix:**
+/// Diese Tests haben früher gecrasht wegen AXUIElement Double-Free.
+/// Das wurde mit AXElementRef gefixt - siehe `AXElementRef.swift`.
 final class HintMatcherTests: XCTestCase {
-    override func invokeTest() {
-        // Skip all tests in this class until AXUIElement memory management is fixed
-        print("⚠️ HintMatcherTests skipped - AXUIElement memory management issue")
+    // MARK: - Memory Management Tests
+
+    /// Testet dass AXElementRef korrekt retained/released ohne Crash.
+    func testAXElementRefMemoryManagement() {
+        // Erstelle mehrere AXElementRef-Instanzen
+        var refs: [AXElementRef] = []
+        for _ in 0..<10 {
+            refs.append(AXElementRef(AXUIElementCreateSystemWide()))
+        }
+
+        // Kopiere das Array (sollte nur Klassen-Pointer kopieren, nicht AXUIElement)
+        let refsCopy = refs
+
+        // Lösche das Original
+        refs.removeAll()
+
+        // Die Kopie sollte noch gültig sein
+        XCTAssertEqual(refsCopy.count, 10)
+
+        // Zugriff auf element sollte funktionieren
+        for ref in refsCopy {
+            _ = ref.element  // Sollte nicht crashen
+        }
     }
 
-    // MARK: - Original Tests (disabled)
+    /// Testet HintableElement Kopieren ohne Crash.
+    func testHintableElementCopy() {
+        let elements = createMockElements()
+
+        // Kopiere Array
+        let elementsCopy = elements
+
+        // Original und Kopie sollten beide funktionieren
+        XCTAssertEqual(elements.count, elementsCopy.count)
+
+        // Zugriff auf element sollte funktionieren
+        for element in elementsCopy {
+            _ = element.element  // Sollte nicht crashen
+        }
+    }
+
+    /// Testet nur das Erstellen eines HintMatcher.
+    func testHintMatcherCreation() {
+        // Schritt 1: Elemente erstellen (das funktioniert laut testHintableElementCopy)
+        let elements = createMockElements()
+        print("Elements created: \(elements.count)")
+
+        // Schritt 2: HintMatcher erstellen
+        print("Creating HintMatcher...")
+        let matcher = HintMatcher(elements: elements)
+        print("HintMatcher created")
+
+        // Schritt 3: Zugriff auf typedChars
+        print("Accessing typedChars...")
+        XCTAssertEqual(matcher.typedChars, "")
+        print("Test completed")
+    }
+
+    /// Testet das Verhalten das im HintMatcher passiert: Array wird kopiert und gespeichert.
+    func testArrayStorageInClass() {
+        // Simuliert was HintMatcher.init macht
+        class ArrayHolder {
+            let elements: [HintableElement]
+            init(elements: [HintableElement]) {
+                self.elements = elements
+            }
+        }
+
+        let elements = createMockElements()
+        let holder = ArrayHolder(elements: elements)
+        XCTAssertEqual(holder.elements.count, 5)
+    }
+
+    /// Testet MatchResult enum mit HintableElement.
+    func testMatchResultEnum() {
+        enum TestMatchResult {
+            case partial([HintableElement])
+            case exactMatch(HintableElement)
+            case noMatch
+        }
+
+        let elements = createMockElements()
+
+        let result1: TestMatchResult = .partial(elements)
+        if case let .partial(elems) = result1 {
+            XCTAssertEqual(elems.count, 5)
+        }
+
+        let result2: TestMatchResult = .exactMatch(elements[0])
+        if case let .exactMatch(elem) = result2 {
+            XCTAssertEqual(elem.hint, "a")
+        }
+    }
+
+    // MARK: - Test Helpers
+
+    /// Erstellt Mock-Elemente für die Tests.
+    ///
+    /// Jedes HintableElement braucht seinen eigenen AXUIElement.
+    /// Der AXElementRef-Wrapper kümmert sich um korrektes Memory Management:
+    /// - Beim Erstellen: CFRetain (Reference Count +1)
+    /// - Beim Zerstören: CFRelease (Reference Count -1)
     func createMockElements() -> [HintableElement] {
-        // Each HintableElement needs its own AXUIElement to avoid double-free issues
-        // AXUIElement is a CFType with reference counting - sharing causes crashes
         return [
             HintableElement(
-                element: AXUIElementCreateSystemWide(),
+                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 0, y: 0, width: 100, height: 50),
                 hint: "a",
                 description: nil,
@@ -31,7 +128,7 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                element: AXUIElementCreateSystemWide(),
+                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 100, y: 0, width: 100, height: 50),
                 hint: "s",
                 description: nil,
@@ -40,7 +137,7 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                element: AXUIElementCreateSystemWide(),
+                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 200, y: 0, width: 100, height: 50),
                 hint: "d",
                 description: nil,
@@ -49,7 +146,7 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                element: AXUIElementCreateSystemWide(),
+                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 0, y: 50, width: 100, height: 50),
                 hint: "as",
                 description: nil,
@@ -58,7 +155,7 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                element: AXUIElementCreateSystemWide(),
+                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 100, y: 50, width: 100, height: 50),
                 hint: "ad",
                 description: nil,

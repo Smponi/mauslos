@@ -4,7 +4,20 @@ import CoreGraphics
 // Note: Sendable to allow use from detached tasks (scanning happens off main actor)
 struct HintableElement: Identifiable, @unchecked Sendable {
     let id = UUID()
-    let element: AXUIElement
+
+    /// Wrapper für den AXUIElement mit korrektem Memory Management.
+    /// Siehe AXElementRef.swift für Details zum Problem und der Lösung.
+    ///
+    /// **Warum nicht direkt `let element: AXUIElement`?**
+    /// AXUIElement ist ein CF-Typ. Wenn dieses Struct kopiert wird,
+    /// wird der Pointer kopiert aber nicht der Reference Count erhöht.
+    /// Das führt zu Double-Free Crashes wenn beide Kopien zerstört werden.
+    let elementRef: AXElementRef
+
+    /// Convenience accessor für den rohen AXUIElement.
+    /// Ermöglicht weiterhin `element.press()` etc. ohne Code-Änderungen.
+    var element: AXUIElement { elementRef.element }
+
     let frame: CGRect
     var hint: String
     let description: String?

@@ -221,8 +221,10 @@ class ConcurrentAccessibilityScanner {
                 ]
                 let isText = textRoles.contains(role) || (description != nil && description!.count >= 2)
 
+                // AXElementRef wrapped den AXUIElement für korrektes Memory Management.
+                // Ohne Wrapper: Struct-Kopie → Pointer-Kopie ohne Retain → Double-Free
                 results.append(HintableElement(
-                    element: element,
+                    elementRef: AXElementRef(element),
                     frame: frame,
                     hint: "",
                     description: description,

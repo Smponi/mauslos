@@ -31,8 +31,10 @@ actor ActionScanner {
             guard !hintCode.isEmpty else {
                 return nil
             }
+            // Verwende hint.elementRef direkt - das ist bereits ein AXElementRef
+            // aus dem HintableElement. Kein neues Wrapping nötig.
             return ActionItem(
-                element: hint.element,
+                elementRef: hint.elementRef,
                 title: hintCode.uppercased(),
                 description: label,
                 breadcrumb: [],
@@ -180,8 +182,11 @@ actor ActionScanner {
                     continue
                 }
 
+                // Wrap den AXUIElement in AXElementRef für korrektes Memory Management.
+                // Menu-Items werden oft in Arrays gespeichert und gefiltert,
+                // was zu vielen Struct-Kopien führt → ohne Wrapper: Double-Free.
                 let item = ActionItem(
-                    element: child,
+                    elementRef: AXElementRef(child),
                     title: title,
                     description: child.bestDescription(),
                     breadcrumb: breadcrumb, // Full path: Editor > SwiftFormat
