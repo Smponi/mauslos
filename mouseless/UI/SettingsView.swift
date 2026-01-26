@@ -95,6 +95,20 @@ struct GeneralSettingsView: View {
                     .foregroundColor(settings.hintScanningDepth > 20 ? .orange : .secondary)
                 }
 
+                // Hint Label Size
+                VStack(alignment: .leading) {
+                    HStack {
+                        Text("Hint Label Size")
+                        Spacer()
+                        Text(String(format: "%.0f%%", settings.hintLabelScale * 100))
+                            .foregroundColor(.secondary)
+                    }
+                    Slider(value: $settings.hintLabelScale, in: 0.6...1.2, step: 0.05)
+                }
+                Text("Adjust hint label size. Default: 85%")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
                 // Electron Support
                 Toggle("Enable Electron App Support", isOn: $settings.electronAccessibilityEnabled)
                 Text(
@@ -118,10 +132,17 @@ struct GeneralSettingsView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
 
-                Toggle("Include System Menu Items", isOn: $settings.actionModeIncludeSystemMenu)
-                Text("Include Apple menu items (About, Settings, etc.) in search.")
+                Toggle("Include Menu Bar Items", isOn: $settings.actionModeIncludeMenuBar)
+                Text("Scan and include menu bar items in action mode.")
                     .font(.caption)
                     .foregroundColor(.secondary)
+
+                if settings.actionModeIncludeMenuBar {
+                    Toggle("Include System Menu Items", isOn: $settings.actionModeIncludeSystemMenu)
+                    Text("Include Apple menu items (About, Settings, etc.) in search.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
 
             Section("Developer") {

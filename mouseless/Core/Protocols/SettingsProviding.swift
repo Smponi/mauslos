@@ -32,6 +32,11 @@ protocol SettingsProviding: AnyObject {
 
     var actionModeIncludeSystemMenu: Bool { get }
     var actionModeShowHintLabels: Bool { get }
+    var actionModeIncludeMenuBar: Bool { get }
+
+    // MARK: - Hint Labels
+
+    var hintLabelScale: Double { get }
 
     // MARK: - Mode Enable/Disable
 

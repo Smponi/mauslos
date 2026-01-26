@@ -76,7 +76,11 @@ final class ActionModeController: ActionModeControlling {
         // Scan in background
         Task {
             let includeSystem = settings.actionModeIncludeSystemMenu
-            let result = await scanner.scanAllActions(includeSystemMenu: includeSystem)
+            let includeMenuBar = settings.actionModeIncludeMenuBar
+            let result = await scanner.scanAllActions(
+                includeSystemMenu: includeSystem,
+                includeMenuBar: includeMenuBar
+            )
 
             await MainActor.run {
                 self.items = result.items
@@ -88,7 +92,7 @@ final class ActionModeController: ActionModeControlling {
                 // Show hint overlay on screen if enabled
                 if self.settings.actionModeShowHintLabels && !self.hintElements.isEmpty {
                     self.hintOverlayWindow = HintOverlayWindow()
-                    self.hintOverlayWindow?.showHints(self.hintElements)
+                    self.hintOverlayWindow?.showHints(self.hintElements, hintLabelScale: CGFloat(self.settings.hintLabelScale))
                     self.updateHintHighlight()
                 }
             }
@@ -114,6 +118,8 @@ final class ActionModeController: ActionModeControlling {
         items = []
         filteredItems = []
         hintElements = []
+        lastHintQuery = nil
+        lastSelectedHintCode = nil
     }
 
     // MARK: - Query Handling
@@ -249,6 +255,10 @@ final class ActionModeController: ActionModeControlling {
     private var appSwitchObserver: NSObjectProtocol?
     private var hintElements: [HintableElement] = []
 
+    // Cache for hint highlight updates (avoid redundant SwiftUI rebuilds)
+    private var lastHintQuery: String?
+    private var lastSelectedHintCode: String?
+
     // Key codes
     private let escKeyCode: UInt16 = 0x35
     private let returnKeyCode: UInt16 = 0x24
@@ -258,8 +268,27 @@ final class ActionModeController: ActionModeControlling {
 
     /// Update hint overlay to highlight currently selected hint
     /// When query is active, only show hints that match filtered items
+    /// Uses caching to avoid redundant SwiftUI view rebuilds
     private func updateHintHighlight() {
         guard settings.actionModeShowHintLabels else { return }
+
+        // Determine selected hint code early for cache check
+        var selectedHintCode: String?
+        var selectedIsText = false
+        if selectedIndex < filteredItems.count {
+            let selected = filteredItems[selectedIndex].item
+            if selected.source == .hint {
+                selectedHintCode = selected.title.lowercased()
+                selectedIsText = selected.isTextElement
+            }
+        }
+
+        // Skip update if nothing changed (major perf win on arrow keys)
+        if lastHintQuery == query && lastSelectedHintCode == selectedHintCode {
+            return
+        }
+        lastHintQuery = query
+        lastSelectedHintCode = selectedHintCode
 
         // Determine which hints to show
         let hintsToShow: [HintableElement]
@@ -276,22 +305,12 @@ final class ActionModeController: ActionModeControlling {
             hintsToShow = hintElements.filter { matchingHintCodes.contains($0.hint.lowercased()) }
         }
 
-        // Determine selected hint and whether it's a text element
-        var selectedHintCode: String?
-        var selectedIsText = false
-        if selectedIndex < filteredItems.count {
-            let selected = filteredItems[selectedIndex].item
-            if selected.source == .hint {
-                selectedHintCode = selected.title.lowercased()
-                selectedIsText = selected.isTextElement
-            }
-        }
-
         hintOverlayWindow?.showHints(
             hintsToShow,
             typed: "",
             selectedHint: selectedHintCode,
-            selectedIsTextElement: selectedIsText
+            selectedIsTextElement: selectedIsText,
+            hintLabelScale: CGFloat(settings.hintLabelScale)
         )
     }
 

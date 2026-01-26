@@ -22,7 +22,7 @@ actor ActionScanner {
 
     /// Scan all actionable elements concurrently (hints + menus)
     /// Returns both ActionItems for the list and HintableElements for visual overlay
-    func scanAllActions(includeSystemMenu: Bool) async -> ScanResult {
+    func scanAllActions(includeSystemMenu: Bool, includeMenuBar: Bool) async -> ScanResult {
         // Scan hints first (we need both ActionItems and raw elements)
         let rawHints = await hintScanner.scanClickableElements()
         let hintItems = rawHints.compactMap { hint -> ActionItem? in
@@ -46,13 +46,71 @@ actor ActionScanner {
             )
         }
 
-        // Scan menus
-        let menuItems = await scanMenuBar(includeSystemMenu: includeSystemMenu)
+        // Scan menus (only if enabled)
+        let menuItems: [ActionItem]
+        if includeMenuBar {
+            menuItems = await scanMenuBar(includeSystemMenu: includeSystemMenu)
+        } else {
+            menuItems = []
+        }
+
+        // Combine and deduplicate
+        let combined = menuItems + hintItems
+        let deduplicated = deduplicateItems(combined)
 
         return ScanResult(
-            items: menuItems + hintItems,
+            items: deduplicated,
             hintElements: rawHints
         )
+    }
+
+    // MARK: - Deduplication
+
+    /// Key for deduplication grouping
+    private struct DedupeKey: Hashable {
+        let text: String
+        let source: ActionSource
+    }
+
+    /// Semantic deduplication: same text + same source + near position = duplicate
+    /// - Same text + different source = both kept (menu vs UI button)
+    /// - Same text + far apart (>100px) = both kept (different UI elements)
+    /// Optimized: O(n) using dictionary grouping instead of O(n²)
+    private func deduplicateItems(_ items: [ActionItem]) -> [ActionItem] {
+        let proximityThreshold: CGFloat = 100
+
+        // Group by (normalizedText, source) for O(1) lookup
+        var groups: [DedupeKey: [ActionItem]] = [:]
+
+        for item in items {
+            let key = DedupeKey(
+                text: (item.displayText ?? item.title).lowercased(),
+                source: item.source
+            )
+
+            if var existing = groups[key] {
+                // Check if near any existing item with same key
+                let isNearExisting = existing.contains { other in
+                    guard let itemFrame = item.frame, let otherFrame = other.frame else {
+                        // Menu items without frames: same text + same source = duplicate
+                        return item.source == .menu
+                    }
+                    let dx = abs(itemFrame.midX - otherFrame.midX)
+                    let dy = abs(itemFrame.midY - otherFrame.midY)
+                    return dx < proximityThreshold && dy < proximityThreshold
+                }
+
+                if !isNearExisting {
+                    existing.append(item)
+                    groups[key] = existing
+                }
+            } else {
+                groups[key] = [item]
+            }
+        }
+
+        // Flatten groups back to array
+        return groups.values.flatMap { $0 }
     }
 
     // MARK: - Private

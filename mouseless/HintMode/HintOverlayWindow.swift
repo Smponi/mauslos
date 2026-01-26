@@ -35,6 +35,7 @@ class HintOverlayWindow: NSWindow {
     /// Parameter isContextMenu + selectedHint for ActionMode highlighting
     /// targetHint + isDragging for drag-and-drop mode
     /// selectedIsTextElement: when true and selectedHint set, show text highlight instead of badge
+    /// hintLabelScale: scale factor for hint labels (default 1.0)
     func showHints(
         _ elements: [HintableElement],
         typed: String = "",
@@ -42,7 +43,8 @@ class HintOverlayWindow: NSWindow {
         selectedHint: String? = nil,
         targetHint: String? = nil,
         isDragging: Bool = false,
-        selectedIsTextElement: Bool = false
+        selectedIsTextElement: Bool = false,
+        hintLabelScale: CGFloat = 1.0
     ) {
         guard let screen = NSScreen.main else {
             return
@@ -63,7 +65,8 @@ class HintOverlayWindow: NSWindow {
                 selectedHint: selectedHint,
                 targetHint: targetHint,
                 isDragging: isDragging,
-                selectedIsTextElement: selectedIsTextElement
+                selectedIsTextElement: selectedIsTextElement,
+                hintLabelScale: hintLabelScale
             )
         )
         contentView = hostingView
@@ -119,6 +122,7 @@ struct HintOverlayView: View {
     var targetHint: String? // For drag target
     var isDragging = false // Whether in drag mode
     var selectedIsTextElement = false // When true, show text highlight for selected instead of badge
+    var hintLabelScale: CGFloat = 1.0 // Scale factor for hint labels
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -128,7 +132,7 @@ struct HintOverlayView: View {
 
                 if isContextMenu {
                     // CONTEXT MENU STYLE
-                    ContextMenuHintLabel(hint: element.hint, typed: typedChars)
+                    ContextMenuHintLabel(hint: element.hint, typed: typedChars, scale: hintLabelScale)
                         .position(
                             x: element.frame.minX + 25,
                             y: element.frame.midY
@@ -143,11 +147,12 @@ struct HintOverlayView: View {
                         typed: typedChars,
                         isSelected: isSelected,
                         isTarget: element.hint == targetHint,
-                        isDragSource: isDragging && isSelected
+                        isDragSource: isDragging && isSelected,
+                        scale: hintLabelScale
                     )
                     .position(
-                        x: element.frame.minX + 12,
-                        y: element.frame.minY + 10
+                        x: element.frame.minX + 12 * hintLabelScale,
+                        y: element.frame.minY + 10 * hintLabelScale
                     )
                 }
             }
@@ -182,6 +187,7 @@ struct TextHighlightFrame: View {
 struct ContextMenuHintLabel: View {
     let hint: String
     let typed: String
+    var scale: CGFloat = 1.0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -191,9 +197,9 @@ struct ContextMenuHintLabel: View {
             Text(String(hint.dropFirst(typed.count)).uppercased())
                 .foregroundColor(.blue) // Hauptfarbe Blau (Mac System Style)
         }
-        .font(.system(size: 13, weight: .bold, design: .rounded))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
+        .font(.system(size: 13 * scale, weight: .bold, design: .rounded))
+        .padding(.horizontal, 6 * scale)
+        .padding(.vertical, 2 * scale)
         .background(
             Capsule()
                 .fill(Color.white)
@@ -216,6 +222,7 @@ struct HintLabel: View {
     var isSelected = false
     var isTarget = false
     var isDragSource = false
+    var scale: CGFloat = 1.0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -225,14 +232,14 @@ struct HintLabel: View {
             Text(String(hint.dropFirst(typed.count)).uppercased())
                 .foregroundColor(isHighlighted ? .black : .white)
         }
-        .font(.system(size: isHighlighted ? 14 : 12, weight: .bold, design: .monospaced))
-        .padding(.horizontal, isHighlighted ? 8 : 5)
-        .padding(.vertical, isHighlighted ? 5 : 3)
+        .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+        .padding(.horizontal, hPadding)
+        .padding(.vertical, vPadding)
         .background(backgroundColor)
-        .cornerRadius(isHighlighted ? 6 : 4)
+        .cornerRadius(cornerRadius)
         .shadow(color: .black.opacity(isHighlighted ? 0.5 : 0.3), radius: isHighlighted ? 8 : 3)
         .overlay(
-            RoundedRectangle(cornerRadius: isHighlighted ? 6 : 4)
+            RoundedRectangle(cornerRadius: cornerRadius)
                 .stroke(Color.white.opacity(isHighlighted ? 0.8 : 0), lineWidth: 2)
         )
         .overlay(
@@ -240,9 +247,9 @@ struct HintLabel: View {
             Group {
                 if isDragSource {
                     Image(systemName: "hand.draw.fill")
-                        .font(.system(size: 10))
+                        .font(.system(size: 10 * scale))
                         .foregroundColor(.white)
-                        .offset(x: 20, y: -10)
+                        .offset(x: 20 * scale, y: -10 * scale)
                 }
             }
         )
@@ -251,6 +258,11 @@ struct HintLabel: View {
     }
 
     // MARK: - Private
+
+    private var fontSize: CGFloat { (isHighlighted ? 14 : 12) * scale }
+    private var hPadding: CGFloat { (isHighlighted ? 8 : 5) * scale }
+    private var vPadding: CGFloat { (isHighlighted ? 5 : 3) * scale }
+    private var cornerRadius: CGFloat { (isHighlighted ? 6 : 4) * scale }
 
     private var backgroundColor: Color {
         if isDragSource {

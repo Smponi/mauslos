@@ -201,6 +201,10 @@ final class MockSettings: SettingsProviding {
     /// Action Mode
     var actionModeIncludeSystemMenu = false
     var actionModeShowHintLabels = true
+    var actionModeIncludeMenuBar = true
+
+    /// Hint Label Size
+    var hintLabelScale = 0.85
 
     /// Mode Enable/Disable
     var hintModeEnabled = true

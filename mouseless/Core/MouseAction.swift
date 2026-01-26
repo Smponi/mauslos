@@ -300,6 +300,10 @@ class UserSettings: ObservableObject, SettingsProviding {
     // Action Mode Settings
     @AppStorage("actionModeIncludeSystemMenu") var actionModeIncludeSystemMenu = false
     @AppStorage("actionModeShowHintLabels") var actionModeShowHintLabels = true
+    @AppStorage("actionModeIncludeMenuBar") var actionModeIncludeMenuBar = true
+
+    // Hint Label Settings
+    @AppStorage("hintLabelScale") var hintLabelScale = 0.85
 
     // Mode Enable/Disable
     @AppStorage("hintModeEnabled") var hintModeEnabled = true

@@ -4,7 +4,7 @@ import Foundation
 // MARK: - ActionSource
 
 /// Where the action was discovered
-enum ActionSource: Equatable {
+enum ActionSource: Hashable {
     case hint // Visible UI element (from accessibility scanner)
     case menu // Menu bar item
 }

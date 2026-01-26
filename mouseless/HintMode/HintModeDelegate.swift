@@ -34,12 +34,19 @@ protocol HintModeDelegate: AnyObject {
 // MARK: - HintModeController
 
 class HintModeController: HintModeControlling {
+    // MARK: - Lifecycle
+
+    init(settings: SettingsProviding = UserSettings.shared) {
+        self.settings = settings
+    }
+
     // MARK: - Internal
 
     weak var delegate: HintModeDelegate?
 
     private(set) var isActive = false
     private(set) var isDragMode = false // True when started via drag hotkey
+    private let settings: SettingsProviding
 
     // MARK: - Public Interface
 
@@ -53,7 +60,7 @@ class HintModeController: HintModeControlling {
         }
 
         matcher.removeLastChar()
-        overlayWindow?.showHints(elements, typed: matcher.typedChars)
+        overlayWindow?.showHints(elements, typed: matcher.typedChars, hintLabelScale: CGFloat(settings.hintLabelScale))
         logDebug(.hintMode, "Backspace: buffer='\(matcher.typedChars)'")
         return true
     }
@@ -69,7 +76,7 @@ class HintModeController: HintModeControlling {
 
         switch result {
         case .partial:
-            overlayWindow?.showHints(elements, typed: matcher.typedChars)
+            overlayWindow?.showHints(elements, typed: matcher.typedChars, hintLabelScale: CGFloat(settings.hintLabelScale))
 
         case let .exactMatch(element):
             logInfo(.hintMode, "Element selected: \(element.hint) at \(element.centerPoint)")
@@ -94,7 +101,7 @@ class HintModeController: HintModeControlling {
 
         case .noMatch:
             matcher.reset()
-            overlayWindow?.showHints(elements, typed: "")
+            overlayWindow?.showHints(elements, typed: "", hintLabelScale: CGFloat(settings.hintLabelScale))
         }
 
         return true
@@ -153,7 +160,7 @@ class HintModeController: HintModeControlling {
 
         matcher = HintMatcher(elements: elements)
         overlayWindow = HintOverlayWindow()
-        overlayWindow?.showHints(elements)
+        overlayWindow?.showHints(elements, hintLabelScale: CGFloat(settings.hintLabelScale))
 
         logInfo(.hintMode, "Active: \(elements.count) hints")
     }
