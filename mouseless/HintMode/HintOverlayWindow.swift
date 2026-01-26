@@ -34,13 +34,15 @@ class HintOverlayWindow: NSWindow {
 
     /// Parameter isContextMenu + selectedHint for ActionMode highlighting
     /// targetHint + isDragging for drag-and-drop mode
+    /// selectedIsTextElement: when true and selectedHint set, show text highlight instead of badge
     func showHints(
         _ elements: [HintableElement],
         typed: String = "",
         isContextMenu: Bool = false,
         selectedHint: String? = nil,
         targetHint: String? = nil,
-        isDragging: Bool = false
+        isDragging: Bool = false,
+        selectedIsTextElement: Bool = false
     ) {
         guard let screen = NSScreen.main else {
             return
@@ -60,7 +62,8 @@ class HintOverlayWindow: NSWindow {
                 isContextMenu: isContextMenu,
                 selectedHint: selectedHint,
                 targetHint: targetHint,
-                isDragging: isDragging
+                isDragging: isDragging,
+                selectedIsTextElement: selectedIsTextElement
             )
         )
         contentView = hostingView
@@ -115,10 +118,14 @@ struct HintOverlayView: View {
     let selectedHint: String? // For ActionMode highlight or drag source
     var targetHint: String? // For drag target
     var isDragging = false // Whether in drag mode
+    var selectedIsTextElement = false // When true, show text highlight for selected instead of badge
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(elements.filter { $0.hint.hasPrefix(typedChars) }) { element in
+                let isSelected = element.hint.lowercased() == selectedHint?.lowercased()
+                let showTextHighlight = isSelected && selectedIsTextElement && element.isTextElement
+
                 if isContextMenu {
                     // CONTEXT MENU STYLE
                     ContextMenuHintLabel(hint: element.hint, typed: typedChars)
@@ -126,15 +133,17 @@ struct HintOverlayView: View {
                             x: element.frame.minX + 25,
                             y: element.frame.midY
                         )
+                } else if showTextHighlight {
+                    // TEXT HIGHLIGHT MODE - Show frame around text instead of badge
+                    TextHighlightFrame(frame: element.frame)
                 } else {
                     // STANDARD STYLE - Position at top-left with small offset
-                    // This prevents the label from covering the element's content
                     HintLabel(
                         hint: element.hint,
                         typed: typedChars,
-                        isSelected: element.hint == selectedHint,
+                        isSelected: isSelected,
                         isTarget: element.hint == targetHint,
-                        isDragSource: isDragging && element.hint == selectedHint
+                        isDragSource: isDragging && isSelected
                     )
                     .position(
                         x: element.frame.minX + 12,
@@ -144,6 +153,26 @@ struct HintOverlayView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - TextHighlightFrame
+
+/// Highlights text element directly in the UI (replaces hint badge when selected)
+struct TextHighlightFrame: View {
+    let frame: CGRect
+
+    var body: some View {
+        // Position the highlight exactly over the element
+        RoundedRectangle(cornerRadius: 4)
+            .fill(Color.cyan.opacity(0.2))
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(Color.cyan, lineWidth: 2)
+            )
+            .frame(width: frame.width + 8, height: frame.height + 4)
+            .position(x: frame.midX, y: frame.midY)
+            .shadow(color: .cyan.opacity(0.5), radius: 8)
     }
 }
 

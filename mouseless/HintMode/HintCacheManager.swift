@@ -3,6 +3,7 @@
 //  mouseless
 //
 //  Pre-scans clickable elements when app becomes active for instant hint mode
+//  Uses AXObserver for smart cache invalidation on UI changes
 //
 
 import Cocoa
@@ -28,6 +29,17 @@ final class HintCacheManager {
         return cache.elements
     }
 
+    /// Get lightweight cached entries (for memory-efficient storage)
+    /// Use this when you only need frame/hint/description for display
+    func getCachedEntries() -> [CachedHintEntry]? {
+        guard let cache = cachedResult,
+              cache.bundleID == currentAppBundleID(),
+              Date().timeIntervalSince(cache.timestamp) < cacheValiditySeconds else {
+            return nil
+        }
+        return cache.entries
+    }
+
     /// Start watching for app activations
     func startWatching() {
         guard !isWatching else { return }
@@ -41,6 +53,13 @@ final class HintCacheManager {
             object: nil
         )
 
+        // Start watching current app for UI changes
+        if let currentApp = NSWorkspace.shared.frontmostApplication {
+            uiWatcher.watch(pid: currentApp.processIdentifier) { [weak self] in
+                self?.handleUIChange()
+            }
+        }
+
         // Initial scan for current app
         triggerBackgroundScan()
 
@@ -49,6 +68,7 @@ final class HintCacheManager {
 
     func stopWatching() {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        uiWatcher.stopWatching()
         isWatching = false
         cachedResult = nil
     }
@@ -56,12 +76,14 @@ final class HintCacheManager {
     /// Force invalidate cache (e.g., after user interaction)
     func invalidateCache() {
         cachedResult = nil
+        logDebug(.hintMode, "Cache invalidated")
     }
 
     // MARK: - Private
 
     private struct CachedScanResult {
         let elements: [HintableElement]
+        let entries: [CachedHintEntry]  // Lightweight version for memory efficiency
         let bundleID: String
         let timestamp: Date
     }
@@ -70,16 +92,35 @@ final class HintCacheManager {
     private var isWatching = false
     private var isScanning = false
     private let scanner = ConcurrentAccessibilityScanner()
-    private let cacheValiditySeconds: TimeInterval = 3.0 // Cache valid for 3 seconds
+    private let uiWatcher = UIChangeWatcher()
+
+    /// Cache valid for 30 seconds (UIChangeWatcher handles invalidation on UI changes)
+    /// Falls back to TTL if AXObserver fails to attach
+    private let cacheValiditySeconds: TimeInterval = 30.0
 
     private init() {}
 
     @objc private func appDidActivate(_ notification: Notification) {
-        // Small delay to let app UI settle
-        Task {
-            try? await Task.sleep(nanoseconds: 100_000_000) // 100ms
-            await triggerBackgroundScan()
+        guard let app = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication) else {
+            return
         }
+
+        // Start watching this app for UI changes
+        uiWatcher.watch(pid: app.processIdentifier) { [weak self] in
+            self?.handleUIChange()
+        }
+
+        // Small delay to let app UI settle
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 100_000_000) // 100ms
+            triggerBackgroundScan()
+        }
+    }
+
+    private func handleUIChange() {
+        // Invalidate cache and trigger rescan
+        invalidateCache()
+        triggerBackgroundScan()
     }
 
     private func triggerBackgroundScan() {
@@ -96,8 +137,12 @@ final class HintCacheManager {
             let elements = await self.scanner.scanClickableElements()
 
             await MainActor.run {
+                // Create lightweight cache entries (drops AXUIElement refs for memory)
+                let entries = elements.map { $0.toCachedEntry() }
+
                 self.cachedResult = CachedScanResult(
                     elements: elements,
+                    entries: entries,
                     bundleID: bundleID,
                     timestamp: Date()
                 )

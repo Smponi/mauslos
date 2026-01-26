@@ -291,26 +291,59 @@ struct ActionRowView: View {
     }
 
     private var highlightedDescription: some View {
-        let desc = match.item.description ?? "UI Element"
-        var result = AttributedString(desc)
-        result.foregroundColor = .white.opacity(0.85)
-        result.font = .system(size: 13, weight: .regular)
+        let desc = match.item.displayText ?? match.item.description ?? "UI Element"
+        let isTextEl = match.item.isTextElement
 
-        for index in match.matchedDescriptionIndices {
-            guard index >= 0, index < desc.count else {
-                continue
+        if isTextEl && !match.matchedDescriptionIndices.isEmpty {
+            // Text element: character highlighting with subtle background
+            var result = AttributedString(desc)
+            result.foregroundColor = .white.opacity(0.85)
+            result.font = .system(size: 13, weight: .regular)
+
+            for index in match.matchedDescriptionIndices {
+                guard index >= 0, index < desc.count else {
+                    continue
+                }
+                let stringIndex = desc.index(desc.startIndex, offsetBy: index)
+                let nextIndex = desc.index(after: stringIndex)
+                let range = stringIndex..<nextIndex
+                if let attrRange = Range(range, in: result) {
+                    result[attrRange].foregroundColor = .cyan
+                    result[attrRange].font = .system(size: 13, weight: .bold)
+                    result[attrRange].backgroundColor = .cyan.opacity(0.15)
+                }
             }
-            let stringIndex = desc.index(desc.startIndex, offsetBy: index)
-            let nextIndex = desc.index(after: stringIndex)
-            let range = stringIndex..<nextIndex
-            if let attrRange = Range(range, in: result) {
-                result[attrRange].foregroundColor = .cyan
-                result[attrRange].font = .system(size: 13, weight: .semibold)
+            return AnyView(Text(result).lineLimit(1))
+        } else {
+            // Icon/non-text element: description + frame indicator
+            var result = AttributedString(desc)
+            result.foregroundColor = .white.opacity(0.85)
+            result.font = .system(size: 13, weight: .regular)
+
+            // Still highlight matched chars if any
+            for index in match.matchedDescriptionIndices {
+                guard index >= 0, index < desc.count else { continue }
+                let stringIndex = desc.index(desc.startIndex, offsetBy: index)
+                let nextIndex = desc.index(after: stringIndex)
+                let range = stringIndex..<nextIndex
+                if let attrRange = Range(range, in: result) {
+                    result[attrRange].foregroundColor = .cyan
+                    result[attrRange].font = .system(size: 13, weight: .semibold)
+                }
             }
+
+            return AnyView(
+                HStack(spacing: 4) {
+                    Text(result)
+                    if !isTextEl {
+                        Image(systemName: "rectangle.dashed")
+                            .font(.system(size: 10))
+                            .foregroundColor(.white.opacity(0.3))
+                    }
+                }
+                .lineLimit(1)
+            )
         }
-
-        return Text(result)
-            .lineLimit(1)
     }
 
     private var highlightedTitle: some View {

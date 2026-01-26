@@ -22,6 +22,10 @@ struct ActionItem: Identifiable {
     let frame: CGRect? // nil for menu items (not visible on screen)
     let shortcut: String? // Keyboard shortcut like "⌘N" for menu items
 
+    // Enhanced fields for text highlighting
+    let displayText: String?  // Searchable/displayable text
+    let isTextElement: Bool   // true = text content, false = icon/image
+
     var breadcrumbText: String {
         breadcrumb.joined(separator: " › ")
     }

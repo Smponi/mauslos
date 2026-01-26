@@ -27,7 +27,7 @@ actor ActionScanner {
         let rawHints = await hintScanner.scanClickableElements()
         let hintItems = rawHints.compactMap { hint -> ActionItem? in
             let hintCode = hint.hint
-            let label = hint.description ?? hint.element.bestLabel()
+            let label = hint.displayText ?? hint.description ?? hint.element.bestLabel()
             guard !hintCode.isEmpty else {
                 return nil
             }
@@ -38,7 +38,9 @@ actor ActionScanner {
                 breadcrumb: [],
                 source: .hint,
                 frame: hint.frame,
-                shortcut: nil
+                shortcut: nil,
+                displayText: label,
+                isTextElement: hint.isTextElement
             )
         }
 
@@ -185,7 +187,9 @@ actor ActionScanner {
                     breadcrumb: breadcrumb, // Full path: Editor > SwiftFormat
                     source: .menu,
                     frame: nil,
-                    shortcut: getMenuShortcut(child)
+                    shortcut: getMenuShortcut(child),
+                    displayText: title,
+                    isTextElement: true  // Menu items always have text
                 )
                 results.append(item)
 

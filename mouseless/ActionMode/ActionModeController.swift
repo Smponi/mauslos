@@ -257,23 +257,42 @@ final class ActionModeController: ActionModeControlling {
     private let tabKeyCode: UInt16 = 0x30
 
     /// Update hint overlay to highlight currently selected hint
+    /// When query is active, only show hints that match filtered items
     private func updateHintHighlight() {
-        guard settings.actionModeShowHintLabels,
-              selectedIndex < filteredItems.count
-        else {
-            return
-        }
+        guard settings.actionModeShowHintLabels else { return }
 
-        let selected = filteredItems[selectedIndex].item
-
-        // Only highlight if it's a hint (not menu item)
-        if selected.source == .hint {
-            // Pass the hint code to highlight
-            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: selected.title.lowercased())
+        // Determine which hints to show
+        let hintsToShow: [HintableElement]
+        if query.isEmpty {
+            // No filter - show all hints
+            hintsToShow = hintElements
         } else {
-            // Clear highlight for menu items
-            hintOverlayWindow?.showHints(hintElements, typed: "", selectedHint: nil)
+            // Filter: only show hints for items in filteredItems
+            let matchingHintCodes = Set(
+                filteredItems
+                    .filter { $0.item.source == .hint }
+                    .map { $0.item.title.lowercased() }
+            )
+            hintsToShow = hintElements.filter { matchingHintCodes.contains($0.hint.lowercased()) }
         }
+
+        // Determine selected hint and whether it's a text element
+        var selectedHintCode: String?
+        var selectedIsText = false
+        if selectedIndex < filteredItems.count {
+            let selected = filteredItems[selectedIndex].item
+            if selected.source == .hint {
+                selectedHintCode = selected.title.lowercased()
+                selectedIsText = selected.isTextElement
+            }
+        }
+
+        hintOverlayWindow?.showHints(
+            hintsToShow,
+            typed: "",
+            selectedHint: selectedHintCode,
+            selectedIsTextElement: selectedIsText
+        )
     }
 
     // MARK: - App Switch Observer

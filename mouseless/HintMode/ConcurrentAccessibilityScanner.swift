@@ -25,6 +25,7 @@ class ConcurrentAccessibilityScanner {
             return []
         }
         let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
+        let bundleID = frontApp.bundleIdentifier
 
         // Enable accessibility for Electron/Chromium apps (they disable it by default)
         // This sets AXManualAccessibility which triggers Electron to build its AX tree
@@ -37,14 +38,14 @@ class ConcurrentAccessibilityScanner {
 
         guard let windows = windowsRef as? [AXUIElement], !windows.isEmpty else {
             // Fallback: Wenn keine Windows API unterstützt wird, scannen wir Root synchron (selten)
-            return await scanTree(root: appElement)
+            return await scanTree(root: appElement, bundleID: bundleID)
         }
 
         // 2. Parallelisierung: Jedes Fenster in einem eigenen Task scannen
         return await withTaskGroup(of: [HintableElement].self) { group in
             for window in windows {
                 group.addTask {
-                    await self.scanTree(root: window)
+                    await self.scanTree(root: window, bundleID: bundleID)
                 }
             }
 
@@ -84,13 +85,21 @@ class ConcurrentAccessibilityScanner {
         "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
     ]
 
-    private func scanTree(root: AXUIElement) async -> [HintableElement] {
+    private func scanTree(root: AXUIElement, bundleID: String? = nil) async -> [HintableElement] {
         var results: [HintableElement] = []
         let maxDepth = settings.hintScanningDepth
 
         // Optimization: Find AXWebArea elements and scan them with reset depth
         // This skips Electron/Chromium wrapper layers (~10 levels) and starts fresh at web content
-        let webAreas = findWebAreas(in: root, maxSearchDepth: 15)
+        // Fast path for known Electron apps: search only 5 levels first
+        let isKnownElectron = KnownElectronApps.isKnown(bundleID)
+        let initialSearchDepth = isKnownElectron ? 5 : 15
+        var webAreas = findWebAreas(in: root, maxSearchDepth: initialSearchDepth)
+
+        // Fallback for known Electron apps if fast path didn't find WebArea
+        if webAreas.isEmpty && isKnownElectron {
+            webAreas = findWebAreas(in: root, maxSearchDepth: 15)
+        }
 
         if !webAreas.isEmpty {
             // Scan web areas with reset depth (they contain the actual clickable content)
@@ -204,7 +213,23 @@ class ConcurrentAccessibilityScanner {
             // Aber: ScrollAreas/Windows selbst wollen wir selten klicken.
             if role != "AXWindow", role != "AXScrollArea" {
                 let description = getEnhancedDescription(element: element, role: role)
-                results.append(HintableElement(element: element, frame: frame, hint: "", description: description))
+
+                // Determine if this is a text-based element vs icon/image
+                let textRoles: Set<String> = [
+                    "AXStaticText", "AXLink", "AXButton", "AXMenuItem",
+                    "AXOutlineRow", "AXTreeItem", "AXListItem", "AXCell",
+                ]
+                let isText = textRoles.contains(role) || (description != nil && description!.count >= 2)
+
+                results.append(HintableElement(
+                    element: element,
+                    frame: frame,
+                    hint: "",
+                    description: description,
+                    displayText: description,
+                    isTextElement: isText,
+                    role: role
+                ))
             }
         }
 
@@ -294,8 +319,12 @@ class ConcurrentAccessibilityScanner {
         let isButtonSized = frame.width >= 16 && frame.width <= 400 &&
             frame.height >= 16 && frame.height <= 60
 
-        // Skip if not button-sized (unless static text which can be any size)
-        guard isButtonSized || role == "AXStaticText" else { return false }
+        // Relaxed size for nav items (sidebar items, tree items can be taller)
+        let isNavItemSized = frame.width >= 40 && frame.width <= 800 &&
+            frame.height >= 20 && frame.height <= 120
+
+        // Skip if not appropriately sized (unless static text which can be any size)
+        guard isButtonSized || isNavItemSized || role == "AXStaticText" else { return false }
 
         // 2. For button-sized groups/images, check focusable (single AX call)
         if isButtonSized && (role == "AXGroup" || role == "AXImage") {
@@ -306,21 +335,55 @@ class ConcurrentAccessibilityScanner {
             }
         }
 
-        // 3. Check DOM classes only for specific roles (Electron apps)
+        // 3. Check DOM classes for clickable patterns (Electron apps)
         if role == "AXStaticText" || role == "AXGroup" || role == "AXGenericElement" {
-            var domClassRef: CFTypeRef?
-            if AXUIElementCopyAttributeValue(element, "AXDOMClassList" as CFString, &domClassRef) == .success,
-               let domClasses = domClassRef as? [String] {
-                for cls in domClasses {
-                    // Fast prefix/contains checks
-                    if cls.hasPrefix("btn") || cls.contains("button") || cls.contains("click") ||
-                       cls.contains("link") || cls.contains("tab") || cls.contains("action") {
-                        return true
-                    }
+            if hasClickableDOMClass(element) {
+                return true
+            }
+        }
+
+        // 4. Parent check: if this is text/image, check if parent has clickable DOM classes
+        if role == "AXStaticText" || role == "AXImage" {
+            var parentRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &parentRef) == .success,
+               let parent = parentRef {
+                // swiftlint:disable:next force_cast
+                if hasClickableDOMClass(parent as! AXUIElement) {
+                    return true
                 }
             }
         }
 
+        return false
+    }
+
+    /// Check if element has clickable-indicating DOM classes
+    private func hasClickableDOMClass(_ element: AXUIElement) -> Bool {
+        var domClassRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, "AXDOMClassList" as CFString, &domClassRef) == .success,
+              let domClasses = domClassRef as? [String] else {
+            return false
+        }
+
+        for cls in domClasses {
+            let lowercased = cls.lowercased()
+            // Original patterns
+            if lowercased.hasPrefix("btn") || lowercased.contains("button") ||
+               lowercased.contains("click") || lowercased.contains("link") ||
+               lowercased.contains("tab") || lowercased.contains("action") {
+                return true
+            }
+            // Extended patterns for Electron apps
+            if lowercased.contains("tappable") || lowercased.contains("interactive") ||
+               lowercased.contains("selectable") || lowercased.contains("pressable") ||
+               lowercased.contains("toggle") || lowercased.contains("expand") ||
+               lowercased.contains("collapse") || lowercased.contains("menu-item") ||
+               lowercased.contains("nav-item") || lowercased.contains("list-item") ||
+               lowercased.contains("tree-item") || lowercased.contains("is-active") ||
+               lowercased.contains("is-clickable") {
+                return true
+            }
+        }
         return false
     }
 
@@ -351,8 +414,51 @@ class ConcurrentAccessibilityScanner {
             }
         }
 
+        // Priority 4: Child text (Electron nested structures like Obsidian tree-items)
+        if let childText = extractTextFromChildren(element: element) {
+            return childText
+        }
+
         // Skip expensive DOM attribute lookups and role description
         // Just return nil - the element will still work, just without a nice label
+        return nil
+    }
+
+    /// Extract text from child elements (max 3 levels deep)
+    /// Handles Electron apps where clickable container has text in nested children
+    private func extractTextFromChildren(
+        element: AXUIElement,
+        maxDepth: Int = 3,
+        currentDepth: Int = 0
+    ) -> String? {
+        guard currentDepth < maxDepth else { return nil }
+
+        var childrenRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
+        guard let children = childrenRef as? [AXUIElement] else { return nil }
+
+        for child in children {
+            var roleRef: CFTypeRef?
+            AXUIElementCopyAttributeValue(child, kAXRole, &roleRef)
+            let role = roleRef as? String ?? ""
+
+            // AXStaticText → get Value
+            if role == "AXStaticText" {
+                var valueRef: CFTypeRef?
+                if AXUIElementCopyAttributeValue(child, kAXValueAttribute as CFString, &valueRef) == .success,
+                   let text = valueRef as? String,
+                   !text.isEmpty, text.count >= 2, text.count < 100 {
+                    return text
+                }
+            }
+
+            // Recurse only into containers
+            if role == "AXGroup" || role == "AXGenericElement" {
+                if let found = extractTextFromChildren(element: child, maxDepth: maxDepth, currentDepth: currentDepth + 1) {
+                    return found
+                }
+            }
+        }
         return nil
     }
 
@@ -568,6 +674,43 @@ class ConcurrentAccessibilityScanner {
         }
 
         return hints
+    }
+
+    // MARK: - Element Resolution (for lightweight cache)
+
+    /// Resolves an AXUIElement at a cached position
+    /// Used when user selects a hint from the lightweight cache
+    /// Returns nil if element moved or role doesn't match
+    func resolveElement(at entry: CachedHintEntry) -> AXUIElement? {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else {
+            return nil
+        }
+
+        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
+
+        // Try to find element at the cached position
+        var elementRef: AXUIElement?
+        let result = AXUIElementCopyElementAtPosition(
+            appElement,
+            Float(entry.centerPoint.x),
+            Float(entry.centerPoint.y),
+            &elementRef
+        )
+
+        guard result == .success, let element = elementRef else {
+            logDebug(.hintMode, "Element resolution failed: no element at position")
+            return nil
+        }
+
+        // Verify role matches (element may have changed)
+        let currentRole = element.roleString()
+        if !entry.role.isEmpty && currentRole != entry.role {
+            // Role mismatch - element likely changed
+            logDebug(.hintMode, "Element resolution failed: role mismatch (\(currentRole) vs \(entry.role))")
+            return nil
+        }
+
+        return element
     }
 }
 
