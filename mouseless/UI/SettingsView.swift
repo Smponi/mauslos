@@ -100,8 +100,16 @@ struct GeneralSettingsView: View {
                     HStack {
                         Text("Hint Label Size")
                         Spacer()
+                        // Live preview
+                        HintLabel(hint: "AB", typed: "A", scale: settings.hintLabelScale)
+                            .padding(6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(Color.black.opacity(0.75))
+                            )
                         Text(String(format: "%.0f%%", settings.hintLabelScale * 100))
                             .foregroundColor(.secondary)
+                            .frame(width: 40, alignment: .trailing)
                     }
                     Slider(value: $settings.hintLabelScale, in: 0.6...1.2, step: 0.05)
                 }

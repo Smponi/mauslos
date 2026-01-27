@@ -1,6 +1,21 @@
 import Cocoa
 import SwiftUI
 
+// MARK: - HintOverlayState
+
+/// Observable state for hint overlay — mutate props instead of rebuilding the view
+@Observable
+class HintOverlayState {
+    var elements: [HintableElement] = []
+    var typedChars = ""
+    var isContextMenu = false
+    var selectedHint: String?
+    var targetHint: String?
+    var isDragging = false
+    var selectedIsTextElement = false
+    var hintLabelScale: CGFloat = 1.0
+}
+
 // MARK: - HintOverlayWindow
 
 class HintOverlayWindow: NSWindow {
@@ -57,19 +72,24 @@ class HintOverlayWindow: NSWindow {
         // Set frame without forcing display to avoid layout recursion
         setFrame(screen.frame, display: false)
 
-        let hostingView = NSHostingView(
-            rootView: HintOverlayView(
-                elements: elements,
-                typedChars: typed,
-                isContextMenu: isContextMenu,
-                selectedHint: selectedHint,
-                targetHint: targetHint,
-                isDragging: isDragging,
-                selectedIsTextElement: selectedIsTextElement,
-                hintLabelScale: hintLabelScale
-            )
-        )
-        contentView = hostingView
+        // Create hosting view + state once; subsequent calls only mutate state
+        if overlayState == nil {
+            let s = HintOverlayState()
+            overlayState = s
+            let hv = NSHostingView(rootView: HintOverlayView(state: s))
+            contentView = hv
+        }
+
+        // Update state — SwiftUI diffs automatically
+        overlayState?.elements = elements
+        overlayState?.typedChars = typed
+        overlayState?.isContextMenu = isContextMenu
+        overlayState?.selectedHint = selectedHint
+        overlayState?.targetHint = targetHint
+        overlayState?.isDragging = isDragging
+        overlayState?.selectedIsTextElement = selectedIsTextElement
+        overlayState?.hintLabelScale = hintLabelScale
+
         orderFrontRegardless()
     }
 
@@ -81,6 +101,7 @@ class HintOverlayWindow: NSWindow {
 
         // Replace SwiftUI content with empty view to break retain cycles
         contentView = NSView()
+        overlayState = nil
 
         // Lower window level
         level = .normal
@@ -100,6 +121,10 @@ class HintOverlayWindow: NSWindow {
 
         logInfo(.hintMode, "HintOverlayWindow.dismiss() completed")
     }
+
+    // MARK: - Private
+
+    private var overlayState: HintOverlayState?
 }
 
 extension HintOverlayWindow {
@@ -115,24 +140,18 @@ extension HintOverlayWindow {
 // MARK: - HintOverlayView
 
 struct HintOverlayView: View {
-    let elements: [HintableElement]
-    let typedChars: String
-    let isContextMenu: Bool
-    let selectedHint: String? // For ActionMode highlight or drag source
-    var targetHint: String? // For drag target
-    var isDragging = false // Whether in drag mode
-    var selectedIsTextElement = false // When true, show text highlight for selected instead of badge
-    var hintLabelScale: CGFloat = 1.0 // Scale factor for hint labels
+    let state: HintOverlayState
 
     var body: some View {
+        let selectedLower = state.selectedHint?.lowercased()
         ZStack(alignment: .topLeading) {
-            ForEach(elements.filter { $0.hint.hasPrefix(typedChars) }) { element in
-                let isSelected = element.hint.lowercased() == selectedHint?.lowercased()
-                let showTextHighlight = isSelected && selectedIsTextElement && element.isTextElement
+            ForEach(state.elements.filter { $0.hint.hasPrefix(state.typedChars) }) { element in
+                let isSelected = element.hint.lowercased() == selectedLower
+                let showTextHighlight = isSelected && state.selectedIsTextElement && element.isTextElement
 
-                if isContextMenu {
+                if state.isContextMenu {
                     // CONTEXT MENU STYLE
-                    ContextMenuHintLabel(hint: element.hint, typed: typedChars, scale: hintLabelScale)
+                    ContextMenuHintLabel(hint: element.hint, typed: state.typedChars, scale: state.hintLabelScale)
                         .position(
                             x: element.frame.minX + 25,
                             y: element.frame.midY
@@ -144,15 +163,15 @@ struct HintOverlayView: View {
                     // STANDARD STYLE - Position at top-left with small offset
                     HintLabel(
                         hint: element.hint,
-                        typed: typedChars,
+                        typed: state.typedChars,
                         isSelected: isSelected,
-                        isTarget: element.hint == targetHint,
-                        isDragSource: isDragging && isSelected,
-                        scale: hintLabelScale
+                        isTarget: element.hint == state.targetHint,
+                        isDragSource: state.isDragging && isSelected,
+                        scale: state.hintLabelScale
                     )
                     .position(
-                        x: element.frame.minX + 12 * hintLabelScale,
-                        y: element.frame.minY + 10 * hintLabelScale
+                        x: element.frame.minX + 12 * state.hintLabelScale,
+                        y: element.frame.minY + 10 * state.hintLabelScale
                     )
                 }
             }

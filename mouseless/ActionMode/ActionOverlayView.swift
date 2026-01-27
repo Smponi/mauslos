@@ -296,41 +296,20 @@ struct ActionRowView: View {
 
         if isTextEl && !match.matchedDescriptionIndices.isEmpty {
             // Text element: character highlighting with subtle background
-            var result = AttributedString(desc)
-            result.foregroundColor = .white.opacity(0.85)
-            result.font = .system(size: 13, weight: .regular)
-
-            for index in match.matchedDescriptionIndices {
-                guard index >= 0, index < desc.count else {
-                    continue
-                }
-                let stringIndex = desc.index(desc.startIndex, offsetBy: index)
-                let nextIndex = desc.index(after: stringIndex)
-                let range = stringIndex..<nextIndex
-                if let attrRange = Range(range, in: result) {
-                    result[attrRange].foregroundColor = .cyan
-                    result[attrRange].font = .system(size: 13, weight: .bold)
-                    result[attrRange].backgroundColor = .cyan.opacity(0.15)
-                }
-            }
+            let result = Self.highlightedAttributedString(
+                desc,
+                indices: match.matchedDescriptionIndices,
+                weight: .bold,
+                background: .cyan.opacity(0.15)
+            )
             return AnyView(Text(result).lineLimit(1))
         } else {
             // Icon/non-text element: description + frame indicator
-            var result = AttributedString(desc)
-            result.foregroundColor = .white.opacity(0.85)
-            result.font = .system(size: 13, weight: .regular)
-
-            // Still highlight matched chars if any
-            for index in match.matchedDescriptionIndices {
-                guard index >= 0, index < desc.count else { continue }
-                let stringIndex = desc.index(desc.startIndex, offsetBy: index)
-                let nextIndex = desc.index(after: stringIndex)
-                let range = stringIndex..<nextIndex
-                if let attrRange = Range(range, in: result) {
-                    result[attrRange].foregroundColor = .cyan
-                    result[attrRange].font = .system(size: 13, weight: .semibold)
-                }
-            }
+            let result = Self.highlightedAttributedString(
+                desc,
+                indices: match.matchedDescriptionIndices,
+                weight: .semibold
+            )
 
             return AnyView(
                 HStack(spacing: 4) {
@@ -347,26 +326,51 @@ struct ActionRowView: View {
     }
 
     private var highlightedTitle: some View {
-        let title = match.item.title
-        var result = AttributedString(title)
+        let result = Self.highlightedAttributedString(
+            match.item.title,
+            indices: match.matchedIndices,
+            weight: .semibold
+        )
+        return Text(result).lineLimit(1)
+    }
+
+    /// Build highlighted AttributedString with O(n) linear walk instead of O(n²) offsetBy
+    private static func highlightedAttributedString(
+        _ text: String,
+        indices: [Int],
+        weight: Font.Weight,
+        background: Color? = nil
+    ) -> AttributedString {
+        var result = AttributedString(text)
         result.foregroundColor = .white.opacity(0.85)
         result.font = .system(size: 13, weight: .regular)
 
-        for index in match.matchedIndices {
-            guard index >= 0, index < title.count else {
-                continue
+        guard !indices.isEmpty else { return result }
+
+        // Walk string linearly — O(n) total instead of O(n) per index
+        let sortedIndices = indices.sorted()
+        var stringIndex = text.startIndex
+        var currentOffset = 0
+        var indexPointer = 0
+
+        while stringIndex < text.endIndex, indexPointer < sortedIndices.count {
+            if currentOffset == sortedIndices[indexPointer] {
+                let nextIndex = text.index(after: stringIndex)
+                let range = stringIndex..<nextIndex
+                if let attrRange = Range(range, in: result) {
+                    result[attrRange].foregroundColor = .cyan
+                    result[attrRange].font = .system(size: 13, weight: weight)
+                    if let background {
+                        result[attrRange].backgroundColor = background
+                    }
+                }
+                indexPointer += 1
             }
-            let stringIndex = title.index(title.startIndex, offsetBy: index)
-            let nextIndex = title.index(after: stringIndex)
-            let range = stringIndex..<nextIndex
-            if let attrRange = Range(range, in: result) {
-                result[attrRange].foregroundColor = .cyan
-                result[attrRange].font = .system(size: 13, weight: .semibold)
-            }
+            stringIndex = text.index(after: stringIndex)
+            currentOffset += 1
         }
 
-        return Text(result)
-            .lineLimit(1)
+        return result
     }
 
     @ViewBuilder private var badgeStack: some View {

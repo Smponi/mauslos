@@ -85,6 +85,7 @@ final class ActionModeController: ActionModeControlling {
             await MainActor.run {
                 self.items = result.items
                 self.hintElements = result.hintElements
+                self.hintLowerCodes = result.hintElements.map { $0.hint.lowercased() }
                 self.matcher.setItems(result.items)
                 self.filteredItems = self.matcher.match(query: "")
                 self.isLoading = false
@@ -118,6 +119,7 @@ final class ActionModeController: ActionModeControlling {
         items = []
         filteredItems = []
         hintElements = []
+        hintLowerCodes = []
         lastHintQuery = nil
         lastSelectedHintCode = nil
     }
@@ -254,6 +256,8 @@ final class ActionModeController: ActionModeControlling {
     private var debounceTask: Task<Void, Never>?
     private var appSwitchObserver: NSObjectProtocol?
     private var hintElements: [HintableElement] = []
+    /// Pre-computed lowercased hint codes — avoids per-frame lowercased() calls
+    private var hintLowerCodes: [String] = []
 
     // Cache for hint highlight updates (avoid redundant SwiftUI rebuilds)
     private var lastHintQuery: String?
@@ -302,7 +306,10 @@ final class ActionModeController: ActionModeControlling {
                     .filter { $0.item.source == .hint }
                     .map { $0.item.title.lowercased() }
             )
-            hintsToShow = hintElements.filter { matchingHintCodes.contains($0.hint.lowercased()) }
+            // Use pre-computed lowercased hint codes (parallel array)
+            hintsToShow = zip(hintElements, hintLowerCodes).compactMap { element, lowerCode in
+                matchingHintCodes.contains(lowerCode) ? element : nil
+            }
         }
 
         hintOverlayWindow?.showHints(

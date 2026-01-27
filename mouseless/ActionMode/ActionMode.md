@@ -171,16 +171,28 @@ Searches: title → description → breadcrumb (picks best score)
 | Setting | Description |
 |---------|-------------|
 | `actionModeShowHintLabels` | Show hint labels on screen during ActionMode |
-| `actionModeIncludeSystemMenu` | Include Apple menu items in results |
+| `actionModeIncludeMenuBar` | Include menu bar items in results |
+| `actionModeIncludeSystemMenu` | Include Apple menu items (requires menuBar enabled) |
+| `hintLabelScale` | Scale factor for hint labels (0.6–1.2, default 0.85). Live preview in Settings. |
 
 ## Performance
 
+> Full details: `docs/action-mode-performance.md`
+
+**Runtime safeguards:**
 - Overlay shows immediately (loading state)
 - Scanning runs async (non-blocking)
 - Menu cache reduces repeated scans (5s TTL)
 - Query filtering debounced (30ms)
 - Results capped at 100 items
 - Cache eviction prevents memory growth (max 10 apps)
+
+**Per-keystroke optimizations:**
+- `HintOverlayWindow` uses `@Observable` state — single NSHostingView, no view tree rebuild
+- `FuzzyMatcher` uses `[Character]` arrays with O(1) indexing (not String.distance O(n))
+- `FuzzyMatcher` pre-computes lowercased title/desc/breadcrumb at `setItems()` time
+- `ActionOverlayView` highlights via single linear walk O(n), not O(n×k) offsetBy
+- `ActionModeController` caches lowercased hint codes as parallel array
 
 ## Integration with EventTapManager
 

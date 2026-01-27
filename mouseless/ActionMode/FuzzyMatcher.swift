@@ -7,7 +7,14 @@ final class FuzzyMatcher {
     // MARK: - Internal
 
     func setItems(_ items: [ActionItem]) {
-        allItems = items
+        cachedItems = items.map { item in
+            CachedItem(
+                item: item,
+                titleLower: Array(item.title.lowercased()),
+                descLower: item.description.map { Array($0.lowercased()) },
+                breadcrumbLower: item.breadcrumb.isEmpty ? nil : Array(item.breadcrumbText.lowercased())
+            )
+        }
     }
 
     /// Match query against all items, returning scored results
@@ -16,33 +23,33 @@ final class FuzzyMatcher {
     func match(query: String) -> [FuzzyMatch] {
         guard !query.isEmpty else {
             // No query = show all, menus first
-            return Array(allItems
-                .map { FuzzyMatch(item: $0, score: 0, matchedIndices: [], matchedDescriptionIndices: []) }
+            return Array(cachedItems
+                .map { FuzzyMatch(item: $0.item, score: 0, matchedIndices: [], matchedDescriptionIndices: []) }
                 .sorted { $0.item.source == .menu && $1.item.source != .menu }
                 .prefix(100))
         }
 
-        let queryLower = query.lowercased()
+        let queryChars = Array(query.lowercased())
 
-        return Array(allItems
-            .compactMap { item -> FuzzyMatch? in
+        return Array(cachedItems
+            .compactMap { cached -> FuzzyMatch? in
                 // Try matching title (hint code for hints, menu title for menus)
-                let titleMatch = fuzzyScore(query: queryLower, target: item.title.lowercased())
+                let titleMatch = fuzzyScore(query: queryChars, target: cached.titleLower)
 
                 // Try matching description (element label for hints)
                 let descMatch: (Int, [Int])? = {
-                    guard let desc = item.description, !desc.isEmpty else {
+                    guard let descLower = cached.descLower, !descLower.isEmpty else {
                         return nil
                     }
-                    return fuzzyScore(query: queryLower, target: desc.lowercased())
+                    return fuzzyScore(query: queryChars, target: descLower)
                 }()
 
                 // Try matching breadcrumb
                 let breadcrumbMatch: (Int, [Int])? = {
-                    guard !item.breadcrumb.isEmpty else {
+                    guard let bcLower = cached.breadcrumbLower else {
                         return nil
                     }
-                    return fuzzyScore(query: queryLower, target: item.breadcrumbText.lowercased())
+                    return fuzzyScore(query: queryChars, target: bcLower)
                 }()
 
                 // Pick best match
@@ -72,7 +79,7 @@ final class FuzzyMatcher {
                 }
 
                 return FuzzyMatch(
-                    item: item,
+                    item: cached.item,
                     score: bestScore,
                     matchedIndices: titleIndices,
                     matchedDescriptionIndices: descIndices
@@ -84,53 +91,56 @@ final class FuzzyMatcher {
 
     // MARK: - Private
 
-    private var allItems: [ActionItem] = []
+    private struct CachedItem {
+        let item: ActionItem
+        let titleLower: [Character]
+        let descLower: [Character]?
+        let breadcrumbLower: [Character]?
+    }
+
+    private var cachedItems: [CachedItem] = []
 
     // MARK: - Scoring Algorithm
 
-    /// Calculate fuzzy match score and matched indices
+    /// Calculate fuzzy match score and matched indices using O(1) array indexing
     /// - Returns: (score, matchedIndices) or nil if no match
-    private func fuzzyScore(query: String, target: String) -> (Int, [Int])? {
+    private func fuzzyScore(query: [Character], target: [Character]) -> (Int, [Int])? {
         var score = 0
         var matchedIndices: [Int] = []
-        var targetIndex = target.startIndex
-        var queryIndex = query.startIndex
+        var qi = 0
         var prevMatchIndex: Int?
 
-        while queryIndex < query.endIndex && targetIndex < target.endIndex {
-            let queryChar = query[queryIndex]
-            let targetChar = target[targetIndex]
-            let currentIndex = target.distance(from: target.startIndex, to: targetIndex)
+        for ti in 0..<target.count {
+            guard qi < query.count else {
+                break
+            }
 
-            if queryChar == targetChar {
-                matchedIndices.append(currentIndex)
+            if query[qi] == target[ti] {
+                matchedIndices.append(ti)
 
                 // Bonus: consecutive match
-                if let prev = prevMatchIndex, currentIndex == prev + 1 {
+                if let prev = prevMatchIndex, ti == prev + 1 {
                     score += 15
                 }
 
                 // Bonus: word boundary (after space, dash, underscore)
-                if currentIndex == 0 {
+                if ti == 0 {
                     score += 20 // Start of string
                 } else {
-                    let prevIdx = target.index(before: targetIndex)
-                    let prevChar = target[prevIdx]
+                    let prevChar = target[ti - 1]
                     if prevChar == " " || prevChar == "-" || prevChar == "_" {
                         score += 10
                     }
                 }
 
                 score += 5 // Base match score
-                prevMatchIndex = currentIndex
-                queryIndex = query.index(after: queryIndex)
+                prevMatchIndex = ti
+                qi += 1
             }
-
-            targetIndex = target.index(after: targetIndex)
         }
 
         // All query chars must match
-        guard queryIndex == query.endIndex else {
+        guard qi == query.count else {
             return nil
         }
 
