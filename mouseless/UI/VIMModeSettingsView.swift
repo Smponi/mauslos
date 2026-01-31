@@ -17,6 +17,7 @@ struct VIMModeSettingsView: View {
                         SettingsNotification.postVIMIndicatorChanged()
                     }
                 ))
+                .accessibilityLabel("Enable VIM Mode")
 
                 Text(
                     "When enabled, use Option+Esc to toggle between Insert and Normal mode. In Normal mode, use h/j/k/l to move without holding the modifier key."
@@ -62,6 +63,7 @@ struct VIMModeSettingsView: View {
                             get: { settings.vimModeConfig.leaderTimeout },
                             set: { settings.updateVIMLeaderTimeout($0) }
                         ), in: 0.3...3.0, step: 0.1)
+                        .accessibilityLabel("Leader Key Timeout")
 
                         Text(String(format: "%.1fs", settings.vimModeConfig.leaderTimeout))
                             .frame(width: 40, alignment: .trailing)
@@ -108,6 +110,7 @@ struct VIMModeSettingsView: View {
                             SettingsNotification.postVIMIndicatorChanged()
                         }
                     ))
+                    .accessibilityLabel("Show VIM Mode Indicator")
 
                     if settings.vimModeConfig.indicatorEnabled {
                         Picker("Position", selection: Binding(

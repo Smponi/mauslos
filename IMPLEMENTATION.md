@@ -22,22 +22,39 @@ Der Hint Mode ist das technisch anspruchsvollste Feature. Er muss in < 200ms tau
 
 ### Der Scanner (`ConcurrentAccessibilityScanner.swift`)
 
-Um Performance-Probleme (Blocking UI) zu vermeiden, nutzen wir moderne Swift Concurrency (`async/await` und `TaskGroup`).
+> Details: siehe `docs/OPTIMIZATION_PLAN.md`
 
-#### Optimierungsstrategien:
+Jeder `AXUIElementCopyAttributeValue`-Aufruf ist ein synchroner Mach-IPC-Roundtrip zum Zielprozess (~0.3-1ms). Bei 1000+ Nodes wird das zum Bottleneck.
 
-1.  **Concurrency:**
-    Statt die App als einen großen Baum zu traversieren, holen wir uns die Liste der Fenster (`AXWindows`) und starten für jedes Fenster einen parallelen `Task`.
+#### Architektur-Entscheidungen:
 
-2.  **Early Pruning (Ast-Abschneidung):**
-    *   **IsOnScreen:** Bevor wir teure Attribute (Rolle, Actions) lesen, prüfen wir `AXPosition` und `AXSize`. Wenn das Element nicht im Screen-Rect liegt → `return`.
-    *   **Leaf Roles:** Wenn wir einen `AXButton` finden, scannen wir dessen Kinder nicht mehr. Wir gehen davon aus, dass wir den Button klicken wollen, nicht das Icon darin.
-    *   **Hidden Check:** `AXHidden`-Attribute werden respektiert.
+1.  **Batch IPC (`AXUIElementCopyMultipleAttributeValues`):**
+    6 Attribute (role, subrole, position, size, hidden, children) werden in **1 IPC-Call** statt 6+ geholt. Reduziert Roundtrips pro Node um ~5x.
 
-3.  **Deduplizierung (`postProcess`):**
-    Oft melden Apps Container (Gruppen) und darin liegende Elemente (Buttons) mit fast identischen Koordinaten.
-    *   Wir sortieren Elemente nach Größe (kleinste zuerst).
-    *   Wir entfernen Elemente, die geometrisch fast identisch zu bereits gefundenen Elementen sind.
+2.  **Concurrency:**
+    Fenster-Liste (`AXWindows`) holen → für jedes Fenster einen parallelen `Task` starten.
+
+3.  **Role-First Rejection:**
+    Role wird aus dem Batch-Ergebnis **vor** der Frame-Extraktion geprüft. Irrelevante Roles (AXScrollBar, AXSplitter, etc.) werden ohne jede weitere Verarbeitung abgelehnt.
+
+4.  **Scan Bounds (Xcode-Fix):**
+    *   `maxElements = 300` — globaler Cap mit Early Termination.
+    *   `maxChildrenPerNode = 50` — verhindert Explosion bei großen Tabellen/Outlines.
+    *   `AXTextArea` als Stop-Role — Code-Editoren haben tausende AXStaticText-Kinder pro Editor.
+    *   `isWebContent`-Flag — Container-Depth-Skip nur für Electron (native Apps zählen ehrlich).
+
+5.  **Viewport-Aware Scanning (clipRect):**
+    *   `clipRect` wird durch die Rekursion propagiert und an Scroll-Containern (AXScrollArea, AXList, AXOutline, AXTable) verengt.
+    *   Kinder außerhalb des sichtbaren Viewports werden sofort nach Frame-Extraktion abgelehnt — kein Clickability-Check, keine Rekursion.
+    *   Bei Xcode File Navigator (500+ Rows, ~30 sichtbar): ~94% weniger IPC-Calls für den Navigator.
+
+6.  **Early Pruning:**
+    *   **Visibility:** Frame aus Batch extrahiert, gegen gecachtes `screenFrame`/`clipRect` geprüft.
+    *   **Leaf Roles:** Buttons, Links etc. → Kinder nicht scannen.
+    *   **Hidden Check:** Aus Batch-Ergebnis, kein extra IPC.
+
+7.  **Deduplizierung (`postProcess`):**
+    Spatial-Hash-Grid (15px Zellgröße) für O(n)-Deduplizierung statt O(n²). Sortiert nach Beschreibungs-Qualität und Elementgröße.
 
 ### Overlay System (`HintOverlayWindow.swift`)
 

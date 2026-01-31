@@ -66,7 +66,7 @@ Aktivierung: Halte **⌥ Option** (konfigurierbar) gedrückt.
 - [x] UI für Keybinding-Konfiguration
 - [x] Dependency Injection für Testability
 - [x] Structured Logging (OSLog)
-- [ ] Checkbox - Start at Startup
+- [x] Checkbox - Start at Startup
 - [ ] Remove Keybindings -> Deactibate Unneccessary features
 
 ## 📄 Documentation

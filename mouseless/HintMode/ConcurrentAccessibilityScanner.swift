@@ -32,20 +32,24 @@ class ConcurrentAccessibilityScanner {
         // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
         enableAccessibilityForElectronIfNeeded(app: frontApp, element: appElement)
 
+        // Cache screen frame once — avoids per-element NSScreen.main access from background threads
+        let screenFrame = await MainActor.run { NSScreen.main?.frame ?? .zero }
+
         // 1. Fenster holen
         var windowsRef: CFTypeRef?
         AXUIElementCopyAttributeValue(appElement, kAXWindows, &windowsRef)
 
         guard let windows = windowsRef as? [AXUIElement], !windows.isEmpty else {
             // Fallback: Wenn keine Windows API unterstützt wird, scannen wir Root synchron (selten)
-            return await scanTree(root: appElement, bundleID: bundleID)
+            return await scanTree(root: appElement, bundleID: bundleID, screenFrame: screenFrame)
         }
 
         // 2. Parallelisierung: Jedes Fenster in einem eigenen Task scannen
         return await withTaskGroup(of: [HintableElement].self) { group in
             for window in windows {
+                let sf = screenFrame
                 group.addTask {
-                    await self.scanTree(root: window, bundleID: bundleID)
+                    await self.scanTree(root: window, bundleID: bundleID, screenFrame: sf)
                 }
             }
 
@@ -76,6 +80,14 @@ class ConcurrentAccessibilityScanner {
 
     private let threshold = 5
 
+    /// Max clickable elements to collect — bounds total work.
+    /// 300 is more than enough for any screen; prevents runaway scans in heavy apps.
+    private let maxElements = 300
+
+    /// Max children to scan per container node — prevents explosion in tables/outlines
+    /// with hundreds of rows (Xcode file navigator, large lists, etc.)
+    private let maxChildrenPerNode = 50
+
     /// Diese Rollen betrachten wir als "Leaf Nodes". Wir schauen NICHT in sie hinein.
     /// Das spart massiv Zeit (z.B. Text in Buttons ignorieren).
     /// Note: We DO recurse into AXOutlineRow, AXTreeItem, AXListItem because Electron
@@ -83,9 +95,48 @@ class ConcurrentAccessibilityScanner {
     private let stopRecursionRoles: Set<String> = [
         "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
         "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
+        "AXTextArea", // Code editors (Xcode etc.) — thousands of AXStaticText children per editor
     ]
 
-    private func scanTree(root: AXUIElement, bundleID: String? = nil) async -> [HintableElement] {
+    /// Roles to skip entirely — never contain clickable content.
+    /// Instance property to avoid recreating Set on every recursive call.
+    private let ignoreRoles: Set<String> = [
+        "AXScrollBar", "AXSplitter", "AXGrowArea", "AXRuler",
+        "AXValueIndicator", "AXMatte", "AXLayoutArea", "AXLayoutItem",
+    ]
+
+    /// Roles always considered clickable (no actions IPC needed)
+    private let alwaysClickableRoles: Set<String> = [
+        "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
+        "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
+        "AXMenuItem", "AXTabButton",
+        "AXOutlineRow", "AXTreeItem", "AXListItem",
+        "AXTab", "AXTabGroup", "AXDisclosureTriangle",
+        "AXComboBox", "AXIncrementor", "AXColorWell",
+    ]
+
+    /// Actions that indicate clickability
+    private let clickableActions: Set<String> = [
+        "AXPress", "AXShowMenu", "AXPick", "AXConfirm",
+        "AXOpen", "AXCancel", "AXRaise", "AXShowAlternateUI",
+    ]
+
+    /// Web content roles that need action check for clickability
+    private let webContentRoles: Set<String> = [
+        "AXGroup", "AXImage", "AXStaticText",
+        "AXCell", "AXRow",
+        "AXHeading", "AXParagraph",
+        "AXGenericElement", "AXWebArea",
+        "AXOutline", "AXList", "AXTree",
+    ]
+
+    /// Text-based roles for hint label display
+    private let textRoles: Set<String> = [
+        "AXStaticText", "AXLink", "AXButton", "AXMenuItem",
+        "AXOutlineRow", "AXTreeItem", "AXListItem", "AXCell",
+    ]
+
+    private func scanTree(root: AXUIElement, bundleID: String? = nil, screenFrame: CGRect) async -> [HintableElement] {
         var results: [HintableElement] = []
         let maxDepth = settings.hintScanningDepth
 
@@ -104,13 +155,13 @@ class ConcurrentAccessibilityScanner {
         if !webAreas.isEmpty {
             // Scan web areas with reset depth (they contain the actual clickable content)
             for webArea in webAreas {
-                scanRecursively(element: webArea, into: &results, depth: 0, maxDepth: maxDepth)
+                scanRecursively(element: webArea, into: &results, depth: 0, maxDepth: maxDepth, isWebContent: true, screenFrame: screenFrame)
             }
             // Also scan non-web parts of the window (toolbars, etc.) but shallow
-            scanRecursively(element: root, into: &results, depth: 0, maxDepth: min(maxDepth, 10), skipWebAreas: true)
+            scanRecursively(element: root, into: &results, depth: 0, maxDepth: min(maxDepth, 10), skipWebAreas: true, screenFrame: screenFrame)
         } else {
-            // Normal app - scan from root
-            scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth)
+            // Normal app - scan from root (no container-depth-skip)
+            scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth, screenFrame: screenFrame)
         }
 
         return results
@@ -141,115 +192,119 @@ class ConcurrentAccessibilityScanner {
         return webAreas
     }
 
+    /// Scroll container roles whose frame defines a viewport clip rect.
+    /// Children outside this rect are scrolled out of view → skip entire subtrees.
+    private let scrollContainerRoles: Set<String> = [
+        "AXScrollArea", "AXList", "AXOutline", "AXTable",
+    ]
+
+    /// Core recursive scanner — uses AXUIElementCopyMultipleAttributeValues to batch
+    /// 6 attributes into 1 Mach IPC roundtrip instead of 6+ sequential calls.
+    /// Each AXUIElementCopyAttributeValue is ~0.3-1ms IPC. For 1000 nodes × 6 calls = ~3-6s.
+    /// Batched: 1000 nodes × 1 call = ~0.3-1s.
+    ///
+    /// `clipRect` narrows as we recurse into scroll containers. Children outside the
+    /// current clip rect are skipped entirely — this avoids fetching attributes for
+    /// hundreds of off-viewport rows in Xcode's file navigator, outline views, etc.
     private func scanRecursively(
         element: AXUIElement,
         into results: inout [HintableElement],
         depth: Int,
         maxDepth: Int,
-        skipWebAreas: Bool = false
+        skipWebAreas: Bool = false,
+        isWebContent: Bool = false,
+        screenFrame: CGRect,
+        clipRect: CGRect? = nil
     ) {
-        // Hard Limit für Tiefe
-        guard depth < maxDepth else {
-            return
-        }
+        guard results.count < maxElements else { return }
+        guard depth < maxDepth else { return }
 
-        // 1. Attribute Batch-Abruf (Optimierung ist in C-API schwer, wir machen Einzelabrufe effizient)
+        let visibleRect = clipRect ?? screenFrame
 
-        // Frame Check ZUERST! Wenn es off-screen ist, brauchen wir Attribute gar nicht prüfen.
-        // Das ist die wichtigste Performance-Optimierung.
-        guard let frame = getFrame(of: element) else {
-            return
-        }
+        // ── Batch AX fetch: 1 IPC call for 6 attributes ──
+        // Indices: [0]=role [1]=subrole [2]=position [3]=size [4]=hidden [5]=children
+        var rawValues: CFArray?
+        AXUIElementCopyMultipleAttributeValues(
+            element,
+            [kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute,
+             kAXSizeAttribute, "AXHidden", kAXChildrenAttribute] as CFArray,
+            AXCopyMultipleAttributeOptions(rawValue: 0),
+            &rawValues
+        )
+        guard let rawValues else { return }
+        let values = rawValues as NSArray
+        guard values.count == 6 else { return }
 
-        // Nur weitermachen, wenn sichtbar (und nicht winzig)
-        // TODO: Für pallette müssen wir das flaggable machen
-        if !isOnScreen(frame) {
-            return
-        }
+        // [0] Role — required, check first (cheapest reject before frame extraction)
+        guard let role = values[0] as? String else { return }
+        if ignoreRoles.contains(role) { return }
+        if skipWebAreas && role == "AXWebArea" { return }
 
-        // Hidden Check
-        // TODO: Für pallette müssen wir das flaggable machen
-        var hiddenRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXHidden, &hiddenRef)
-        if let hidden = hiddenRef as? Bool, hidden == true {
-            return
-        }
+        // [2,3] Frame from position + size (extracted from batch, no extra IPC)
+        guard let posObj = values[2] as? AnyObject,
+              CFGetTypeID(posObj) == AXValueGetTypeID(),
+              let sizeObj = values[3] as? AnyObject,
+              CFGetTypeID(sizeObj) == AXValueGetTypeID() else { return }
 
-        // Rollen holen
-        var roleRef: CFTypeRef?
-        var subroleRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXRole, &roleRef)
-        AXUIElementCopyAttributeValue(element, kAXSubrole, &subroleRef)
+        var posVal = CGPoint.zero
+        var sizeVal = CGSize.zero
+        // swiftlint:disable:next force_cast
+        AXValueGetValue(posObj as! AXValue, .cgPoint, &posVal)
+        // swiftlint:disable:next force_cast
+        AXValueGetValue(sizeObj as! AXValue, .cgSize, &sizeVal)
+        let frame = CGRect(origin: posVal, size: sizeVal)
 
-        let role = roleRef as? String ?? ""
-        let subrole = subroleRef as? String ?? ""
+        // Visibility: skip tiny elements and elements outside the current clip rect.
+        // clipRect is narrowed at each scroll container, so this catches:
+        // 1. Off-screen elements (initial clipRect = screenFrame)
+        // 2. Scrolled-out-of-view elements (clipRect = scroll area bounds)
+        guard frame.width > 2, frame.height > 2, frame.intersects(visibleRect) else { return }
 
-        // Skip AXWebArea if we're scanning non-web parts (they're scanned separately with reset depth)
-        if skipWebAreas && role == "AXWebArea" {
-            return
-        }
+        // [4] Hidden check
+        if let hidden = values[4] as? Bool, hidden { return }
 
-        // IGNORE - Skip roles that are never interesting
-        let ignoreRoles: Set<String> = [
-            "AXScrollBar",      // Scrollbars
-            "AXSplitter",       // Splitter handles
-            "AXGrowArea",       // Window resize area
-            "AXRuler",          // Rulers
-            "AXValueIndicator", // Slider indicators
-            "AXMatte",          // Background mattes
-            "AXLayoutArea",     // Layout containers
-            "AXLayoutItem",     // Layout items
-        ]
-        if ignoreRoles.contains(role) {
-            return
-        }
+        // [1] Subrole
+        let subrole = values[1] as? String ?? ""
 
-        // 2. Ist es klickbar?
+        // Clickability (may need 1 extra IPC for actions on non-obvious elements)
         let isClickable = isElementClickable(element: element, role: role, subrole: subrole) ||
             isElementClickableByHeuristics(element: element, role: role, frame: frame)
 
-        if isClickable {
-            // Wir fügen es hinzu. Da wir später deduplizieren, ist es okay wenn Container auch dabei sind.
-            // Aber: ScrollAreas/Windows selbst wollen wir selten klicken.
-            if role != "AXWindow", role != "AXScrollArea" {
-                let description = getEnhancedDescription(element: element, role: role)
+        if isClickable, role != "AXWindow", role != "AXScrollArea" {
+            let description = getEnhancedDescription(element: element, role: role)
+            let isText = textRoles.contains(role) || (description != nil && description!.count >= 2)
 
-                // Determine if this is a text-based element vs icon/image
-                let textRoles: Set<String> = [
-                    "AXStaticText", "AXLink", "AXButton", "AXMenuItem",
-                    "AXOutlineRow", "AXTreeItem", "AXListItem", "AXCell",
-                ]
-                let isText = textRoles.contains(role) || (description != nil && description!.count >= 2)
-
-                // AXElementRef wrapped den AXUIElement für korrektes Memory Management.
-                // Ohne Wrapper: Struct-Kopie → Pointer-Kopie ohne Retain → Double-Free
-                results.append(HintableElement(
-                    elementRef: AXElementRef(element),
-                    frame: frame,
-                    hint: "",
-                    description: description,
-                    displayText: description,
-                    isTextElement: isText,
-                    role: role
-                ))
-            }
+            results.append(HintableElement(
+                elementRef: AXElementRef(element),
+                frame: frame,
+                hint: "",
+                description: description,
+                displayText: description,
+                isTextElement: isText,
+                role: role
+            ))
         }
 
-        // 3. Rekursion (Stop bei Leaf Nodes)
-        if !stopRecursionRoles.contains(role) {
-            var childrenRef: CFTypeRef?
-            AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
+        // [5] Recurse into children (already fetched in batch)
+        if !stopRecursionRoles.contains(role), let children = values[5] as? [AXUIElement] {
+            let isContainerRole = isWebContent && (role == "AXGroup" || role == "AXGenericElement")
+            let nextDepth = isContainerRole ? depth : depth + 1
 
-            if let children = childrenRef as? [AXUIElement] {
-                // Smart depth: Don't count pure container roles (AXGroup, AXGenericElement)
-                // These are just wrappers in Electron/web apps and inflate depth artificially
-                // This allows depth=15 to reach much deeper into the actual UI structure
-                let isContainerRole = role == "AXGroup" || role == "AXGenericElement"
-                let nextDepth = isContainerRole ? depth : depth + 1
+            // Viewport-aware: narrow clip rect at scroll containers.
+            // AXScrollArea/AXList/AXOutline/AXTable frame = visible viewport.
+            // Children outside this rect are scrolled out of view.
+            // For Xcode file navigator (500+ rows, ~30 visible) this skips ~470 subtrees.
+            let childClipRect: CGRect?
+            if scrollContainerRoles.contains(role) {
+                childClipRect = visibleRect.intersection(frame)
+            } else {
+                childClipRect = clipRect
+            }
 
-                for child in children {
-                    scanRecursively(element: child, into: &results, depth: nextDepth, maxDepth: maxDepth, skipWebAreas: skipWebAreas)
-                }
+            let limit = min(children.count, maxChildrenPerNode)
+            for i in 0..<limit {
+                guard results.count < maxElements else { break }
+                scanRecursively(element: children[i], into: &results, depth: nextDepth, maxDepth: maxDepth, skipWebAreas: skipWebAreas, isWebContent: isWebContent, screenFrame: screenFrame, clipRect: childClipRect)
             }
         }
     }
@@ -257,17 +312,7 @@ class ConcurrentAccessibilityScanner {
     // MARK: - Helper Logic
 
     private func isElementClickable(element: AXUIElement, role: String, subrole: String) -> Bool {
-        let alwaysClickableRoles: Set<String> = [
-            "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
-            "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
-            "AXMenuItem", "AXTabButton",
-            // Electron/Chromium tree and list items
-            "AXOutlineRow", "AXTreeItem", "AXListItem",
-            // Additional Chromium/web roles
-            "AXTab", "AXTabGroup", "AXDisclosureTriangle",
-            "AXComboBox", "AXIncrementor", "AXColorWell",
-        ]
-
+        // Fast path: role-only check (no IPC needed)
         if alwaysClickableRoles.contains(role) {
             return true
         }
@@ -278,27 +323,12 @@ class ConcurrentAccessibilityScanner {
             return true
         }
 
-        // Get available actions for this element
+        // Slow path: need actions check (1 IPC call)
         var actionsRef: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXActions, &actionsRef)
         let actionNames = actionsRef as? [String] ?? []
 
-        // Clickable actions - check for any of these
-        let clickableActions: Set<String> = [
-            "AXPress", "AXShowMenu", "AXPick", "AXConfirm",
-            "AXOpen", "AXCancel", "AXRaise", "AXShowAlternateUI",
-        ]
         let hasClickableAction = !actionNames.isEmpty && actionNames.contains(where: { clickableActions.contains($0) })
-
-        // Chromium/Electron web content roles - check for clickable action
-        let webContentRoles: Set<String> = [
-            "AXGroup", "AXImage", "AXStaticText",
-            "AXCell", "AXRow", // List/tree items in VSCode
-            "AXHeading", "AXParagraph", // Web content elements
-            "AXGenericElement", // Catch-all for web elements
-            "AXWebArea", // Web view container (for tabs)
-            "AXOutline", "AXList", "AXTree", // Container types that might be clickable
-        ]
 
         if webContentRoles.contains(role) && hasClickableAction {
             return true

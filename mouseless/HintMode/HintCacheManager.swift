@@ -53,8 +53,9 @@ final class HintCacheManager {
             object: nil
         )
 
-        // Start watching current app for UI changes
-        if let currentApp = NSWorkspace.shared.frontmostApplication {
+        // Start watching current app for UI changes (if enabled)
+        if UserSettings.shared.uiChangeWatcherEnabled,
+           let currentApp = NSWorkspace.shared.frontmostApplication {
             uiWatcher.watch(pid: currentApp.processIdentifier) { [weak self] in
                 self?.handleUIChange()
             }
@@ -105,9 +106,11 @@ final class HintCacheManager {
             return
         }
 
-        // Start watching this app for UI changes
-        uiWatcher.watch(pid: app.processIdentifier) { [weak self] in
-            self?.handleUIChange()
+        // Start watching this app for UI changes (if enabled)
+        if UserSettings.shared.uiChangeWatcherEnabled {
+            uiWatcher.watch(pid: app.processIdentifier) { [weak self] in
+                self?.handleUIChange()
+            }
         }
 
         // Small delay to let app UI settle

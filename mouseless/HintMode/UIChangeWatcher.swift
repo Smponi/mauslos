@@ -52,16 +52,15 @@ final class UIChangeWatcher {
         self.observer = observer
         let appElement = AXUIElementCreateApplication(pid)
 
-        // Notifications to watch for UI changes
+        // Structural-only notifications — value/selection changes (cursor blink, typing)
+        // are irrelevant for hint cache and cause constant invalidation in editors
         let notifications: [CFString] = [
-            kAXFocusedUIElementChangedNotification as CFString,
-            kAXValueChangedNotification as CFString,
             kAXUIElementDestroyedNotification as CFString,
             kAXWindowMovedNotification as CFString,
             kAXWindowResizedNotification as CFString,
             kAXMenuOpenedNotification as CFString,
             kAXMenuClosedNotification as CFString,
-            kAXSelectedChildrenChangedNotification as CFString,
+            kAXFocusedUIElementChangedNotification as CFString,
         ]
 
         // Store self pointer for C callback
@@ -109,8 +108,9 @@ final class UIChangeWatcher {
     private var onChange: ChangeCallback?
     private var debounceTask: Task<Void, Never>?
 
-    /// Debounce interval to prevent thrashing during rapid UI changes (scrolling, etc.)
-    private let debounceInterval: UInt64 = 50_000_000 // 50ms in nanoseconds
+    /// Debounce interval — 500ms prevents thrashing from rapid focus changes
+    /// (tab switching, dialog open/close, etc.)
+    private let debounceInterval: UInt64 = 500_000_000 // 500ms in nanoseconds
 
     fileprivate func handleUIChange() {
         // Debounce: cancel pending and schedule new

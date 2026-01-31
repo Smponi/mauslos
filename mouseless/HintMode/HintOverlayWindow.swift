@@ -1,11 +1,11 @@
 import Cocoa
+import Combine
 import SwiftUI
 
 // MARK: - HintOverlayState
 
-/// Observable state for hint overlay — mutate props instead of rebuilding the view
-@Observable
-class HintOverlayState {
+/// Observable state for hint overlay — single manual notification per update cycle
+class HintOverlayState: ObservableObject {
     var elements: [HintableElement] = []
     var typedChars = ""
     var isContextMenu = false
@@ -14,6 +14,28 @@ class HintOverlayState {
     var isDragging = false
     var selectedIsTextElement = false
     var hintLabelScale: CGFloat = 1.0
+
+    /// Batch-update all props and fire ONE objectWillChange notification
+    func update(
+        elements: [HintableElement],
+        typed: String,
+        isContextMenu: Bool,
+        selectedHint: String?,
+        targetHint: String?,
+        isDragging: Bool,
+        selectedIsTextElement: Bool,
+        hintLabelScale: CGFloat
+    ) {
+        self.elements = elements
+        self.typedChars = typed
+        self.isContextMenu = isContextMenu
+        self.selectedHint = selectedHint
+        self.targetHint = targetHint
+        self.isDragging = isDragging
+        self.selectedIsTextElement = selectedIsTextElement
+        self.hintLabelScale = hintLabelScale
+        objectWillChange.send()
+    }
 }
 
 // MARK: - HintOverlayWindow
@@ -65,35 +87,37 @@ class HintOverlayWindow: NSWindow {
             return
         }
 
-        // Ensure window is properly configured
-        level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
-        alphaValue = 1
-
-        // Set frame without forcing display to avoid layout recursion
-        setFrame(screen.frame, display: false)
-
-        // Create hosting view + state once; subsequent calls only mutate state
+        // First show: full window setup (expensive AppKit/WindowServer ops)
         if overlayState == nil {
+            level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
+            alphaValue = 1
+            setFrame(screen.frame, display: false)
+
             let s = HintOverlayState()
             overlayState = s
-            let hv = NSHostingView(rootView: HintOverlayView(state: s))
-            contentView = hv
+            contentView = NSHostingView(rootView: HintOverlayView(state: s))
         }
 
-        // Update state — SwiftUI diffs automatically
-        overlayState?.elements = elements
-        overlayState?.typedChars = typed
-        overlayState?.isContextMenu = isContextMenu
-        overlayState?.selectedHint = selectedHint
-        overlayState?.targetHint = targetHint
-        overlayState?.isDragging = isDragging
-        overlayState?.selectedIsTextElement = selectedIsTextElement
-        overlayState?.hintLabelScale = hintLabelScale
+        // Batch-update state — single objectWillChange notification
+        overlayState?.update(
+            elements: elements,
+            typed: typed,
+            isContextMenu: isContextMenu,
+            selectedHint: selectedHint,
+            targetHint: targetHint,
+            isDragging: isDragging,
+            selectedIsTextElement: selectedIsTextElement,
+            hintLabelScale: hintLabelScale
+        )
 
-        orderFrontRegardless()
+        if !isShowing {
+            isShowing = true
+            orderFrontRegardless()
+        }
     }
 
     func dismiss() {
+        isShowing = false
         logInfo(.hintMode, "HintOverlayWindow.dismiss() called")
 
         // Make fully transparent first
@@ -125,6 +149,7 @@ class HintOverlayWindow: NSWindow {
     // MARK: - Private
 
     private var overlayState: HintOverlayState?
+    private var isShowing = false
 }
 
 extension HintOverlayWindow {
@@ -140,7 +165,7 @@ extension HintOverlayWindow {
 // MARK: - HintOverlayView
 
 struct HintOverlayView: View {
-    let state: HintOverlayState
+    @ObservedObject var state: HintOverlayState
 
     var body: some View {
         let selectedLower = state.selectedHint?.lowercased()

@@ -41,6 +41,7 @@ struct GeneralSettingsView: View {
         Form {
             Section("Startup") {
                 Toggle("Launch at Login", isOn: $launchAtLogin)
+                    .accessibilityLabel("Launch at Login")
                     .onAppear {
                         launchAtLogin = LaunchAtLoginManager.isEnabled
                     }
@@ -62,8 +63,11 @@ struct GeneralSettingsView: View {
 
             Section("Modes") {
                 Toggle("Hint Mode", isOn: $settings.hintModeEnabled)
+                    .accessibilityLabel("Hint Mode")
                 Toggle("Grid Mode", isOn: $settings.gridModeEnabled)
+                    .accessibilityLabel("Grid Mode")
                 Toggle("Action Mode", isOn: $settings.actionModeEnabled)
+                    .accessibilityLabel("Action Mode")
 
                 Text("Disabled modes cannot be triggered via keybindings or VIM sequences.")
                     .font(.caption)
@@ -74,6 +78,7 @@ struct GeneralSettingsView: View {
                 Slider(value: $settings.cursorSpeed, in: 5...50) {
                     Text("Speed")
                 }
+                .accessibilityLabel("Cursor Speed")
             }
 
             Section("Hint Mode") {
@@ -86,6 +91,7 @@ struct GeneralSettingsView: View {
                         Text("Scan Depth: \(settings.hintScanningDepth)")
                         Spacer()
                         Stepper("", value: $settings.hintScanningDepth, in: 5...50)
+                            .accessibilityLabel("Scan Depth")
                     }
 
                     Text(
@@ -112,13 +118,24 @@ struct GeneralSettingsView: View {
                             .frame(width: 40, alignment: .trailing)
                     }
                     Slider(value: $settings.hintLabelScale, in: 0.6...1.2, step: 0.05)
+                        .accessibilityLabel("Hint Label Size")
                 }
                 Text("Adjust hint label size. Default: 85%")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
+                // Smart Cache Invalidation
+                Toggle("Smart Cache Invalidation", isOn: $settings.uiChangeWatcherEnabled)
+                    .accessibilityLabel("Smart Cache Invalidation")
+                Text(
+                    "Watches for UI changes to refresh hint cache automatically. Disable if you experience high CPU from notification-heavy apps (cache falls back to 30s TTL)."
+                )
+                .font(.caption)
+                .foregroundColor(.secondary)
+
                 // Electron Support
                 Toggle("Enable Electron App Support", isOn: $settings.electronAccessibilityEnabled)
+                    .accessibilityLabel("Electron App Support")
                 Text(
                     "Enables accessibility for Electron apps (VS Code, Discord, Slack, etc.) by setting AXManualAccessibility. Required for Hint/Action mode to work in these apps."
                 )
@@ -127,6 +144,7 @@ struct GeneralSettingsView: View {
 
                 // Experimental Heuristics
                 Toggle("Experimental Heuristics", isOn: $settings.experimentalHeuristicsEnabled)
+                    .accessibilityLabel("Experimental Heuristics")
                 Text(
                     "Detects clickable elements using size/DOM patterns for apps with poor accessibility (Obsidian, etc.). May produce false positives."
                 )
@@ -136,17 +154,20 @@ struct GeneralSettingsView: View {
 
             Section("Action Mode") {
                 Toggle("Show Hint Labels on Screen", isOn: $settings.actionModeShowHintLabels)
+                    .accessibilityLabel("Show Hint Labels on Screen")
                 Text("Display visual hint labels at UI element positions.")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
                 Toggle("Include Menu Bar Items", isOn: $settings.actionModeIncludeMenuBar)
+                    .accessibilityLabel("Include Menu Bar Items")
                 Text("Scan and include menu bar items in action mode.")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
                 if settings.actionModeIncludeMenuBar {
                     Toggle("Include System Menu Items", isOn: $settings.actionModeIncludeSystemMenu)
+                        .accessibilityLabel("Include System Menu Items")
                     Text("Include Apple menu items (About, Settings, etc.) in search.")
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -155,11 +176,13 @@ struct GeneralSettingsView: View {
 
             Section("Developer") {
                 Toggle("Show Debug Overlay", isOn: $settings.showDebugOverlay)
+                    .accessibilityLabel("Show Debug Overlay")
                     .onChange(of: settings.showDebugOverlay) { _, _ in
                         SettingsNotification.postDebugOverlayChanged()
                     }
 
                 Toggle("Enable Debug Logging", isOn: $settings.loggingEnabled)
+                    .accessibilityLabel("Enable Debug Logging")
 
                 if settings.loggingEnabled {
                     Picker("Log Level", selection: $settings.loggingLevel) {
@@ -290,6 +313,7 @@ struct KeybindingsSettingsView: View {
                 KeyRecorder(action: .rightClick, label: "Right Click")
                 KeyRecorder(action: .hintMode, label: "Hint Mode")
                 KeyRecorder(action: .gridMode, label: "Grid Mode")
+                KeyRecorder(action: .actionMode, label: "Action Mode")
             }
             Section {
                 KeyRecorder(action: .hintModeDrag, label: "Hint Mode (Drag)")
@@ -399,6 +423,7 @@ struct ScrollSettingsView: View {
                         .frame(width: 120, alignment: .leading)
 
                     Slider(value: $settings.scrollSpeed, in: 1...20, step: 1)
+                        .accessibilityLabel("Scroll Base Speed")
 
                     Text("\(Int(settings.scrollSpeed))")
                         .frame(width: 40, alignment: .trailing)
@@ -414,6 +439,7 @@ struct ScrollSettingsView: View {
 
             Section {
                 Toggle("Enable Acceleration", isOn: $settings.scrollAcceleration)
+                    .accessibilityLabel("Enable Scroll Acceleration")
 
                 if settings.scrollAcceleration {
                     HStack {
@@ -421,6 +447,7 @@ struct ScrollSettingsView: View {
                             .frame(width: 120, alignment: .leading)
 
                         Slider(value: $settings.scrollAccelerationMax, in: 1.0...5.0, step: 0.5)
+                            .accessibilityLabel("Scroll Max Multiplier")
 
                         Text(String(format: "%.1fx", settings.scrollAccelerationMax))
                             .frame(width: 40, alignment: .trailing)

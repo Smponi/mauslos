@@ -319,6 +319,10 @@ class UserSettings: ObservableObject, SettingsProviding {
     // Detects clickable elements via size/DOM patterns when standard AX fails
     @AppStorage("experimentalHeuristicsEnabled") var experimentalHeuristicsEnabled = false
 
+    // Smart Cache Invalidation (UIChangeWatcher)
+    // When disabled, hint cache relies on TTL-only (30s) — reduces CPU on notification-heavy apps
+    @AppStorage("uiChangeWatcherEnabled") var uiChangeWatcherEnabled = true
+
     @Published var keyMapping: [UInt16: MouseAction] = [:]
 
     @Published var modeClickConfig: ModeClickConfig = .default
