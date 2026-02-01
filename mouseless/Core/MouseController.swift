@@ -153,40 +153,45 @@ class MouseController: MouseControlling {
     }
 
     func scroll(vector: CGVector) {
-        let now = CACurrentMediaTime()
-
-        if !isScrolling {
-            scrollStartTime = now
-            isScrolling = true
-        }
-
-        let duration = now - scrollStartTime
-
-        // Base speed in pixels per frame (at 60fps)
-        // scrollSpeed 1-20 maps to 2-40 pixels per frame
-        var pixelsPerFrame = UserSettings.shared.scrollSpeed * 2.0
-
-        // Apply acceleration if enabled & duration > 0.3s
-        if UserSettings.shared.scrollAcceleration && duration > 0.3 {
-            // Smooth exponential ramp: starts slow, accelerates naturally
-            let t = duration - 0.3
-            let accelFactor = min(
-                UserSettings.shared.scrollAccelerationMax,
-                1.0 + (1.0 - exp(-t * 1.5)) * (UserSettings.shared.scrollAccelerationMax - 1.0)
-            )
-            pixelsPerFrame *= accelFactor
-        }
-
-        // Use pixel-based scrolling for smooth, natural feel
-        // Pixel scrolling gives finer control than line-based
+        let ppf = computePixelsPerFrame()
         let event = CGEvent(
             scrollWheelEvent2Source: nil,
             units: .pixel,
             wheelCount: 2,
-            wheel1: Int32(vector.dy * pixelsPerFrame),
-            wheel2: Int32(vector.dx * pixelsPerFrame),
+            wheel1: Int32(vector.dy * ppf),
+            wheel2: Int32(vector.dx * ppf),
             wheel3: 0
         )
+        event?.post(tap: .cghidEventTap)
+    }
+
+    /// Scroll targeting a specific screen location (cursor stays put).
+    /// Used by Scroll Mode to direct scroll events at a chosen scroll area.
+    func scrollAt(vector: CGVector, location: CGPoint) {
+        let ppf = computePixelsPerFrame()
+        let event = CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .pixel,
+            wheelCount: 2,
+            wheel1: Int32(vector.dy * ppf),
+            wheel2: Int32(vector.dx * ppf),
+            wheel3: 0
+        )
+        event?.location = location
+        event?.post(tap: .cghidEventTap)
+    }
+
+    /// Single large scroll burst at a specific location (e.g. half-page jump, scroll-to-top/bottom).
+    func scrollBurstAt(dy: Int32, location: CGPoint) {
+        let event = CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .pixel,
+            wheelCount: 1,
+            wheel1: dy,
+            wheel2: 0,
+            wheel3: 0
+        )
+        event?.location = location
         event?.post(tap: .cghidEventTap)
     }
 
@@ -200,6 +205,34 @@ class MouseController: MouseControlling {
     private var isDragging = false
     private var scrollStartTime: CFTimeInterval = 0
     private var isScrolling = false
+
+    /// Shared scroll speed calculation with acceleration ramp.
+    /// Tracks scroll start time for smooth acceleration curve.
+    private func computePixelsPerFrame() -> Double {
+        let now = CACurrentMediaTime()
+
+        if !isScrolling {
+            scrollStartTime = now
+            isScrolling = true
+        }
+
+        let duration = now - scrollStartTime
+
+        // Base: scrollSpeed 1-20 maps to 2-40 pixels/frame
+        var ppf = UserSettings.shared.scrollSpeed * 2.0
+
+        // Exponential ramp after 0.3s hold
+        if UserSettings.shared.scrollAcceleration && duration > 0.3 {
+            let t = duration - 0.3
+            let factor = min(
+                UserSettings.shared.scrollAccelerationMax,
+                1.0 + (1.0 - exp(-t * 1.5)) * (UserSettings.shared.scrollAccelerationMax - 1.0)
+            )
+            ppf *= factor
+        }
+
+        return ppf
+    }
 
     // Position caching for energy efficiency during continuous movement
     private var _cachedPosition: CGPoint = .zero

@@ -68,6 +68,8 @@ struct GeneralSettingsView: View {
                     .accessibilityLabel("Grid Mode")
                 Toggle("Action Mode", isOn: $settings.actionModeEnabled)
                     .accessibilityLabel("Action Mode")
+                Toggle("Scroll Mode", isOn: $settings.scrollModeEnabled)
+                    .accessibilityLabel("Scroll Mode")
 
                 Text("Disabled modes cannot be triggered via keybindings or VIM sequences.")
                     .font(.caption)
@@ -172,6 +174,14 @@ struct GeneralSettingsView: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
+            }
+
+            Section("Appearance") {
+                Toggle("Animations", isOn: $settings.animationsEnabled)
+                    .accessibilityLabel("Animations")
+                Text("Disable to turn off all overlay animations (fade, scale transitions).")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
 
             Section("Developer") {
@@ -314,6 +324,7 @@ struct KeybindingsSettingsView: View {
                 KeyRecorder(action: .hintMode, label: "Hint Mode")
                 KeyRecorder(action: .gridMode, label: "Grid Mode")
                 KeyRecorder(action: .actionMode, label: "Action Mode")
+                KeyRecorder(action: .scrollMode, label: "Scroll Mode")
             }
             Section {
                 KeyRecorder(action: .hintModeDrag, label: "Hint Mode (Drag)")

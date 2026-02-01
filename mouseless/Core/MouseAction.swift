@@ -27,6 +27,7 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
     case hintMode
     case gridMode
     case actionMode
+    case scrollMode
     case hintModeDrag // Start Hint Mode in drag mode (mouseDown at cursor)
     case gridModeDrag // Start Grid Mode in drag mode (mouseDown at cursor)
 
@@ -51,6 +52,7 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
         case .hintMode: "Hint Mode"
         case .gridMode: "Grid Mode"
         case .actionMode: "Action Mode"
+        case .scrollMode: "Scroll Mode"
         case .hintModeDrag: "Hint Mode (Drag)"
         case .gridModeDrag: "Grid Mode (Drag)"
         }
@@ -309,6 +311,7 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("hintModeEnabled") var hintModeEnabled = true
     @AppStorage("gridModeEnabled") var gridModeEnabled = true
     @AppStorage("actionModeEnabled") var actionModeEnabled = true
+    @AppStorage("scrollModeEnabled") var scrollModeEnabled = true
 
     // Electron/Chromium Support
     // Enables AXManualAccessibility for Electron apps (VS Code, Discord, etc.)
@@ -322,6 +325,9 @@ class UserSettings: ObservableObject, SettingsProviding {
     // Smart Cache Invalidation (UIChangeWatcher)
     // When disabled, hint cache relies on TTL-only (30s) — reduces CPU on notification-heavy apps
     @AppStorage("uiChangeWatcherEnabled") var uiChangeWatcherEnabled = true
+
+    // Animations
+    @AppStorage("animationsEnabled") var animationsEnabled = true
 
     @Published var keyMapping: [UInt16: MouseAction] = [:]
 

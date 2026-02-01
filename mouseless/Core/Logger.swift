@@ -17,6 +17,7 @@ enum LogCategory: String, CaseIterable {
     case mouse = "Mouse"
     case accessibility = "Accessibility"
     case settings = "Settings"
+    case scrollMode = "ScrollMode"
 }
 
 // MARK: - LogLevel

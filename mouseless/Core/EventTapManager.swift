@@ -30,6 +30,7 @@ class EventTapManager {
         gridController: GridModeControlling,
         vimController: VIMModeControlling? = nil,
         actionController: ActionModeControlling,
+        scrollController: ScrollModeControlling? = nil,
         onActionExecuted: ((String, UInt16) -> Void)? = nil
     ) {
         self.mouseController = mouseController
@@ -38,6 +39,7 @@ class EventTapManager {
         self.gridController = gridController
         self.vimController = vimController
         self.actionController = actionController
+        self.scrollController = scrollController ?? ScrollModeController()
         self.onActionExecuted = onActionExecuted
 
         self.hintController.delegate = self
@@ -45,6 +47,7 @@ class EventTapManager {
         self.vimController?.delegate = self
         self.vimController?.activate()
         self.actionController.delegate = self
+        self.scrollController.delegate = self
     }
 
     // MARK: - Internal
@@ -102,6 +105,7 @@ class EventTapManager {
         case hint // Hint Mode aktiv (Modifier egal)
         case grid // Grid Mode aktiv
         case action // Action Mode aktiv (Spotlight-style overlay)
+        case scroll // Scroll Mode aktiv (target scroll area)
     }
 
     private var mode: AppMode = .inactive
@@ -110,6 +114,10 @@ class EventTapManager {
     private var scrollVectors: [UInt16: CGVector] = [:]
     private var displayTimer: DispatchSourceTimer?
 
+    // gg sequence state for scroll mode (scroll-to-top)
+    private var pendingG = false
+    private var pendingGTime: CFTimeInterval = 0
+
     // Injected dependencies
     private let mouseController: MouseControlling
     private let settings: SettingsProviding
@@ -117,6 +125,7 @@ class EventTapManager {
     private let gridController: GridModeControlling
     private var vimController: VIMModeControlling?
     private let actionController: ActionModeControlling
+    private let scrollController: ScrollModeControlling
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -147,7 +156,7 @@ class EventTapManager {
         }
 
         // Skip VIM handling when in Hint, Grid, or Action mode - let those handlers take over
-        let isInSpecialMode = (mode == .hint || mode == .grid || mode == .action)
+        let isInSpecialMode = (mode == .hint || mode == .grid || mode == .action || mode == .scroll)
 
         // If VIM mode is enabled, route through VIM controller first
         if let vimController, settings.vimModeEnabled, !isInSpecialMode {
@@ -186,6 +195,10 @@ class EventTapManager {
 
                 case .enterGridDrag:
                     enterGridMode(inDragMode: true)
+                    return nil
+
+                case .enterScroll:
+                    enterScrollMode()
                     return nil
 
                 case let .movement(vector):
@@ -404,6 +417,147 @@ class EventTapManager {
             return nil // Consume all events in action mode
         }
 
+        // Scroll Mode handling
+        if mode == .scroll {
+            if type == .keyDown {
+                // Escape exits scroll mode
+                if keyCode == 0x35 {
+                    pendingG = false
+                    exitScrollMode()
+                    return nil
+                }
+
+                // Space (0x31) / Enter (0x24) exit scroll mode
+                if keyCode == 0x31 || keyCode == 0x24 {
+                    pendingG = false
+                    exitScrollMode()
+                    return nil
+                }
+
+                // If target selected, handle VIM-like scroll keys
+                if let targetPoint = scrollController.scrollTargetPoint {
+                    let hasShift = flags.contains(.maskShift)
+
+                    // NOTE: macOS natural scrolling — negative wheel = content scrolls up
+                    // (viewport moves down = see later content). Signs are inverted vs intuition.
+
+                    // G (shift+g = 0x05) → scroll to bottom
+                    if keyCode == 0x05 && hasShift {
+                        pendingG = false
+                        mouseController.scrollBurstAt(dy: -50000, location: targetPoint)
+                        return nil
+                    }
+
+                    // g (0x05 without shift) → gg sequence
+                    if keyCode == 0x05 && !hasShift {
+                        let now = CACurrentMediaTime()
+                        if pendingG && (now - pendingGTime) < 0.5 {
+                            // Second g within timeout → scroll to top
+                            pendingG = false
+                            mouseController.scrollBurstAt(dy: 50000, location: targetPoint)
+                        } else {
+                            pendingG = true
+                            pendingGTime = now
+                        }
+                        return nil
+                    }
+
+                    // Any other key resets gg pending
+                    if pendingG {
+                        pendingG = false
+                    }
+
+                    // j (0x26) → scroll down (continuous)
+                    if keyCode == 0x26 {
+                        scrollVectors[keyCode] = CGVector(dx: 0, dy: -1)
+                        startTimerIfNeeded()
+                        return nil
+                    }
+                    // k (0x28) → scroll up (continuous)
+                    if keyCode == 0x28 {
+                        scrollVectors[keyCode] = CGVector(dx: 0, dy: 1)
+                        startTimerIfNeeded()
+                        return nil
+                    }
+                    // h (0x04) → scroll left (continuous)
+                    if keyCode == 0x04 {
+                        scrollVectors[keyCode] = CGVector(dx: 1, dy: 0)
+                        startTimerIfNeeded()
+                        return nil
+                    }
+                    // l (0x25) → scroll right (continuous)
+                    if keyCode == 0x25 {
+                        scrollVectors[keyCode] = CGVector(dx: -1, dy: 0)
+                        startTimerIfNeeded()
+                        return nil
+                    }
+                    // d (0x02) → half-page down burst
+                    if keyCode == 0x02 {
+                        mouseController.scrollBurstAt(dy: -500, location: targetPoint)
+                        return nil
+                    }
+                    // u (0x20) → half-page up burst
+                    if keyCode == 0x20 {
+                        mouseController.scrollBurstAt(dy: 500, location: targetPoint)
+                        return nil
+                    }
+
+                    // Also support configured scroll keys
+                    if let action = settings.action(for: keyCode) {
+                        switch action {
+                        case .scrollUp:
+                            scrollVectors[keyCode] = CGVector(dx: 0, dy: -1)
+                            startTimerIfNeeded()
+                            return nil
+                        case .scrollDown:
+                            scrollVectors[keyCode] = CGVector(dx: 0, dy: 1)
+                            startTimerIfNeeded()
+                            return nil
+                        case .scrollLeft:
+                            scrollVectors[keyCode] = CGVector(dx: -1, dy: 0)
+                            startTimerIfNeeded()
+                            return nil
+                        case .scrollRight:
+                            scrollVectors[keyCode] = CGVector(dx: 1, dy: 0)
+                            startTimerIfNeeded()
+                            return nil
+                        default:
+                            break
+                        }
+                    }
+                }
+
+                // Backspace during hint selection
+                if keyCode == 0x33 {
+                    if scrollController.handleBackspace() {
+                        return nil
+                    }
+                }
+
+                // Hint characters during selection phase
+                if let nsEvent = NSEvent(cgEvent: event),
+                   let chars = nsEvent.characters?.lowercased(),
+                   let char = chars.first {
+                    if settings.hintCharacters.lowercased().contains(char) {
+                        if scrollController.handleChar(char) {
+                            return nil
+                        }
+                    }
+                }
+            } else if type == .keyUp {
+                // Stop scroll vectors on key up
+                if scrollVectors[keyCode] != nil {
+                    scrollVectors.removeValue(forKey: keyCode)
+                    if scrollVectors.isEmpty {
+                        stopTimer()
+                        mouseController.stopScrolling()
+                    }
+                    return nil
+                }
+            }
+            return nil // Block all other keys in scroll mode
+        }
+
         // Check activation modifier für Command Mode
         _ = (mode == .command)
         if isModifierPressed {
@@ -526,6 +680,11 @@ class EventTapManager {
                 return
             }
             enterActionMode()
+        case .scrollMode:
+            guard settings.scrollModeEnabled else {
+                return
+            }
+            enterScrollMode()
         }
     }
 
@@ -591,7 +750,11 @@ class EventTapManager {
         }
 
         if sx != 0 || sy != 0 {
-            mouseController.scroll(vector: CGVector(dx: sx, dy: sy))
+            if let targetPoint = scrollController.scrollTargetPoint, mode == .scroll {
+                mouseController.scrollAt(vector: CGVector(dx: sx, dy: sy), location: targetPoint)
+            } else {
+                mouseController.scroll(vector: CGVector(dx: sx, dy: sy))
+            }
         }
     }
 
@@ -640,6 +803,11 @@ class EventTapManager {
                 return
             }
             enterActionMode()
+        case .scrollMode:
+            guard settings.scrollModeEnabled else {
+                return
+            }
+            enterScrollMode()
         case .enterInsert:
             vimController?.enterInsert()
         }
@@ -716,6 +884,36 @@ class EventTapManager {
 
     private func exitActionMode() {
         actionController.deactivate()
+        mode = .inactive
+
+        // VIM mode: respect exit target setting
+        if let vimController, settings.vimModeEnabled {
+            switch settings.vimModeConfig.exitModeTarget {
+            case .normal:
+                vimController.enterNormal()
+            case .insert:
+                vimController.enterInsert()
+            }
+        }
+    }
+
+    // MARK: - Scroll Mode
+
+    private func enterScrollMode() {
+        mode = .scroll
+        movementVectors.removeAll()
+        scrollVectors.removeAll()
+        stopTimer()
+        mouseController.stopScrolling()
+        scrollController.activate()
+    }
+
+    private func exitScrollMode() {
+        scrollVectors.removeAll()
+        pendingG = false
+        stopTimer()
+        mouseController.stopScrolling()
+        scrollController.deactivate()
         mode = .inactive
 
         // VIM mode: respect exit target setting
@@ -929,5 +1127,21 @@ extension EventTapManager: ActionModeDelegate {
 
     func actionModeDidCancel() {
         exitActionMode()
+    }
+}
+
+// MARK: ScrollModeDelegate
+
+extension EventTapManager: ScrollModeDelegate {
+    func scrollModeDidActivate() {
+        // Hints are showing — mode stays .scroll
+    }
+
+    func scrollModeDidSelectTarget() {
+        // Target selected — scroll keys now active via tick()
+    }
+
+    func scrollModeDidCancel() {
+        exitScrollMode()
     }
 }

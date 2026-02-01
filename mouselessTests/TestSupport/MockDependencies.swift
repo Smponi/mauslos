@@ -20,8 +20,11 @@ protocol MouseControlling: AnyObject {
     func doubleClick(modifiers: CGEventFlags)
     func toggleDrag(modifiers: CGEventFlags)
     func scroll(vector: CGVector)
+    func scrollAt(vector: CGVector, location: CGPoint)
+    func scrollBurstAt(dy: Int32, location: CGPoint)
     func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)
     func stopScrolling()
+    func invalidatePositionCache()
 }
 
 // MARK: - SettingsProviding
@@ -41,6 +44,7 @@ protocol SettingsProviding: AnyObject {
     var scrollAccelerationMax: Double { get }
     var vimModeConfig: VIMModeConfig { get }
     var vimModeEnabled: Bool { get }
+    var scrollModeEnabled: Bool { get }
     func action(for keyCode: UInt16) -> MouseAction?
 }
 
@@ -134,6 +138,22 @@ final class MockMouseController: MouseControlling {
         scrollCalledWith.append(vector)
     }
 
+    var scrollAtCallCount = 0
+    var scrollAtCalledWith: [(vector: CGVector, location: CGPoint)] = []
+
+    func scrollAt(vector: CGVector, location: CGPoint) {
+        scrollAtCallCount += 1
+        scrollAtCalledWith.append((vector, location))
+    }
+
+    var scrollBurstAtCallCount = 0
+    var scrollBurstAtCalledWith: [(dy: Int32, location: CGPoint)] = []
+
+    func scrollBurstAt(dy: Int32, location: CGPoint) {
+        scrollBurstAtCallCount += 1
+        scrollBurstAtCalledWith.append((dy, location))
+    }
+
     func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags) {
         performClickCallCount += 1
         performClickCalledWith.append((button, clickType, modifiers))
@@ -165,6 +185,8 @@ final class MockMouseController: MouseControlling {
         performClickCallCount = 0
         performClickCalledWith = []
         stopScrollingCallCount = 0
+        scrollBurstAtCallCount = 0
+        scrollBurstAtCalledWith = []
     }
 }
 
@@ -210,12 +232,16 @@ final class MockSettings: SettingsProviding {
     var hintModeEnabled = true
     var gridModeEnabled = true
     var actionModeEnabled = true
+    var scrollModeEnabled = true
 
     /// Electron/Chromium Support
     var electronAccessibilityEnabled = true
 
     /// Experimental Heuristics
     var experimentalHeuristicsEnabled = false
+
+    /// Animations
+    var animationsEnabled = true
 
     var vimModeEnabled: Bool { vimModeConfig.enabled }
 

@@ -43,6 +43,7 @@ protocol SettingsProviding: AnyObject {
     var hintModeEnabled: Bool { get }
     var gridModeEnabled: Bool { get }
     var actionModeEnabled: Bool { get }
+    var scrollModeEnabled: Bool { get }
 
     // MARK: - Drag Mode
 
@@ -55,4 +56,8 @@ protocol SettingsProviding: AnyObject {
     // MARK: - Experimental Heuristics
 
     var experimentalHeuristicsEnabled: Bool { get }
+
+    // MARK: - Animations
+
+    var animationsEnabled: Bool { get }
 }

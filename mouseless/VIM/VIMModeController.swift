@@ -202,6 +202,8 @@ final class VIMModeController: VIMModeControlling {
             case .actionMode:
                 // Don't call delegate - return value handles it
                 return .enterAction
+            case .scrollMode:
+                return .enterScroll
             case .moveUp,
                  .moveDown,
                  .moveLeft,
@@ -353,6 +355,9 @@ final class VIMModeController: VIMModeControlling {
         case .actionMode:
             // Don't call delegate - return value handles it
             return .enterAction
+
+        case .scrollMode:
+            return .enterScroll
 
         case .enterInsert:
             enterInsert()

@@ -623,8 +623,9 @@ class ConcurrentAccessibilityScanner {
     /// (to avoid setting it repeatedly on every scan)
     private static var enabledApps: Set<pid_t> = []
 
-    /// Enables accessibility for Electron/Chromium apps by setting AXManualAccessibility.
-    /// We simply try this for ALL apps - if unsupported, nothing happens.
+    /// Enables accessibility for Electron/Chromium apps and browsers.
+    /// - Electron/Chromium: AXManualAccessibility (builds AX tree)
+    /// - Firefox/Safari: AXEnhancedUserInterface (exposes web content)
     /// See: https://www.electronjs.org/docs/latest/tutorial/accessibility
     private func enableAccessibilityForElectronIfNeeded(app: NSRunningApplication, element: AXUIElement) {
         let pid = app.processIdentifier
@@ -637,18 +638,26 @@ class ConcurrentAccessibilityScanner {
 
         // Mark as tried (regardless of outcome)
         Self.enabledApps.insert(pid)
+        let bundleID = app.bundleIdentifier ?? "unknown"
 
-        // Try to set AXManualAccessibility - works for Electron, ignored by others
-        let result = AXUIElementSetAttributeValue(
+        // AXManualAccessibility — Electron/Chromium apps
+        let manualResult = AXUIElementSetAttributeValue(
             element,
             "AXManualAccessibility" as CFString,
             true as CFTypeRef
         )
-
-        // Log only on success (Electron apps)
-        if result == .success || result == .attributeUnsupported {
-            let bundleID = app.bundleIdentifier ?? "unknown"
+        if manualResult == .success {
             logDebug(.accessibility, "AXManualAccessibility set for \(bundleID)")
+        }
+
+        // AXEnhancedUserInterface — Firefox, Safari, and other browsers
+        let enhancedResult = AXUIElementSetAttributeValue(
+            element,
+            "AXEnhancedUserInterface" as CFString,
+            true as CFTypeRef
+        )
+        if enhancedResult == .success {
+            logDebug(.accessibility, "AXEnhancedUserInterface set for \(bundleID)")
         }
     }
 

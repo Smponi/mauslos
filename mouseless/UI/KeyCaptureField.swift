@@ -292,6 +292,7 @@ extension VIMAction {
         case .scrollLeft: "Scroll Left"
         case .scrollRight: "Scroll Right"
         case .dragToggle: "Drag Toggle"
+        case .scrollMode: "Scroll Mode"
         case .enterInsert: "Enter Insert Mode"
         }
     }
