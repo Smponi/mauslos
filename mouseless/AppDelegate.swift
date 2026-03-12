@@ -5,7 +5,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Lifecycle
 
     deinit {
-        settingsObservers.forEach {NotificationCenter.default.removeObserver($0) }
+        settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        if let axObserver {
+            DistributedNotificationCenter.default().removeObserver(axObserver)
+        }
     }
 
     // MARK: - Internal
@@ -13,12 +16,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         setupMenuBar()
         setupSettingsObservers()
+        setupAccessibilityObserver()
 
         let trusted = AccessibilityManager.checkAccess()
 
         if !trusted {
-            logWarn(.accessibility, "Not trusted - requesting access")
-            AccessibilityManager.requestAccess()
+            logWarn(.accessibility, "Not trusted - showing onboarding")
             showOnboarding()
         } else {
             logInfo(.accessibility, "Trusted - starting event tap")
@@ -46,6 +49,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusOverlay: StatusOverlay!
     private var vimIndicator: VIMIndicatorWindow?
     private var settingsObservers: [NSObjectProtocol] = []
+    private var axObserver: NSObjectProtocol?
 
     private func setupMenuBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -114,7 +118,36 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Start hint pre-caching for faster hint mode
         HintCacheManager.shared.startWatching()
 
-        eventTapManager.start()
+        if !eventTapManager.start() {
+            showPermissionAlert()
+        }
+    }
+
+    private func showPermissionAlert() {
+        let alert = NSAlert()
+        alert.messageText = "Mouseless Couldn't Start"
+        alert.informativeText =
+            "The keyboard event tap couldn't be created. This usually means a required permission " +
+            "hasn't been granted yet.\n\n" +
+            "Grant Accessibility access in System Settings, then relaunch Mouseless. " +
+            "If Accessibility is already granted, also check Input Monitoring."
+        alert.addButton(withTitle: "Open Accessibility Settings")
+        alert.addButton(withTitle: "Open Input Monitoring")
+        alert.addButton(withTitle: "Cancel")
+        alert.alertStyle = .warning
+
+        NSApp.activate(ignoringOtherApps: true)
+        let response = alert.runModal()
+        switch response {
+        case .alertFirstButtonReturn:
+            AccessibilityManager.openAccessibilitySettings()
+
+        case .alertSecondButtonReturn:
+            AccessibilityManager.openInputMonitoringSettings()
+
+        default:
+            break
+        }
     }
 
     private func setupVIMIndicator() {
@@ -134,6 +167,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             let window = OnboardingWindow()
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    // MARK: - Accessibility Observer
+
+    private func setupAccessibilityObserver() {
+        axObserver = AccessibilityManager.observeAccessibilityChanges { [weak self] isTrusted in
+            guard let self else {
+                return
+            }
+            if !isTrusted {
+                logWarn(.accessibility, "Accessibility permission revoked — stopping event tap")
+                eventTapManager?.stop()
+                let alert = NSAlert()
+                alert.messageText = "Mouseless Paused"
+                alert.informativeText = "Accessibility permission was revoked. Re-grant it in System Settings, then relaunch Mouseless."
+                alert.addButton(withTitle: "Open Accessibility Settings")
+                alert.addButton(withTitle: "Cancel")
+                alert.alertStyle = .warning
+                NSApp.activate(ignoringOtherApps: true)
+                if alert.runModal() == .alertFirstButtonReturn {
+                    AccessibilityManager.openAccessibilitySettings()
+                }
+            }
         }
     }
 

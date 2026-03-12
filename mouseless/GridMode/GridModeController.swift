@@ -195,11 +195,15 @@ class GridModeController: GridModeControlling {
         if keyCode == 0x31 || keyCode == 0x24 {
             if isDragMode {
                 // In drag mode: complete drag (mouseUp) - delegate handles deactivation
+                guard let center = cfg.cellCenter(column: column, row: row) else {
+                    logWarn(.gridMode, "cellCenter returned nil for col=\(column) row=\(row) — skipping drag completion")
+                    return true
+                }
                 let wasInDragMode = isDragMode
                 isDragMode = false // Clear before deactivate to prevent cancel
                 deactivate()
                 if wasInDragMode {
-                    delegate?.gridModeDidCompleteDrag(at: cfg.cellCenter(column: column, row: row) ?? .zero)
+                    delegate?.gridModeDidCompleteDrag(at: center)
                 }
                 logInfo(.gridMode, "Drag completed at cell (\(column), \(row))")
             } else {

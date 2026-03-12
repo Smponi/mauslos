@@ -51,10 +51,17 @@ struct OnboardingView: View {
                 Label("Permission Granted", systemImage: "checkmark.circle.fill")
                     .foregroundColor(.green)
 
-                Button("Get Started") {
+                Button("Restart & Get Started") {
                     onComplete()
+                    // Spawn a shell that waits for this process to exit, then relaunches.
+                    // NSWorkspace.open() alone won't work: macOS activates the still-running
+                    // instance instead of creating a new one.
+                    let bundlePath = Bundle.main.bundlePath
+                    let task = Process()
+                    task.executableURL = URL(fileURLWithPath: "/bin/sh")
+                    task.arguments = ["-c", "sleep 0.5; open \"$0\"", bundlePath]
+                    try? task.run()
                     NSApp.terminate(nil)
-                    // Restart nötig nach Permission
                 }
                 .buttonStyle(.borderedProminent)
             } else {

@@ -1,0 +1,104 @@
+# VIM Mode
+
+**Read when:** modifying VIM state machine, adding leader sequences, debugging key routing, or working on indicator UI.
+
+Key files: `VIM/VIMModeController.swift` (428 LOC), `VIM/VIMTypes.swift`, `VIM/VIMIndicatorWindow.swift`.
+
+---
+
+## State Machine
+
+```
+Insert (default)
+    │
+    ├── Option key (configurable) ──→ Normal
+    │                                     │
+    │                                     ├── ESC ──→ Insert
+    │                                     ├── h/j/k/l ──→ cursor movement (continuous via tick())
+    │                                     ├── Space (leader key) ──→ Pending(sequence)
+    │                                     │       │
+    │                                     │       ├── h ──→ Hint Mode
+    │                                     │       ├── g ──→ Grid Mode
+    │                                     │       ├── a ──→ Action Mode
+    │                                     │       ├── timeout (1.0s) ──→ Normal
+    │                                     │       └── ESC ──→ Normal
+    │                                     └── Cmd+anything ──→ pass through
+    │
+    └── Secure field detected ──→ stay Insert
+```
+
+States are defined in `VIMState`:
+- `.insert` — keys pass through to the focused app unchanged.
+- `.normal` — keys consumed; movement/actions active.
+- `.pending(LeaderSequence)` — awaiting completion of a leader key sequence.
+
+---
+
+## `VIMEventResult` — What Each Case Means
+
+Returned from `VIMModeController.handleKeyEvent(keyCode:flags:isKeyDown:)` and processed by `EventTapManager`:
+
+| Case | EventTapManager action |
+|------|----------------------|
+| `.consumed` | Return `nil` — event dropped. |
+| `.passThrough` | Fall through to classic mode handling. |
+| `.enterHint` | Call `enterHintMode(inDragMode: false)`. |
+| `.enterGrid` | Call `enterGridMode(inDragMode: false)`. |
+| `.enterAction` | Call `enterActionMode()`. |
+| `.enterHintDrag` | Call `enterHintMode(inDragMode: true)`. |
+| `.enterGridDrag` | Call `enterGridMode(inDragMode: true)`. |
+| `.enterScroll` | Call `enterScrollMode()`. |
+| `.movement(CGVector)` | Accumulate into `movementVectors[keyCode]`; start tick timer. |
+| `.scroll(CGVector)` | Accumulate into `scrollVectors[keyCode]`; start tick timer. |
+| `.action(VIMAction)` | Call `handleVIMAction(_:)` — one-shot click/scroll/drag/mode. |
+
+---
+
+## Leader Keys & Sequences
+
+Default leader key: **Space** (keycode `0x31`), timeout **1.0 s**.
+
+Default sequences (configurable in Settings → VIM tab):
+
+| Keys | Action |
+|------|--------|
+| Space + `h` | Hint Mode |
+| Space + `g` | Grid Mode |
+| Space + `a` | Action Mode |
+
+`LeaderAction.isPrefixOf(_:)` lets sequences be any length. The `gg` scroll-to-top in Scroll Mode is handled separately in `EventTapManager` (not via leader), using a 0.5 s timeout tracked with `pendingG`.
+
+`VIMHandleResult` for pending: if no matching action found and sequence times out → back to `.normal`.
+
+---
+
+## Integration with EventTapManager
+
+VIM is checked *before* classic mode handling in `handleEvent`:
+
+1. Lazy creation: `VIMModeController` is created/destroyed as `vimModeEnabled` toggles.
+2. Skip VIM: if current mode is `.hint`, `.grid`, `.action`, or `.scroll` — those handlers take over.
+3. Secure field: `vimController.checkSecureFieldFocus()` forces `.insert` when a password field is focused.
+4. VIM Insert mode falls through to classic mode handling (modifier-triggered commands still work).
+5. VIM Normal/Pending blocks all events except what VIM explicitly handles.
+
+---
+
+## Auto-Insert Apps
+
+Certain apps (terminals, editors) should always receive keystrokes in Insert mode. Configured via `VIMModeConfig.autoInsertBundleIDs`.
+
+Default apps: Terminal, iTerm2, VS Code, VS Code Insiders, Neovim, MacVim.
+
+`shouldAutoInsert(bundleID:)` also matches prefix patterns (e.g. `"com.microsoft.*"`).
+
+---
+
+## Indicator Window
+
+`VIMIndicatorWindow` shows a pill with the current state (INSERT / NORMAL / PENDING).
+
+- Position: `VIMIndicatorPosition` — top/bottom × left/center/right.
+- Monitor: `VIMIndicatorMonitor` — primary, cursor, or focused window.
+- Toggled by `AppDelegate.setupVIMIndicator()` when the setting changes.
+- State updates via `NotificationCenter.vimModeStateChanged` notification.

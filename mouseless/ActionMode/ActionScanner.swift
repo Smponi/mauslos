@@ -31,8 +31,7 @@ actor ActionScanner {
             guard !hintCode.isEmpty else {
                 return nil
             }
-            // Verwende hint.elementRef direkt - das ist bereits ein AXElementRef
-            // aus dem HintableElement. Kein neues Wrapping nötig.
+            // Use hint.elementRef directly — already an AXElementRef from HintableElement. No re-wrapping needed.
             return ActionItem(
                 elementRef: hint.elementRef,
                 title: hintCode.uppercased(),
@@ -161,6 +160,8 @@ actor ActionScanner {
         guard result == .success, let menuBarRef else {
             return []
         }
+        // CF types cannot use conditional cast (as?) — Swift compiler rejects it as "always succeeds".
+        // AX API guarantees kAXMenuBarAttribute returns AXUIElement, so force cast is safe here.
         // swiftlint:disable:next force_cast
         let menuBar = menuBarRef as! AXUIElement
 
@@ -240,9 +241,8 @@ actor ActionScanner {
                     continue
                 }
 
-                // Wrap den AXUIElement in AXElementRef für korrektes Memory Management.
-                // Menu-Items werden oft in Arrays gespeichert und gefiltert,
-                // was zu vielen Struct-Kopien führt → ohne Wrapper: Double-Free.
+                // Wrap AXUIElement in AXElementRef for correct memory management.
+                // Menu items are stored/filtered in arrays (many struct copies) → without wrapper: double-free.
                 let item = ActionItem(
                     elementRef: AXElementRef(child),
                     title: title,

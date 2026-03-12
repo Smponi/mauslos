@@ -54,7 +54,8 @@ class EventTapManager {
 
     var isRunning = false
 
-    func start() {
+    @discardableResult
+    func start() -> Bool {
         let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) |
             (1 << CGEventType.flagsChanged.rawValue)
         eventTap = CGEvent.tapCreate(
@@ -75,12 +76,14 @@ class EventTapManager {
         )
 
         guard let tap = eventTap else {
-            return
+            logError(.eventTap, "CGEvent tap creation failed — check Accessibility + Input Monitoring in System Settings")
+            return false
         }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
+        return true
     }
 
     func stop() {
@@ -101,11 +104,11 @@ class EventTapManager {
     /// States
     private enum AppMode {
         case inactive
-        case command // Modifier gehalten
-        case hint // Hint Mode aktiv (Modifier egal)
-        case grid // Grid Mode aktiv
-        case action // Action Mode aktiv (Spotlight-style overlay)
-        case scroll // Scroll Mode aktiv (target scroll area)
+        case command // Modifier held
+        case hint // Hint Mode active (modifier irrelevant)
+        case grid // Grid Mode active
+        case action // Action Mode active (Spotlight-style overlay)
+        case scroll // Scroll Mode active (target scroll area)
     }
 
     private var mode: AppMode = .inactive
@@ -244,34 +247,33 @@ class EventTapManager {
         }
 
         // CLASSIC MODE HANDLING (VIM disabled OR VIM in Insert mode)
-        // HOLT DEN AKTUELLEN MODIFIER AUS DEN SETTINGS
         let targetModifier = settings.selectedModifier.flag
         let isModifierPressed = flags.contains(targetModifier)
 
         // 1. STATE MANAGEMENT
-        // Wenn Hint Mode aktiv ist, bleibt er aktiv, bis ESC oder Klick
+        // Hint Mode stays active until ESC or click
         if mode == .hint {
             if type == .keyDown {
                 let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
 
-                // Escape beendet immer
+                // Escape always exits
                 if keyCode == 0x35 {
                     exitHintMode()
                     return nil
                 }
 
-                // 2. BACKSPACE (0x33) -> Zeichen löschen
+                // 2. BACKSPACE (0x33) → delete character
                 if keyCode == 0x33 {
                     if hintController.handleBackspace() {
                         return nil
                     }
                 }
 
-                // NUTZE NSEvent UM DEN ECHTEN BUCHSTABEN ZU ERHALTEN
+                // Use NSEvent to get the actual typed character
                 if let nsEvent = NSEvent(cgEvent: event),
                    let chars = nsEvent.characters?.lowercased(),
                    let char = chars.first {
-                    // Prüfen ob das Zeichen in unseren erlaubten Hint-Characters ist
+                    // Check if character is in allowed hint characters
                     if settings.hintCharacters.lowercased().contains(char) {
                         if hintController.handleChar(char) {
                             return nil
@@ -279,7 +281,7 @@ class EventTapManager {
                     }
                 }
             }
-            return nil // In Hint-Mode alle anderen Keys blockieren
+            return nil // In Hint Mode, block all other keys
         }
 
         // Grid Mode handling
@@ -558,7 +560,7 @@ class EventTapManager {
             return nil // Block all other keys in scroll mode
         }
 
-        // Check activation modifier für Command Mode
+        // Check activation modifier for Command Mode
         _ = (mode == .command)
         if isModifierPressed {
             mode = .command
@@ -566,13 +568,13 @@ class EventTapManager {
             mode = .inactive
         }
 
-        // Wenn Command Mode verlassen wird, aber noch Bewegung/Scroll aktiv ist,
-        // Timer weiterlaufen lassen bis alle Keys losgelassen werden.
-        // Nur clearen wenn keine aktiven Vektoren mehr da sind.
+        // If Command Mode exits while movement/scroll is active,
+        // keep timer running until all keys are released.
+        // Only clear when no active vectors remain.
 
         // 2. COMMAND HANDLING
         if mode == .command {
-            // Nur KeyDown/KeyUp interessiert uns hier
+            // Only KeyDown/KeyUp events are relevant here
             if type != .keyDown, type != .keyUp {
                 return Unmanaged.passUnretained(event)
             }
@@ -584,7 +586,7 @@ class EventTapManager {
                 } else {
                     handleKeyUp(action: action, keyCode: keyCode)
                 }
-                return nil // Konsumiere Event
+                return nil // Consume event
             }
         }
 
@@ -817,7 +819,7 @@ class EventTapManager {
 
     private func enterHintMode(inDragMode: Bool = false) {
         mode = .hint
-        movementVectors.removeAll() // Bewegung stoppen
+        movementVectors.removeAll() // Stop movement
         stopTimer()
 
         // In drag mode, perform mouseDown at current cursor position first
@@ -930,7 +932,7 @@ class EventTapManager {
 
 // MARK: HintModeDelegate
 
-/// Delegate Conformance für EventTapManager
+/// Delegate conformance for EventTapManager
 extension EventTapManager: HintModeDelegate {
     func hintModeDidMoveCursor(to point: CGPoint) {
         mouseController.moveTo(point)

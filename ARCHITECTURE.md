@@ -1,94 +1,123 @@
 # Architecture Overview
 
-Dieses Dokument beschreibt die High-Level-Architektur von Mouseless, die Sicherheitsimplikationen und die Designentscheidungen.
+This document describes the high-level architecture of Mouseless, its security implications, and key design decisions.
 
 ## Core Design
 
-Mouseless fungiert als **Event Interceptor** und **Input Synthesizer**. Die Architektur basiert auf drei Hauptsäulen:
+Mouseless acts as an **Event Interceptor** and **Input Synthesizer**. Architecture rests on three pillars:
 
-1.  **Input Monitoring (The Ears):** Abfangen globaler Tastaturevents.
-2.  **Mouse Control (The Hands):** Synthetisierung von Maus-Events.
-3.  **UI Analysis (The Eyes):** Scannen der Bildschirminhalte über die Accessibility API.
+1. **Input Monitoring (The Ears):** Intercept global keyboard events via `CGEventTap`.
+2. **Mouse Control (The Hands):** Synthesize mouse events via `CGEvent`.
+3. **UI Analysis (The Eyes):** Scan screen content via the Accessibility API (`AXUIElement`).
 
 ```mermaid
 graph TD
-    User[User Input] -->|CGEventTap| EventManager
-    EventManager -->|Key Match?| ActionDispatcher
+    User[User Input] -->|CGEventTap| EventManager[EventTapManager]
+
+    EventManager -->|VIM enabled?| VIMController[VIMModeController]
+    VIMController -->|enterHint/Grid/Action/Scroll| EventManager
+
+    EventManager -->|Hint Mode| HintController[HintModeController]
+    EventManager -->|Grid Mode| GridController[GridModeController]
+    EventManager -->|Action Mode| ActionController[ActionModeController]
+    EventManager -->|Scroll Mode| ScrollController[ScrollModeController]
     EventManager -->|No Match| System[System Pass-through]
 
-    ActionDispatcher -->|Move/Click| MouseController
-    ActionDispatcher -->|Hint Mode| HintController
-    ActionDispatcher -->|Grid Mode| GridController
+    HintController -->|Scan Request| ConcurrentScanner[ConcurrentAccessibilityScanner]
+    ConcurrentScanner -->|AXUIElement| TargetApp[Target App]
+    ConcurrentScanner -->|Hint Data| HintOverlay[HintOverlayWindow]
 
+    ActionController -->|Scan Request| ActionScanner[ActionScanner]
+    ActionScanner -->|Menu + AX| TargetApp
+
+    ScrollController -->|Scan Request| ScrollScanner[ScrollAreaScanner]
+    ScrollScanner -->|Native/Electron/Heuristic| TargetApp
+    ScrollController -->|Selection UI| ScrollHighlight[ScrollHighlightOverlay]
+
+    GridController -->|State Machine| GridOverlay[GridOverlayWindow]
+    GridOverlay -->|Liquid Glass| User
+
+    EventManager -->|Click/Move/Scroll| MouseController[MouseController]
     MouseController -->|CGEvent Post| System
-
-    HintController -->|Scan Request| ConcurrentScanner
-    ConcurrentScanner -->|AXUIElement| System
-    ConcurrentScanner -->|Overlay Data| OverlayWindow
-    OverlayWindow -->|Visuals| User
-
-    GridController -->|State Machine| GridOverlay
-    GridOverlay -->|Liquid Glass UI| User
 ```
 
 ## Tech Stack & Frameworks
 
-### Warum native Frameworks?
-Mouseless muss extrem performant sein und tief ins System eingreifen. Cross-Plattform-Lösungen (Electron etc.) haben keinen Zugriff auf Low-Level `CGEvent` APIs oder wären zu langsam für das Echtzeit-Rendering des Cursors.
+### Why native frameworks?
 
-| Komponente | Framework | Begründung |
-|------------|-----------|------------|
-| **Core Logic** | `Foundation` / `Swift` | Typsicherheit, Concurrency (`async/await`). |
-| **Input** | `CoreGraphics` (`CGEventTap`) | Einzige API, die globale Inputs *vor* anderen Apps abfangen kann. |
-| **UI Scanning** | `ApplicationServices` (`AXUIElement`) | Zugriff auf den UI-Baum (DOM-ähnlich) von Drittanbieter-Apps. |
-| **Overlay UI** | `AppKit` + `SwiftUI` | `NSWindow` für transparente Overlays, `SwiftUI` für deklaratives UI-Design. |
-| **Liquid Glass** | `SwiftUI` (macOS 26+) | `GlassEffectContainer`, `.glassEffect()` für moderne UI. |
+Mouseless must be extremely performant and reach deep into the system. Cross-platform solutions (Electron etc.) lack access to low-level `CGEvent` APIs or would be too slow for real-time cursor rendering.
 
-### Warum AppKit/SwiftUI (und nicht UIKit)?
-macOS nutzt **AppKit** als natives UI-Framework. UIKit existiert primär auf iOS. Zwar gibt es *Catalyst* (UIKit auf macOS), aber für System-Tools wie Mouseless benötigen wir Low-Level-Kontrolle über `NSWindow` (Level, CollectionBehavior, Ignorieren von Maus-Events), die UIKit nicht vollständig bietet. SwiftUI dient als moderne Abstraktionsschicht über AppKit.
+| Component | Framework | Rationale |
+|-----------|-----------|-----------|
+| **Core Logic** | `Foundation` / `Swift` | Type safety, concurrency (`async/await`, strict Swift 6). |
+| **Input** | `CoreGraphics` (`CGEventTap`) | Only API that can intercept global input *before* other apps. |
+| **UI Scanning** | `ApplicationServices` (`AXUIElement`) | Access to the UI tree (DOM-like) of third-party apps. |
+| **Overlay UI** | `AppKit` + `SwiftUI` | `NSWindow` for transparent overlays, `SwiftUI` for declarative UI. |
+| **Liquid Glass** | `SwiftUI` (macOS 26+) | `GlassEffectContainer`, `.glassEffect()` for modern UI. |
 
 ## Permissions & Security
 
-Mouseless benötigt weitreichende Berechtigungen, da es das Verhalten des Nutzers überwacht und steuert.
+Mouseless requires broad permissions because it monitors and controls user input.
 
-### 1. Accessibility (Bedienungshilfen)
-*   **Warum:** Notwendig für `CGEventTap` (Tastatur lesen) und `AXUIElement` (Bildschirm lesen).
-*   **Implikation:** Ohne diese Berechtigung startet die App zwar, kann aber keine Events empfangen oder Fenster scannen.
+### 1. Accessibility
 
-### 2. App Sandbox (Deaktiviert)
-*   **Status:** ❌ Muss deaktiviert sein.
-*   **Grund:** Die App Sandbox isoliert Prozesse. Mouseless **muss** jedoch Inter-Process Communication (IPC) mit anderen Apps (Xcode, Chrome, Finder) betreiben, um deren Buttons und Links zu lesen. Mit aktiver Sandbox blockiert macOS jeden `AXUIElement`-Aufruf mit einem Permission Error.
+- **Required for:** `CGEventTap` (keyboard reading) and `AXUIElement` (screen reading).
+- **Without it:** App launches but receives no events and can't scan windows.
+- **Check:** `AXIsProcessTrusted()` — must return `true` before starting the event tap.
+- **Settings URL:** `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`
 
-### 3. Secure Input
-*   **Limitation:** Wenn ein Passwortfeld Fokus hat (System oder Browser), aktiviert macOS "Secure Input".
-*   **Folge:** `CGEventTap` wird vom System temporär deaktiviert. Mouseless kann in diesem Modus keine Tastatureingaben abfangen (Sicherheitsfeature von macOS).
+### 2. Input Monitoring
+
+- **Required for:** `CGEventTap` at `.cgSessionEventTap` on macOS 10.15+.
+- **Without it:** `CGEvent.tapCreate` returns `nil` even when Accessibility is granted. This is a separate TCC category.
+- **Distinction:** `.cgSessionEventTap` intercepts the event *stream* (before delivery); `.cghidEventTap` intercepts at the HID driver level. Mouseless uses `.cgSessionEventTap` for lower latency.
+- **Settings URL:** `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_InputMonitoring`
+
+### 3. App Sandbox — Disabled
+
+- **Status:** ❌ Must be OFF.
+- **Reason:** Sandbox isolates processes. Mouseless *must* perform IPC with other apps (Xcode, Chrome, Finder) to read their buttons and links. With sandbox active, macOS blocks every `AXUIElement` call with `AXErrorCannotComplete -25211`.
+
+### 4. Secure Input Limitation
+
+- When a password field has focus, macOS activates "Secure Input."
+- `CGEventTap` is temporarily disabled by the system — Mouseless cannot intercept keyboard input in this mode. This is a macOS security feature, not a bug.
+
+### 5. `AXEnabledChanged` Notification
+
+- When the user revokes Accessibility in System Settings, `DistributedNotificationCenter` posts `com.apple.AXEnabledChanged`.
+- `AppDelegate` observes this and calls `eventTapManager.stop()` to cleanly shut down.
 
 ## Project Structure
 
 ```text
 mouseless/
-├── App/                # Lifecycle, MenuBar Setup
-├── Core/               # EventTap, MouseController, Logger, Protocols (DI)
-│   └── Protocols/      # MouseControlling, SettingsProviding, ModeControlling
-├── HintMode/           # Logic for scanning & displaying hints
-│   ├── Scanner/        # AXUIElement recursion logic (Concurrent)
-│   └── UI/             # Overlay Windows
-├── GridMode/           # Two-key grid navigation with Liquid Glass
-│   ├── GridTypes.swift # State machine, key mappings, colors
-│   ├── GridOverlayView.swift # SwiftUI Liquid Glass UI
-│   └── GridModeController.swift # State & logic management
-├── UI/                 # Settings, Debug Overlays
-└── Resources/          # Assets, Plists
+├── App/                      # LaunchAtLoginManager, Notifications, SettingsWindowManager
+├── Core/                     # EventTapManager, MouseController, MouseAction, Logger
+│   └── Protocols/            # DI protocols: MouseControlling, SettingsProviding, *ModeControlling
+├── HintMode/                 # ConcurrentAccessibilityScanner, HintModeController, HintOverlayWindow, HintCacheManager
+├── GridMode/                 # GridModeController, GridOverlayWindow, GridTypes
+├── ActionMode/               # ActionModeController, ActionScanner, ActionItem, ActionOverlayWindow
+├── ScrollMode/               # ScrollModeController, ScrollAreaScanner, ScrollHighlightOverlay
+├── VIM/                      # VIMModeController, VIMTypes, VIMIndicatorWindow
+├── UI/                       # SettingsView, OnboardingWindow, MenuBarView, StatusOverlay
+├── Shared/                   # AXElementRef (CF ref-count wrapper)
+├── Debug/                    # AccessibilityTreeDumper
+└── Resources/                # Assets.xcassets, Info.plist
 ```
 
 ## Dependency Injection
 
-Alle Core-Komponenten nutzen Protokoll-basierte DI für Testbarkeit:
-- `MouseControlling` - Maus-Operationen
-- `SettingsProviding` - Einstellungszugriff
-- `HintModeControlling` / `GridModeControlling` - Mode-Controller
+All core components use protocol-based DI for testability:
 
-## Referenzen
+- `MouseControlling` — mouse operations
+- `SettingsProviding` — settings access
+- `HintModeControlling` / `GridModeControlling` / `ActionModeControlling` / `ScrollModeControlling` — mode controllers
 
-*   [Quartz Event Services (CGEvent)](https://developer.apple.com/documentation/coregraphics/quartz_event_services)
-*   [Accessibility API (AXUIElement)](https://developer.apple.com/documentation/applicationservices/axuielement_information)
+`EventTapManager` accepts all dependencies via its full initializer; the convenience `init` wires up production defaults.
+
+## References
+
+- [Quartz Event Services (CGEvent)](https://developer.apple.com/documentation/coregraphics/quartz_event_services)
+- [Accessibility API (AXUIElement)](https://developer.apple.com/documentation/applicationservices/axuielement_information)
+- [TCC / Privacy (Input Monitoring)](https://developer.apple.com/documentation/bundleresources/information_property_list/nsinputmonitoringusagedescription)

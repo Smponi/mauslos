@@ -4,6 +4,8 @@
 <dict>
 	<key>NSAccessibilityUsageDescription</key>
 	<string>Mouseless needs accessibility access to control your cursor and detect clickable elements.</string>
+	<key>NSInputMonitoringUsageDescription</key>
+	<string>Mouseless monitors keyboard input globally to trigger hint mode, grid navigation, and cursor control.</string>
 	<key>LSUIElement</key>
 	<true/>
 </dict>
