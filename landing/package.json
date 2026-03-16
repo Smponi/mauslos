@@ -17,6 +17,7 @@
     "framer-motion": "^12.25.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.1.18"
   }
 }

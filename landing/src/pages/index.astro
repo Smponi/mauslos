@@ -6,19 +6,15 @@ import Problem from '../components/astro/Problem.astro';
 import Features from '../components/astro/Features.astro';
 import Pricing from '../components/astro/Pricing.astro';
 import Footer from '../components/astro/Footer.astro';
-import PageHintMode from '../components/react/PageHintMode';
 ---
 
 <BaseLayout>
   <Header />
-  <main>
+  <main id="main" tabindex="-1">
     <Hero />
     <Problem />
     <Features />
     <Pricing />
   </main>
   <Footer />
-
-  <!-- Page-wide Hint Mode: Press F anywhere to activate -->
-  <PageHintMode client:load />
 </BaseLayout>
