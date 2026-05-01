@@ -52,12 +52,14 @@ struct GeneralSettingsView: View {
             }
 
             Section("Activation") {
-                Picker("Modifier Key", selection: $settings.selectedModifierRaw) {
-                    ForEach(ModifierKey.allCases) { mod in
-                        Text(mod.label).tag(mod.rawValue)
-                    }
-                }
-                Text("Hold this key to enable Mouseless commands.")
+                ActivationShortcutRecorder(
+                    title: "Activation Shortcut",
+                    selection: Binding(
+                        get: { settings.activationModifiers },
+                        set: { settings.updateActivationModifiers($0) }
+                    )
+                )
+                Text("Hold this shortcut to enable Mouseless commands. 1, 2, or 3 modifier keys.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }

@@ -42,7 +42,7 @@ struct MenuBarView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Hold \(settings.selectedModifier.label) to activate")
+                Text("Hold \(settings.activationModifiers.symbolLabel) to activate")
                     .font(.caption)
                     .foregroundColor(.secondary)
 

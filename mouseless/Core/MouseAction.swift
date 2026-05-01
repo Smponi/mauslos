@@ -80,8 +80,100 @@ enum ModifierKey: Int, CaseIterable, Identifiable {
         }
     }
 
+    var symbol: String {
+        switch self {
+        case .option: "⌥"
+        case .command: "⌘"
+        case .control: "⌃"
+        case .shift: "⇧"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .option: "Option"
+        case .command: "Command"
+        case .control: "Control"
+        case .shift: "Shift"
+        }
+    }
+
     var flag: CGEventFlags {
         CGEventFlags(rawValue: UInt64(rawValue))
+    }
+}
+
+// MARK: - ActivationModifierSet
+
+struct ActivationModifierSet: Codable, Equatable {
+    // MARK: - Lifecycle
+
+    init(rawValue: UInt64) {
+        self.rawValue = rawValue & Self.allowedMask
+    }
+
+    init(keys: [ModifierKey]) {
+        let limitedKeys = Array(keys.prefix(Self.maximumKeyCount))
+        rawValue = limitedKeys.reduce(0) { partialResult, key in
+            partialResult | key.flag.rawValue
+        }
+    }
+
+    // MARK: - Internal
+
+    static let maximumKeyCount = 3
+    static let allowedMask = ModifierKey.allCases.reduce(UInt64(0)) { partialResult, key in
+        partialResult | key.flag.rawValue
+    }
+    static let `default` = ActivationModifierSet(keys: [.option])
+
+    let rawValue: UInt64
+
+    var keys: [ModifierKey] {
+        ModifierKey.allCases.filter { key in
+            rawValue & key.flag.rawValue != 0
+        }
+    }
+
+    var count: Int {
+        keys.count
+    }
+
+    var isEmpty: Bool {
+        rawValue == 0
+    }
+
+    var cgEventFlags: CGEventFlags {
+        CGEventFlags(rawValue: rawValue)
+    }
+
+    var symbolLabel: String {
+        if isEmpty {
+            return "None"
+        }
+        return keys.map(\.symbol).joined(separator: " ")
+    }
+
+    var descriptiveLabel: String {
+        if isEmpty {
+            return "None"
+        }
+        return keys.map(\.name).joined(separator: " + ")
+    }
+
+    var sanitized: ActivationModifierSet {
+        let trimmed = Array(keys.prefix(Self.maximumKeyCount))
+        if trimmed.isEmpty {
+            return .default
+        }
+        return ActivationModifierSet(keys: trimmed)
+    }
+
+    func matches(_ flags: CGEventFlags) -> Bool {
+        guard !isEmpty else {
+            return false
+        }
+        return (flags.rawValue & rawValue) == rawValue
     }
 }
 
@@ -257,6 +349,7 @@ class UserSettings: ObservableObject, SettingsProviding {
     // MARK: - Lifecycle
 
     init() {
+        loadActivationModifiers()
         loadMapping()
         loadModeClickConfig()
         loadVIMModeConfig()
@@ -277,7 +370,6 @@ class UserSettings: ObservableObject, SettingsProviding {
     static let shared = UserSettings()
 
     // --- Einstellungen ---
-    @AppStorage("activationModifier") var activationModifierRaw = 581_342 // Option
     @AppStorage("cursorSpeed") var cursorSpeed = 20.0
     @AppStorage("hintCharacters") var hintCharacters = "asdfghjkl"
 
@@ -292,8 +384,6 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("loggingLevel") var loggingLevel: Int = LogLevel.info.rawValue
     @AppStorage("showDebugOverlay") var showDebugOverlay = true
 
-    /// In UserSettings.swift ergänzen:
-    @AppStorage("selectedModifier") var selectedModifierRaw: Int = ModifierKey.option.rawValue
     // Scroll Settings
     @AppStorage("scrollSpeed") var scrollSpeed = 5.0
     @AppStorage("scrollAcceleration") var scrollAcceleration = true
@@ -330,7 +420,7 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("animationsEnabled") var animationsEnabled = true
 
     @Published var keyMapping: [UInt16: MouseAction] = [:]
-
+    @Published var activationModifiers: ActivationModifierSet = .default
     @Published var modeClickConfig: ModeClickConfig = .default
     @Published var vimModeConfig: VIMModeConfig = .default
 
@@ -338,8 +428,8 @@ class UserSettings: ObservableObject, SettingsProviding {
         ModifierKey(rawValue: gridRightClickModifierRaw) ?? .shift
     }
 
-    var selectedModifier: ModifierKey {
-        ModifierKey(rawValue: selectedModifierRaw) ?? .option
+    var activationModifierFlags: CGEventFlags {
+        activationModifiers.cgEventFlags
     }
 
     var vimModeEnabled: Bool {
@@ -360,6 +450,13 @@ class UserSettings: ObservableObject, SettingsProviding {
             return "?"
         }
         return keyCodeToString(code)
+    }
+
+    func updateActivationModifiers(_ activationModifiers: ActivationModifierSet) {
+        let sanitized = activationModifiers.sanitized
+        self.activationModifiers = sanitized
+        activationModifiersRaw = Int(sanitized.rawValue)
+        selectedModifierRaw = sanitized.keys.first?.rawValue ?? ModifierKey.option.rawValue
     }
 
     // --- Persistence Fix ---
@@ -486,6 +583,8 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     /// Key Mapping Data
     @AppStorage("keyMapping") private var keyMappingData = Data()
+    @AppStorage("activationModifierFlags") private var activationModifiersRaw: Int = 0
+    @AppStorage("selectedModifier") private var selectedModifierRaw: Int = ModifierKey.option.rawValue
 
     /// Click Configuration
     @AppStorage("modeClickConfigData") private var modeClickConfigData = Data()
@@ -513,6 +612,22 @@ class UserSettings: ObservableObject, SettingsProviding {
             ]
             saveMapping()
         }
+    }
+
+    private func loadActivationModifiers() {
+        let storedSelection = ActivationModifierSet(rawValue: UInt64(activationModifiersRaw)).sanitized
+        if activationModifiersRaw != 0 {
+            activationModifiers = storedSelection
+            return
+        }
+
+        if let legacyModifier = ModifierKey(rawValue: selectedModifierRaw) {
+            let migratedSelection = ActivationModifierSet(keys: [legacyModifier])
+            updateActivationModifiers(migratedSelection)
+            return
+        }
+
+        updateActivationModifiers(.default)
     }
 
     private func loadModeClickConfig() {

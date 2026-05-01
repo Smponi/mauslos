@@ -247,8 +247,7 @@ class EventTapManager {
         }
 
         // CLASSIC MODE HANDLING (VIM disabled OR VIM in Insert mode)
-        let targetModifier = settings.selectedModifier.flag
-        let isModifierPressed = flags.contains(targetModifier)
+        let isModifierPressed = settings.activationModifiers.matches(flags)
 
         // 1. STATE MANAGEMENT
         // Hint Mode stays active until ESC or click

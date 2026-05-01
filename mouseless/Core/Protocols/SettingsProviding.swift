@@ -10,7 +10,8 @@ import Foundation
 
 protocol SettingsProviding: AnyObject {
     var cursorSpeed: Double { get }
-    var selectedModifier: ModifierKey { get }
+    var activationModifiers: ActivationModifierSet { get }
+    var activationModifierFlags: CGEventFlags { get }
     var hintCharacters: String { get }
     var hintScanningDepth: Int { get }
     var gridRightClickModifier: ModifierKey { get }

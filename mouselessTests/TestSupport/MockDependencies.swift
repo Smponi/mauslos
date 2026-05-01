@@ -31,7 +31,8 @@ protocol MouseControlling: AnyObject {
 
 protocol SettingsProviding: AnyObject {
     var cursorSpeed: Double { get }
-    var selectedModifier: ModifierKey { get }
+    var activationModifiers: ActivationModifierSet { get }
+    var activationModifierFlags: CGEventFlags { get }
     var hintCharacters: String { get }
     var hintScanningDepth: Int { get }
     var gridRightClickModifier: ModifierKey { get }
@@ -194,7 +195,7 @@ final class MockMouseController: MouseControlling {
 
 final class MockSettings: SettingsProviding {
     var cursorSpeed = 20.0
-    var selectedModifier: ModifierKey = .option
+    var activationModifiers: ActivationModifierSet = .default
     var hintCharacters = "asdfghjkl"
     var hintScanningDepth = 15
     var gridRightClickModifier: ModifierKey = .shift
@@ -244,6 +245,7 @@ final class MockSettings: SettingsProviding {
     var animationsEnabled = true
 
     var vimModeEnabled: Bool { vimModeConfig.enabled }
+    var activationModifierFlags: CGEventFlags { activationModifiers.cgEventFlags }
 
     func action(for keyCode: UInt16) -> MouseAction? {
         keyMapping[keyCode]

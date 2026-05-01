@@ -39,7 +39,7 @@ Beim ersten Start fragt die App nach **Accessibility Permissions**.
 
 ## ⌨️ Default Keybindings
 
-Aktivierung: Halte **⌥ Option** (konfigurierbar) gedrückt.
+Aktivierung: Halte standardmäßig **⌥ Option** gedrückt. In Settings und Onboarding frei konfigurierbar mit **1 bis 3 Modifier-Tasten**.
 
 | Taste | Aktion | Beschreibung |
 |-------|--------|--------------|
