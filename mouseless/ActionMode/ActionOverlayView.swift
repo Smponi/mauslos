@@ -18,7 +18,6 @@ struct ActionOverlayView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DarkLiquidGlassBackground())
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(glassStroke)
         .shadow(color: .black.opacity(0.5), radius: 40, x: 0, y: 20)
         .scaleEffect(isAppearing ? 1.0 : 0.95)
         .opacity(isAppearing ? 1.0 : 0.0)
@@ -168,20 +167,6 @@ struct ActionOverlayView: View {
                 .foregroundColor(.white.opacity(0.4))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    // MARK: - Glass Styling
-
-    private var glassStroke: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .stroke(
-                LinearGradient(
-                    colors: [.white.opacity(0.25), .white.opacity(0.05), .clear],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 0.5
-            )
     }
 
     private func keyboardHint(key: String, label: String) -> some View {

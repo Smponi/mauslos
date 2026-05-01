@@ -1,6 +1,6 @@
 # Permissions Reference
 
-**Read when:** debugging a tap that fails to start, understanding TCC requirements, or adding permission-related UI.
+**Read when:** debugging startup permission issues, updating onboarding, or changing the event tap startup flow.
 
 ---
 
@@ -9,31 +9,31 @@
 ### Accessibility
 
 - **TCC category:** `Privacy_Accessibility`
-- **Why:** Both `CGEventTap` (keyboard) and `AXUIElement` (UI scanning) require this.
-- **Check:** `AXIsProcessTrusted()` — returns `true` when granted.
-- **Prompt:** Call `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])` to surface the system dialog.
+- **Why:** Mouseless needs it for `AXUIElement` scanning and for the keyboard interception workflow
+- **Check used today:** `AXIsProcessTrusted()`
 - **Settings URL:** `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`
 
 ### Input Monitoring
 
 - **TCC category:** `Privacy_InputMonitoring`
-- **Why:** On macOS 10.15+, `CGEventTap` at `.cgSessionEventTap` is gated by a *separate* Input Monitoring TCC check, independent of Accessibility. Without it, `CGEvent.tapCreate` returns `nil` even when Accessibility is granted.
-- **Info.plist key:** `NSInputMonitoringUsageDescription` — required for the system to prompt the user.
+- **Why:** `CGEvent.tapCreate` for the session event tap can fail without it even if Accessibility is already granted
+- **Current behavior:** Mouseless does not preflight this separately on launch; missing Input Monitoring is usually discovered only when event tap creation fails
+- **Info.plist key:** `NSInputMonitoringUsageDescription`
 - **Settings URL:** `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_InputMonitoring`
 
 ---
 
 ## Not Required
 
-| Permission | Status | Reason |
-|------------|--------|--------|
-| Screen Recording | Not required | Mouseless uses AX metadata (roles, positions, titles), not pixel data. |
-| App Sandbox | Must be OFF | Sandbox blocks cross-process `AXUIElement` IPC with `AXErrorCannotComplete -25211`. |
-| Camera / Microphone | Not required | Not used. |
+- Screen Recording: not used
+- Camera / Microphone: not used
+- App Sandbox: must remain off, otherwise cross-process `AXUIElement` IPC fails with `AXErrorCannotComplete -25211`
 
 ---
 
-## Permission Flow
+## Current Startup Flow
+
+This section documents the code as it exists today.
 
 ```
 App launches
@@ -41,49 +41,83 @@ App launches
     ▼
 AXIsProcessTrusted()?
     │
-    ├── No → requestAccess() + showOnboarding()
-    │             │
-    │             ▼
-    │         User grants Accessibility in System Settings
-    │             │
-    │             ▼
-    │         "Restart & Get Started" → NSWorkspace.open(bundleURL) + terminate
-    │             │
-    │             ▼
-    │         App relaunches → AXIsProcessTrusted() = true → startEventTap()
+    ├── No
+    │     │
+    │     ├── AppDelegate shows onboarding window
+    │     ├── Onboarding offers:
+    │     │     - Open System Settings (Accessibility)
+    │     │     - Check Again
+    │     └── After Accessibility is granted:
+    │           "Restart & Get Started" relaunches the app
     │
-    └── Yes → startEventTap()
-                  │
-                  ▼
-              CGEvent.tapCreate(...)
-                  │
-                  ├── nil → logError + showPermissionAlert (Accessibility + Input Monitoring buttons)
-                  │
-                  └── ok → tap running ✓
+    └── Yes
+          │
+          ▼
+      AppDelegate.startEventTap()
+          │
+          ▼
+      CGEvent.tapCreate(...)
+          │
+          ├── success → Mouseless starts normally
+          └── nil     → permission alert with:
+                        - Open Accessibility Settings
+                        - Open Input Monitoring
 ```
 
 ---
 
-## Runtime: `AXEnabledChanged`
+## Important Reality Notes
 
-`DistributedNotificationCenter` posts `com.apple.AXEnabledChanged` when the user toggles Accessibility in System Settings while the app is running.
+- `AccessibilityManager.requestAccess()` exists, but the current app flow does not call it during startup
+- The current onboarding flow is Accessibility-first; it does not proactively walk the user through Input Monitoring
+- Input Monitoring problems are surfaced later through the startup failure alert in `AppDelegate.showPermissionAlert()`
+- The onboarding relaunch uses a shell `sleep 0.5; open "$0"` workaround so macOS actually starts a new instance after termination
 
-`AppDelegate.setupAccessibilityObserver()` subscribes:
-- Trust revoked → `eventTapManager.stop()` + alert to re-grant + open Settings.
-- Trust re-granted → user must relaunch (CGEventTap cannot be re-created in the same process after revocation without restart).
+---
+
+## Runtime Behavior
+
+### Accessibility Revoked While Running
+
+`DistributedNotificationCenter` posts `com.apple.AXEnabledChanged`.
+
+Current behavior in `AppDelegate.setupAccessibilityObserver()`:
+
+- If trust is revoked, Mouseless stops the event tap
+- The app shows an alert and offers to open Accessibility Settings
+- Re-granting permission still requires a relaunch for a clean restart path
+
+### Secure Input
+
+When macOS enables Secure Input, the event tap stops receiving usable keyboard input.
+
+Current behavior:
+
+- This is treated as a system limitation, not an app error
+- `EventTapManager.handleEvent` re-enables the tap on `tapDisabledByUserInput` and `tapDisabledByTimeout`
+- Password fields and similar secure contexts still remain a practical no-input zone
+
+---
+
+## Code References
+
+- Startup decision: [mouseless/AppDelegate.swift](../mouseless/AppDelegate.swift)
+- Permission helpers: [mouseless/Core/AccessibilityManager.swift](../mouseless/Core/AccessibilityManager.swift)
+- Onboarding UI: [mouseless/UI/OnboardingWindow.swift](../mouseless/UI/OnboardingWindow.swift)
+- Event tap startup: [mouseless/Core/EventTapManager.swift](../mouseless/Core/EventTapManager.swift)
 
 ---
 
 ## Troubleshooting
 
-**`CGEvent.tapCreate` returns nil despite Accessibility being granted**
-→ Check Input Monitoring in System Settings → Privacy & Security → Input Monitoring. Add Mouseless if missing.
+**Onboarding appears immediately**
+→ Accessibility is not trusted yet, or the app was relaunched before the setting fully applied.
+
+**Accessibility is granted, but Mouseless still cannot start**
+→ Check Input Monitoring next. Current code surfaces this through the startup alert after `CGEvent.tapCreate` fails.
 
 **`AXUIElement` calls return `AXErrorCannotComplete -25211`**
-→ App Sandbox is enabled. It must be OFF in the target's entitlements.
+→ App Sandbox is enabled somewhere in the target configuration. It must be off.
 
-**Tap goes silent intermittently**
-→ macOS disables the tap when Secure Input is active (password fields). This is expected. The tap re-enables itself on `tapDisabledByUserInput` / `tapDisabledByTimeout` events (handled in `EventTapManager.handleEvent`).
-
-**Onboarding shows but user already granted Accessibility**
-→ Input Monitoring may not be granted. Tap will fail silently in `startEventTap()` after onboarding completes — the `showPermissionAlert` will surface the Input Monitoring button.
+**Keyboard control stops in password fields**
+→ Secure Input. Expected macOS behavior.

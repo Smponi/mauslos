@@ -31,7 +31,9 @@ final class ActionOverlayWindow: NSWindow {
         level = .floating
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        // Native NSWindow shadow adds a dark hairline around borderless windows on macOS 26.
+        // Keep depth via the SwiftUI shadow in ActionOverlayView instead.
+        hasShadow = false
 
         // CRITICAL: Must accept mouse events for TextField
         ignoresMouseEvents = false
