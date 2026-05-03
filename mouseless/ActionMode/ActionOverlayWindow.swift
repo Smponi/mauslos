@@ -12,7 +12,7 @@ final class ActionOverlayWindow: NSWindow {
         // Centered overlay, not full screen
         let width: CGFloat = 580
         let height: CGFloat = 420
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+        guard let screen = ScreenGeometry.activeScreen() ?? ScreenGeometry.primaryScreen() else {
             fatalError("No screen available")
         }
         // NSWindow uses bottom-left origin, so midY + offset moves UP
@@ -47,9 +47,14 @@ final class ActionOverlayWindow: NSWindow {
 
     // MARK: - Internal
 
-    // Required for text field focus
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
+    /// Required for text field focus
+    override var canBecomeKey: Bool {
+        true
+    }
+
+    override var canBecomeMain: Bool {
+        false
+    }
 
     func show() {
         orderFrontRegardless()

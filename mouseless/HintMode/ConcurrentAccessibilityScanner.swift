@@ -32,8 +32,9 @@ class ConcurrentAccessibilityScanner {
         // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
         enableAccessibilityForElectronIfNeeded(app: frontApp, element: appElement)
 
-        // Cache screen frame once — avoids per-element NSScreen.main access from background threads
-        let screenFrame = await MainActor.run { NSScreen.main?.frame ?? .zero }
+        // Cache full desktop geometry once — avoids NSScreen access from worker tasks.
+        let screenFrames = await MainActor.run { ScreenGeometry.screenFrames() }
+        let screenFrame = ScreenGeometry.desktopFrame(for: screenFrames)
 
         // 1. Fenster holen
         var windowsRef: CFTypeRef?
@@ -63,7 +64,50 @@ class ConcurrentAccessibilityScanner {
         }
     }
 
+    // MARK: - Element Resolution (for lightweight cache)
+
+    /// Resolves an AXUIElement at a cached position
+    /// Used when user selects a hint from the lightweight cache
+    /// Returns nil if element moved or role doesn't match
+    func resolveElement(at entry: CachedHintEntry) -> AXUIElement? {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else {
+            return nil
+        }
+
+        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
+
+        // Try to find element at the cached position
+        var elementRef: AXUIElement?
+        let result = AXUIElementCopyElementAtPosition(
+            appElement,
+            Float(entry.centerPoint.x),
+            Float(entry.centerPoint.y),
+            &elementRef
+        )
+
+        guard result == .success, let element = elementRef else {
+            logDebug(.hintMode, "Element resolution failed: no element at position")
+            return nil
+        }
+
+        // Verify role matches (element may have changed)
+        let currentRole = element.roleString()
+        if !entry.role.isEmpty && currentRole != entry.role {
+            // Role mismatch - element likely changed
+            logDebug(.hintMode, "Element resolution failed: role mismatch (\(currentRole) vs \(entry.role))")
+            return nil
+        }
+
+        return element
+    }
+
     // MARK: - Private
+
+    // MARK: - Electron/Chromium Support
+
+    /// Cache to track which apps we've already enabled accessibility for
+    /// (to avoid setting it repeatedly on every scan)
+    private static var enabledApps: Set<pid_t> = []
 
     /// Injected dependency
     private let settings: SettingsProviding
@@ -92,7 +136,7 @@ class ConcurrentAccessibilityScanner {
     /// Das spart massiv Zeit (z.B. Text in Buttons ignorieren).
     /// Note: We DO recurse into AXOutlineRow, AXTreeItem, AXListItem because Electron
     /// apps often nest clickable elements inside these containers.
-    private let stopRecursionRoles: Set<String> = [
+    private let stopRecursionRoles: Set = [
         "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
         "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
         "AXTextArea", // Code editors (Xcode etc.) — thousands of AXStaticText children per editor
@@ -100,13 +144,13 @@ class ConcurrentAccessibilityScanner {
 
     /// Roles to skip entirely — never contain clickable content.
     /// Instance property to avoid recreating Set on every recursive call.
-    private let ignoreRoles: Set<String> = [
+    private let ignoreRoles: Set = [
         "AXScrollBar", "AXSplitter", "AXGrowArea", "AXRuler",
         "AXValueIndicator", "AXMatte", "AXLayoutArea", "AXLayoutItem",
     ]
 
     /// Roles always considered clickable (no actions IPC needed)
-    private let alwaysClickableRoles: Set<String> = [
+    private let alwaysClickableRoles: Set = [
         "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
         "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
         "AXMenuItem", "AXTabButton",
@@ -116,13 +160,13 @@ class ConcurrentAccessibilityScanner {
     ]
 
     /// Actions that indicate clickability
-    private let clickableActions: Set<String> = [
+    private let clickableActions: Set = [
         "AXPress", "AXShowMenu", "AXPick", "AXConfirm",
         "AXOpen", "AXCancel", "AXRaise", "AXShowAlternateUI",
     ]
 
     /// Web content roles that need action check for clickability
-    private let webContentRoles: Set<String> = [
+    private let webContentRoles: Set = [
         "AXGroup", "AXImage", "AXStaticText",
         "AXCell", "AXRow",
         "AXHeading", "AXParagraph",
@@ -131,9 +175,15 @@ class ConcurrentAccessibilityScanner {
     ]
 
     /// Text-based roles for hint label display
-    private let textRoles: Set<String> = [
+    private let textRoles: Set = [
         "AXStaticText", "AXLink", "AXButton", "AXMenuItem",
         "AXOutlineRow", "AXTreeItem", "AXListItem", "AXCell",
+    ]
+
+    /// Scroll container roles whose frame defines a viewport clip rect.
+    /// Children outside this rect are scrolled out of view → skip entire subtrees.
+    private let scrollContainerRoles: Set = [
+        "AXScrollArea", "AXList", "AXOutline", "AXTable",
     ]
 
     private func scanTree(root: AXUIElement, bundleID: String? = nil, screenFrame: CGRect) async -> [HintableElement] {
@@ -155,10 +205,24 @@ class ConcurrentAccessibilityScanner {
         if !webAreas.isEmpty {
             // Scan web areas with reset depth (they contain the actual clickable content)
             for webArea in webAreas {
-                scanRecursively(element: webArea, into: &results, depth: 0, maxDepth: maxDepth, isWebContent: true, screenFrame: screenFrame)
+                scanRecursively(
+                    element: webArea,
+                    into: &results,
+                    depth: 0,
+                    maxDepth: maxDepth,
+                    isWebContent: true,
+                    screenFrame: screenFrame
+                )
             }
             // Also scan non-web parts of the window (toolbars, etc.) but shallow
-            scanRecursively(element: root, into: &results, depth: 0, maxDepth: min(maxDepth, 10), skipWebAreas: true, screenFrame: screenFrame)
+            scanRecursively(
+                element: root,
+                into: &results,
+                depth: 0,
+                maxDepth: min(maxDepth, 10),
+                skipWebAreas: true,
+                screenFrame: screenFrame
+            )
         } else {
             // Normal app - scan from root (no container-depth-skip)
             scanRecursively(element: root, into: &results, depth: 0, maxDepth: maxDepth, screenFrame: screenFrame)
@@ -169,7 +233,9 @@ class ConcurrentAccessibilityScanner {
 
     /// Fast search for AXWebArea elements (Electron/Chromium web content containers)
     private func findWebAreas(in element: AXUIElement, maxSearchDepth: Int, currentDepth: Int = 0) -> [AXUIElement] {
-        guard currentDepth < maxSearchDepth else { return [] }
+        guard currentDepth < maxSearchDepth else {
+            return []
+        }
 
         var roleRef: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXRole, &roleRef)
@@ -183,20 +249,20 @@ class ConcurrentAccessibilityScanner {
         // Recurse into children
         var childrenRef: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
-        guard let children = childrenRef as? [AXUIElement] else { return [] }
+        guard let children = childrenRef as? [AXUIElement] else {
+            return []
+        }
 
         var webAreas: [AXUIElement] = []
         for child in children {
-            webAreas.append(contentsOf: findWebAreas(in: child, maxSearchDepth: maxSearchDepth, currentDepth: currentDepth + 1))
+            webAreas.append(contentsOf: findWebAreas(
+                in: child,
+                maxSearchDepth: maxSearchDepth,
+                currentDepth: currentDepth + 1
+            ))
         }
         return webAreas
     }
-
-    /// Scroll container roles whose frame defines a viewport clip rect.
-    /// Children outside this rect are scrolled out of view → skip entire subtrees.
-    private let scrollContainerRoles: Set<String> = [
-        "AXScrollArea", "AXList", "AXOutline", "AXTable",
-    ]
 
     /// Core recursive scanner — uses AXUIElementCopyMultipleAttributeValues to batch
     /// 6 attributes into 1 Mach IPC roundtrip instead of 6+ sequential calls.
@@ -216,8 +282,12 @@ class ConcurrentAccessibilityScanner {
         screenFrame: CGRect,
         clipRect: CGRect? = nil
     ) {
-        guard results.count < maxElements else { return }
-        guard depth < maxDepth else { return }
+        guard results.count < maxElements else {
+            return
+        }
+        guard depth < maxDepth else {
+            return
+        }
 
         let visibleRect = clipRect ?? screenFrame
 
@@ -226,25 +296,44 @@ class ConcurrentAccessibilityScanner {
         var rawValues: CFArray?
         AXUIElementCopyMultipleAttributeValues(
             element,
-            [kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute,
-             kAXSizeAttribute, "AXHidden", kAXChildrenAttribute] as CFArray,
+            [
+                kAXRoleAttribute,
+                kAXSubroleAttribute,
+                kAXPositionAttribute,
+                kAXSizeAttribute,
+                "AXHidden",
+                kAXChildrenAttribute,
+            ] as CFArray,
             AXCopyMultipleAttributeOptions(rawValue: 0),
             &rawValues
         )
-        guard let rawValues else { return }
+        guard let rawValues else {
+            return
+        }
         let values = rawValues as NSArray
-        guard values.count == 6 else { return }
+        guard values.count == 6 else {
+            return
+        }
 
         // [0] Role — required, check first (cheapest reject before frame extraction)
-        guard let role = values[0] as? String else { return }
-        if ignoreRoles.contains(role) { return }
-        if skipWebAreas && role == "AXWebArea" { return }
+        guard let role = values[0] as? String else {
+            return
+        }
+        if ignoreRoles.contains(role) {
+            return
+        }
+        if skipWebAreas && role == "AXWebArea" {
+            return
+        }
 
         // [2,3] Frame from position + size (extracted from batch, no extra IPC)
         guard let posObj = values[2] as? AnyObject,
               CFGetTypeID(posObj) == AXValueGetTypeID(),
               let sizeObj = values[3] as? AnyObject,
-              CFGetTypeID(sizeObj) == AXValueGetTypeID() else { return }
+              CFGetTypeID(sizeObj) == AXValueGetTypeID()
+        else {
+            return
+        }
 
         var posVal = CGPoint.zero
         var sizeVal = CGSize.zero
@@ -258,10 +347,14 @@ class ConcurrentAccessibilityScanner {
         // clipRect is narrowed at each scroll container, so this catches:
         // 1. Off-screen elements (initial clipRect = screenFrame)
         // 2. Scrolled-out-of-view elements (clipRect = scroll area bounds)
-        guard frame.width > 2, frame.height > 2, frame.intersects(visibleRect) else { return }
+        guard frame.width > 2, frame.height > 2, frame.intersects(visibleRect) else {
+            return
+        }
 
         // [4] Hidden check
-        if let hidden = values[4] as? Bool, hidden { return }
+        if let hidden = values[4] as? Bool, hidden {
+            return
+        }
 
         // [1] Subrole
         let subrole = values[1] as? String ?? ""
@@ -294,17 +387,28 @@ class ConcurrentAccessibilityScanner {
             // AXScrollArea/AXList/AXOutline/AXTable frame = visible viewport.
             // Children outside this rect are scrolled out of view.
             // For Xcode file navigator (500+ rows, ~30 visible) this skips ~470 subtrees.
-            let childClipRect: CGRect?
-            if scrollContainerRoles.contains(role) {
-                childClipRect = visibleRect.intersection(frame)
-            } else {
-                childClipRect = clipRect
-            }
+            let childClipRect: CGRect? =
+                if scrollContainerRoles.contains(role) {
+                    visibleRect.intersection(frame)
+                } else {
+                    clipRect
+                }
 
             let limit = min(children.count, maxChildrenPerNode)
             for i in 0..<limit {
-                guard results.count < maxElements else { break }
-                scanRecursively(element: children[i], into: &results, depth: nextDepth, maxDepth: maxDepth, skipWebAreas: skipWebAreas, isWebContent: isWebContent, screenFrame: screenFrame, clipRect: childClipRect)
+                guard results.count < maxElements else {
+                    break
+                }
+                scanRecursively(
+                    element: children[i],
+                    into: &results,
+                    depth: nextDepth,
+                    maxDepth: maxDepth,
+                    skipWebAreas: skipWebAreas,
+                    isWebContent: isWebContent,
+                    screenFrame: screenFrame,
+                    clipRect: childClipRect
+                )
             }
         }
     }
@@ -345,7 +449,9 @@ class ConcurrentAccessibilityScanner {
     /// Heuristic-based clickability detection for apps with poor AX implementation (Obsidian, etc.)
     /// Optimized: frame check first (free), then minimal AX calls with early returns
     private func isElementClickableByHeuristics(element: AXUIElement, role: String, frame: CGRect) -> Bool {
-        guard settings.experimentalHeuristicsEnabled else { return false }
+        guard settings.experimentalHeuristicsEnabled else {
+            return false
+        }
 
         // 1. Frame check FIRST (no AX call) - most elements will fail here
         let isButtonSized = frame.width >= 16 && frame.width <= 400 &&
@@ -356,7 +462,9 @@ class ConcurrentAccessibilityScanner {
             frame.height >= 20 && frame.height <= 120
 
         // Skip if not appropriately sized (unless static text which can be any size)
-        guard isButtonSized || isNavItemSized || role == "AXStaticText" else { return false }
+        guard isButtonSized || isNavItemSized || role == "AXStaticText" else {
+            return false
+        }
 
         // 2. For button-sized groups/images, check focusable (single AX call)
         if isButtonSized && (role == "AXGroup" || role == "AXImage") {
@@ -393,7 +501,8 @@ class ConcurrentAccessibilityScanner {
     private func hasClickableDOMClass(_ element: AXUIElement) -> Bool {
         var domClassRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, "AXDOMClassList" as CFString, &domClassRef) == .success,
-              let domClasses = domClassRef as? [String] else {
+              let domClasses = domClassRef as? [String]
+        else {
             return false
         }
 
@@ -401,18 +510,18 @@ class ConcurrentAccessibilityScanner {
             let lowercased = cls.lowercased()
             // Original patterns
             if lowercased.hasPrefix("btn") || lowercased.contains("button") ||
-               lowercased.contains("click") || lowercased.contains("link") ||
-               lowercased.contains("tab") || lowercased.contains("action") {
+                lowercased.contains("click") || lowercased.contains("link") ||
+                lowercased.contains("tab") || lowercased.contains("action") {
                 return true
             }
             // Extended patterns for Electron apps
             if lowercased.contains("tappable") || lowercased.contains("interactive") ||
-               lowercased.contains("selectable") || lowercased.contains("pressable") ||
-               lowercased.contains("toggle") || lowercased.contains("expand") ||
-               lowercased.contains("collapse") || lowercased.contains("menu-item") ||
-               lowercased.contains("nav-item") || lowercased.contains("list-item") ||
-               lowercased.contains("tree-item") || lowercased.contains("is-active") ||
-               lowercased.contains("is-clickable") {
+                lowercased.contains("selectable") || lowercased.contains("pressable") ||
+                lowercased.contains("toggle") || lowercased.contains("expand") ||
+                lowercased.contains("collapse") || lowercased.contains("menu-item") ||
+                lowercased.contains("nav-item") || lowercased.contains("list-item") ||
+                lowercased.contains("tree-item") || lowercased.contains("is-active") ||
+                lowercased.contains("is-clickable") {
                 return true
             }
         }
@@ -462,12 +571,17 @@ class ConcurrentAccessibilityScanner {
         element: AXUIElement,
         maxDepth: Int = 3,
         currentDepth: Int = 0
-    ) -> String? {
-        guard currentDepth < maxDepth else { return nil }
+    )
+        -> String? {
+        guard currentDepth < maxDepth else {
+            return nil
+        }
 
         var childrenRef: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXChildren, &childrenRef)
-        guard let children = childrenRef as? [AXUIElement] else { return nil }
+        guard let children = childrenRef as? [AXUIElement] else {
+            return nil
+        }
 
         for child in children {
             var roleRef: CFTypeRef?
@@ -486,7 +600,11 @@ class ConcurrentAccessibilityScanner {
 
             // Recurse only into containers
             if role == "AXGroup" || role == "AXGenericElement" {
-                if let found = extractTextFromChildren(element: child, maxDepth: maxDepth, currentDepth: currentDepth + 1) {
+                if let found = extractTextFromChildren(
+                    element: child,
+                    maxDepth: maxDepth,
+                    currentDepth: currentDepth + 1
+                ) {
                     return found
                 }
             }
@@ -525,7 +643,7 @@ class ConcurrentAccessibilityScanner {
         func gridKey(for point: CGPoint) -> Int {
             let x = Int(point.x / cellSize)
             let y = Int(point.y / cellSize)
-            return x &* 73856093 ^ y &* 19349663 // Spatial hash
+            return x &* 73_856_093 ^ y &* 19_349_663 // Spatial hash
         }
 
         for scored in sorted {
@@ -536,12 +654,12 @@ class ConcurrentAccessibilityScanner {
             var isDuplicate = false
             for dx in -1...1 {
                 for dy in -1...1 {
-                    let neighborKey = key &+ dx &* 73856093 &+ dy &* 19349663
+                    let neighborKey = key &+ dx &* 73_856_093 &+ dy &* 19_349_663
                     if let existingIdx = grid[neighborKey] {
                         let existing = unique[existingIdx]
                         // Quick center distance check
                         let dist = abs(existing.frame.midX - el.frame.midX) +
-                                   abs(existing.frame.midY - el.frame.midY)
+                            abs(existing.frame.midY - el.frame.midY)
                         if dist < 15 {
                             isDuplicate = true
                             // Replace if new one has better description
@@ -552,7 +670,9 @@ class ConcurrentAccessibilityScanner {
                         }
                     }
                 }
-                if isDuplicate { break }
+                if isDuplicate {
+                    break
+                }
             }
 
             if !isDuplicate {
@@ -608,20 +728,8 @@ class ConcurrentAccessibilityScanner {
     }
 
     private func isOnScreen(_ frame: CGRect) -> Bool {
-        guard let screen = NSScreen.main else {
-            return false
-        }
-        // Einfacher Intersection Check ist schneller als komplette Sichtbarkeitsprüfung
-        // Puffer von 2px, um 1px Linien zu ignorieren
-        return frame.width > 2 && frame.height > 2 &&
-            frame.intersects(screen.frame)
+        ScreenGeometry.intersectsAnyScreen(frame)
     }
-
-    // MARK: - Electron/Chromium Support
-
-    /// Cache to track which apps we've already enabled accessibility for
-    /// (to avoid setting it repeatedly on every scan)
-    private static var enabledApps: Set<pid_t> = []
 
     /// Enables accessibility for Electron/Chromium apps and browsers.
     /// - Electron/Chromium: AXManualAccessibility (builds AX tree)
@@ -631,10 +739,14 @@ class ConcurrentAccessibilityScanner {
         let pid = app.processIdentifier
 
         // Skip if already tried for this process
-        guard !Self.enabledApps.contains(pid) else { return }
+        guard !Self.enabledApps.contains(pid) else {
+            return
+        }
 
         // Check if Electron support is enabled in settings
-        guard settings.electronAccessibilityEnabled else { return }
+        guard settings.electronAccessibilityEnabled else {
+            return
+        }
 
         // Mark as tried (regardless of outcome)
         Self.enabledApps.insert(pid)
@@ -715,43 +827,6 @@ class ConcurrentAccessibilityScanner {
         }
 
         return hints
-    }
-
-    // MARK: - Element Resolution (for lightweight cache)
-
-    /// Resolves an AXUIElement at a cached position
-    /// Used when user selects a hint from the lightweight cache
-    /// Returns nil if element moved or role doesn't match
-    func resolveElement(at entry: CachedHintEntry) -> AXUIElement? {
-        guard let frontApp = NSWorkspace.shared.frontmostApplication else {
-            return nil
-        }
-
-        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
-
-        // Try to find element at the cached position
-        var elementRef: AXUIElement?
-        let result = AXUIElementCopyElementAtPosition(
-            appElement,
-            Float(entry.centerPoint.x),
-            Float(entry.centerPoint.y),
-            &elementRef
-        )
-
-        guard result == .success, let element = elementRef else {
-            logDebug(.hintMode, "Element resolution failed: no element at position")
-            return nil
-        }
-
-        // Verify role matches (element may have changed)
-        let currentRole = element.roleString()
-        if !entry.role.isEmpty && currentRole != entry.role {
-            // Role mismatch - element likely changed
-            logDebug(.hintMode, "Element resolution failed: role mismatch (\(currentRole) vs \(entry.role))")
-            return nil
-        }
-
-        return element
     }
 }
 

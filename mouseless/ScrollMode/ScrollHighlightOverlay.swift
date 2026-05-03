@@ -11,7 +11,7 @@ class ScrollHighlightOverlay: NSWindow {
 
     init() {
         super.init(
-            contentRect: NSScreen.main?.frame ?? .zero,
+            contentRect: ScreenGeometry.desktopFrame(),
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -29,16 +29,21 @@ class ScrollHighlightOverlay: NSWindow {
     // MARK: - Internal
 
     func showHighlight(frame: CGRect, animated: Bool = true) {
-        guard let screen = NSScreen.main else { return }
+        let containerFrame = ScreenGeometry.desktopFrame()
+        guard !containerFrame.isEmpty else {
+            return
+        }
 
         if highlightState == nil {
-            setFrame(screen.frame, display: false)
+            setFrame(containerFrame, display: false)
             let state = HighlightState()
             highlightState = state
             contentView = NSHostingView(rootView: ScrollHighlightView(state: state))
+        } else if self.frame != containerFrame {
+            setFrame(containerFrame, display: false)
         }
 
-        highlightState?.update(frame: frame, animated: animated)
+        highlightState?.update(frame: frame, animated: animated, containerFrame: containerFrame)
 
         if !isShowing {
             isShowing = true
@@ -47,7 +52,9 @@ class ScrollHighlightOverlay: NSWindow {
     }
 
     func dismiss(animated: Bool = true) {
-        guard isShowing else { return }
+        guard isShowing else {
+            return
+        }
 
         if animated {
             // Trigger fade-out via SwiftUI state
@@ -90,7 +97,7 @@ class ScrollHintOverlayWindow: NSWindow {
 
     init() {
         super.init(
-            contentRect: NSScreen.main?.frame ?? .zero,
+            contentRect: ScreenGeometry.desktopFrame(),
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -108,16 +115,21 @@ class ScrollHintOverlayWindow: NSWindow {
     // MARK: - Internal
 
     func showHints(_ elements: [HintableElement], typed: String = "", hintLabelScale: CGFloat = 1.0) {
-        guard let screen = NSScreen.main else { return }
+        let containerFrame = ScreenGeometry.desktopFrame()
+        guard !containerFrame.isEmpty else {
+            return
+        }
 
         if hintState == nil {
-            setFrame(screen.frame, display: false)
+            setFrame(containerFrame, display: false)
             let state = ScrollHintState()
             hintState = state
             contentView = NSHostingView(rootView: ScrollHintView(state: state))
+        } else if frame != containerFrame {
+            setFrame(containerFrame, display: false)
         }
 
-        hintState?.update(elements: elements, typed: typed, scale: hintLabelScale)
+        hintState?.update(elements: elements, typed: typed, scale: hintLabelScale, containerFrame: containerFrame)
 
         if !isShowing {
             isShowing = true
@@ -151,11 +163,13 @@ private class ScrollHintState: ObservableObject {
     var elements: [HintableElement] = []
     var typedChars = ""
     var hintLabelScale: CGFloat = 1.0
+    var containerFrame: CGRect = .zero
 
-    func update(elements: [HintableElement], typed: String, scale: CGFloat) {
+    func update(elements: [HintableElement], typed: String, scale: CGFloat, containerFrame: CGRect) {
         self.elements = elements
-        self.typedChars = typed
-        self.hintLabelScale = scale
+        typedChars = typed
+        hintLabelScale = scale
+        self.containerFrame = containerFrame
         objectWillChange.send()
     }
 }
@@ -168,6 +182,7 @@ private struct ScrollHintView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(state.elements.filter { $0.hint.hasPrefix(state.typedChars) }) { element in
+                let localFrame = ScreenGeometry.localRect(element.frame, in: state.containerFrame)
                 // Semi-transparent overlay per scroll area
                 RoundedRectangle(cornerRadius: 6)
                     .fill(Color.cyan.opacity(0.06))
@@ -175,8 +190,8 @@ private struct ScrollHintView: View {
                         RoundedRectangle(cornerRadius: 6)
                             .stroke(Color.cyan.opacity(0.4), lineWidth: 1, antialiased: true)
                     )
-                    .frame(width: element.frame.width, height: element.frame.height)
-                    .position(x: element.frame.midX, y: element.frame.midY)
+                    .frame(width: localFrame.width, height: localFrame.height)
+                    .position(x: localFrame.midX, y: localFrame.midY)
 
                 // Centered hint label
                 HintLabel(
@@ -184,7 +199,7 @@ private struct ScrollHintView: View {
                     typed: state.typedChars,
                     scale: state.hintLabelScale
                 )
-                .position(x: element.frame.midX, y: element.frame.midY)
+                .position(x: localFrame.midX, y: localFrame.midY)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -195,12 +210,14 @@ private struct ScrollHintView: View {
 
 private class HighlightState: ObservableObject {
     var targetFrame: CGRect = .zero
+    var containerFrame: CGRect = .zero
     @Published var isVisible = false
     var animated = true
 
-    func update(frame: CGRect, animated: Bool) {
+    func update(frame: CGRect, animated: Bool, containerFrame: CGRect) {
         self.animated = animated
         targetFrame = frame
+        self.containerFrame = containerFrame
         objectWillChange.send()
 
         // Trigger fade-in after 1 frame delay
@@ -224,15 +241,15 @@ private struct ScrollHighlightView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if state.targetFrame != .zero {
+                let localFrame = ScreenGeometry.localRect(state.targetFrame, in: state.containerFrame)
                 RoundedRectangle(cornerRadius: 6)
                     .fill(Color.cyan.opacity(0.03))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
                             .stroke(Color.cyan.opacity(0.7), lineWidth: 1.5)
                     )
-                    .frame(width: state.targetFrame.width + 4,
-                           height: state.targetFrame.height + 4)
-                    .position(x: state.targetFrame.midX, y: state.targetFrame.midY)
+                    .frame(width: localFrame.width + 4, height: localFrame.height + 4)
+                    .position(x: localFrame.midX, y: localFrame.midY)
                     .shadow(color: .cyan.opacity(0.25), radius: 5)
                     .opacity(state.isVisible ? 1 : 0)
                     .scaleEffect(state.isVisible ? 1.0 : 0.96)

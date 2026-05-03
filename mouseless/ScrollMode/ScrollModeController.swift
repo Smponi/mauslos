@@ -52,9 +52,9 @@ final class ScrollModeController: ScrollModeControlling {
     var scrollTargetPoint: CGPoint? {
         switch state {
         case let .scrolling(point, _, _):
-            return point
+            point
         default:
-            return nil
+            nil
         }
     }
 
@@ -73,7 +73,9 @@ final class ScrollModeController: ScrollModeControlling {
             let elements = await scanner.scanScrollAreas()
 
             await MainActor.run {
-                guard self.isActive, case .selecting = self.state else { return }
+                guard self.isActive, case .selecting = self.state else {
+                    return
+                }
                 self.handleScanResults(elements)
             }
         }
@@ -88,13 +90,19 @@ final class ScrollModeController: ScrollModeControlling {
     }
 
     func handleChar(_ char: Character) -> Bool {
-        guard isActive, case .selecting = state, let matcher else { return false }
+        guard isActive, case .selecting = state, let matcher else {
+            return false
+        }
 
         let result = matcher.addChar(char)
 
         switch result {
         case .partial:
-            overlayWindow?.showHints(elements, typed: matcher.typedChars, hintLabelScale: CGFloat(settings.hintLabelScale))
+            overlayWindow?.showHints(
+                elements,
+                typed: matcher.typedChars,
+                hintLabelScale: CGFloat(settings.hintLabelScale)
+            )
 
         case let .exactMatch(element):
             logInfo(.scrollMode, "Selected scroll area: \(element.hint) at \(element.centerPoint)")
@@ -109,8 +117,12 @@ final class ScrollModeController: ScrollModeControlling {
     }
 
     func handleBackspace() -> Bool {
-        guard isActive, case .selecting = state, let matcher else { return false }
-        guard !matcher.typedChars.isEmpty else { return false }
+        guard isActive, case .selecting = state, let matcher else {
+            return false
+        }
+        guard !matcher.typedChars.isEmpty else {
+            return false
+        }
 
         matcher.removeLastChar()
         overlayWindow?.showHints(elements, typed: matcher.typedChars, hintLabelScale: CGFloat(settings.hintLabelScale))
@@ -200,7 +212,9 @@ final class ScrollModeController: ScrollModeControlling {
     }
 
     private func validateTarget() {
-        guard case let .scrolling(_, _, elementRef) = state else { return }
+        guard case let .scrolling(_, _, elementRef) = state else {
+            return
+        }
 
         // Check if the AXUIElement is still valid by querying its role
         var roleRef: CFTypeRef?
@@ -224,9 +238,11 @@ final class ScrollModeController: ScrollModeControlling {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, self.isActive else { return }
+            guard let self, isActive else {
+                return
+            }
             logInfo(.scrollMode, "App switched, cancelling scroll mode")
-            self.delegate?.scrollModeDidCancel()
+            delegate?.scrollModeDidCancel()
         }
     }
 
@@ -251,13 +267,6 @@ final class ScrollModeController: ScrollModeControlling {
     }
 
     private func clampToScreen(_ point: CGPoint) -> CGPoint {
-        guard let screen = NSScreen.screens.first(where: {
-            $0.frame.contains(point)
-        }) ?? NSScreen.main else { return point }
-        let f = screen.frame
-        return CGPoint(
-            x: max(f.minX, min(point.x, f.maxX - 1)),
-            y: max(f.minY, min(point.y, f.maxY - 1))
-        )
+        ScreenGeometry.clampToClosestScreen(point)
     }
 }

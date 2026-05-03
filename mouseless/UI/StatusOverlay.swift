@@ -52,13 +52,13 @@ class StatusOverlay {
 
     private func createWindow() {
         let size = CGSize(width: 250, height: 100)
-        guard let screen = NSScreen.main else {
+        guard let screen = ScreenGeometry.activeScreen() ?? ScreenGeometry.primaryScreen() else {
             return
         }
 
         let origin = CGPoint(
-            x: screen.frame.width - size.width - 20,
-            y: screen.frame.height - size.height - 60
+            x: screen.frame.maxX - size.width - 20,
+            y: screen.frame.maxY - size.height - 60
         )
 
         let window = NSWindow(

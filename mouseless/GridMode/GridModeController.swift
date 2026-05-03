@@ -42,7 +42,7 @@ class GridModeController: GridModeControlling {
         isActive = true
         isDragMode = inDragMode
 
-        guard let screen = NSScreen.main else {
+        guard let screen = ScreenGeometry.activeScreen() else {
             deactivate()
             return
         }
@@ -196,7 +196,10 @@ class GridModeController: GridModeControlling {
             if isDragMode {
                 // In drag mode: complete drag (mouseUp) - delegate handles deactivation
                 guard let center = cfg.cellCenter(column: column, row: row) else {
-                    logWarn(.gridMode, "cellCenter returned nil for col=\(column) row=\(row) — skipping drag completion")
+                    logWarn(
+                        .gridMode,
+                        "cellCenter returned nil for col=\(column) row=\(row) — skipping drag completion"
+                    )
                     return true
                 }
                 let wasInDragMode = isDragMode

@@ -129,19 +129,17 @@ final class VIMIndicatorWindow {
     private func targetScreen(for monitor: VIMIndicatorMonitor) -> NSScreen {
         switch monitor {
         case .primary:
-            return NSScreen.main ?? NSScreen.screens.first ?? NSScreen()
+            return ScreenGeometry.primaryScreen() ?? NSScreen()
 
         case .cursor:
-            let mouseLocation = NSEvent.mouseLocation
-            return NSScreen.screens.first { $0.frame.contains(mouseLocation) }
-                ?? NSScreen.main ?? NSScreen()
+            return ScreenGeometry.activeScreen() ?? NSScreen()
 
         case .focused:
             if let keyWindow = NSApplication.shared.keyWindow {
-                return NSScreen.screens.first { $0.frame.intersects(keyWindow.frame) }
-                    ?? NSScreen.main ?? NSScreen()
+                return ScreenGeometry.screen(intersecting: keyWindow.frame)
+                    ?? ScreenGeometry.activeScreen() ?? NSScreen()
             }
-            return NSScreen.main ?? NSScreen()
+            return ScreenGeometry.activeScreen() ?? NSScreen()
         }
     }
 

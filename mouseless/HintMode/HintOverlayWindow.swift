@@ -2,6 +2,18 @@ import Cocoa
 import Combine
 import SwiftUI
 
+// MARK: - HintOverlayPresentation
+
+struct HintOverlayPresentation {
+    let typed: String
+    let isContextMenu: Bool
+    let selectedHint: String?
+    let targetHint: String?
+    let isDragging: Bool
+    let selectedIsTextElement: Bool
+    let hintLabelScale: CGFloat
+}
+
 // MARK: - HintOverlayState
 
 /// Observable state for hint overlay — single manual notification per update cycle
@@ -14,26 +26,23 @@ class HintOverlayState: ObservableObject {
     var isDragging = false
     var selectedIsTextElement = false
     var hintLabelScale: CGFloat = 1.0
+    var containerFrame: CGRect = .zero
 
     /// Batch-update all props and fire ONE objectWillChange notification
     func update(
         elements: [HintableElement],
-        typed: String,
-        isContextMenu: Bool,
-        selectedHint: String?,
-        targetHint: String?,
-        isDragging: Bool,
-        selectedIsTextElement: Bool,
-        hintLabelScale: CGFloat
+        presentation: HintOverlayPresentation,
+        containerFrame: CGRect
     ) {
         self.elements = elements
-        self.typedChars = typed
-        self.isContextMenu = isContextMenu
-        self.selectedHint = selectedHint
-        self.targetHint = targetHint
-        self.isDragging = isDragging
-        self.selectedIsTextElement = selectedIsTextElement
-        self.hintLabelScale = hintLabelScale
+        typedChars = presentation.typed
+        isContextMenu = presentation.isContextMenu
+        selectedHint = presentation.selectedHint
+        targetHint = presentation.targetHint
+        isDragging = presentation.isDragging
+        selectedIsTextElement = presentation.selectedIsTextElement
+        hintLabelScale = presentation.hintLabelScale
+        self.containerFrame = containerFrame
         objectWillChange.send()
     }
 }
@@ -45,7 +54,7 @@ class HintOverlayWindow: NSWindow {
 
     init() {
         super.init(
-            contentRect: NSScreen.main?.frame ?? .zero,
+            contentRect: ScreenGeometry.desktopFrame(),
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -83,24 +92,11 @@ class HintOverlayWindow: NSWindow {
         selectedIsTextElement: Bool = false,
         hintLabelScale: CGFloat = 1.0
     ) {
-        guard let screen = NSScreen.main else {
+        let containerFrame = ScreenGeometry.desktopFrame()
+        guard !containerFrame.isEmpty else {
             return
         }
-
-        // First show: full window setup (expensive AppKit/WindowServer ops)
-        if overlayState == nil {
-            level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
-            alphaValue = 1
-            setFrame(screen.frame, display: false)
-
-            let s = HintOverlayState()
-            overlayState = s
-            contentView = NSHostingView(rootView: HintOverlayView(state: s))
-        }
-
-        // Batch-update state — single objectWillChange notification
-        overlayState?.update(
-            elements: elements,
+        let presentation = HintOverlayPresentation(
             typed: typed,
             isContextMenu: isContextMenu,
             selectedHint: selectedHint,
@@ -108,6 +104,26 @@ class HintOverlayWindow: NSWindow {
             isDragging: isDragging,
             selectedIsTextElement: selectedIsTextElement,
             hintLabelScale: hintLabelScale
+        )
+
+        // First show: full window setup (expensive AppKit/WindowServer ops)
+        if overlayState == nil {
+            level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
+            alphaValue = 1
+            setFrame(containerFrame, display: false)
+
+            let s = HintOverlayState()
+            overlayState = s
+            contentView = NSHostingView(rootView: HintOverlayView(state: s))
+        } else if frame != containerFrame {
+            setFrame(containerFrame, display: false)
+        }
+
+        // Batch-update state — single objectWillChange notification
+        overlayState?.update(
+            elements: elements,
+            presentation: presentation,
+            containerFrame: containerFrame
         )
 
         if !isShowing {
@@ -171,6 +187,7 @@ struct HintOverlayView: View {
         let selectedLower = state.selectedHint?.lowercased()
         ZStack(alignment: .topLeading) {
             ForEach(state.elements.filter { $0.hint.hasPrefix(state.typedChars) }) { element in
+                let localFrame = ScreenGeometry.localRect(element.frame, in: state.containerFrame)
                 let isSelected = element.hint.lowercased() == selectedLower
                 let showTextHighlight = isSelected && state.selectedIsTextElement && element.isTextElement
 
@@ -178,12 +195,12 @@ struct HintOverlayView: View {
                     // CONTEXT MENU STYLE
                     ContextMenuHintLabel(hint: element.hint, typed: state.typedChars, scale: state.hintLabelScale)
                         .position(
-                            x: element.frame.minX + 25,
-                            y: element.frame.midY
+                            x: localFrame.minX + 25,
+                            y: localFrame.midY
                         )
                 } else if showTextHighlight {
                     // TEXT HIGHLIGHT MODE - Show frame around text instead of badge
-                    TextHighlightFrame(frame: element.frame)
+                    TextHighlightFrame(frame: localFrame)
                 } else {
                     // STANDARD STYLE - Position at top-left with small offset
                     HintLabel(
@@ -195,8 +212,8 @@ struct HintOverlayView: View {
                         scale: state.hintLabelScale
                     )
                     .position(
-                        x: element.frame.minX + 12 * state.hintLabelScale,
-                        y: element.frame.minY + 10 * state.hintLabelScale
+                        x: localFrame.minX + 12 * state.hintLabelScale,
+                        y: localFrame.minY + 10 * state.hintLabelScale
                     )
                 }
             }
@@ -303,10 +320,21 @@ struct HintLabel: View {
 
     // MARK: - Private
 
-    private var fontSize: CGFloat { (isHighlighted ? 14 : 12) * scale }
-    private var hPadding: CGFloat { (isHighlighted ? 8 : 5) * scale }
-    private var vPadding: CGFloat { (isHighlighted ? 5 : 3) * scale }
-    private var cornerRadius: CGFloat { (isHighlighted ? 6 : 4) * scale }
+    private var fontSize: CGFloat {
+        (isHighlighted ? 14 : 12) * scale
+    }
+
+    private var hPadding: CGFloat {
+        (isHighlighted ? 8 : 5) * scale
+    }
+
+    private var vPadding: CGFloat {
+        (isHighlighted ? 5 : 3) * scale
+    }
+
+    private var cornerRadius: CGFloat {
+        (isHighlighted ? 6 : 4) * scale
+    }
 
     private var backgroundColor: Color {
         if isDragSource {

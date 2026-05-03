@@ -27,6 +27,7 @@ class MouseController: MouseControlling {
     /// Invalidate position cache when external cursor movement may have occurred
     func invalidatePositionCache() {
         _positionCacheValid = false
+        intendedPosition = nil
     }
 
     // Neu: Vektor-basierte Bewegung
@@ -43,12 +44,13 @@ class MouseController: MouseControlling {
         let dx = vector.dx * speed
         let dy = vector.dy * speed
 
-        let current = currentPosition
+        let current = intendedPosition ?? currentPosition
         let newPos = CGPoint(x: current.x + dx, y: current.y + dy)
         moveTo(newPos)
     }
 
     func moveTo(_ point: CGPoint) {
+        intendedPosition = point
         let clamped = clampToScreen(point)
 
         // Sync cache with actual position after move
@@ -205,6 +207,14 @@ class MouseController: MouseControlling {
     private var isDragging = false
     private var scrollStartTime: CFTimeInterval = 0
     private var isScrolling = false
+    private var intendedPosition: CGPoint?
+
+    // Position caching for energy efficiency during continuous movement
+    private var _cachedPosition: CGPoint = .zero
+    private var _positionCacheValid = false
+
+    /// Task to invalidate position
+    private var invalidationItem: DispatchWorkItem?
 
     /// Shared scroll speed calculation with acceleration ramp.
     /// Tracks scroll start time for smooth acceleration curve.
@@ -234,23 +244,12 @@ class MouseController: MouseControlling {
         return ppf
     }
 
-    // Position caching for energy efficiency during continuous movement
-    private var _cachedPosition: CGPoint = .zero
-    private var _positionCacheValid = false
-
-    /// Task to invalidate position
-    private var invalidationItem: DispatchWorkItem?
-
     private func createCleanEventSource() -> CGEventSource? {
         CGEventSource(stateID: .hidSystemState)
     }
 
     private func clampToScreen(_ point: CGPoint) -> CGPoint {
-        guard let screen = NSScreen.main else {
-            return point
-        }
-        let frame = screen.frame
-        return CGPoint(x: max(0, min(point.x, frame.width - 1)), y: max(0, min(point.y, frame.height - 1)))
+        ScreenGeometry.clampToClosestScreen(point)
     }
 
     private func performSingleClick(button: MouseButton, modifiers: CGEventFlags) {

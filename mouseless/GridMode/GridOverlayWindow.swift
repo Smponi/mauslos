@@ -31,15 +31,13 @@ class GridOverlayWindow: NSWindow {
     // MARK: - Internal
 
     func showGrid(
-        config _: GridConfiguration,
+        config: GridConfiguration,
         state: GridModeState,
         selectedColumn: Int?,
         selectedRow: Int?
     ) {
-        guard let screen = NSScreen.main else {
-            return
-        }
-        let screenSize = screen.frame.size
+        let screenFrame = config.screenFrame
+        let screenSize = screenFrame.size
 
         // Only recreate layout if screen size changed
         if currentScreenSize != screenSize {
@@ -60,7 +58,7 @@ class GridOverlayWindow: NSWindow {
         stateObject.selectedRow = selectedRow
         stateObject.isVisible = true
 
-        setFrame(screen.frame, display: false)
+        setFrame(screenFrame, display: false)
         orderFrontRegardless()
     }
 
