@@ -132,7 +132,8 @@ class HintModeController: HintModeControlling {
         }
 
         // Try cache first for instant response
-        if let cachedElements = HintCacheManager.shared.getCachedElements(), !cachedElements.isEmpty {
+        let cachedElements = HintCacheManager.shared.getCachedElements()
+        if !cachedElements.isEmpty {
             showElements(cachedElements)
             // Trigger background refresh for next time
             HintCacheManager.shared.invalidateCache()

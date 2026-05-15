@@ -22,13 +22,13 @@ final class HintCacheManager {
 
     static let shared = HintCacheManager()
 
-    /// Get cached elements if valid, nil otherwise
-    func getCachedElements() -> [HintableElement]? {
+    /// Get cached elements if valid, otherwise an empty result.
+    func getCachedElements() -> [HintableElement] {
         guard let cache = cachedResult,
               cache.bundleID == currentAppBundleID(),
               Date().timeIntervalSince(cache.timestamp) < cacheValiditySeconds
         else {
-            return nil
+            return []
         }
         logDebug(.hintMode, "Cache hit: \(cache.elements.count) elements")
         return cache.elements
@@ -36,12 +36,12 @@ final class HintCacheManager {
 
     /// Get lightweight cached entries (for memory-efficient storage)
     /// Use this when you only need frame/hint/description for display
-    func getCachedEntries() -> [CachedHintEntry]? {
+    func getCachedEntries() -> [CachedHintEntry] {
         guard let cache = cachedResult,
               cache.bundleID == currentAppBundleID(),
               Date().timeIntervalSince(cache.timestamp) < cacheValiditySeconds
         else {
-            return nil
+            return []
         }
         return cache.entries
     }

@@ -7,7 +7,50 @@
 
 import Foundation
 
-class HintMatcher {
+// MARK: - HintMatchEngine
+
+struct HintMatchEngine {
+    enum Evaluation {
+        case partial([Int])
+        case exactMatch(Int)
+        case noMatch
+    }
+
+    private(set) var typedChars = ""
+
+    mutating func addChar(_ char: Character, hints: [String]) -> Evaluation {
+        typedChars.append(char)
+        return evaluate(hints: hints)
+    }
+
+    mutating func reset() {
+        typedChars = ""
+    }
+
+    mutating func removeLastChar() {
+        if !typedChars.isEmpty {
+            typedChars.removeLast()
+        }
+    }
+
+    func evaluate(hints: [String]) -> Evaluation {
+        let matches = hints.enumerated().filter { _, hint in
+            hint.hasPrefix(typedChars)
+        }
+
+        if matches.isEmpty {
+            return .noMatch
+        } else if matches.count == 1, matches[0].element == typedChars {
+            return .exactMatch(matches[0].offset)
+        } else {
+            return .partial(matches.map(\.offset))
+        }
+    }
+}
+
+// MARK: - HintMatcher
+
+final class HintMatcher {
     // MARK: - Lifecycle
 
     init(elements: [HintableElement]) {
@@ -25,33 +68,35 @@ class HintMatcher {
     private(set) var typedChars = ""
 
     func addChar(_ char: Character) -> MatchResult {
-        typedChars.append(char)
-        return evaluate()
+        let result = engine.addChar(char, hints: hints)
+        typedChars = engine.typedChars
+        return map(result)
     }
 
     func reset() {
-        typedChars = ""
+        engine.reset()
+        typedChars = engine.typedChars
     }
 
     func removeLastChar() {
-        if !typedChars.isEmpty {
-            typedChars.removeLast()
-        }
+        engine.removeLastChar()
+        typedChars = engine.typedChars
     }
 
     // MARK: - Private
 
     private let elements: [HintableElement]
+    private lazy var hints = elements.map(\.hint)
+    private var engine = HintMatchEngine()
 
-    private func evaluate() -> MatchResult {
-        let matches = elements.filter { $0.hint.hasPrefix(typedChars) }
-
-        if matches.isEmpty {
-            return .noMatch
-        } else if matches.count == 1 && matches[0].hint == typedChars {
-            return .exactMatch(matches[0])
-        } else {
-            return .partial(matches)
+    private func map(_ result: HintMatchEngine.Evaluation) -> MatchResult {
+        switch result {
+        case let .partial(indices):
+            .partial(indices.map { elements[$0] })
+        case let .exactMatch(index):
+            .exactMatch(elements[index])
+        case .noMatch:
+            .noMatch
         }
     }
 }

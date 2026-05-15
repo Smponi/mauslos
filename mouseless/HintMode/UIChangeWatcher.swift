@@ -10,7 +10,8 @@ import Cocoa
 
 // MARK: - C Callback
 
-/// C callback for AXObserver - must be at file scope with nonisolated attribute
+// C callback for AXObserver - must be at file scope with nonisolated attribute
+// swiftlint:disable:next modifier_order
 private nonisolated func axObserverCallback(
     _: AXObserver,
     _: AXUIElement,
