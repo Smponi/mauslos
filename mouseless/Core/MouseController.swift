@@ -8,6 +8,8 @@
 import Cocoa
 import CoreGraphics
 
+// MARK: - MouseController
+
 class MouseController: MouseControlling {
     // MARK: - Internal
 
@@ -137,6 +139,24 @@ class MouseController: MouseControlling {
         }
     }
 
+    // MARK: - Private
+
+    private var isDragging = false
+    private var scrollStartTime: CFTimeInterval = 0
+    private var isScrolling = false
+    private var intendedPosition: CGPoint?
+
+    // Position caching for energy efficiency during continuous movement
+    private var _cachedPosition: CGPoint = .zero
+    private var _positionCacheValid = false
+
+    /// Task to invalidate position
+    private var invalidationItem: DispatchWorkItem?
+}
+
+// MARK: - MouseController + Clicks
+
+extension MouseController {
     // MARK: - Generic Click Engine
 
     func performClick(
@@ -203,18 +223,6 @@ class MouseController: MouseControlling {
     }
 
     // MARK: - Private
-
-    private var isDragging = false
-    private var scrollStartTime: CFTimeInterval = 0
-    private var isScrolling = false
-    private var intendedPosition: CGPoint?
-
-    // Position caching for energy efficiency during continuous movement
-    private var _cachedPosition: CGPoint = .zero
-    private var _positionCacheValid = false
-
-    /// Task to invalidate position
-    private var invalidationItem: DispatchWorkItem?
 
     /// Shared scroll speed calculation with acceleration ramp.
     /// Tracks scroll start time for smooth acceleration curve.

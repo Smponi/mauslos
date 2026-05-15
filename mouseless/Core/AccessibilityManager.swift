@@ -42,7 +42,9 @@ enum AccessibilityManager {
 
     @discardableResult
     static func observeAccessibilityChanges(handler: @escaping (Bool) -> Void) -> NSObjectProtocol {
-        DistributedNotificationCenter.default().addObserver(
+        let center = DistributedNotificationCenter.default()
+        // swiftlint:disable:next discarded_notification_center_observer
+        return center.addObserver(
             forName: NSNotification.Name("com.apple.AXEnabledChanged"),
             object: nil,
             queue: .main
