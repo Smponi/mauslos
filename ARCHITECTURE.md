@@ -1,5 +1,7 @@
 # Architecture Overview
 
+Read when: changing mode routing, AX scanning, overlays, settings, permissions, or release-critical app boundaries.
+
 This document describes the high-level architecture of Mouseless, its security implications, and key design decisions.
 
 ## Core Design
@@ -55,6 +57,22 @@ Mouseless must be extremely performant and reach deep into the system. Cross-pla
 | **Overlay UI** | `AppKit` + `SwiftUI` | `NSWindow` for transparent overlays, `SwiftUI` for declarative UI. |
 | **Liquid Glass** | `SwiftUI` (macOS 26+) | `GlassEffectContainer`, `.glassEffect()` for modern UI. |
 
+## SwiftUI / AppKit Boundaries
+
+Mouseless is a macOS app, so the imperative bridge is AppKit rather than UIKit.
+SwiftUI owns settings, labels, overlays, and declarative view composition. AppKit
+is intentionally limited to system edges SwiftUI does not model cleanly:
+
+- `NSWindow` overlay hosts for hint, grid, action, scroll, status, onboarding, and VIM indicators.
+- `NSStatusItem`, `NSPopover`, and app lifecycle hooks in `AppDelegate`.
+- Global event interception via `CGEventTap`.
+- Accessibility tree access via `AXUIElement`.
+- Launch-at-login and notification observers.
+
+Keep future bridges narrow: wrap the AppKit object at the boundary, pass value
+state into SwiftUI views, and avoid letting `NSWindow`, `AXUIElement`, or
+`NSStatusItem` leak through unrelated UI layers.
+
 ## Permissions & Security
 
 Mouseless requires broad permissions because it monitors and controls user input.
@@ -93,14 +111,14 @@ Mouseless requires broad permissions because it monitors and controls user input
 ```text
 mouseless/
 ├── App/                      # LaunchAtLoginManager, Notifications, SettingsWindowManager
-├── Core/                     # EventTapManager, MouseController, MouseAction, Logger
+├── Core/                     # EventTapManager base, routing/actions/modes/delegates, MouseController, settings, Logger
 │   └── Protocols/            # DI protocols: MouseControlling, SettingsProviding, *ModeControlling
-├── HintMode/                 # ConcurrentAccessibilityScanner, HintModeController, HintOverlayWindow, HintCacheManager
+├── HintMode/                 # Scanner base + tree/clickability/post-process extensions, HintModeController, overlay, cache
 ├── GridMode/                 # GridModeController, GridOverlayWindow, GridTypes
 ├── ActionMode/               # ActionModeController, ActionScanner, ActionItem, ActionOverlayWindow
 ├── ScrollMode/               # ScrollModeController, ScrollAreaScanner, ScrollHighlightOverlay
 ├── VIM/                      # VIMModeController, VIMTypes, VIMIndicatorWindow
-├── UI/                       # SettingsView, OnboardingWindow, MenuBarView, StatusOverlay
+├── UI/                       # Settings root plus focused General/Grid/Scroll/Keybinding/Click/VIM panes
 ├── Shared/                   # AXElementRef (CF ref-count wrapper)
 ├── Debug/                    # AccessibilityTreeDumper
 └── Resources/                # Assets.xcassets, Info.plist
