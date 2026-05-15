@@ -163,11 +163,10 @@ struct LeaderSequencesEditor: View {
                 ForEach(sortedSequences, id: \.0) { action, vimAction in
                     LeaderSequenceEditorRow(
                         action: action,
-                        vimAction: vimAction,
-                        onDelete: {
-                            settings.removeVIMLeaderSequence(action)
-                        }
-                    )
+                        vimAction: vimAction
+                    ) {
+                        settings.removeVIMLeaderSequence(action)
+                    }
                 }
             }
 
