@@ -75,7 +75,7 @@
 
 # Comments
 --commas always
---decimalgrouping 3,4
+--decimalgrouping 3,5
 --binarygrouping 4,8
 --octalgrouping 4,8
 --hexgrouping 2,4

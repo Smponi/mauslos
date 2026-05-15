@@ -114,7 +114,9 @@ disabled_rules:
   - todo                           # We track TODOs separately
   - trailing_whitespace           # SwiftFormat handles this
   - attributes                    # SwiftFormat controls attribute placement
+  - closure_body_length           # Too noisy for SwiftUI DSL; file/function metrics still apply
   - line_length                   # SwiftFormat handles this
+  - multiline_arguments           # SwiftFormat owns multiline argument layout
   - opening_brace                 # SwiftFormat handles this
   - trailing_comma                # SwiftFormat owns comma policy
   - vertical_whitespace_between_cases # SwiftFormat owns switch layout
@@ -158,19 +160,10 @@ large_tuple:
   warning: 4
   error: 5
 
-# Closure body length
-closure_body_length:
-  warning: 30
-  error: 50
-
 # Enum case associated values count
 enum_case_associated_values_count:
   warning: 5
   error: 6
-
-# Multiline arguments
-multiline_arguments:
-  only_enforce_after_first_closure_on_first_line: true
 
 # Number separator
 number_separator:
@@ -187,10 +180,6 @@ force_cast:
 # Force try - allow in tests
 force_try:
   severity: warning
-
-# Trailing comma
-trailing_comma:
-  mandatory_comma: false
 
 # Statement position
 statement_position:
