@@ -12,8 +12,8 @@ import XCTest
 // MARK: - GridModeControllerTests
 
 final class GridModeControllerTests: XCTestCase {
-    var controller: GridModeController!
-    var mockDelegate: MockGridDelegate!
+    var controller = GridModeController()
+    var mockDelegate = MockGridDelegate()
 
     override func setUp() {
         super.setUp()
@@ -24,8 +24,6 @@ final class GridModeControllerTests: XCTestCase {
 
     override func tearDown() {
         controller.deactivate()
-        controller = nil
-        mockDelegate = nil
         super.tearDown()
     }
 

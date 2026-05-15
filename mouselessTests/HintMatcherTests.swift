@@ -8,16 +8,12 @@
 @testable import mouseless
 import XCTest
 
+// MARK: - HintMatcherTests
+
 /// Tests für HintMatcher - matcht Hint-Codes gegen UI-Elemente.
 ///
-/// Diese Tests sind aktuell quarantänisiert:
-/// die AX-basierten Fixtures crashen unter XCTest Memory Checking weiterhin.
 final class HintMatcherTests: XCTestCase {
-    override func setUpWithError() throws {
-        throw XCTSkip(
-            "HintMatcherTests remain unstable under XCTest memory checking; quarantine until AX-backed test fixtures are redesigned."
-        )
-    }
+    // MARK: - Internal
 
     // MARK: - Memory Management Tests
 
@@ -60,11 +56,10 @@ final class HintMatcherTests: XCTestCase {
         }
     }
 
-    /// Testet nur das Erstellen eines HintMatcher.
+    /// Testet nur das Erstellen einer reinen Matching-Engine.
     func testHintMatcherCreation() {
-        let elements = createMockElements()
-        let matcher = HintMatcher(elements: elements)
-        XCTAssertEqual(matcher.typedChars, "")
+        let engine = HintMatchEngine()
+        XCTAssertEqual(engine.typedChars, "")
     }
 
     /// Testet das Verhalten das im HintMatcher passiert: Array wird kopiert und gespeichert.
@@ -85,12 +80,12 @@ final class HintMatcherTests: XCTestCase {
     /// Testet MatchResult enum mit HintableElement.
     func testMatchResultEnum() {
         enum TestMatchResult {
-            case partial([HintableElement])
-            case exactMatch(HintableElement)
+            case partial([String])
+            case exactMatch(String)
             case noMatch
         }
 
-        let elements = createMockElements()
+        let elements = createMockHints()
 
         let result1: TestMatchResult = .partial(elements)
         if case let .partial(elems) = result1 {
@@ -99,7 +94,7 @@ final class HintMatcherTests: XCTestCase {
 
         let result2: TestMatchResult = .exactMatch(elements[0])
         if case let .exactMatch(elem) = result2 {
-            XCTAssertEqual(elem.hint, "a")
+            XCTAssertEqual(elem, "a")
         }
     }
 
@@ -162,32 +157,33 @@ final class HintMatcherTests: XCTestCase {
     }
 
     func testSingleCharExactMatch() {
-        let matcher = HintMatcher(elements: createMockElements())
-        let result = matcher.addChar("a")
+        var engine = HintMatchEngine()
+        let result = engine.addChar("a", hints: createMockHints())
 
-        if case let .partial(elements) = result {
+        if case let .partial(indices) = result {
             // "a", "as", "ad" all start with "a"
-            XCTAssertEqual(elements.count, 3)
+            XCTAssertEqual(indices.count, 3)
         } else {
             XCTFail("Expected partial match")
         }
     }
 
     func testTwoCharExactMatch() {
-        let matcher = HintMatcher(elements: createMockElements())
-        _ = matcher.addChar("a")
-        let result = matcher.addChar("s")
+        var engine = HintMatchEngine()
+        let hints = createMockHints()
+        _ = engine.addChar("a", hints: hints)
+        let result = engine.addChar("s", hints: hints)
 
-        if case let .exactMatch(element) = result {
-            XCTAssertEqual(element.hint, "as")
+        if case let .exactMatch(index) = result {
+            XCTAssertEqual(hints[index], "as")
         } else {
             XCTFail("Expected exact match for 'as'")
         }
     }
 
     func testNoMatch() {
-        let matcher = HintMatcher(elements: createMockElements())
-        let result = matcher.addChar("z")
+        var engine = HintMatchEngine()
+        let result = engine.addChar("z", hints: createMockHints())
 
         if case .noMatch = result {
             // Success
@@ -197,31 +193,38 @@ final class HintMatcherTests: XCTestCase {
     }
 
     func testReset() {
-        let matcher = HintMatcher(elements: createMockElements())
-        _ = matcher.addChar("a")
-        XCTAssertEqual(matcher.typedChars, "a")
+        var engine = HintMatchEngine()
+        _ = engine.addChar("a", hints: createMockHints())
+        XCTAssertEqual(engine.typedChars, "a")
 
-        matcher.reset()
-        XCTAssertEqual(matcher.typedChars, "")
+        engine.reset()
+        XCTAssertEqual(engine.typedChars, "")
     }
 
     func testPartialThenExact() {
-        let matcher = HintMatcher(elements: createMockElements())
+        var engine = HintMatchEngine()
+        let hints = createMockHints()
 
         // First char
-        let result1 = matcher.addChar("a")
+        let result1 = engine.addChar("a", hints: hints)
         guard case .partial = result1 else {
             XCTFail("Expected partial")
             return
         }
 
         // Second char
-        let result2 = matcher.addChar("d")
-        guard case let .exactMatch(element) = result2 else {
+        let result2 = engine.addChar("d", hints: hints)
+        guard case let .exactMatch(index) = result2 else {
             XCTFail("Expected exact match")
             return
         }
 
-        XCTAssertEqual(element.hint, "ad")
+        XCTAssertEqual(hints[index], "ad")
+    }
+
+    // MARK: - Private
+
+    private func createMockHints() -> [String] {
+        ["a", "s", "d", "as", "ad"]
     }
 }
