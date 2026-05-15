@@ -23,9 +23,6 @@ struct ActionItem: Identifiable {
     /// aber nicht der Reference Count → Double-Free Crash.
     let elementRef: AXElementRef
 
-    /// Convenience accessor für den rohen AXUIElement.
-    var element: AXUIElement { elementRef.element }
-
     let title: String
     let description: String?
     let breadcrumb: [String] // Menu path: ["File", "New", "Document"]
@@ -34,8 +31,13 @@ struct ActionItem: Identifiable {
     let shortcut: String? // Keyboard shortcut like "⌘N" for menu items
 
     // Enhanced fields for text highlighting
-    let displayText: String?  // Searchable/displayable text
-    let isTextElement: Bool   // true = text content, false = icon/image
+    let displayText: String? // Searchable/displayable text
+    let isTextElement: Bool // true = text content, false = icon/image
+
+    /// Convenience accessor für den rohen AXUIElement.
+    var element: AXUIElement {
+        elementRef.element
+    }
 
     var breadcrumbText: String {
         breadcrumb.joined(separator: " › ")
@@ -63,5 +65,7 @@ struct FuzzyMatch: Identifiable {
     let matchedIndices: [Int] // Indices in title for highlighting
     let matchedDescriptionIndices: [Int] // Indices in description for highlighting
 
-    var id: UUID { item.id }
+    var id: UUID {
+        item.id
+    }
 }

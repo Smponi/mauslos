@@ -100,6 +100,12 @@ final class MockMouseController: MouseControlling {
     var performClickCalledWith: [(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)] = []
     var stopScrollingCallCount = 0
 
+    var scrollAtCallCount = 0
+    var scrollAtCalledWith: [(vector: CGVector, location: CGPoint)] = []
+
+    var scrollBurstAtCallCount = 0
+    var scrollBurstAtCalledWith: [(dy: Int32, location: CGPoint)] = []
+
     func moveTo(_ point: CGPoint) {
         moveToCallCount += 1
         moveToCalledWith.append(point)
@@ -139,16 +145,10 @@ final class MockMouseController: MouseControlling {
         scrollCalledWith.append(vector)
     }
 
-    var scrollAtCallCount = 0
-    var scrollAtCalledWith: [(vector: CGVector, location: CGPoint)] = []
-
     func scrollAt(vector: CGVector, location: CGPoint) {
         scrollAtCallCount += 1
         scrollAtCalledWith.append((vector, location))
     }
-
-    var scrollBurstAtCallCount = 0
-    var scrollBurstAtCalledWith: [(dy: Int32, location: CGPoint)] = []
 
     func scrollBurstAt(dy: Int32, location: CGPoint) {
         scrollBurstAtCallCount += 1
@@ -244,8 +244,13 @@ final class MockSettings: SettingsProviding {
     /// Animations
     var animationsEnabled = true
 
-    var vimModeEnabled: Bool { vimModeConfig.enabled }
-    var activationModifierFlags: CGEventFlags { activationModifiers.cgEventFlags }
+    var vimModeEnabled: Bool {
+        vimModeConfig.enabled
+    }
+
+    var activationModifierFlags: CGEventFlags {
+        activationModifiers.cgEventFlags
+    }
 
     func action(for keyCode: UInt16) -> MouseAction? {
         keyMapping[keyCode]
@@ -391,7 +396,9 @@ final class MockVIMModeController: VIMModeControlling {
     var shouldAutoInsertReturnValue = false
     var checkSecureFieldFocusReturnValue = false
 
-    var isActive: Bool { state.isNormalOrPending }
+    var isActive: Bool {
+        state.isNormalOrPending
+    }
 
     func activate() {
         activateCallCount += 1

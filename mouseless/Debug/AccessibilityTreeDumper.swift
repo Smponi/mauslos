@@ -11,7 +11,7 @@ import Cocoa
 // MARK: - AccessibilityTreeDumper
 
 class AccessibilityTreeDumper {
-    // MARK: - Types
+    // MARK: - Internal
 
     struct DumpedElement {
         let depth: Int
@@ -29,16 +29,14 @@ class AccessibilityTreeDumper {
     }
 
     struct DumpStats {
-        var totalElements: Int = 0
-        var maxDepth: Int = 0
+        var totalElements = 0
+        var maxDepth = 0
         var roleCount: [String: Int] = [:]
-        var elementsWithActions: Int = 0
-        var elementsWithChildren: Int = 0
-        var elementsWithVisibleChildren: Int = 0
-        var emptyChildrenButVisibleChildren: Int = 0
+        var elementsWithActions = 0
+        var elementsWithChildren = 0
+        var elementsWithVisibleChildren = 0
+        var emptyChildrenButVisibleChildren = 0
     }
-
-    // MARK: - Public
 
     /// Dumpt den kompletten AX-Tree der frontmost App
     func dumpFrontmostApp(maxDepth: Int = 50) -> (elements: [DumpedElement], stats: DumpStats, appInfo: String) {
@@ -96,19 +94,23 @@ class AccessibilityTreeDumper {
         print("\n--- FIRST 100 ELEMENTS (showing clickable candidates) ---")
         for (idx, el) in elements.prefix(100).enumerated() {
             let indent = String(repeating: "  ", count: el.depth)
-            let frameStr = el.frame.map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
+            let frameStr = el.frame
+                .map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
             let actionsStr = el.actions.isEmpty ? "" : " actions=[\(el.actions.joined(separator: ","))]"
             let titleStr = el.title.map { " title=\"\($0.prefix(30))\"" } ?? ""
             let childInfo = "children=\(el.childCount) visible=\(el.visibleChildCount)"
 
-            print("\(idx): \(indent)\(el.role)\(el.subrole.isEmpty ? "" : "/\(el.subrole)") \(frameStr)\(actionsStr)\(titleStr) \(childInfo)")
+            print(
+                "\(idx): \(indent)\(el.role)\(el.subrole.isEmpty ? "" : "/\(el.subrole)") \(frameStr)\(actionsStr)\(titleStr) \(childInfo)"
+            )
         }
 
         // Besonders interessant: Elemente ohne AXChildren aber mit AXVisibleChildren
         if stats.emptyChildrenButVisibleChildren > 0 {
             print("\n--- CRITICAL: Elements with empty AXChildren but AXVisibleChildren present ---")
             for el in elements where el.childCount == 0 && el.visibleChildCount > 0 {
-                let frameStr = el.frame.map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
+                let frameStr = el.frame
+                    .map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
                 print("  \(el.role) \(frameStr) - visibleChildren=\(el.visibleChildCount)")
             }
         }
@@ -117,7 +119,7 @@ class AccessibilityTreeDumper {
     }
 
     /// Kompakter JSON-artiger Export für Vergleiche
-    func exportJSON(elements: [DumpedElement], stats: DumpStats, appInfo: String) -> String {
+    func exportJSON(elements _: [DumpedElement], stats: DumpStats, appInfo: String) -> String {
         var output = "{\n"
         output += "  \"app\": \"\(appInfo)\",\n"
         output += "  \"stats\": {\n"
@@ -146,7 +148,9 @@ class AccessibilityTreeDumper {
         into elements: inout [DumpedElement],
         stats: inout DumpStats
     ) {
-        guard depth < maxDepth else { return }
+        guard depth < maxDepth else {
+            return
+        }
 
         stats.totalElements += 1
         stats.maxDepth = max(stats.maxDepth, depth)
@@ -199,7 +203,14 @@ class AccessibilityTreeDumper {
 
         // Interessante Attribute sammeln
         var interestingAttrs: [String: String] = [:]
-        let interestingKeys = ["AXEnabled", "AXFocused", "AXSelected", "AXIdentifier", "AXDOMIdentifier", "AXDOMClassList"]
+        let interestingKeys = [
+            "AXEnabled",
+            "AXFocused",
+            "AXSelected",
+            "AXIdentifier",
+            "AXDOMIdentifier",
+            "AXDOMClassList",
+        ]
         for key in interestingKeys {
             if let val = getString(element, key) {
                 interestingAttrs[key] = val
@@ -275,11 +286,15 @@ class AccessibilityTreeDumper {
         AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef)
         AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef)
 
-        guard let posRef, CFGetTypeID(posRef) == AXValueGetTypeID() else { return nil }
+        guard let posRef, CFGetTypeID(posRef) == AXValueGetTypeID() else {
+            return nil
+        }
         // swiftlint:disable:next force_cast
         AXValueGetValue(posRef as! AXValue, .cgPoint, &posVal)
 
-        guard let sizeRef, CFGetTypeID(sizeRef) == AXValueGetTypeID() else { return nil }
+        guard let sizeRef, CFGetTypeID(sizeRef) == AXValueGetTypeID() else {
+            return nil
+        }
         // swiftlint:disable:next force_cast
         AXValueGetValue(sizeRef as! AXValue, .cgSize, &sizeVal)
 

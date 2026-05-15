@@ -33,7 +33,8 @@ enum AccessibilityManager {
     static func openInputMonitoringSettings() {
         guard let url = URL(
             string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_InputMonitoring"
-        ) else {
+        )
+        else {
             return
         }
         NSWorkspace.shared.open(url)
@@ -41,13 +42,12 @@ enum AccessibilityManager {
 
     @discardableResult
     static func observeAccessibilityChanges(handler: @escaping (Bool) -> Void) -> NSObjectProtocol {
-        let observer = DistributedNotificationCenter.default().addObserver(
+        DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name("com.apple.AXEnabledChanged"),
             object: nil,
             queue: .main
         ) { _ in
             handler(AXIsProcessTrusted())
         }
-        return observer
     }
 }

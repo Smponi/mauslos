@@ -93,7 +93,10 @@ final class ActionModeController: ActionModeControlling {
                 // Show hint overlay on screen if enabled
                 if self.settings.actionModeShowHintLabels && !self.hintElements.isEmpty {
                     self.hintOverlayWindow = HintOverlayWindow()
-                    self.hintOverlayWindow?.showHints(self.hintElements, hintLabelScale: CGFloat(self.settings.hintLabelScale))
+                    self.hintOverlayWindow?.showHints(
+                        self.hintElements,
+                        hintLabelScale: CGFloat(self.settings.hintLabelScale)
+                    )
                     self.updateHintHighlight()
                 }
             }
@@ -274,7 +277,9 @@ final class ActionModeController: ActionModeControlling {
     /// When query is active, only show hints that match filtered items
     /// Uses caching to avoid redundant SwiftUI view rebuilds
     private func updateHintHighlight() {
-        guard settings.actionModeShowHintLabels else { return }
+        guard settings.actionModeShowHintLabels else {
+            return
+        }
 
         // Determine selected hint code early for cache check
         var selectedHintCode: String?

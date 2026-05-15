@@ -32,6 +32,7 @@ struct OnboardingView: View {
     // MARK: - Internal
 
     let onComplete: () -> Void
+
     @ObservedObject var settings = UserSettings.shared
 
     var body: some View {

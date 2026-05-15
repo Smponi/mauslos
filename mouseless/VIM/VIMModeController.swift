@@ -23,7 +23,9 @@ final class VIMModeController: VIMModeControlling {
     private(set) var state: VIMState = .insert
     weak var delegate: VIMModeDelegate?
 
-    var isActive: Bool { state.isNormalOrPending }
+    var isActive: Bool {
+        state.isNormalOrPending
+    }
 
     func activate() {
         setupWorkspaceObserver()

@@ -12,17 +12,22 @@ import Cocoa
 
 @MainActor
 final class HintCacheManager {
+    // MARK: - Lifecycle
+
+    private init() {}
+
+    // MARK: - Internal
+
     // MARK: - Singleton
 
     static let shared = HintCacheManager()
-
-    // MARK: - Internal
 
     /// Get cached elements if valid, nil otherwise
     func getCachedElements() -> [HintableElement]? {
         guard let cache = cachedResult,
               cache.bundleID == currentAppBundleID(),
-              Date().timeIntervalSince(cache.timestamp) < cacheValiditySeconds else {
+              Date().timeIntervalSince(cache.timestamp) < cacheValiditySeconds
+        else {
             return nil
         }
         logDebug(.hintMode, "Cache hit: \(cache.elements.count) elements")
@@ -34,7 +39,8 @@ final class HintCacheManager {
     func getCachedEntries() -> [CachedHintEntry]? {
         guard let cache = cachedResult,
               cache.bundleID == currentAppBundleID(),
-              Date().timeIntervalSince(cache.timestamp) < cacheValiditySeconds else {
+              Date().timeIntervalSince(cache.timestamp) < cacheValiditySeconds
+        else {
             return nil
         }
         return cache.entries
@@ -42,7 +48,9 @@ final class HintCacheManager {
 
     /// Start watching for app activations
     func startWatching() {
-        guard !isWatching else { return }
+        guard !isWatching else {
+            return
+        }
         isWatching = true
 
         // Watch for app activation
@@ -84,7 +92,7 @@ final class HintCacheManager {
 
     private struct CachedScanResult {
         let elements: [HintableElement]
-        let entries: [CachedHintEntry]  // Lightweight version for memory efficiency
+        let entries: [CachedHintEntry] // Lightweight version for memory efficiency
         let bundleID: String
         let timestamp: Date
     }
@@ -99,9 +107,8 @@ final class HintCacheManager {
     /// Falls back to TTL if AXObserver fails to attach
     private let cacheValiditySeconds: TimeInterval = 30.0
 
-    private init() {}
-
-    @objc private func appDidActivate(_ notification: Notification) {
+    @objc
+    private func appDidActivate(_ notification: Notification) {
         guard let app = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication) else {
             return
         }
@@ -127,7 +134,9 @@ final class HintCacheManager {
     }
 
     private func triggerBackgroundScan() {
-        guard !isScanning else { return }
+        guard !isScanning else {
+            return
+        }
 
         let bundleID = currentAppBundleID()
         logDebug(.hintMode, "Pre-scanning for \(bundleID)")
@@ -135,9 +144,11 @@ final class HintCacheManager {
         isScanning = true
 
         Task.detached(priority: .utility) { [weak self] in
-            guard let self else { return }
+            guard let self else {
+                return
+            }
 
-            let elements = await self.scanner.scanClickableElements()
+            let elements = await scanner.scanClickableElements()
 
             await MainActor.run {
                 // Create lightweight cache entries (drops AXUIElement refs for memory)

@@ -1,7 +1,6 @@
 import CoreGraphics
-import XCTest
-
 @testable import mouseless
+import XCTest
 
 final class ActivationModifierSetTests: XCTestCase {
     func testMatchesAllSelectedModifiers() {

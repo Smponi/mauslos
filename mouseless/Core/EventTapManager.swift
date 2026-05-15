@@ -76,7 +76,10 @@ class EventTapManager {
         )
 
         guard let tap = eventTap else {
-            logError(.eventTap, "CGEvent tap creation failed — check Accessibility + Input Monitoring in System Settings")
+            logError(
+                .eventTap,
+                "CGEvent tap creation failed — check Accessibility + Input Monitoring in System Settings"
+            )
             return false
         }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
@@ -445,7 +448,7 @@ class EventTapManager {
                     // G (shift+g = 0x05) → scroll to bottom
                     if keyCode == 0x05 && hasShift {
                         pendingG = false
-                        mouseController.scrollBurstAt(dy: -50000, location: targetPoint)
+                        mouseController.scrollBurstAt(dy: -50_000, location: targetPoint)
                         return nil
                     }
 
@@ -455,7 +458,7 @@ class EventTapManager {
                         if pendingG && (now - pendingGTime) < 0.5 {
                             // Second g within timeout → scroll to top
                             pendingG = false
-                            mouseController.scrollBurstAt(dy: 50000, location: targetPoint)
+                            mouseController.scrollBurstAt(dy: 50_000, location: targetPoint)
                         } else {
                             pendingG = true
                             pendingGTime = now

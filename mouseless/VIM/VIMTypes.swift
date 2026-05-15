@@ -91,7 +91,9 @@ enum VIMExitTarget: String, Codable, CaseIterable, Identifiable {
 
     // MARK: - Internal
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     var displayName: String {
         switch self {
@@ -114,7 +116,9 @@ enum VIMIndicatorPosition: String, Codable, CaseIterable, Identifiable {
 
     // MARK: - Internal
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     var displayName: String {
         switch self {
@@ -138,7 +142,9 @@ enum VIMIndicatorMonitor: String, Codable, CaseIterable, Identifiable {
 
     // MARK: - Internal
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     var displayName: String {
         switch self {
@@ -190,7 +196,7 @@ struct VIMModeConfig: Codable, Equatable {
         LeaderAction(keys: [0x00]): .actionMode, // Leader+a
     ]
 
-    static let defaultAutoInsertApps: Set<String> = [
+    static let defaultAutoInsertApps: Set = [
         "com.apple.Terminal",
         "com.googlecode.iterm2",
         "com.microsoft.VSCode",

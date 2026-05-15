@@ -25,10 +25,14 @@ class SystemKeyboardLayout {
     ]
 
     /// Number of rows in the keyboard grid
-    static var rowCount: Int { physicalRows.count }
+    static var rowCount: Int {
+        physicalRows.count
+    }
 
     /// Number of columns (keys per row)
-    static var columnCount: Int { physicalRows.first?.count ?? 10 }
+    static var columnCount: Int {
+        physicalRows.first?.count ?? 10
+    }
 
     /// Maps a keycode to (row, column) grid position
     /// Returns nil if keycode is not part of the grid

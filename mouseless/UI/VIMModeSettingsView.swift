@@ -63,7 +63,7 @@ struct VIMModeSettingsView: View {
                             get: { settings.vimModeConfig.leaderTimeout },
                             set: { settings.updateVIMLeaderTimeout($0) }
                         ), in: 0.3...3.0, step: 0.1)
-                        .accessibilityLabel("Leader Key Timeout")
+                            .accessibilityLabel("Leader Key Timeout")
 
                         Text(String(format: "%.1fs", settings.vimModeConfig.leaderTimeout))
                             .frame(width: 40, alignment: .trailing)

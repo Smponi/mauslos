@@ -319,46 +319,7 @@ struct ActionRowView: View {
         return Text(result).lineLimit(1)
     }
 
-    /// Build highlighted AttributedString with O(n) linear walk instead of O(n²) offsetBy
-    private static func highlightedAttributedString(
-        _ text: String,
-        indices: [Int],
-        weight: Font.Weight,
-        background: Color? = nil
-    ) -> AttributedString {
-        var result = AttributedString(text)
-        result.foregroundColor = .white.opacity(0.85)
-        result.font = .system(size: 13, weight: .regular)
-
-        guard !indices.isEmpty else { return result }
-
-        // Walk string linearly — O(n) total instead of O(n) per index
-        let sortedIndices = indices.sorted()
-        var stringIndex = text.startIndex
-        var currentOffset = 0
-        var indexPointer = 0
-
-        while stringIndex < text.endIndex, indexPointer < sortedIndices.count {
-            if currentOffset == sortedIndices[indexPointer] {
-                let nextIndex = text.index(after: stringIndex)
-                let range = stringIndex..<nextIndex
-                if let attrRange = Range(range, in: result) {
-                    result[attrRange].foregroundColor = .cyan
-                    result[attrRange].font = .system(size: 13, weight: weight)
-                    if let background {
-                        result[attrRange].backgroundColor = background
-                    }
-                }
-                indexPointer += 1
-            }
-            stringIndex = text.index(after: stringIndex)
-            currentOffset += 1
-        }
-
-        return result
-    }
-
-    @ViewBuilder private var badgeStack: some View {
+    private var badgeStack: some View {
         HStack(spacing: 6) {
             // Keyboard shortcut for menu items
             if let shortcut = match.item.shortcut {
@@ -386,6 +347,48 @@ struct ActionRowView: View {
                     .clipShape(Capsule())
             }
         }
+    }
+
+    /// Build highlighted AttributedString with O(n) linear walk instead of O(n²) offsetBy
+    private static func highlightedAttributedString(
+        _ text: String,
+        indices: [Int],
+        weight: Font.Weight,
+        background: Color? = nil
+    )
+        -> AttributedString {
+        var result = AttributedString(text)
+        result.foregroundColor = .white.opacity(0.85)
+        result.font = .system(size: 13, weight: .regular)
+
+        guard !indices.isEmpty else {
+            return result
+        }
+
+        // Walk string linearly — O(n) total instead of O(n) per index
+        let sortedIndices = indices.sorted()
+        var stringIndex = text.startIndex
+        var currentOffset = 0
+        var indexPointer = 0
+
+        while stringIndex < text.endIndex, indexPointer < sortedIndices.count {
+            if currentOffset == sortedIndices[indexPointer] {
+                let nextIndex = text.index(after: stringIndex)
+                let range = stringIndex..<nextIndex
+                if let attrRange = Range(range, in: result) {
+                    result[attrRange].foregroundColor = .cyan
+                    result[attrRange].font = .system(size: 13, weight: weight)
+                    if let background {
+                        result[attrRange].backgroundColor = background
+                    }
+                }
+                indexPointer += 1
+            }
+            stringIndex = text.index(after: stringIndex)
+            currentOffset += 1
+        }
+
+        return result
     }
 }
 

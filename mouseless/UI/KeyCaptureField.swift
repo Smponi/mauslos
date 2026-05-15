@@ -5,9 +5,11 @@ import SwiftUI
 
 /// A field that captures a single key press for keybinding configuration
 struct KeyCaptureField: View {
+    // MARK: - Internal
+
     let label: String
+
     @Binding var keyCode: UInt16
-    @State private var isCapturing = false
 
     var body: some View {
         HStack {
@@ -31,6 +33,10 @@ struct KeyCaptureField: View {
             )
         }
     }
+
+    // MARK: - Private
+
+    @State private var isCapturing = false
 }
 
 // MARK: - KeyCaptureView
@@ -65,7 +71,9 @@ struct KeyCaptureView: NSViewRepresentable {
 
 /// Custom NSView that receives key events
 final class KeyCaptureNSView: NSView {
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool {
+        true
+    }
 
     var onKeyPressed: ((UInt16) -> Void)?
     var onCancel: (() -> Void)?
@@ -252,7 +260,9 @@ struct SequenceCaptureView: NSViewRepresentable {
 
 /// NSView for sequence capture
 final class SequenceCaptureNSView: NSView {
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool {
+        true
+    }
 
     var onKeyPressed: ((UInt16) -> Void)?
 

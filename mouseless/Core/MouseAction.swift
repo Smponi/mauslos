@@ -33,7 +33,9 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
 
     // MARK: - Internal
 
-    var id: String { rawValue }
+    var id: String {
+        rawValue
+    }
 
     var label: String {
         switch self {
@@ -69,7 +71,9 @@ enum ModifierKey: Int, CaseIterable, Identifiable {
 
     // MARK: - Internal
 
-    var id: Int { rawValue }
+    var id: Int {
+        rawValue
+    }
 
     var label: String {
         switch self {
@@ -125,6 +129,7 @@ struct ActivationModifierSet: Codable, Equatable {
     static let allowedMask = ModifierKey.allCases.reduce(UInt64(0)) { partialResult, key in
         partialResult | key.flag.rawValue
     }
+
     static let `default` = ActivationModifierSet(keys: [.option])
 
     let rawValue: UInt64
@@ -188,7 +193,9 @@ enum MouseButton: Int, Codable, CaseIterable, Identifiable {
 
     // MARK: - Internal
 
-    var id: Int { rawValue }
+    var id: Int {
+        rawValue
+    }
 
     var label: String {
         switch self {
@@ -230,7 +237,9 @@ enum ClickType: Int, Codable, CaseIterable, Identifiable {
 
     // MARK: - Internal
 
-    var id: Int { rawValue }
+    var id: Int {
+        rawValue
+    }
 
     var label: String {
         switch self {
@@ -364,7 +373,9 @@ class UserSettings: ObservableObject, SettingsProviding {
 
         // MARK: - Internal
 
-        var id: String { rawValue }
+        var id: String {
+            rawValue
+        }
     }
 
     static let shared = UserSettings()
@@ -394,7 +405,7 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("actionModeShowHintLabels") var actionModeShowHintLabels = true
     @AppStorage("actionModeIncludeMenuBar") var actionModeIncludeMenuBar = true
 
-    // Hint Label Settings
+    /// Hint Label Settings
     @AppStorage("hintLabelScale") var hintLabelScale = 0.85
 
     // Mode Enable/Disable
@@ -408,15 +419,15 @@ class UserSettings: ObservableObject, SettingsProviding {
     // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
     @AppStorage("electronAccessibilityEnabled") var electronAccessibilityEnabled = true
 
-    // Experimental Heuristics for poorly-accessible apps (Obsidian, etc.)
-    // Detects clickable elements via size/DOM patterns when standard AX fails
+    /// Experimental Heuristics for poorly-accessible apps (Obsidian, etc.)
+    /// Detects clickable elements via size/DOM patterns when standard AX fails
     @AppStorage("experimentalHeuristicsEnabled") var experimentalHeuristicsEnabled = false
 
-    // Smart Cache Invalidation (UIChangeWatcher)
-    // When disabled, hint cache relies on TTL-only (30s) — reduces CPU on notification-heavy apps
+    /// Smart Cache Invalidation (UIChangeWatcher)
+    /// When disabled, hint cache relies on TTL-only (30s) — reduces CPU on notification-heavy apps
     @AppStorage("uiChangeWatcherEnabled") var uiChangeWatcherEnabled = true
 
-    // Animations
+    /// Animations
     @AppStorage("animationsEnabled") var animationsEnabled = true
 
     @Published var keyMapping: [UInt16: MouseAction] = [:]
@@ -583,7 +594,7 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     /// Key Mapping Data
     @AppStorage("keyMapping") private var keyMappingData = Data()
-    @AppStorage("activationModifierFlags") private var activationModifiersRaw: Int = 0
+    @AppStorage("activationModifierFlags") private var activationModifiersRaw = 0
     @AppStorage("selectedModifier") private var selectedModifierRaw: Int = ModifierKey.option.rawValue
 
     /// Click Configuration

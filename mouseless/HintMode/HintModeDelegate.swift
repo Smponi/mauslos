@@ -46,7 +46,6 @@ class HintModeController: HintModeControlling {
 
     private(set) var isActive = false
     private(set) var isDragMode = false // True when started via drag hotkey
-    private let settings: SettingsProviding
 
     // MARK: - Public Interface
 
@@ -76,7 +75,11 @@ class HintModeController: HintModeControlling {
 
         switch result {
         case .partial:
-            overlayWindow?.showHints(elements, typed: matcher.typedChars, hintLabelScale: CGFloat(settings.hintLabelScale))
+            overlayWindow?.showHints(
+                elements,
+                typed: matcher.typedChars,
+                hintLabelScale: CGFloat(settings.hintLabelScale)
+            )
 
         case let .exactMatch(element):
             logInfo(.hintMode, "Element selected: \(element.hint) at \(element.centerPoint)")
@@ -149,22 +152,6 @@ class HintModeController: HintModeControlling {
         }
     }
 
-    private func showElements(_ scannedElements: [HintableElement]) {
-        elements = scannedElements
-
-        if elements.isEmpty {
-            logWarn(.hintMode, "No clickable elements found")
-            deactivate()
-            return
-        }
-
-        matcher = HintMatcher(elements: elements)
-        overlayWindow = HintOverlayWindow()
-        overlayWindow?.showHints(elements, hintLabelScale: CGFloat(settings.hintLabelScale))
-
-        logInfo(.hintMode, "Active: \(elements.count) hints")
-    }
-
     func handleKey(_ keyCode: UInt16) -> Bool {
         guard isActive else {
             return false
@@ -209,10 +196,28 @@ class HintModeController: HintModeControlling {
 
     // MARK: - Private
 
+    private let settings: SettingsProviding
+
     private var overlayWindow: HintOverlayWindow?
     private var scanner = ConcurrentAccessibilityScanner()
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
+
+    private func showElements(_ scannedElements: [HintableElement]) {
+        elements = scannedElements
+
+        if elements.isEmpty {
+            logWarn(.hintMode, "No clickable elements found")
+            deactivate()
+            return
+        }
+
+        matcher = HintMatcher(elements: elements)
+        overlayWindow = HintOverlayWindow()
+        overlayWindow?.showHints(elements, hintLabelScale: CGFloat(settings.hintLabelScale))
+
+        logInfo(.hintMode, "Active: \(elements.count) hints")
+    }
 
     private func performDeactivation() {
         if let window = overlayWindow {

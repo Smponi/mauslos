@@ -1,7 +1,9 @@
 import ApplicationServices
 import CoreGraphics
 
-// Note: Sendable to allow use from detached tasks (scanning happens off main actor)
+// MARK: - HintableElement
+
+/// Note: Sendable to allow use from detached tasks (scanning happens off main actor)
 struct HintableElement: Identifiable, @unchecked Sendable {
     let id = UUID()
 
@@ -14,18 +16,20 @@ struct HintableElement: Identifiable, @unchecked Sendable {
     /// Das führt zu Double-Free Crashes wenn beide Kopien zerstört werden.
     let elementRef: AXElementRef
 
-    /// Convenience accessor für den rohen AXUIElement.
-    /// Ermöglicht weiterhin `element.press()` etc. ohne Code-Änderungen.
-    var element: AXUIElement { elementRef.element }
-
     let frame: CGRect
     var hint: String
     let description: String?
 
     // Enhanced fields for ActionMode text highlighting
-    let displayText: String?   // Extracted/computed text for display
-    let isTextElement: Bool    // true = text content, false = icon/image
-    let role: String           // Cached role for quick access
+    let displayText: String? // Extracted/computed text for display
+    let isTextElement: Bool // true = text content, false = icon/image
+    let role: String // Cached role for quick access
+
+    /// Convenience accessor für den rohen AXUIElement.
+    /// Ermöglicht weiterhin `element.press()` etc. ohne Code-Änderungen.
+    var element: AXUIElement {
+        elementRef.element
+    }
 
     var centerPoint: CGPoint {
         CGPoint(x: frame.midX, y: frame.midY)
@@ -51,7 +55,7 @@ struct CachedHintEntry: Identifiable {
     let frame: CGRect
     let hint: String
     let description: String?
-    let role: String  // For verification during resolution
+    let role: String // For verification during resolution
 
     var centerPoint: CGPoint {
         CGPoint(x: frame.midX, y: frame.midY)

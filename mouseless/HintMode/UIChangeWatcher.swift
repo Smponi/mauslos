@@ -11,13 +11,15 @@ import Cocoa
 // MARK: - C Callback
 
 /// C callback for AXObserver - must be at file scope with nonisolated attribute
-nonisolated private func axObserverCallback(
+private nonisolated func axObserverCallback(
     _: AXObserver,
     _: AXUIElement,
     _: CFString,
     refcon: UnsafeMutableRawPointer?
 ) {
-    guard let refcon else { return }
+    guard let refcon else {
+        return
+    }
     let watcher = Unmanaged<UIChangeWatcher>.fromOpaque(refcon).takeUnretainedValue()
 
     // Dispatch to main actor since callback comes from arbitrary thread
@@ -37,7 +39,7 @@ final class UIChangeWatcher {
     func watch(pid: pid_t, onChange: @escaping ChangeCallback) {
         stopWatching()
 
-        self.currentPID = pid
+        currentPID = pid
         self.onChange = onChange
 
         // Create observer - use file-scope callback
@@ -81,7 +83,9 @@ final class UIChangeWatcher {
     }
 
     func stopWatching() {
-        guard let observer else { return }
+        guard let observer else {
+            return
+        }
 
         // Remove from run loop
         CFRunLoopRemoveSource(
@@ -91,8 +95,8 @@ final class UIChangeWatcher {
         )
 
         self.observer = nil
-        self.currentPID = nil
-        self.onChange = nil
+        currentPID = nil
+        onChange = nil
 
         // Cancel pending debounce
         debounceTask?.cancel()
@@ -101,16 +105,7 @@ final class UIChangeWatcher {
         logDebug(.hintMode, "UIChangeWatcher: Stopped watching")
     }
 
-    // MARK: - Private
-
-    private var observer: AXObserver?
-    private var currentPID: pid_t?
-    private var onChange: ChangeCallback?
-    private var debounceTask: Task<Void, Never>?
-
-    /// Debounce interval — 500ms prevents thrashing from rapid focus changes
-    /// (tab switching, dialog open/close, etc.)
-    private let debounceInterval: UInt64 = 500_000_000 // 500ms in nanoseconds
+    // MARK: - Fileprivate
 
     fileprivate func handleUIChange() {
         // Debounce: cancel pending and schedule new
@@ -126,4 +121,15 @@ final class UIChangeWatcher {
             }
         }
     }
+
+    // MARK: - Private
+
+    private var observer: AXObserver?
+    private var currentPID: pid_t?
+    private var onChange: ChangeCallback?
+    private var debounceTask: Task<Void, Never>?
+
+    /// Debounce interval — 500ms prevents thrashing from rapid focus changes
+    /// (tab switching, dialog open/close, etc.)
+    private let debounceInterval: UInt64 = 500_000_000 // 500ms in nanoseconds
 }

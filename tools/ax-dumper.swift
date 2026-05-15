@@ -13,7 +13,7 @@ import ApplicationServices
 import Cocoa
 import Foundation
 
-// MARK: - Types
+// MARK: - DumpedElement
 
 struct DumpedElement {
     let depth: Int
@@ -27,24 +27,26 @@ struct DumpedElement {
     let childCount: Int
     let visibleChildCount: Int
     let allAttributes: [String]
-    let path: [String]  // Role path from root
+    let path: [String] // Role path from root
     let isClickable: Bool
 }
 
+// MARK: - DumpStats
+
 struct DumpStats {
-    var totalElements: Int = 0
-    var maxDepth: Int = 0
+    var totalElements = 0
+    var maxDepth = 0
     var roleCount: [String: Int] = [:]
-    var elementsWithActions: Int = 0
-    var elementsWithChildren: Int = 0
-    var elementsWithVisibleChildren: Int = 0
-    var emptyChildrenButVisibleChildren: Int = 0
-    var clickableElements: Int = 0
+    var elementsWithActions = 0
+    var elementsWithChildren = 0
+    var elementsWithVisibleChildren = 0
+    var emptyChildrenButVisibleChildren = 0
+    var clickableElements = 0
 
     // Depth analysis for clickable elements
     var clickableDepths: [Int] = []
-    var depthToWebArea: Int? = nil
-    var clickableByDepth: [Int: Int] = [:]  // depth -> count
+    var depthToWebArea: Int?
+    var clickableByDepth: [Int: Int] = [:] // depth -> count
     var deepestClickablePaths: [(depth: Int, path: [String], label: String)] = []
 }
 
@@ -55,9 +57,15 @@ func getString(_ element: AXUIElement, _ attribute: String) -> String? {
     guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
         return nil
     }
-    if let str = value as? String { return str }
-    if let bool = value as? Bool { return bool ? "true" : "false" }
-    if let num = value as? NSNumber { return num.stringValue }
+    if let str = value as? String {
+        return str
+    }
+    if let bool = value as? Bool {
+        return bool ? "true" : "false"
+    }
+    if let num = value as? NSNumber {
+        return num.stringValue
+    }
     return nil
 }
 
@@ -81,17 +89,21 @@ func getFrame(of element: AXUIElement) -> CGRect? {
     AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef)
     AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef)
 
-    guard let posRef, CFGetTypeID(posRef) == AXValueGetTypeID() else { return nil }
+    guard let posRef, CFGetTypeID(posRef) == AXValueGetTypeID() else {
+        return nil
+    }
     AXValueGetValue(posRef as! AXValue, .cgPoint, &posVal)
 
-    guard let sizeRef, CFGetTypeID(sizeRef) == AXValueGetTypeID() else { return nil }
+    guard let sizeRef, CFGetTypeID(sizeRef) == AXValueGetTypeID() else {
+        return nil
+    }
     AXValueGetValue(sizeRef as! AXValue, .cgSize, &sizeVal)
 
     return CGRect(origin: posVal, size: sizeVal)
 }
 
 func isClickable(role: String, subrole: String, actions: [String]) -> Bool {
-    let alwaysClickableRoles: Set<String> = [
+    let alwaysClickableRoles: Set = [
         "AXButton", "AXLink", "AXCheckBox", "AXRadioButton",
         "AXPopUpButton", "AXTextField", "AXMenuButton", "AXSlider",
         "AXMenuItem", "AXTabButton",
@@ -100,10 +112,14 @@ func isClickable(role: String, subrole: String, actions: [String]) -> Bool {
         "AXComboBox", "AXIncrementor", "AXColorWell",
     ]
 
-    if alwaysClickableRoles.contains(role) { return true }
-    if ["AXCloseButton", "AXMinimizeButton", "AXFullScreenButton"].contains(subrole) { return true }
+    if alwaysClickableRoles.contains(role) {
+        return true
+    }
+    if ["AXCloseButton", "AXMinimizeButton", "AXFullScreenButton"].contains(subrole) {
+        return true
+    }
 
-    let clickableActions: Set<String> = [
+    let clickableActions: Set = [
         "AXPress", "AXShowMenu", "AXPick", "AXConfirm",
         "AXOpen", "AXCancel", "AXRaise", "AXShowAlternateUI",
     ]
@@ -121,7 +137,9 @@ func dumpRecursively(
     into elements: inout [DumpedElement],
     stats: inout DumpStats
 ) {
-    guard depth < maxDepth else { return }
+    guard depth < maxDepth else {
+        return
+    }
 
     stats.totalElements += 1
     stats.maxDepth = max(stats.maxDepth, depth)
@@ -223,7 +241,14 @@ func dumpRecursively(
     }
 
     for child in childrenToScan {
-        dumpRecursively(element: child, depth: depth + 1, maxDepth: maxDepth, path: currentPath, into: &elements, stats: &stats)
+        dumpRecursively(
+            element: child,
+            depth: depth + 1,
+            maxDepth: maxDepth,
+            path: currentPath,
+            into: &elements,
+            stats: &stats
+        )
     }
 }
 
@@ -332,7 +357,8 @@ func main() {
         for depth in stats.clickableByDepth.keys.sorted() {
             let count = stats.clickableByDepth[depth]!
             let bar = String(repeating: "█", count: min(count, 50))
-            let depthLabel = stats.depthToWebArea.map { depth >= $0 ? "  \(depth) (web+\(depth - $0))" : "  \(depth)" } ?? "  \(depth)"
+            let depthLabel = stats.depthToWebArea
+                .map { depth >= $0 ? "  \(depth) (web+\(depth - $0))" : "  \(depth)" } ?? "  \(depth)"
             output("\(depthLabel): \(bar) \(count)")
         }
     }
@@ -347,7 +373,9 @@ func main() {
         output("Description: \(deepest.description ?? "(none)")")
         output("Value: \(deepest.value ?? "(none)")")
         if let frame = deepest.frame {
-            output("Frame: x=\(Int(frame.origin.x)), y=\(Int(frame.origin.y)), w=\(Int(frame.width)), h=\(Int(frame.height))")
+            output(
+                "Frame: x=\(Int(frame.origin.x)), y=\(Int(frame.origin.y)), w=\(Int(frame.width)), h=\(Int(frame.height))"
+            )
         } else {
             output("Frame: (none)")
         }
@@ -367,7 +395,9 @@ func main() {
     let clickableSorted = elements.filter { $0.isClickable }.sorted { $0.depth < $1.depth }
 
     for el in clickableSorted {
-        guard !seenDepths.contains(el.depth) else { continue }
+        guard !seenDepths.contains(el.depth) else {
+            continue
+        }
         seenDepths.insert(el.depth)
 
         let effectiveDepth = stats.depthToWebArea.map { el.depth - $0 } ?? el.depth
@@ -376,7 +406,7 @@ func main() {
         let pathSuffix = el.path.suffix(3).joined(separator: "→")
 
         output("Depth \(String(format: "%2d", el.depth)) (eff: \(String(format: "%2d", effectiveDepth))): " +
-              "[\(el.role)] \"\(label.prefix(30))\" (\(frameStr)) via \(pathSuffix)")
+            "[\(el.role)] \"\(label.prefix(30))\" (\(frameStr)) via \(pathSuffix)")
     }
 
     // Deepest clickable paths
@@ -449,7 +479,8 @@ func main() {
         output("\n--- WEB/ELECTRON CLICKABLE ELEMENTS (generic role + AXPress) ---")
         output("Found \(webElements.count) elements")
         for el in webElements.prefix(20) {
-            let frameStr = el.frame.map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
+            let frameStr = el.frame
+                .map { "(\(Int($0.origin.x)),\(Int($0.origin.y)) \(Int($0.width))x\(Int($0.height)))" } ?? "no-frame"
             let titleStr = el.title ?? el.description ?? el.value ?? "no-label"
             output("  \(el.role) \(frameStr) - \"\(titleStr.prefix(40))\"")
         }
@@ -484,7 +515,7 @@ func main() {
         let deepClickable = deepElements.filter { isClickable(role: $0.role, subrole: $0.subrole, actions: $0.actions) }
         output("Clickable elements at depth >= 15: \(deepClickable.count)")
 
-        if stats.maxDepth >= 15 && deepClickable.count > 0 {
+        if stats.maxDepth >= 15 && !deepClickable.isEmpty {
             output("\nWARNING: Clickable elements exist beyond default scan depth (15)!")
             output("Consider increasing hintScanningDepth in settings.")
         }

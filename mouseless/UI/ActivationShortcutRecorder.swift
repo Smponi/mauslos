@@ -4,15 +4,11 @@ import SwiftUI
 // MARK: - ActivationShortcutRecorder
 
 struct ActivationShortcutRecorder: View {
-    let title: String
-    @Binding var selection: ActivationModifierSet
+    // MARK: - Internal
 
-    @State private var isRecording = false
-    @State private var previewSelection = ActivationModifierSet(rawValue: 0)
-    @State private var pendingSelection = ActivationModifierSet(rawValue: 0)
-    @State private var strongestSelection = ActivationModifierSet(rawValue: 0)
-    @State private var showingConfirmation = false
-    @State private var monitors: [Any] = []
+    let title: String
+
+    @Binding var selection: ActivationModifierSet
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -38,6 +34,13 @@ struct ActivationShortcutRecorder: View {
 
     // MARK: - Private
 
+    @State private var isRecording = false
+    @State private var previewSelection = ActivationModifierSet(rawValue: 0)
+    @State private var pendingSelection = ActivationModifierSet(rawValue: 0)
+    @State private var strongestSelection = ActivationModifierSet(rawValue: 0)
+    @State private var showingConfirmation = false
+    @State private var monitors: [Any] = []
+
     private var currentDisplaySelection: ActivationModifierSet {
         isRecording ? previewSelection : selection
     }
@@ -47,6 +50,31 @@ struct ActivationShortcutRecorder: View {
             return "Hold your modifiers together, then release. We'll ask once before saving."
         }
         return "Supports 1 to 3 modifier keys. Best for combos like ⌘ ⌥ or ⌃ ⌥ ⇧."
+    }
+
+    private var recorderBackground: some ShapeStyle {
+        if isRecording {
+            return AnyShapeStyle(
+                LinearGradient(
+                    colors: [
+                        Color.accentColor.opacity(0.22),
+                        Color.accentColor.opacity(0.08),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+        }
+
+        return AnyShapeStyle(Color.secondary.opacity(0.12))
+    }
+
+    private var recorderBorder: Color {
+        isRecording ? Color.accentColor.opacity(0.75) : Color.secondary.opacity(0.2)
+    }
+
+    private var pillBackgroundColor: Color {
+        isRecording ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.12)
     }
 
     private var recorderLabel: some View {
@@ -87,7 +115,8 @@ struct ActivationShortcutRecorder: View {
                     .font(.title3.weight(.semibold))
                     .foregroundColor(.primary)
 
-                Text(isRecording ? "Keep them held together for the combo." : "We'll capture the full combo and confirm it.")
+                Text(isRecording ? "Keep them held together for the combo." :
+                    "We'll capture the full combo and confirm it.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -100,27 +129,6 @@ struct ActivationShortcutRecorder: View {
         }
     }
 
-    private var recorderBackground: some ShapeStyle {
-        if isRecording {
-            return AnyShapeStyle(
-                LinearGradient(
-                    colors: [
-                        Color.accentColor.opacity(0.22),
-                        Color.accentColor.opacity(0.08)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-        }
-
-        return AnyShapeStyle(Color.secondary.opacity(0.12))
-    }
-
-    private var recorderBorder: Color {
-        isRecording ? Color.accentColor.opacity(0.75) : Color.secondary.opacity(0.2)
-    }
-
     private var statusBadge: some View {
         Text(isRecording ? "Recording" : "Edit")
             .font(.caption.weight(.semibold))
@@ -131,6 +139,45 @@ struct ActivationShortcutRecorder: View {
                 Capsule()
                     .fill(isRecording ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.1))
             )
+    }
+
+    private var confirmationSheet: some View {
+        VStack(spacing: 18) {
+            Text("Use This Activation Shortcut?")
+                .font(.title3.weight(.semibold))
+
+            HStack(spacing: 10) {
+                ForEach(pendingSelection.keys, id: \.id) { key in
+                    modifierKeyPill(for: key)
+                }
+            }
+
+            Text(pendingSelection.descriptiveLabel)
+                .font(.body)
+                .foregroundColor(.secondary)
+
+            Text("Only the full combo will activate Mouseless.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            HStack(spacing: 12) {
+                Button("Cancel") {
+                    pendingSelection = ActivationModifierSet(rawValue: 0)
+                    showingConfirmation = false
+                }
+                .buttonStyle(.bordered)
+
+                Button("Use Shortcut") {
+                    selection = pendingSelection
+                    pendingSelection = ActivationModifierSet(rawValue: 0)
+                    showingConfirmation = false
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24)
+        .frame(width: 360)
+        .presentationCompactAdaptation(.sheet)
     }
 
     private func modifierKeyPill(for key: ModifierKey) -> some View {
@@ -219,49 +266,6 @@ struct ActivationShortcutRecorder: View {
             return nil
         }
         return nil
-    }
-
-    private var confirmationSheet: some View {
-        VStack(spacing: 18) {
-            Text("Use This Activation Shortcut?")
-                .font(.title3.weight(.semibold))
-
-            HStack(spacing: 10) {
-                ForEach(pendingSelection.keys, id: \.id) { key in
-                    modifierKeyPill(for: key)
-                }
-            }
-
-            Text(pendingSelection.descriptiveLabel)
-                .font(.body)
-                .foregroundColor(.secondary)
-
-            Text("Only the full combo will activate Mouseless.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-
-            HStack(spacing: 12) {
-                Button("Cancel") {
-                    pendingSelection = ActivationModifierSet(rawValue: 0)
-                    showingConfirmation = false
-                }
-                .buttonStyle(.bordered)
-
-                Button("Use Shortcut") {
-                    selection = pendingSelection
-                    pendingSelection = ActivationModifierSet(rawValue: 0)
-                    showingConfirmation = false
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-        .padding(24)
-        .frame(width: 360)
-        .presentationCompactAdaptation(.sheet)
-    }
-
-    private var pillBackgroundColor: Color {
-        isRecording ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.12)
     }
 }
 

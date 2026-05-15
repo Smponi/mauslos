@@ -46,12 +46,12 @@ actor ActionScanner {
         }
 
         // Scan menus (only if enabled)
-        let menuItems: [ActionItem]
-        if includeMenuBar {
-            menuItems = await scanMenuBar(includeSystemMenu: includeSystemMenu)
-        } else {
-            menuItems = []
-        }
+        let menuItems: [ActionItem] =
+            if includeMenuBar {
+                await scanMenuBar(includeSystemMenu: includeSystemMenu)
+            } else {
+                []
+            }
 
         // Combine and deduplicate
         let combined = menuItems + hintItems
@@ -63,6 +63,8 @@ actor ActionScanner {
         )
     }
 
+    // MARK: - Private
+
     // MARK: - Deduplication
 
     /// Key for deduplication grouping
@@ -70,6 +72,27 @@ actor ActionScanner {
         let text: String
         let source: ActionSource
     }
+
+    /// Menu cache for performance (per app, 5 second TTL, max 10 apps)
+    private struct MenuCache {
+        let items: [ActionItem]
+        let timestamp: Date
+        let includeSystemMenu: Bool
+    }
+
+    private let hintScanner: ConcurrentAccessibilityScanner
+    private let settings: SettingsProviding
+
+    private var menuCache: [String: MenuCache] = [:]
+    private let cacheTTL: TimeInterval = 5.0
+    private let maxCacheEntries = 10
+
+    // Cached attribute names
+    private let kAXMenuBar = kAXMenuBarAttribute as CFString
+    private let kAXChildren = kAXChildrenAttribute as CFString
+    private let kAXRole = kAXRoleAttribute as CFString
+    private let kAXEnabled = kAXEnabledAttribute as CFString
+    private let kAXTitle = kAXTitleAttribute as CFString
 
     /// Semantic deduplication: same text + same source + near position = duplicate
     /// - Same text + different source = both kept (menu vs UI button)
@@ -111,29 +134,6 @@ actor ActionScanner {
         // Flatten groups back to array
         return groups.values.flatMap { $0 }
     }
-
-    // MARK: - Private
-
-    /// Menu cache for performance (per app, 5 second TTL, max 10 apps)
-    private struct MenuCache {
-        let items: [ActionItem]
-        let timestamp: Date
-        let includeSystemMenu: Bool
-    }
-
-    private let hintScanner: ConcurrentAccessibilityScanner
-    private let settings: SettingsProviding
-
-    private var menuCache: [String: MenuCache] = [:]
-    private let cacheTTL: TimeInterval = 5.0
-    private let maxCacheEntries = 10
-
-    // Cached attribute names
-    private let kAXMenuBar = kAXMenuBarAttribute as CFString
-    private let kAXChildren = kAXChildrenAttribute as CFString
-    private let kAXRole = kAXRoleAttribute as CFString
-    private let kAXEnabled = kAXEnabledAttribute as CFString
-    private let kAXTitle = kAXTitleAttribute as CFString
 
     // MARK: - Menu Bar Scanning
 
@@ -252,7 +252,7 @@ actor ActionScanner {
                     frame: nil,
                     shortcut: getMenuShortcut(child),
                     displayText: title,
-                    isTextElement: true  // Menu items always have text
+                    isTextElement: true // Menu items always have text
                 )
                 results.append(item)
 

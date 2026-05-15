@@ -26,8 +26,13 @@ struct GridConfiguration {
     let rows = 30 // 3 keyboard rows × 10 keys each
     let screenFrame: CGRect
 
-    var cellWidth: CGFloat { screenFrame.width / CGFloat(columns) }
-    var cellHeight: CGFloat { screenFrame.height / CGFloat(rows) }
+    var cellWidth: CGFloat {
+        screenFrame.width / CGFloat(columns)
+    }
+
+    var cellHeight: CGFloat {
+        screenFrame.height / CGFloat(rows)
+    }
 
     func cellFrame(column: Int, row: Int) -> CGRect? {
         guard column >= 0, column < columns, row >= 0, row < rows else {

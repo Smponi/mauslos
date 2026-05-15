@@ -31,18 +31,6 @@ import ApplicationServices
 /// }
 /// ```
 final class AXElementRef: @unchecked Sendable {
-    // MARK: - Properties
-
-    /// Der gewrappte AXUIElement als Unmanaged-Referenz.
-    /// `Unmanaged` ist Swift's Weg um CF-Typen mit manueller Referenzzählung zu handhaben.
-    private let unmanagedElement: Unmanaged<AXUIElement>
-
-    /// Direkter Zugriff auf den AXUIElement für API-Aufrufe.
-    /// `takeUnretainedValue()` gibt den Wert zurück OHNE den Reference Count zu ändern.
-    var element: AXUIElement {
-        unmanagedElement.takeUnretainedValue()
-    }
-
     // MARK: - Lifecycle
 
     /// Erstellt einen neuen Wrapper und erhöht den Reference Count.
@@ -59,7 +47,7 @@ final class AXElementRef: @unchecked Sendable {
     init(_ element: AXUIElement) {
         // passRetained: "Ich übernehme die Verantwortung für dieses Objekt"
         // Der Reference Count wird um 1 erhöht.
-        self.unmanagedElement = Unmanaged.passRetained(element)
+        unmanagedElement = Unmanaged.passRetained(element)
     }
 
     /// Gibt den Reference Count frei wenn die Instanz zerstört wird.
@@ -76,4 +64,18 @@ final class AXElementRef: @unchecked Sendable {
         // Muss genau einmal aufgerufen werden für jedes passRetained().
         unmanagedElement.release()
     }
+
+    // MARK: - Internal
+
+    /// Direkter Zugriff auf den AXUIElement für API-Aufrufe.
+    /// `takeUnretainedValue()` gibt den Wert zurück OHNE den Reference Count zu ändern.
+    var element: AXUIElement {
+        unmanagedElement.takeUnretainedValue()
+    }
+
+    // MARK: - Private
+
+    /// Der gewrappte AXUIElement als Unmanaged-Referenz.
+    /// `Unmanaged` ist Swift's Weg um CF-Typen mit manueller Referenzzählung zu handhaben.
+    private let unmanagedElement: Unmanaged<AXUIElement>
 }
