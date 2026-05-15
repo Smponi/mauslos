@@ -7,9 +7,8 @@ import Cocoa
 actor ActionScanner {
     // MARK: - Lifecycle
 
-    init(settings: SettingsProviding = UserSettings.shared) {
-        self.settings = settings
-        hintScanner = ConcurrentAccessibilityScanner(settings: settings)
+    init(hintScanner: ConcurrentAccessibilityScanner) {
+        self.hintScanner = hintScanner
     }
 
     // MARK: - Internal
@@ -81,8 +80,6 @@ actor ActionScanner {
     }
 
     private let hintScanner: ConcurrentAccessibilityScanner
-    private let settings: SettingsProviding
-
     private var menuCache: [String: MenuCache] = [:]
     private let cacheTTL: TimeInterval = 5.0
     private let maxCacheEntries = 10

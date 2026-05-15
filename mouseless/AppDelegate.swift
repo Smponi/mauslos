@@ -43,32 +43,34 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Private
 
-    private var statusItem: NSStatusItem!
-    private var popover: NSPopover!
-    private var eventTapManager: EventTapManager!
-    private var statusOverlay: StatusOverlay!
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
+    private var eventTapManager: EventTapManager?
+    private var statusOverlay: StatusOverlay?
     private var vimIndicator: VIMIndicatorWindow?
     private var settingsObservers: [NSObjectProtocol] = []
     private var axObserver: NSObjectProtocol?
 
     private func setupMenuBar() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = item
 
-        if let button = statusItem.button {
+        if let button = item.button {
             button.image = NSImage(systemSymbolName: "cursorarrow.motionlines", accessibilityDescription: "Mouseless")
             button.action = #selector(togglePopover)
         }
 
-        popover = NSPopover()
-        popover.contentSize = NSSize(width: 280, height: 200)
-        popover.behavior = .transient
+        let menuPopover = NSPopover()
+        menuPopover.contentSize = NSSize(width: 280, height: 200)
+        menuPopover.behavior = .transient
+        popover = menuPopover
         // Defer popover content creation to avoid layout recursion during app launch
         // Content will be created on first toggle
     }
 
     @objc
     private func togglePopover() {
-        guard let button = statusItem.button else {
+        guard let button = statusItem?.button, let popover else {
             return
         }
 
@@ -81,17 +83,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updatePopoverContent() {
-        popover.contentViewController = NSHostingController(rootView: MenuBarView(
-            isEnabled: eventTapManager?.isRunning ?? false,
-            onToggle: { [weak self] in self?.toggleMouseless() },
-            onQuit: { NSApp.terminate(nil) }
-        ))
+        popover?.contentViewController = NSHostingController(
+            rootView: MenuBarView(
+                isEnabled: eventTapManager?.isRunning ?? false,
+                onToggle: { [weak self] in self?.toggleMouseless() },
+                onQuit: { NSApp.terminate(nil) }
+            )
+        )
     }
 
     private func toggleMouseless() {
         if eventTapManager?.isRunning == true {
             eventTapManager?.stop()
-            statusOverlay.hide()
+            statusOverlay?.hide()
             vimIndicator?.hide()
         } else {
             startEventTap()
@@ -100,16 +104,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startEventTap() {
-        eventTapManager = EventTapManager(
-            onActionExecuted: { [weak self] action, keyCode in
-                guard UserSettings.shared.showDebugOverlay else {
-                    return
-                }
-                self?.statusOverlay.logAction(action, keyCode: keyCode)
+        let manager = EventTapManager { [weak self] action, keyCode in
+            guard UserSettings.shared.showDebugOverlay else {
+                return
             }
-        )
+            self?.statusOverlay?.logAction(action, keyCode: keyCode)
+        }
+        eventTapManager = manager
         if UserSettings.shared.showDebugOverlay {
-            statusOverlay.setActive(true)
+            statusOverlay?.setActive(true)
         }
 
         // Setup VIM mode indicator if enabled
@@ -118,7 +121,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Start hint pre-caching for faster hint mode
         HintCacheManager.shared.startWatching()
 
-        if !eventTapManager.start() {
+        if !manager.start() {
             showPermissionAlert()
         }
     }

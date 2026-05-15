@@ -135,7 +135,7 @@ struct CellLabelsCanvas: View {
                 let fullLabel = columnLabel + rowLabel
 
                 // Resolve text for drawing
-                var text = Text(fullLabel)
+                let text = Text(fullLabel)
                     .font(.system(size: fontSize, weight: .bold, design: .monospaced))
                     .foregroundColor(.white)
 
@@ -301,7 +301,7 @@ struct SubCellLabelsCanvas: View {
 // MARK: - Previews
 
 #Preview("Selecting Column") {
-    let layout = CachedGridLayout(screenSize: CGSize(width: 1_920, height: 1_080), columns: 10, rows: 30)
+    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
     let state = GridOverlayState()
     state.state = .selectingColumn
 
@@ -311,7 +311,7 @@ struct SubCellLabelsCanvas: View {
 }
 
 #Preview("Selecting Cell") {
-    let layout = CachedGridLayout(screenSize: CGSize(width: 1_920, height: 1_080), columns: 10, rows: 30)
+    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
     let state = GridOverlayState()
     state.state = .selectingCell(column: 3)
     state.selectedColumn = 3

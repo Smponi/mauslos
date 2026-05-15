@@ -12,7 +12,7 @@ import SwiftUI
 // MARK: - GridModeState
 
 /// Current state of grid mode
-enum GridModeState: Equatable {
+nonisolated enum GridModeState: Equatable {
     case selectingColumn // Waiting for first key (column)
     case selectingCell(column: Int) // Column selected, waiting for cell key
     case cellSelected(column: Int, row: Int) // Cell selected, can fine-tune or click

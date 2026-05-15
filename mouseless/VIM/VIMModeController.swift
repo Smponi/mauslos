@@ -41,7 +41,10 @@ final class VIMModeController: VIMModeControlling {
             workspaceObserver = nil
         }
 
-        NotificationCenter.default.removeObserver(self)
+        if let observer = sleepWakeObserver {
+            NotificationCenter.default.removeObserver(observer)
+            sleepWakeObserver = nil
+        }
     }
 
     // MARK: - State Changes
@@ -127,6 +130,7 @@ final class VIMModeController: VIMModeControlling {
     private let settings: SettingsProviding
     private var leaderTimer: Timer?
     private var workspaceObserver: NSObjectProtocol?
+    private var sleepWakeObserver: NSObjectProtocol?
 
     // MARK: - Key Codes
 
@@ -381,6 +385,10 @@ final class VIMModeController: VIMModeControlling {
     // MARK: - Observers
 
     private func setupWorkspaceObserver() {
+        guard workspaceObserver == nil else {
+            return
+        }
+
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
@@ -396,7 +404,11 @@ final class VIMModeController: VIMModeControlling {
     }
 
     private func setupSleepWakeObserver() {
-        NotificationCenter.default.addObserver(
+        guard sleepWakeObserver == nil else {
+            return
+        }
+
+        sleepWakeObserver = NotificationCenter.default.addObserver(
             forName: NSWorkspace.didWakeNotification,
             object: nil,
             queue: .main

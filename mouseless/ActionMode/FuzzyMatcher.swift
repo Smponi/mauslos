@@ -11,8 +11,8 @@ final class FuzzyMatcher {
             CachedItem(
                 item: item,
                 titleLower: Array(item.title.lowercased()),
-                descLower: item.description.map { Array($0.lowercased()) },
-                breadcrumbLower: item.breadcrumb.isEmpty ? nil : Array(item.breadcrumbText.lowercased())
+                descLower: item.description.map { Array($0.lowercased()) } ?? [],
+                breadcrumbLower: item.breadcrumb.isEmpty ? [] : Array(item.breadcrumbText.lowercased())
             )
         }
     }
@@ -38,18 +38,18 @@ final class FuzzyMatcher {
 
                 // Try matching description (element label for hints)
                 let descMatch: (Int, [Int])? = {
-                    guard let descLower = cached.descLower, !descLower.isEmpty else {
+                    guard !cached.descLower.isEmpty else {
                         return nil
                     }
-                    return fuzzyScore(query: queryChars, target: descLower)
+                    return fuzzyScore(query: queryChars, target: cached.descLower)
                 }()
 
                 // Try matching breadcrumb
                 let breadcrumbMatch: (Int, [Int])? = {
-                    guard let bcLower = cached.breadcrumbLower else {
+                    guard !cached.breadcrumbLower.isEmpty else {
                         return nil
                     }
-                    return fuzzyScore(query: queryChars, target: bcLower)
+                    return fuzzyScore(query: queryChars, target: cached.breadcrumbLower)
                 }()
 
                 // Pick best match
@@ -94,8 +94,8 @@ final class FuzzyMatcher {
     private struct CachedItem {
         let item: ActionItem
         let titleLower: [Character]
-        let descLower: [Character]?
-        let breadcrumbLower: [Character]?
+        let descLower: [Character]
+        let breadcrumbLower: [Character]
     }
 
     private var cachedItems: [CachedItem] = []

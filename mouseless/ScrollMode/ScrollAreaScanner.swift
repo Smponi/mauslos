@@ -17,6 +17,12 @@ class ScrollAreaScanner {
 
     // MARK: - Internal
 
+    struct ScanContext {
+        let screenFrame: CGRect
+        let isWebContent: Bool
+        let skipWebAreas: Bool
+    }
+
     /// Scan for visible scroll areas, returning HintableElements with generated hints.
     func scanScrollAreas() async -> [HintableElement] {
         guard let frontApp = NSWorkspace.shared.frontmostApplication else {
@@ -42,23 +48,9 @@ class ScrollAreaScanner {
             return buildElements(from: results)
         }
 
-        // Parallel scan per window
-        let areas = await withTaskGroup(of: [ScrollArea].self) { group in
-            for window in windows {
-                let sf = screenFrame
-                let bid = bundleID
-                group.addTask {
-                    var results: [ScrollArea] = []
-                    self.scanWindow(root: window, bundleID: bid, into: &results, screenFrame: sf)
-                    return results
-                }
-            }
-
-            var all: [ScrollArea] = []
-            for await result in group {
-                all.append(contentsOf: result)
-            }
-            return all
+        var areas: [ScrollArea] = []
+        for window in windows {
+            scanWindow(root: window, bundleID: bundleID, into: &areas, screenFrame: screenFrame)
         }
 
         return buildElements(from: areas)
@@ -103,7 +95,11 @@ class ScrollAreaScanner {
     private let childrenLimit = 50
     private let maxResults = 50
     private let minSize: CGFloat = 50
+}
 
+// MARK: - ScrollAreaScanner + Window Scan
+
+extension ScrollAreaScanner {
     // MARK: - Window Scan (mirrors ConcurrentAccessibilityScanner pattern)
 
     /// Scans a window for scroll areas. For browser/Electron apps, finds AXWebArea first
@@ -201,7 +197,61 @@ class ScrollAreaScanner {
             return
         }
 
-        // Batch fetch: role, position, size, hidden, children
+        guard let values = fetchScanValues(
+            element: element,
+            into: &results,
+            depth: depth,
+            screenFrame: screenFrame,
+            isWebContent: isWebContent,
+            skipWebAreas: skipWebAreas
+        )
+        else {
+            return
+        }
+
+        let role = values[0] as? String
+        guard shouldScan(role: role, skipWebAreas: skipWebAreas),
+              values[3] as? Bool != true
+        else {
+            return
+        }
+
+        let frame = extractFrame(pos: values[1], size: values[2])
+        let context = ScanContext(screenFrame: screenFrame, isWebContent: isWebContent, skipWebAreas: skipWebAreas)
+        appendScrollAreaIfNeeded(
+            element: element,
+            role: role,
+            frame: frame,
+            children: values[4] as? [AXUIElement] ?? [],
+            context: context,
+            into: &results
+        )
+
+        let isContainerRole = isWebContent && (role == "AXGroup" || role == "AXGenericElement")
+        let nextDepth = isContainerRole ? depth : depth + 1
+        if let children = values[4] as? [AXUIElement] {
+            recurseFetchedChildren(children, into: &results, depth: nextDepth, context: context)
+        } else {
+            recurseChildren(
+                of: element,
+                into: &results,
+                depth: depth,
+                screenFrame: screenFrame,
+                isWebContent: isWebContent,
+                skipWebAreas: skipWebAreas
+            )
+        }
+    }
+
+    private func fetchScanValues(
+        element: AXUIElement,
+        into results: inout [ScrollArea],
+        depth: Int,
+        screenFrame: CGRect,
+        isWebContent: Bool,
+        skipWebAreas: Bool
+    )
+        -> NSArray? {
         var rawValues: CFArray?
         AXUIElementCopyMultipleAttributeValues(
             element,
@@ -216,8 +266,7 @@ class ScrollAreaScanner {
             &rawValues
         )
 
-        // If batch fails entirely, still try to get children
-        guard let rawValues else {
+        guard let rawValues, (rawValues as NSArray).count == 5 else {
             recurseChildren(
                 of: element,
                 into: &results,
@@ -226,84 +275,60 @@ class ScrollAreaScanner {
                 isWebContent: isWebContent,
                 skipWebAreas: skipWebAreas
             )
+            return nil
+        }
+        return rawValues as NSArray
+    }
+
+    private func shouldScan(role: String?, skipWebAreas: Bool) -> Bool {
+        guard let role else {
+            return true
+        }
+        guard !ignoreRoles.contains(role) else {
+            return false
+        }
+        return !(skipWebAreas && role == "AXWebArea")
+    }
+
+    private func appendScrollAreaIfNeeded(
+        element: AXUIElement,
+        role: String?,
+        frame: CGRect?,
+        children: [AXUIElement],
+        context: ScanContext,
+        into results: inout [ScrollArea]
+    ) {
+        guard let frame, frame.width >= minSize, frame.height >= minSize, frame.intersects(context.screenFrame) else {
             return
         }
-        let values = rawValues as NSArray
-        guard values.count == 5 else {
-            recurseChildren(
-                of: element,
+
+        let roleName = role ?? "AXUnknown"
+        if scrollableRoles.contains(roleName) ||
+            hasScrollBars(element) ||
+            (context.isWebContent && hasScrollActions(element)) ||
+            (context.isWebContent && isLikelyScrollableWebContainer(role: roleName, frame: frame, children: children)) {
+            results.append(ScrollArea(element: element, frame: frame, role: roleName))
+        }
+    }
+
+    private func recurseFetchedChildren(
+        _ children: [AXUIElement],
+        into results: inout [ScrollArea],
+        depth: Int,
+        context: ScanContext
+    ) {
+        let limit = min(children.count, childrenLimit)
+        for i in 0..<limit {
+            guard results.count < maxResults else {
+                break
+            }
+            scanRecursively(
+                element: children[i],
                 into: &results,
                 depth: depth,
-                screenFrame: screenFrame,
-                isWebContent: isWebContent,
-                skipWebAreas: skipWebAreas
-            )
-            return
-        }
-
-        // [0] Role — optional; don't skip subtree on missing role
-        let role = values[0] as? String
-        if let role, ignoreRoles.contains(role) {
-            return
-        }
-        if let role, skipWebAreas && role == "AXWebArea" {
-            return
-        }
-
-        // [3] Hidden
-        if let hidden = values[3] as? Bool, hidden {
-            return
-        }
-
-        // [1,2] Frame — optional
-        let frame = extractFrame(pos: values[1], size: values[2])
-
-        // Evaluate scrollability if we have a valid visible frame
-        if let frame, frame.width >= minSize, frame.height >= minSize,
-           frame.intersects(screenFrame) {
-            let roleName = role ?? "AXUnknown"
-
-            if scrollableRoles.contains(roleName) {
-                results.append(ScrollArea(element: element, frame: frame, role: roleName))
-            } else if hasScrollBars(element) {
-                // Universal: any element with scroll bars is scrollable
-                // This catches browser divs (AXGroup), Firefox, Electron, etc.
-                results.append(ScrollArea(element: element, frame: frame, role: roleName))
-            } else if isWebContent, hasScrollActions(element) {
-                // Chromium/Electron: scroll actions without native scroll bars
-                results.append(ScrollArea(element: element, frame: frame, role: roleName))
-            } else if isWebContent, let children = values[4] as? [AXUIElement],
-                      isLikelyScrollableWebContainer(role: roleName, frame: frame, children: children) {
-                // Heuristic: large web container with many children (virtualized list/editor)
-                results.append(ScrollArea(element: element, frame: frame, role: roleName))
-            }
-        }
-
-        // Depth handling for web content: don't count wrapper elements (AXGroup, AXGenericElement)
-        // Same pattern as ConcurrentAccessibilityScanner
-        let isContainerRole = isWebContent && (role == "AXGroup" || role == "AXGenericElement")
-        let nextDepth = isContainerRole ? depth : depth + 1
-
-        // [4] Recurse children
-        if let children = values[4] as? [AXUIElement] {
-            let limit = min(children.count, childrenLimit)
-            for i in 0..<limit {
-                guard results.count < maxResults else {
-                    break
-                }
-                scanRecursively(
-                    element: children[i], into: &results, depth: nextDepth,
-                    screenFrame: screenFrame, isWebContent: isWebContent, skipWebAreas: skipWebAreas
-                )
-            }
-        } else {
-            recurseChildren(
-                of: element,
-                into: &results,
-                depth: depth,
-                screenFrame: screenFrame,
-                isWebContent: isWebContent,
-                skipWebAreas: skipWebAreas
+                screenFrame: context.screenFrame,
+                isWebContent: context.isWebContent,
+                skipWebAreas: context.skipWebAreas
             )
         }
     }
@@ -465,8 +490,8 @@ class ScrollAreaScanner {
             }
         }
 
-        let chars = Array(UserSettings.shared.hintCharacters.isEmpty
-            ? "asdfghjkl" : UserSettings.shared.hintCharacters.lowercased())
+        let hintCharacters = settings.hintCharacters
+        let chars = Array(hintCharacters.isEmpty ? "asdfghjkl" : hintCharacters.lowercased())
         var hints: [String] = []
         let count = unique.count
 

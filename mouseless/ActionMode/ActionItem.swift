@@ -4,7 +4,7 @@ import Foundation
 // MARK: - ActionSource
 
 /// Where the action was discovered
-enum ActionSource: Hashable {
+nonisolated enum ActionSource: Hashable {
     case hint // Visible UI element (from accessibility scanner)
     case menu // Menu bar item
 }
@@ -12,7 +12,7 @@ enum ActionSource: Hashable {
 // MARK: - ActionItem
 
 /// Represents an executable action discovered via accessibility
-struct ActionItem: Identifiable {
+nonisolated struct ActionItem: Identifiable {
     let id = UUID()
 
     /// Wrapper für den AXUIElement mit korrektem Memory Management.
@@ -59,7 +59,7 @@ struct ActionItem: Identifiable {
 // MARK: - FuzzyMatch
 
 /// Result of fuzzy matching an ActionItem
-struct FuzzyMatch: Identifiable {
+nonisolated struct FuzzyMatch: Identifiable {
     let item: ActionItem
     let score: Int
     let matchedIndices: [Int] // Indices in title for highlighting

@@ -39,7 +39,7 @@ final class ActionModeController: ActionModeControlling {
 
     init(settings: SettingsProviding = UserSettings.shared) {
         self.settings = settings
-        scanner = ActionScanner(settings: settings)
+        scanner = ActionScanner(hintScanner: ConcurrentAccessibilityScanner(settings: settings))
     }
 
     // MARK: - Internal
