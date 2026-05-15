@@ -4,7 +4,7 @@ import CoreGraphics
 // MARK: - HintableElement
 
 /// Note: Sendable to allow use from detached tasks (scanning happens off main actor)
-struct HintableElement: Identifiable, @unchecked Sendable {
+nonisolated struct HintableElement: Identifiable, @unchecked Sendable {
     let id = UUID()
 
     /// Wrapper für den AXUIElement mit korrektem Memory Management.
@@ -50,7 +50,7 @@ struct HintableElement: Identifiable, @unchecked Sendable {
 
 /// Lightweight cache entry - stores only data needed for display
 /// AXUIElement refs are resolved on-demand when user selects a hint
-struct CachedHintEntry: Identifiable {
+nonisolated struct CachedHintEntry: Identifiable {
     let id = UUID()
     let frame: CGRect
     let hint: String

@@ -3,7 +3,7 @@ import Carbon
 enum KeyBindings {
     // MARK: - Internal
 
-    enum Action {
+    nonisolated enum Action {
         case moveUp
         case moveDown
         case moveLeft

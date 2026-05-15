@@ -10,7 +10,7 @@ import Cocoa
 
 /// Detects the current system keyboard layout and provides key-to-grid mapping
 /// Uses physical keycodes for layout-independent positioning
-class SystemKeyboardLayout {
+enum SystemKeyboardLayout {
     /// Physical keycodes by row (same physical positions regardless of layout)
     /// Row 0: Q W E R T Y U I O P (top row)
     /// Row 1: A S D F G H J K L ; (home row)

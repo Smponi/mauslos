@@ -1,5 +1,6 @@
 import ApplicationServices
 
+// swiftlint:disable modifier_order
 /// Wrapper-Klasse für AXUIElement mit korrektem Memory Management.
 ///
 /// **Problem:**
@@ -30,7 +31,9 @@ import ApplicationServices
 ///     var element: AXUIElement { elementRef.element }  // Convenience accessor
 /// }
 /// ```
-final class AXElementRef: @unchecked Sendable {
+final nonisolated class AXElementRef: @unchecked Sendable {
+    // swiftlint:enable modifier_order
+
     // MARK: - Lifecycle
 
     /// Erstellt einen neuen Wrapper und erhöht den Reference Count.
@@ -44,7 +47,7 @@ final class AXElementRef: @unchecked Sendable {
     ///
     /// Das stellt sicher, dass der Element nicht vorzeitig freigegeben wird,
     /// auch wenn die ursprüngliche Referenz verschwindet.
-    init(_ element: AXUIElement) {
+    nonisolated init(_ element: AXUIElement) {
         // passRetained: "Ich übernehme die Verantwortung für dieses Objekt"
         // Der Reference Count wird um 1 erhöht.
         unmanagedElement = Unmanaged.passRetained(element)
@@ -69,7 +72,7 @@ final class AXElementRef: @unchecked Sendable {
 
     /// Direkter Zugriff auf den AXUIElement für API-Aufrufe.
     /// `takeUnretainedValue()` gibt den Wert zurück OHNE den Reference Count zu ändern.
-    var element: AXUIElement {
+    nonisolated var element: AXUIElement {
         unmanagedElement.takeUnretainedValue()
     }
 
