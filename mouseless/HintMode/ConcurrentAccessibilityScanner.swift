@@ -115,9 +115,8 @@ class ConcurrentAccessibilityScanner {
         // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
         enableAccessibilityForElectronIfNeeded(app: frontApp, element: appElement)
 
-        // Cache full desktop geometry once — avoids NSScreen access from worker tasks.
-        let screenFrames = await MainActor.run { ScreenGeometry.screenFrames() }
-        let screenFrame = ScreenGeometry.desktopFrame(for: screenFrames)
+        // Cache AX/CG desktop geometry once — avoids NSScreen access from worker tasks.
+        let screenFrame = await MainActor.run { ScreenGeometry.accessibilityDesktopFrame() }
 
         // 1. Fenster holen
         var windowsRef: CFTypeRef?

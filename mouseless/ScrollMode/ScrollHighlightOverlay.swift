@@ -29,21 +29,22 @@ class ScrollHighlightOverlay: NSWindow {
     // MARK: - Internal
 
     func showHighlight(frame: CGRect, animated: Bool = true) {
-        let containerFrame = ScreenGeometry.desktopFrame()
-        guard !containerFrame.isEmpty else {
+        let windowFrame = ScreenGeometry.desktopFrame()
+        let accessibilityContainerFrame = ScreenGeometry.accessibilityDesktopFrame()
+        guard !windowFrame.isEmpty, !accessibilityContainerFrame.isEmpty else {
             return
         }
 
         if highlightState == nil {
-            setFrame(containerFrame, display: false)
+            setFrame(windowFrame, display: false)
             let state = HighlightState()
             highlightState = state
             contentView = NSHostingView(rootView: ScrollHighlightView(state: state))
-        } else if self.frame != containerFrame {
-            setFrame(containerFrame, display: false)
+        } else if self.frame != windowFrame {
+            setFrame(windowFrame, display: false)
         }
 
-        highlightState?.update(frame: frame, animated: animated, containerFrame: containerFrame)
+        highlightState?.update(frame: frame, animated: animated, containerFrame: accessibilityContainerFrame)
 
         if !isShowing {
             isShowing = true
@@ -115,21 +116,27 @@ class ScrollHintOverlayWindow: NSWindow {
     // MARK: - Internal
 
     func showHints(_ elements: [HintableElement], typed: String = "", hintLabelScale: CGFloat = 1.0) {
-        let containerFrame = ScreenGeometry.desktopFrame()
-        guard !containerFrame.isEmpty else {
+        let windowFrame = ScreenGeometry.desktopFrame()
+        let accessibilityContainerFrame = ScreenGeometry.accessibilityDesktopFrame()
+        guard !windowFrame.isEmpty, !accessibilityContainerFrame.isEmpty else {
             return
         }
 
         if hintState == nil {
-            setFrame(containerFrame, display: false)
+            setFrame(windowFrame, display: false)
             let state = ScrollHintState()
             hintState = state
             contentView = NSHostingView(rootView: ScrollHintView(state: state))
-        } else if frame != containerFrame {
-            setFrame(containerFrame, display: false)
+        } else if frame != windowFrame {
+            setFrame(windowFrame, display: false)
         }
 
-        hintState?.update(elements: elements, typed: typed, scale: hintLabelScale, containerFrame: containerFrame)
+        hintState?.update(
+            elements: elements,
+            typed: typed,
+            scale: hintLabelScale,
+            containerFrame: accessibilityContainerFrame
+        )
 
         if !isShowing {
             isShowing = true

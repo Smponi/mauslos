@@ -34,9 +34,7 @@ class ScrollAreaScanner {
         // Critical: Enable accessibility for browsers/Electron (they hide AX tree by default)
         enableAccessibilityIfNeeded(app: frontApp, element: appElement)
 
-        let screenFrame = await MainActor.run {
-            NSScreen.screens.reduce(CGRect.zero) { $0.union($1.frame) }
-        }
+        let screenFrame = await MainActor.run { ScreenGeometry.accessibilityDesktopFrame() }
 
         // Get windows
         var windowsRef: CFTypeRef?

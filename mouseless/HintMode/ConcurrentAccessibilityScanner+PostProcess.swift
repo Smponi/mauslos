@@ -120,7 +120,7 @@ extension ConcurrentAccessibilityScanner {
     }
 
     func isOnScreen(_ frame: CGRect) -> Bool {
-        ScreenGeometry.intersectsAnyScreen(frame)
+        ScreenGeometry.intersectsAnyAccessibilityScreen(frame)
     }
 
     /// Enables accessibility for Electron/Chromium apps and browsers.

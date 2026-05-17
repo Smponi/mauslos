@@ -92,8 +92,9 @@ class HintOverlayWindow: NSWindow {
         selectedIsTextElement: Bool = false,
         hintLabelScale: CGFloat = 1.0
     ) {
-        let containerFrame = ScreenGeometry.desktopFrame()
-        guard !containerFrame.isEmpty else {
+        let windowFrame = ScreenGeometry.desktopFrame()
+        let accessibilityContainerFrame = ScreenGeometry.accessibilityDesktopFrame()
+        guard !windowFrame.isEmpty, !accessibilityContainerFrame.isEmpty else {
             return
         }
         let presentation = HintOverlayPresentation(
@@ -110,20 +111,20 @@ class HintOverlayWindow: NSWindow {
         if overlayState == nil {
             level = NSWindow.Level(Int(CGWindowLevelForKey(.statusWindow)))
             alphaValue = 1
-            setFrame(containerFrame, display: false)
+            setFrame(windowFrame, display: false)
 
             let s = HintOverlayState()
             overlayState = s
             contentView = NSHostingView(rootView: HintOverlayView(state: s))
-        } else if frame != containerFrame {
-            setFrame(containerFrame, display: false)
+        } else if frame != windowFrame {
+            setFrame(windowFrame, display: false)
         }
 
         // Batch-update state — single objectWillChange notification
         overlayState?.update(
             elements: elements,
             presentation: presentation,
-            containerFrame: containerFrame
+            containerFrame: accessibilityContainerFrame
         )
 
         if !isShowing {

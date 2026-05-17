@@ -35,6 +35,38 @@ enum ScreenGeometry {
         desktopFrame(for: screenFrames())
     }
 
+    /// Accessibility and CGEvent APIs report global positions from the top-left of the primary display.
+    /// AppKit's `NSScreen.frame` uses a bottom-left origin, so vertical display arrangements need conversion.
+    static func accessibilityScreenFrames() -> [CGRect] {
+        let frames = screenFrames()
+        guard let primaryFrame = primaryScreen()?.frame ?? frames.first else {
+            return []
+        }
+
+        return accessibilityScreenFrames(for: frames, primaryFrame: primaryFrame)
+    }
+
+    static func accessibilityScreenFrames(for screenFrames: [CGRect], primaryFrame: CGRect) -> [CGRect] {
+        screenFrames.map { accessibilityFrame(for: $0, primaryFrame: primaryFrame) }
+    }
+
+    static func accessibilityDesktopFrame() -> CGRect {
+        desktopFrame(for: accessibilityScreenFrames())
+    }
+
+    static func accessibilityDesktopFrame(for screenFrames: [CGRect], primaryFrame: CGRect) -> CGRect {
+        desktopFrame(for: accessibilityScreenFrames(for: screenFrames, primaryFrame: primaryFrame))
+    }
+
+    static func accessibilityFrame(for screenFrame: CGRect, primaryFrame: CGRect) -> CGRect {
+        CGRect(
+            x: screenFrame.minX,
+            y: primaryFrame.maxY - screenFrame.maxY,
+            width: screenFrame.width,
+            height: screenFrame.height
+        )
+    }
+
     static func desktopFrame(for screenFrames: [CGRect]) -> CGRect {
         guard let first = screenFrames.first else {
             return .zero
@@ -51,6 +83,10 @@ enum ScreenGeometry {
 
     static func intersectsAnyScreen(_ rect: CGRect, screenFrames: [CGRect]) -> Bool {
         rect.width > 2 && rect.height > 2 && screenFrames.contains { $0.intersects(rect) }
+    }
+
+    static func intersectsAnyAccessibilityScreen(_ rect: CGRect) -> Bool {
+        intersectsAnyScreen(rect, screenFrames: accessibilityScreenFrames())
     }
 
     static func clampToClosestScreen(_ point: CGPoint) -> CGPoint {

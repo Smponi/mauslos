@@ -63,4 +63,28 @@ final class ScreenGeometryTests: XCTestCase {
             CGRect(x: 270 * 10, y: 320, width: 240, height: 80)
         )
     }
+
+    func testAccessibilityDesktopFrameUsesTopLeftPrimaryOrigin() {
+        let primary = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let displayAbove = CGRect(x: 0, y: 900, width: 1920, height: 1080)
+        let displayBelow = CGRect(x: -200, y: -1080, width: 1600, height: 1080)
+
+        XCTAssertEqual(
+            ScreenGeometry.accessibilityDesktopFrame(
+                for: [primary, displayAbove, displayBelow],
+                primaryFrame: primary
+            ),
+            CGRect(x: -200, y: -1080, width: 2120, height: 3060)
+        )
+    }
+
+    func testAccessibilityFrameFlipsVerticalScreenArrangement() {
+        let primary = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let displayBelow = CGRect(x: 0, y: -1080, width: 1600, height: 1080)
+
+        XCTAssertEqual(
+            ScreenGeometry.accessibilityFrame(for: displayBelow, primaryFrame: primary),
+            CGRect(x: 0, y: 900, width: 1600, height: 1080)
+        )
+    }
 }
