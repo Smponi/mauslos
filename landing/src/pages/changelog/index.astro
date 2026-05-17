@@ -1,0 +1,174 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/astro/Header.astro';
+import Footer from '../../components/astro/Footer.astro';
+import { releases } from '../../lib/changelog';
+---
+
+<BaseLayout
+  title="Mouseless Changelog"
+  description="Release notes, Homebrew metadata, and distribution updates for Mouseless."
+>
+  <Header />
+  <main id="main" class="changelog-page" tabindex="-1">
+    <section class="changelog-hero" aria-labelledby="changelog-heading">
+      <p class="eyebrow">Changelog</p>
+      <h1 id="changelog-heading">Every release, readable at a glance.</h1>
+      <p>
+        User-facing changes first. Distribution details nearby when packaging needs them.
+      </p>
+    </section>
+
+    <section class="release-timeline" aria-label="Mouseless releases">
+      {releases.map((release) => (
+        <article class="release-card">
+          <div class="release-marker" aria-hidden="true"></div>
+          <div class="release-body">
+            <div class="release-topline">
+              <span>v{release.version}</span>
+              <time datetime={release.date}>
+                {new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(release.date))}
+              </time>
+            </div>
+            <h2>
+              <a href={`/changelog/${release.slug}/`}>{release.title}</a>
+            </h2>
+            <p>{release.summary}</p>
+            {release.highlights && (
+              <ul>
+                {release.highlights.map((highlight) => <li>{highlight}</li>)}
+              </ul>
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+  </main>
+  <Footer />
+</BaseLayout>
+
+<style>
+  .changelog-page {
+    padding: 8rem 1.5rem var(--section-gap);
+  }
+
+  .changelog-hero {
+    max-width: 920px;
+    margin: 0 auto 4rem;
+  }
+
+  .eyebrow {
+    margin: 0 0 0.75rem;
+    color: var(--color-cyan);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  .changelog-hero h1 {
+    margin: 0 0 1rem;
+    max-width: 780px;
+    font-size: clamp(2rem, 5vw, 4rem);
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .changelog-hero p:not(.eyebrow) {
+    max-width: 620px;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 1.125rem;
+  }
+
+  .release-timeline {
+    max-width: 920px;
+    margin: 0 auto;
+    display: grid;
+    gap: 1rem;
+    position: relative;
+  }
+
+  .release-timeline::before {
+    content: "";
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    left: 0.46rem;
+    width: 1px;
+    background: var(--glass-border);
+  }
+
+  .release-card {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .release-marker {
+    width: 0.95rem;
+    height: 0.95rem;
+    margin-top: 1.35rem;
+    border-radius: 50%;
+    background: var(--color-orange);
+    box-shadow: 0 0 0 6px rgba(255, 128, 0, 0.1);
+    position: relative;
+    z-index: 1;
+  }
+
+  .release-body {
+    padding: 1.35rem 1.5rem;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+  }
+
+  .release-topline {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+  }
+
+  .release-body h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.35rem;
+    letter-spacing: 0;
+  }
+
+  .release-body a {
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
+
+  .release-body a:hover {
+    color: var(--color-cyan);
+  }
+
+  .release-body p {
+    margin: 0;
+    color: var(--color-text-secondary);
+  }
+
+  .release-body ul {
+    margin: 1rem 0 0;
+    padding-left: 1.1rem;
+    color: var(--color-text-secondary);
+  }
+
+  .release-body li + li {
+    margin-top: 0.45rem;
+  }
+
+  @media (max-width: 640px) {
+    .release-topline {
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+  }
+</style>

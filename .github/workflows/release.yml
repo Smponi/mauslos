@@ -1,0 +1,196 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v1.2.3'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  SCHEME: mouseless
+  DESTINATION: platform=macOS
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Resolve tag
+        id: release
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Select latest Xcode
+        run: |
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install tooling
+        run: brew install swiftlint swiftformat xcbeautify
+
+      - name: Import Developer ID certificate
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE_P12_BASE64" ]; then
+            echo "Developer ID certificate import skipped: APPLE_CERTIFICATE_P12_BASE64 missing."
+            exit 0
+          fi
+
+          CERTIFICATE_PATH="$RUNNER_TEMP/developer-id.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/release-signing.keychain-db"
+
+          echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERTIFICATE_PATH" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" \
+            -A \
+            -t cert \
+            -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+
+      - name: SwiftLint
+        run: swiftlint lint --strict
+
+      - name: SwiftFormat
+        run: swiftformat . --lint
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -scheme "$SCHEME" \
+            -destination "$DESTINATION" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | xcbeautify --renderer github-actions
+
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -scheme "$SCHEME" \
+            -destination "$DESTINATION" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | xcbeautify --renderer github-actions
+
+      - name: Extract release notes
+        run: scripts/release/extract-release-notes.sh "${{ steps.release.outputs.tag }}" build/release-notes.md
+
+      - name: Package release
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: scripts/release/package-release.sh "${{ steps.release.outputs.tag }}"
+
+      - name: Generate Homebrew cask
+        run: |
+          VERSION="${{ steps.release.outputs.version }}"
+          URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Mouseless-${VERSION}.zip"
+          scripts/release/homebrew-cask.sh \
+            "$VERSION" \
+            "build/release/Mouseless-${VERSION}.zip" \
+            "$URL" \
+            "build/release/mouseless.rb" > build/release/homebrew-sha256.txt
+
+      - name: Sign Sparkle update
+        env:
+          SPARKLE_PRIVATE_KEY_BASE64: ${{ secrets.SPARKLE_PRIVATE_KEY_BASE64 }}
+        run: |
+          if [ -z "$SPARKLE_PRIVATE_KEY_BASE64" ]; then
+            echo "Sparkle update signing skipped: SPARKLE_PRIVATE_KEY_BASE64 missing."
+            exit 0
+          fi
+
+          if ! command -v sign_update >/dev/null 2>&1; then
+            echo "sign_update not found. Install Sparkle tools on the runner or skip SPARKLE_PRIVATE_KEY_BASE64." >&2
+            exit 1
+          fi
+
+          KEY_PATH="$RUNNER_TEMP/sparkle_ed25519"
+          echo "$SPARKLE_PRIVATE_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          sign_update "build/release/Mouseless-${{ steps.release.outputs.version }}.zip" \
+            --ed-key-file "$KEY_PATH" > build/release/sparkle-signature.txt
+
+      - name: Append release automation details
+        run: |
+          {
+            echo ""
+            echo "## Distribution"
+            echo ""
+            echo "### Homebrew"
+            echo ""
+            echo '```ruby'
+            cat build/release/mouseless.rb
+            echo '```'
+            echo ""
+            echo "SHA-256: \`$(cat build/release/homebrew-sha256.txt)\`"
+
+            if [ -f build/release/sparkle-signature.txt ]; then
+              echo ""
+              echo "### Sparkle"
+              echo ""
+              echo '```'
+              cat build/release/sparkle-signature.txt
+              echo '```'
+            fi
+          } >> build/release-notes.md
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.release.outputs.tag }}"
+          VERSION="${{ steps.release.outputs.version }}"
+          ARTIFACT="build/release/Mouseless-${VERSION}.zip"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "Mouseless ${TAG}" \
+              --notes-file build/release-notes.md
+            gh release upload "$TAG" \
+              "$ARTIFACT" \
+              "${ARTIFACT}.sha256" \
+              "build/release/mouseless.rb" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              --title "Mouseless ${TAG}" \
+              --notes-file build/release-notes.md \
+              "$ARTIFACT" \
+              "${ARTIFACT}.sha256" \
+              "build/release/mouseless.rb"
+          fi

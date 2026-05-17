@@ -1,5 +1,7 @@
 # Releasing Mouseless
 
+Read when: cutting a release, changing signing/notarization, updating Sparkle, Homebrew, or landing-page changelog behavior.
+
 ## Pre-Release Checklist
 
 - [ ] All PRs for the release merged to `master`
@@ -9,6 +11,7 @@
 - [ ] `xcodebuild test -scheme mouseless -destination 'platform=macOS'` — all tests pass
 - [ ] Docs updated: any changed behavior/API has corresponding doc update
 - [ ] `ARCHITECTURE.md` module map still accurate
+- [ ] Changelog entry exists: `landing/src/content/releases/vX.Y.Z.md`
 
 ## Version Bump
 
@@ -23,6 +26,82 @@ grep MARKETING_VERSION mouseless.xcodeproj/project.pbxproj
 
 Use [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Changelog
+
+The landing-page changelog is the release-note source of truth.
+
+1. Add `landing/src/content/releases/vX.Y.Z.md`.
+2. Keep frontmatter complete: `version`, `date`, `title`, `type`, `summary`, `highlights`.
+3. Put user-facing notes first (`Added`, `Improved`, `Fixed`).
+4. Put packaging details last (`Distribution`) when relevant.
+
+The release workflow uses the same Markdown file for GitHub Release notes:
+
+```bash
+scripts/release/extract-release-notes.sh v1.2.3
+```
+
+## Automated GitHub Release
+
+Pushing a tag starts `.github/workflows/release.yml`:
+
+```bash
+git tag -a v1.2.3 -m "Release v1.2.3"
+git push origin v1.2.3
+```
+
+The workflow:
+
+1. Runs SwiftLint, SwiftFormat, build, and tests.
+2. Extracts notes from `landing/src/content/releases/vX.Y.Z.md`.
+3. Archives the app with `xcodebuild archive`.
+4. Notarizes and staples when Apple notarization secrets are present.
+5. Publishes `Mouseless-X.Y.Z.zip` and `.sha256`.
+6. Generates a Homebrew Cask file and appends it to the GitHub Release notes.
+7. Adds Sparkle update signature output when Sparkle key + `sign_update` are available.
+
+Manual packaging uses the same script:
+
+```bash
+scripts/release/package-release.sh v1.2.3
+```
+
+Required GitHub secrets for signed/notarized releases:
+
+- `APPLE_CERTIFICATE_P12_BASE64`
+- `APPLE_CERTIFICATE_PASSWORD`
+- `KEYCHAIN_PASSWORD`
+- `APPLE_ID`
+- `APPLE_TEAM_ID`
+- `APPLE_APP_SPECIFIC_PASSWORD`
+
+Optional Sparkle secret:
+
+- `SPARKLE_PRIVATE_KEY_BASE64` — base64-encoded Ed25519 private key
+
+## Homebrew
+
+Mouseless ships as a Homebrew Cask. The workflow generates `mouseless.rb` from the release artifact:
+
+```bash
+scripts/release/homebrew-cask.sh \
+  1.2.3 \
+  build/release/Mouseless-1.2.3.zip \
+  https://github.com/philipp/mouseless/releases/download/v1.2.3/Mouseless-1.2.3.zip
+```
+
+Output includes:
+
+- `sha256` for the zip artifact
+- a complete Cask stanza
+- `app "mouseless.app"` by default
+
+Override the app bundle name if the product name changes:
+
+```bash
+APP_BUNDLE_NAME="Mouseless.app" scripts/release/homebrew-cask.sh ...
+```
+
 ## Sparkle Appcast
 
 Mouseless uses [Sparkle](https://sparkle-project.org/) for auto-updates.
@@ -32,7 +111,7 @@ Mouseless uses [Sparkle](https://sparkle-project.org/) for auto-updates.
 - Key location: `an encrypted offline backup`
 - Check `~/.profile` for the env var.
 
-**Steps:**
+**Manual steps:**
 
 1. Archive the app in Xcode (Product → Archive).
 2. Export a notarized `.dmg` or `.zip`.
@@ -44,19 +123,7 @@ Mouseless uses [Sparkle](https://sparkle-project.org/) for auto-updates.
 4. Update `appcast.xml` with the new version entry (signature, URL, version, min OS).
 5. Upload the artifact and updated appcast to the distribution server/CDN.
 
-## GitHub Release
-
-```bash
-# Tag the release
-git tag -a v1.x.x -m "Release v1.x.x"
-git push origin v1.x.x
-
-# Create release via gh
-gh release create v1.x.x \
-  --title "Mouseless v1.x.x" \
-  --notes "$(cat CHANGELOG.md | head -50)" \
-  Mouseless.dmg
-```
+Prefer the automated workflow when possible. It attaches Sparkle signature output to the GitHub Release notes when CI can access both the key and `sign_update`.
 
 ## Post-Release Smoke Test
 
