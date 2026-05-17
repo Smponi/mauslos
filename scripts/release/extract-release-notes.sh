@@ -24,6 +24,7 @@ notes="$(awk '
 ' "$release_file")"
 
 if [[ -n "$output" ]]; then
+    mkdir -p "$(dirname "$output")"
     printf "%s\n" "$notes" > "$output"
 else
     printf "%s\n" "$notes"
