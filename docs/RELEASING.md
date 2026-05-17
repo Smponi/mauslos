@@ -1,6 +1,6 @@
 # Releasing Mouseless
 
-Read when: cutting a release, changing signing/notarization, updating Sparkle, Homebrew, or landing-page changelog behavior.
+Read when: cutting a release, changing unsigned packaging, updating Sparkle, Homebrew, or landing-page changelog behavior.
 
 ## Pre-Release Checklist
 
@@ -11,7 +11,7 @@ Read when: cutting a release, changing signing/notarization, updating Sparkle, H
 - [ ] `xcodebuild test -scheme mouseless -destination 'platform=macOS'` — all tests pass
 - [ ] Docs updated: any changed behavior/API has corresponding doc update
 - [ ] `ARCHITECTURE.md` module map still accurate
-- [ ] Changelog entry exists: `landing/src/content/releases/vX.Y.Z.md`
+- [ ] Changelog entry exists: `landing/src/data/releases/vX.Y.Z.md`
 
 ## Version Bump
 
@@ -30,7 +30,7 @@ Use [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
 The landing-page changelog is the release-note source of truth.
 
-1. Add `landing/src/content/releases/vX.Y.Z.md`.
+1. Add `landing/src/data/releases/vX.Y.Z.md`.
 2. Keep frontmatter complete: `version`, `date`, `title`, `type`, `summary`, `highlights`.
 3. Put user-facing notes first (`Added`, `Improved`, `Fixed`).
 4. Put packaging details last (`Distribution`) when relevant.
@@ -50,12 +50,14 @@ git tag -a v1.2.3 -m "Release v1.2.3"
 git push origin v1.2.3
 ```
 
+The default workflow does not require an Apple Developer account.
+
 The workflow:
 
 1. Runs SwiftLint, SwiftFormat, build, and tests.
-2. Extracts notes from `landing/src/content/releases/vX.Y.Z.md`.
-3. Archives the app with `xcodebuild archive`.
-4. Notarizes and staples when Apple notarization secrets are present.
+2. Extracts notes from `landing/src/data/releases/vX.Y.Z.md`.
+3. Builds a Release app with `CODE_SIGNING_ALLOWED=NO`.
+4. Applies an ad-hoc local code signature with `codesign --sign -`.
 5. Publishes `Mouseless-X.Y.Z.zip` and `.sha256`.
 6. Generates a Homebrew Cask file and appends it to the GitHub Release notes.
 7. Adds Sparkle update signature output when Sparkle key + `sign_update` are available.
@@ -66,14 +68,32 @@ Manual packaging uses the same script:
 scripts/release/package-release.sh v1.2.3
 ```
 
-Required GitHub secrets for signed/notarized releases:
+This creates an ad-hoc signed, non-notarized artifact. No Apple ID, Apple Developer Program, certificate, or app-specific password is required.
 
-- `APPLE_CERTIFICATE_P12_BASE64`
-- `APPLE_CERTIFICATE_PASSWORD`
-- `KEYCHAIN_PASSWORD`
-- `APPLE_ID`
-- `APPLE_TEAM_ID`
-- `APPLE_APP_SPECIFIC_PASSWORD`
+Users may need to open the app once via Finder → right-click → Open. That is expected for non-notarized macOS apps.
+
+To package an already-built app:
+
+```bash
+APP_PATH="/path/to/mouseless.app" scripts/release/package-release.sh v1.2.3
+```
+
+To skip even ad-hoc signing:
+
+```bash
+ADHOC_SIGN=0 scripts/release/package-release.sh v1.2.3
+```
+
+## Optional Developer ID Release
+
+Developer ID signing and notarization are intentionally out of the default path. Add them later only if the project needs a smoother first-launch experience for non-technical users.
+
+That upgrade requires:
+
+- Apple Developer Program membership
+- Developer ID Application certificate
+- Notarization credentials or App Store Connect API key
+- Stapling after notarization
 
 Optional Sparkle secret:
 
@@ -111,17 +131,20 @@ Mouseless uses [Sparkle](https://sparkle-project.org/) for auto-updates.
 - Key location: `an encrypted offline backup`
 - Check `~/.profile` for the env var.
 
-**Manual steps:**
+Sparkle does not require an Apple Developer account. It signs updates with its own Ed25519 key so the app can verify that future downloads are legitimate Mouseless updates.
 
-1. Archive the app in Xcode (Product → Archive).
-2. Export a notarized `.dmg` or `.zip`.
-3. Sign the update with `sign_update`:
+For non-notarized builds, Sparkle can still protect update integrity. It does not remove the first-launch Gatekeeper friction.
+
+**Manual steps for Sparkle metadata:**
+
+1. Build the release zip.
+2. Sign the update with `sign_update`:
    ```bash
    # From Sparkle distribution tools
-   sign_update /path/to/Mouseless.dmg --ed-key-file "$SPARKLE_PRIVATE_KEY_FILE"
+   sign_update /path/to/Mouseless.zip --ed-key-file "$SPARKLE_PRIVATE_KEY_FILE"
    ```
-4. Update `appcast.xml` with the new version entry (signature, URL, version, min OS).
-5. Upload the artifact and updated appcast to the distribution server/CDN.
+3. Update `appcast.xml` with the new version entry (signature, URL, version, min OS).
+4. Upload the artifact and updated appcast to the distribution server/CDN.
 
 Prefer the automated workflow when possible. It attaches Sparkle signature output to the GitHub Release notes when CI can access both the key and `sign_update`.
 

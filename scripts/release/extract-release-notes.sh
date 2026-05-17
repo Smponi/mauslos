@@ -5,14 +5,14 @@ tag="${1:?usage: extract-release-notes.sh v1.2.3 [output-file]}"
 version="${tag#v}"
 output="${2:-}"
 
-release_file="landing/src/content/releases/v${version}.md"
+release_file="landing/src/data/releases/v${version}.md"
 if [[ ! -f "$release_file" ]]; then
-    release_file="landing/src/content/releases/${tag}.md"
+    release_file="landing/src/data/releases/${tag}.md"
 fi
 
 if [[ ! -f "$release_file" ]]; then
     echo "No changelog entry found for ${tag}." >&2
-    echo "Expected landing/src/content/releases/v${version}.md" >&2
+    echo "Expected landing/src/data/releases/v${version}.md" >&2
     exit 1
 fi
 

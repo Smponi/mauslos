@@ -5,10 +5,12 @@ tag="${1:?usage: package-release.sh v1.2.3}"
 version="${tag#v}"
 scheme="${SCHEME:-mouseless}"
 configuration="${CONFIGURATION:-Release}"
-destination="${ARCHIVE_DESTINATION:-generic/platform=macOS}"
+destination="${DESTINATION:-platform=macOS}"
 build_dir="${BUILD_DIR:-build/release}"
-archive_path="${build_dir}/Mouseless.xcarchive"
 artifact_path="${build_dir}/Mouseless-${version}.zip"
+products_dir="${build_dir}/Products"
+derived_data_path="${build_dir}/DerivedData"
+app_path="${APP_PATH:-}"
 
 case "$build_dir" in
     "" | "." | "/")
@@ -20,30 +22,28 @@ esac
 rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
-xcodebuild archive \
-    -scheme "$scheme" \
-    -configuration "$configuration" \
-    -destination "$destination" \
-    -archivePath "$archive_path" \
-    SKIP_INSTALL=NO
-
-app_path="$(find "${archive_path}/Products/Applications" -maxdepth 1 -name "*.app" -print -quit)"
 if [[ -z "$app_path" ]]; then
-    echo "No .app found in archive: ${archive_path}/Products/Applications" >&2
+    xcodebuild build \
+        -quiet \
+        -scheme "$scheme" \
+        -configuration "$configuration" \
+        -destination "$destination" \
+        -derivedDataPath "$derived_data_path" \
+        SYMROOT="$products_dir" \
+        CODE_SIGNING_ALLOWED=NO
+
+    app_path="$(find "${products_dir}/${configuration}" -maxdepth 1 -name "*.app" -print -quit)"
+fi
+
+if [[ -z "$app_path" ]]; then
+    echo "No .app found for ${configuration} build in ${products_dir}/${configuration}" >&2
     exit 1
 fi
 
-if [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]]; then
-    ditto -c -k --keepParent "$app_path" "$artifact_path"
-    xcrun notarytool submit "$artifact_path" \
-        --apple-id "$APPLE_ID" \
-        --team-id "$APPLE_TEAM_ID" \
-        --password "$APPLE_APP_SPECIFIC_PASSWORD" \
-        --wait
-    xcrun stapler staple "$app_path"
-    rm -f "$artifact_path"
+if [[ "${ADHOC_SIGN:-1}" == "1" ]]; then
+    codesign --force --deep --sign - "$app_path"
 else
-    echo "Notarization skipped: APPLE_ID, APPLE_TEAM_ID, or APPLE_APP_SPECIFIC_PASSWORD missing." >&2
+    echo "Ad-hoc signing skipped: ADHOC_SIGN=0" >&2
 fi
 
 ditto -c -k --keepParent "$app_path" "$artifact_path"

@@ -18,7 +18,7 @@ export interface ReleaseEntry extends ReleaseFrontmatter {
   slug: string;
 }
 
-const releaseModules = import.meta.glob<ReleaseModule>('../content/releases/*.md', { eager: true });
+const releaseModules = import.meta.glob<ReleaseModule>('../data/releases/*.md', { eager: true });
 
 export const releases: ReleaseEntry[] = Object.entries(releaseModules)
   .map(([path, mod]) => {

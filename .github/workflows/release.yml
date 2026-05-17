@@ -49,37 +49,6 @@ jobs:
       - name: Install tooling
         run: brew install swiftlint swiftformat xcbeautify
 
-      - name: Import Developer ID certificate
-        env:
-          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: |
-          if [ -z "$APPLE_CERTIFICATE_P12_BASE64" ]; then
-            echo "Developer ID certificate import skipped: APPLE_CERTIFICATE_P12_BASE64 missing."
-            exit 0
-          fi
-
-          CERTIFICATE_PATH="$RUNNER_TEMP/developer-id.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/release-signing.keychain-db"
-
-          echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERTIFICATE_PATH" \
-            -P "$APPLE_CERTIFICATE_PASSWORD" \
-            -A \
-            -t cert \
-            -f pkcs12 \
-            -k "$KEYCHAIN_PATH"
-          security set-key-partition-list \
-            -S apple-tool:,apple:,codesign: \
-            -s \
-            -k "$KEYCHAIN_PASSWORD" \
-            "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-
       - name: SwiftLint
         run: swiftlint lint --strict
 
@@ -109,10 +78,6 @@ jobs:
         run: scripts/release/extract-release-notes.sh "${{ steps.release.outputs.tag }}" build/release-notes.md
 
       - name: Package release
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: scripts/release/package-release.sh "${{ steps.release.outputs.tag }}"
 
       - name: Generate Homebrew cask
@@ -150,6 +115,8 @@ jobs:
           {
             echo ""
             echo "## Distribution"
+            echo ""
+            echo "Release artifact: ad-hoc signed, not notarized. First launch may require right-click → Open."
             echo ""
             echo "### Homebrew"
             echo ""
