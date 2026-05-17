@@ -9,6 +9,19 @@ import ApplicationServices
 import Cocoa
 
 enum AccessibilityManager {
+    static var appBundleURL: URL {
+        Bundle.main.bundleURL
+    }
+
+    static var isRunningFromApplications: Bool {
+        let path = appBundleURL.standardizedFileURL.path
+        return path.hasPrefix("/Applications/") || path.hasPrefix("\(NSHomeDirectory())/Applications/")
+    }
+
+    static var isRunningFromAppTranslocation: Bool {
+        appBundleURL.standardizedFileURL.path.contains("/AppTranslocation/")
+    }
+
     static func checkAccess() -> Bool {
         let trusted = AXIsProcessTrusted()
         logInfo(.accessibility, "Trusted: \(trusted)")
@@ -23,11 +36,16 @@ enum AccessibilityManager {
     }
 
     static func openAccessibilitySettings() {
+        requestAccess()
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         else {
             return
         }
         NSWorkspace.shared.open(url)
+    }
+
+    static func revealAppInFinder() {
+        NSWorkspace.shared.activateFileViewerSelecting([appBundleURL])
     }
 
     static func openInputMonitoringSettings() {
