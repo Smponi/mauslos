@@ -1,73 +1,84 @@
-import ApplicationServices
 import CoreGraphics
+import Foundation
 
-// MARK: - HintableElement
+/// UI projection of a value-only accessibility target. Live AX handles never cross
+/// from AccessibilityScanner's executor into mode or overlay state.
+nonisolated struct HintableElement: Identifiable, Equatable {
+    // MARK: - Lifecycle
 
-/// Note: Sendable to allow use from detached tasks (scanning happens off main actor)
-nonisolated struct HintableElement: Identifiable, @unchecked Sendable {
-    let id = UUID()
-
-    /// Wrapper für den AXUIElement mit korrektem Memory Management.
-    /// Siehe AXElementRef.swift für Details zum Problem und der Lösung.
-    ///
-    /// **Warum nicht direkt `let element: AXUIElement`?**
-    /// AXUIElement ist ein CF-Typ. Wenn dieses Struct kopiert wird,
-    /// wird der Pointer kopiert aber nicht der Reference Count erhöht.
-    /// Das führt zu Double-Free Crashes wenn beide Kopien zerstört werden.
-    let elementRef: AXElementRef
-
-    let frame: CGRect
-    var hint: String
-    let description: String?
-
-    // Enhanced fields for ActionMode text highlighting
-    let displayText: String? // Extracted/computed text for display
-    let isTextElement: Bool // true = text content, false = icon/image
-    let role: String // Cached role for quick access
-
-    /// Convenience accessor für den rohen AXUIElement.
-    /// Ermöglicht weiterhin `element.press()` etc. ohne Code-Änderungen.
-    var element: AXUIElement {
-        elementRef.element
+    init?(target: TargetSnapshot) {
+        guard target.frame != nil else {
+            return nil
+        }
+        self.target = target
     }
 
-    var centerPoint: CGPoint {
-        CGPoint(x: frame.midX, y: frame.midY)
-    }
-
-    /// Convert to lightweight cache entry (drops AXUIElement reference)
-    func toCachedEntry() -> CachedHintEntry {
-        CachedHintEntry(
+    init(
+        id: UUID = UUID(),
+        pid: pid_t = 0,
+        kind: AccessibilityTargetKind = .clickable,
+        frame: CGRect,
+        hint: String,
+        description: String?,
+        displayText _: String?,
+        isTextElement: Bool,
+        role: String
+    ) {
+        target = TargetSnapshot(
+            id: id,
+            identity: TargetIdentity(
+                pid: pid,
+                role: role,
+                subrole: "",
+                accessibilityIdentifier: nil,
+                expectedFrame: frame,
+                menuPath: []
+            ),
+            kind: kind,
             frame: frame,
             hint: hint,
-            description: description,
-            role: role.isEmpty ? element.roleString() : role
+            label: description,
+            role: role,
+            breadcrumb: [],
+            shortcut: nil,
+            isTextElement: isTextElement
         )
     }
-}
 
-// MARK: - CachedHintEntry
+    // MARK: - Internal
 
-/// Lightweight cache entry - stores only data needed for display
-/// AXUIElement refs are resolved on-demand when user selects a hint
-nonisolated struct CachedHintEntry: Identifiable {
-    let id = UUID()
-    let frame: CGRect
-    let hint: String
-    let description: String?
-    let role: String // For verification during resolution
+    private(set) var target: TargetSnapshot
+
+    var id: UUID {
+        target.id
+    }
+
+    var frame: CGRect {
+        target.frame ?? .zero
+    }
+
+    var hint: String {
+        get { target.hint }
+        set { target.hint = newValue }
+    }
+
+    var description: String? {
+        target.label
+    }
+
+    var displayText: String? {
+        target.label
+    }
+
+    var isTextElement: Bool {
+        target.isTextElement
+    }
+
+    var role: String {
+        target.role
+    }
 
     var centerPoint: CGPoint {
         CGPoint(x: frame.midX, y: frame.midY)
-    }
-}
-
-// MARK: - AXUIElement Role Helper
-
-extension AXUIElement {
-    nonisolated func roleString() -> String {
-        var roleRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(self, kAXRoleAttribute as CFString, &roleRef)
-        return roleRef as? String ?? ""
     }
 }

@@ -15,45 +15,13 @@ import XCTest
 final class HintMatcherTests: XCTestCase {
     // MARK: - Internal
 
-    // MARK: - Memory Management Tests
-
-    /// Testet dass AXElementRef korrekt retained/released ohne Crash.
-    func testAXElementRefMemoryManagement() {
-        // Erstelle mehrere AXElementRef-Instanzen
-        var refs: [AXElementRef] = []
-        for _ in 0..<10 {
-            refs.append(AXElementRef(AXUIElementCreateSystemWide()))
-        }
-
-        // Kopiere das Array (sollte nur Klassen-Pointer kopieren, nicht AXUIElement)
-        let refsCopy = refs
-
-        // Lösche das Original
-        refs.removeAll()
-
-        // Die Kopie sollte noch gültig sein
-        XCTAssertEqual(refsCopy.count, 10)
-
-        // Zugriff auf element sollte funktionieren
-        for ref in refsCopy {
-            _ = ref.element // Sollte nicht crashen
-        }
-    }
-
-    /// Testet HintableElement Kopieren ohne Crash.
-    func testHintableElementCopy() {
+    func testHintableElementCopyIsValueOnlyAndSendable() {
         let elements = createMockElements()
-
-        // Kopiere Array
         let elementsCopy = elements
 
-        // Original und Kopie sollten beide funktionieren
-        XCTAssertEqual(elements.count, elementsCopy.count)
-
-        // Zugriff auf element sollte funktionieren
-        for element in elementsCopy {
-            _ = element.element // Sollte nicht crashen
-        }
+        assertSendable(HintableElement.self)
+        XCTAssertEqual(elements, elementsCopy)
+        XCTAssertEqual(elements.map(\.target.identity.pid), Array(repeating: 0, count: 5))
     }
 
     /// Testet nur das Erstellen einer reinen Matching-Engine.
@@ -102,14 +70,9 @@ final class HintMatcherTests: XCTestCase {
 
     /// Erstellt Mock-Elemente für die Tests.
     ///
-    /// Jedes HintableElement braucht seinen eigenen AXUIElement.
-    /// Der AXElementRef-Wrapper kümmert sich um korrektes Memory Management:
-    /// - Beim Erstellen: CFRetain (Reference Count +1)
-    /// - Beim Zerstören: CFRelease (Reference Count -1)
     func createMockElements() -> [HintableElement] {
         [
             HintableElement(
-                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 0, y: 0, width: 100, height: 50),
                 hint: "a",
                 description: nil,
@@ -118,7 +81,6 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 100, y: 0, width: 100, height: 50),
                 hint: "s",
                 description: nil,
@@ -127,7 +89,6 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 200, y: 0, width: 100, height: 50),
                 hint: "d",
                 description: nil,
@@ -136,7 +97,6 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 0, y: 50, width: 100, height: 50),
                 hint: "as",
                 description: nil,
@@ -145,7 +105,6 @@ final class HintMatcherTests: XCTestCase {
                 role: ""
             ),
             HintableElement(
-                elementRef: AXElementRef(AXUIElementCreateSystemWide()),
                 frame: CGRect(x: 100, y: 50, width: 100, height: 50),
                 hint: "ad",
                 description: nil,
@@ -223,6 +182,8 @@ final class HintMatcherTests: XCTestCase {
     }
 
     // MARK: - Private
+
+    private func assertSendable(_: (some Sendable).Type) {}
 
     private func createMockHints() -> [String] {
         ["a", "s", "d", "as", "ad"]

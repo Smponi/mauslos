@@ -37,9 +37,14 @@ protocol ActionModeDelegate: AnyObject {
 final class ActionModeController: ActionModeControlling {
     // MARK: - Lifecycle
 
-    init(settings: SettingsProviding = UserSettings.shared) {
+    init(
+        settings: SettingsProviding = UserSettings.shared,
+        access: (any AccessibilityAccessing)? = nil,
+        workspace: (any WorkspaceApplicationProviding)? = nil
+    ) {
         self.settings = settings
-        scanner = ActionScanner(hintScanner: ConcurrentAccessibilityScanner(settings: settings))
+        self.access = access ?? AccessibilityRuntime.shared.access
+        self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
     }
 
     // MARK: - Internal
@@ -73,33 +78,26 @@ final class ActionModeController: ActionModeControlling {
         // Observe app switch to auto-cancel
         setupAppSwitchObserver()
 
-        // Scan in background
-        Task {
-            let includeSystem = settings.actionModeIncludeSystemMenu
-            let includeMenuBar = settings.actionModeIncludeMenuBar
-            let result = await scanner.scanAllActions(
-                includeSystemMenu: includeSystem,
-                includeMenuBar: includeMenuBar
+        guard let application = workspace.frontmostApplication() else {
+            isLoading = false
+            return
+        }
+        let includeSystem = settings.actionModeIncludeSystemMenu
+        let includeMenuBar = settings.actionModeIncludeMenuBar
+        let makeRequest: LatestScanCoordinator.MakeRequest = { generation in
+            ScanRequestFactory.make(
+                application: application,
+                scope: .actions(includeMenuBar: includeMenuBar, includeSystemMenu: includeSystem),
+                settings: self.settings,
+                generation: generation
             )
-
-            await MainActor.run {
-                self.items = result.items
-                self.hintElements = result.hintElements
-                self.hintLowerCodes = result.hintElements.map { $0.hint.lowercased() }
-                self.matcher.setItems(result.items)
-                self.filteredItems = self.matcher.match(query: "")
-                self.isLoading = false
-
-                // Show hint overlay on screen if enabled
-                if self.settings.actionModeShowHintLabels && !self.hintElements.isEmpty {
-                    self.hintOverlayWindow = HintOverlayWindow()
-                    self.hintOverlayWindow?.showHints(
-                        self.hintElements,
-                        hintLabelScale: CGFloat(self.settings.hintLabelScale)
-                    )
-                    self.updateHintHighlight()
-                }
-            }
+        }
+        scanCoordinator.start(
+            pid: application.pid,
+            makeRequest: makeRequest,
+            scan: access.scan
+        ) { [weak self] snapshot in
+            self?.commit(snapshot)
         }
     }
 
@@ -108,6 +106,7 @@ final class ActionModeController: ActionModeControlling {
             return
         }
         isActive = false
+        scanCoordinator.cancel()
         debounceTask?.cancel()
         debounceTask = nil
 
@@ -190,9 +189,12 @@ final class ActionModeController: ActionModeControlling {
 
         deactivate()
 
-        // Execute after overlay dismissed (slight delay for UI cleanup)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            item.execute()
+        Task {
+            _ = await access.perform(TargetOperationRequest(
+                target: item.target,
+                operation: .press,
+                deadline: ContinuousClock().now.advanced(by: .seconds(1))
+            ))
         }
 
         delegate?.actionModeDidExecute(action: item)
@@ -208,9 +210,12 @@ final class ActionModeController: ActionModeControlling {
 
         deactivate()
 
-        // Show context menu after overlay dismissed
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            item.showContextMenu()
+        Task {
+            _ = await access.perform(TargetOperationRequest(
+                target: item.target,
+                operation: .showMenu,
+                deadline: ContinuousClock().now.advanced(by: .seconds(1))
+            ))
         }
 
         delegate?.actionModeDidExecute(action: item)
@@ -253,8 +258,10 @@ final class ActionModeController: ActionModeControlling {
 
     private var overlayWindow: ActionOverlayWindow?
     private var hintOverlayWindow: HintOverlayWindow? // Shows hints on screen
-    private let scanner: ActionScanner
+    private let access: any AccessibilityAccessing
+    private let workspace: any WorkspaceApplicationProviding
     private let settings: SettingsProviding
+    private let scanCoordinator = LatestScanCoordinator()
     private let matcher = FuzzyMatcher()
     private var debounceTask: Task<Void, Never>?
     private var appSwitchObserver: NSObjectProtocol?
@@ -272,6 +279,28 @@ final class ActionModeController: ActionModeControlling {
     private let upArrowKeyCode: UInt16 = 0x7E
     private let downArrowKeyCode: UInt16 = 0x7D
     private let tabKeyCode: UInt16 = 0x30
+
+    private func commit(_ snapshot: ScanSnapshot) {
+        guard isActive else {
+            return
+        }
+        let result = ActionScanner.map(snapshot)
+        items = result.items
+        hintElements = result.hintElements
+        hintLowerCodes = result.hintElements.map { $0.hint.lowercased() }
+        matcher.setItems(result.items)
+        filteredItems = matcher.match(query: "")
+        isLoading = false
+
+        if settings.actionModeShowHintLabels && !hintElements.isEmpty {
+            hintOverlayWindow = HintOverlayWindow()
+            hintOverlayWindow?.showHints(
+                hintElements,
+                hintLabelScale: CGFloat(settings.hintLabelScale)
+            )
+            updateHintHighlight()
+        }
+    }
 
     /// Update hint overlay to highlight currently selected hint
     /// When query is active, only show hints that match filtered items
@@ -311,7 +340,7 @@ final class ActionModeController: ActionModeControlling {
                     .filter { $0.item.source == .hint }
                     .map { $0.item.title.lowercased() }
             )
-            // Use pre-computed lowercased hint codes (parallel array)
+            // Use the side-by-side precomputed lowercase hint-code cache.
             hintsToShow = zip(hintElements, hintLowerCodes).compactMap { element, lowerCode in
                 matchingHintCodes.contains(lowerCode) ? element : nil
             }

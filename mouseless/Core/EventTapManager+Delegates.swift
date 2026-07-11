@@ -44,7 +44,7 @@ extension EventTapManager: HintModeDelegate {
     }
 
     func hintModeDidCompleteDrag(at point: CGPoint) {
-        logInfo(.hintMode, "Completing drag at \(point)")
+        logInfo(.hintMode, "Completing drag")
         mouseController.moveTo(point)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
             mouseController.toggleDrag(modifiers: []) // Release drag
@@ -136,7 +136,7 @@ extension EventTapManager: GridModeDelegate {
     }
 
     func gridModeDidCompleteDrag(at point: CGPoint) {
-        logInfo(.gridMode, "Completing drag at \(point)")
+        logInfo(.gridMode, "Completing drag")
         mouseController.moveTo(point)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
             mouseController.toggleDrag(modifiers: []) // Release drag

@@ -99,11 +99,7 @@ final class AccessibilityScannerTests: XCTestCase {
     // MARK: - Helpers
 
     private func createMockElement(frame: CGRect, hint: String) -> HintableElement {
-        // Create a dummy AXUIElement for testing.
-        // AXElementRef wrapped für korrektes Memory Management.
-        let dummyApp = AXUIElementCreateSystemWide()
-        return HintableElement(
-            elementRef: AXElementRef(dummyApp),
+        HintableElement(
             frame: frame,
             hint: hint,
             description: nil,

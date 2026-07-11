@@ -1,4 +1,3 @@
-import ApplicationServices
 import Cocoa
 
 // MARK: - ScrollModeControlling
@@ -35,8 +34,14 @@ protocol ScrollModeDelegate: AnyObject {
 final class ScrollModeController: ScrollModeControlling {
     // MARK: - Lifecycle
 
-    init(settings: SettingsProviding = UserSettings.shared) {
+    init(
+        settings: SettingsProviding = UserSettings.shared,
+        access: (any AccessibilityAccessing)? = nil,
+        workspace: (any WorkspaceApplicationProviding)? = nil
+    ) {
         self.settings = settings
+        self.access = access ?? AccessibilityRuntime.shared.access
+        self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
     }
 
     deinit {
@@ -69,20 +74,36 @@ final class ScrollModeController: ScrollModeControlling {
 
         setupAppSwitchObserver()
 
-        Task {
-            let elements = await scanner.scanScrollAreas()
-
-            await MainActor.run {
-                guard self.isActive, case .selecting = self.state else {
-                    return
-                }
-                self.handleScanResults(elements)
+        guard let application = workspace.frontmostApplication() else {
+            deactivate()
+            delegate?.scrollModeDidCancel()
+            return
+        }
+        let makeRequest: LatestScanCoordinator.MakeRequest = { generation in
+            ScanRequestFactory.make(
+                application: application,
+                scope: .scrollAreas,
+                settings: self.settings,
+                generation: generation
+            )
+        }
+        scanCoordinator.start(
+            pid: application.pid,
+            makeRequest: makeRequest,
+            scan: access.scan
+        ) { [weak self] snapshot in
+            guard let self, isActive, case .selecting = state else {
+                return
             }
+            handleScanResults(snapshot.targets.compactMap(HintableElement.init(target:)))
         }
     }
 
     func deactivate() {
         logInfo(.scrollMode, "Deactivating scroll mode")
+        scanCoordinator.cancel()
+        selectionTask?.cancel()
+        selectionTask = nil
         deactivateUI()
         teardownObservers()
         isActive = false
@@ -105,7 +126,7 @@ final class ScrollModeController: ScrollModeControlling {
             )
 
         case let .exactMatch(element):
-            logInfo(.scrollMode, "Selected scroll area: \(element.hint) at \(element.centerPoint)")
+            logInfo(.scrollMode, "Scroll target selected")
             selectTarget(element)
 
         case .noMatch:
@@ -134,17 +155,21 @@ final class ScrollModeController: ScrollModeControlling {
     private enum State {
         case idle
         case selecting
-        case scrolling(target: CGPoint, frame: CGRect, elementRef: AXElementRef)
+        case validating(TargetSnapshot)
+        case scrolling(point: CGPoint, frame: CGRect, target: TargetSnapshot)
     }
 
     private let settings: SettingsProviding
+    private let access: any AccessibilityAccessing
+    private let workspace: any WorkspaceApplicationProviding
+    private let scanCoordinator = LatestScanCoordinator()
     private var state: State = .idle
-    private lazy var scanner = ScrollAreaScanner(settings: settings)
 
     private var overlayWindow: ScrollHintOverlayWindow?
     private var highlightOverlay: ScrollHighlightOverlay?
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
+    private var selectionTask: Task<Void, Never>?
 
     // Observers
     private var appSwitchObserver: NSObjectProtocol?
@@ -180,23 +205,40 @@ final class ScrollModeController: ScrollModeControlling {
     // MARK: - Target Selection
 
     private func selectTarget(_ element: HintableElement) {
-        // Dismiss hints
         overlayWindow?.dismiss()
         overlayWindow = nil
         matcher = nil
+        selectionTask?.cancel()
+        state = .validating(element.target)
 
-        let target = clampToScreen(element.centerPoint)
-        let frame = element.frame
-        state = .scrolling(target: target, frame: frame, elementRef: element.elementRef)
+        selectionTask = Task { [weak self, access] in
+            let result = await access.perform(TargetOperationRequest(
+                target: element.target,
+                operation: .validate,
+                deadline: ContinuousClock().now.advanced(by: .seconds(1))
+            ))
+            guard !Task.isCancelled,
+                  let self,
+                  isActive,
+                  case let .validating(currentTarget) = state,
+                  currentTarget.id == element.target.id
+            else {
+                return
+            }
+            selectionTask = nil
+            guard case let .valid(frame) = result else {
+                logInfo(.scrollMode, "Scroll target no longer valid")
+                delegate?.scrollModeDidCancel()
+                return
+            }
 
-        // Show highlight around target area
-        highlightOverlay = ScrollHighlightOverlay()
-        highlightOverlay?.showHighlight(frame: frame, animated: settings.animationsEnabled)
-
-        // Start periodic target validation
-        startValidationTimer()
-
-        delegate?.scrollModeDidSelectTarget()
+            let point = clampToScreen(CGPoint(x: frame.midX, y: frame.midY))
+            state = .scrolling(point: point, frame: frame, target: element.target)
+            highlightOverlay = ScrollHighlightOverlay()
+            highlightOverlay?.showHighlight(frame: frame, animated: settings.animationsEnabled)
+            startValidationTimer()
+            delegate?.scrollModeDidSelectTarget()
+        }
     }
 
     // MARK: - Target Validation
@@ -212,21 +254,32 @@ final class ScrollModeController: ScrollModeControlling {
     }
 
     private func validateTarget() {
-        guard case let .scrolling(_, _, elementRef) = state else {
+        guard case let .scrolling(_, _, target) = state else {
             return
         }
 
-        // Check if the AXUIElement is still valid by querying its role
-        var roleRef: CFTypeRef?
-        let result = AXUIElementCopyAttributeValue(
-            elementRef.element,
-            kAXRoleAttribute as CFString,
-            &roleRef
-        )
-
-        if result != .success {
-            logInfo(.scrollMode, "Target element no longer valid, exiting")
-            delegate?.scrollModeDidCancel()
+        Task {
+            let result = await access.perform(TargetOperationRequest(
+                target: target,
+                operation: .validate,
+                deadline: ContinuousClock().now.advanced(by: .seconds(1))
+            ))
+            guard isActive, case let .scrolling(_, _, currentTarget) = state,
+                  currentTarget.id == target.id
+            else {
+                return
+            }
+            switch result {
+            case let .valid(frame):
+                let point = clampToScreen(CGPoint(x: frame.midX, y: frame.midY))
+                state = .scrolling(point: point, frame: frame, target: target)
+            case .performed:
+                break
+            case .staleTarget,
+                 .unsupported:
+                logInfo(.scrollMode, "Scroll target no longer valid")
+                delegate?.scrollModeDidCancel()
+            }
         }
     }
 

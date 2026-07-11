@@ -10,8 +10,16 @@ final class VIMModeController: VIMModeControlling {
 
     // MARK: - Init
 
-    init(settings: SettingsProviding) {
+    init(
+        settings: SettingsProviding,
+        access: (any AccessibilityAccessing)? = nil,
+        observer: (any AccessibilityChangeObserving)? = nil,
+        workspace: (any WorkspaceApplicationProviding)? = nil
+    ) {
         self.settings = settings
+        self.access = access ?? AccessibilityRuntime.shared.access
+        self.observer = observer ?? AccessibilityRuntime.shared.observer
+        self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
     }
 
     deinit {
@@ -30,11 +38,24 @@ final class VIMModeController: VIMModeControlling {
     func activate() {
         setupWorkspaceObserver()
         setupSleepWakeObserver()
+        startSecureFocusMonitoring(pid: workspace.frontmostApplication()?.pid)
     }
 
     func deactivate() {
         leaderTimer?.invalidate()
         leaderTimer = nil
+        secureFocusTask?.cancel()
+        secureFocusTask = nil
+        focusRefreshTask?.cancel()
+        focusRefreshTask = nil
+        focusObservationTask?.cancel()
+        focusObservationGeneration &+= 1
+        let stopGeneration = focusObservationGeneration
+        focusObservationTask = Task { [observer, focusObservationToken] in
+            await observer.stop(token: focusObservationToken, generation: stopGeneration)
+        }
+        isSecureFieldFocused = true
+        lastSecureFocusUpdate = nil
 
         if let observer = workspaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
@@ -111,32 +132,105 @@ final class VIMModeController: VIMModeControlling {
     }
 
     func checkSecureFieldFocus() -> Bool {
-        guard let focusedElement = AXUIElementCreateSystemWide().focusedElement else {
-            return false
+        guard let lastSecureFocusUpdate,
+              lastSecureFocusUpdate.duration(to: ContinuousClock().now) < .seconds(1)
+        else {
+            return true
         }
-
-        var role: CFTypeRef?
-        let result = AXUIElementCopyAttributeValue(focusedElement, kAXRoleAttribute as CFString, &role)
-
-        guard result == .success, let roleString = role as? String else {
-            return false
-        }
-
-        return roleString == "AXSecureTextField"
+        return isSecureFieldFocused
     }
 
     // MARK: - Private
 
     private let settings: SettingsProviding
+    private let access: any AccessibilityAccessing
+    private let observer: any AccessibilityChangeObserving
+    private let workspace: any WorkspaceApplicationProviding
+    private let focusObservationToken = UUID()
     private var leaderTimer: Timer?
     private var workspaceObserver: NSObjectProtocol?
     private var sleepWakeObserver: NSObjectProtocol?
+    private var secureFocusTask: Task<Void, Never>?
+    private var focusRefreshTask: Task<Void, Never>?
+    private var focusObservationTask: Task<Void, Never>?
+    private var focusObservationGeneration: UInt64 = 0
+    private var isSecureFieldFocused = true
+    private var lastSecureFocusUpdate: ContinuousClock.Instant?
 
     // MARK: - Key Codes
 
     private let escKeyCode: UInt16 = 0x35
+}
 
-    // MARK: - Insert Mode
+// MARK: - Secure Focus Monitoring
+
+extension VIMModeController {
+    private func startSecureFocusMonitoring(pid: pid_t?) {
+        secureFocusTask?.cancel()
+        focusRefreshTask?.cancel()
+        focusObservationTask?.cancel()
+        focusObservationGeneration &+= 1
+        let expectedGeneration = focusObservationGeneration
+        isSecureFieldFocused = true
+        lastSecureFocusUpdate = nil
+
+        guard let pid else {
+            return
+        }
+        focusObservationTask = Task { [weak self, observer, focusObservationToken] in
+            await observer.watch(
+                token: focusObservationToken,
+                pid: pid,
+                generation: expectedGeneration,
+                kind: .focus
+            ) { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.refreshSecureFocus(generation: expectedGeneration)
+                }
+            }
+        }
+        secureFocusTask = Task { [weak self, access] in
+            while !Task.isCancelled {
+                let role = await access.focusedRole()
+                guard !Task.isCancelled,
+                      let self,
+                      focusObservationGeneration == expectedGeneration
+                else {
+                    return
+                }
+                updateSecureFocus(role: role)
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+    }
+
+    private func refreshSecureFocus(generation: UInt64) {
+        guard generation == focusObservationGeneration else {
+            return
+        }
+        focusRefreshTask?.cancel()
+        focusRefreshTask = Task { [weak self, access] in
+            let role = await access.focusedRole()
+            guard !Task.isCancelled,
+                  let self,
+                  focusObservationGeneration == generation
+            else {
+                return
+            }
+            updateSecureFocus(role: role)
+        }
+    }
+
+    private func updateSecureFocus(role: String?) {
+        isSecureFieldFocused = role == nil || role == "AXSecureTextField"
+        lastSecureFocusUpdate = ContinuousClock().now
+    }
+}
+
+// MARK: - Key Handling
+
+extension VIMModeController {
+    // MARK: Insert Mode
 
     private func handleInsertMode(keyCode: UInt16, flags: CGEventFlags) -> VIMEventResult {
         let config = settings.vimModeConfig
@@ -381,9 +475,11 @@ final class VIMModeController: VIMModeControlling {
             return .action(action)
         }
     }
+}
 
-    // MARK: - Observers
+// MARK: - Lifecycle Observers
 
+extension VIMModeController {
     private func setupWorkspaceObserver() {
         guard workspaceObserver == nil else {
             return
@@ -394,12 +490,15 @@ final class VIMModeController: VIMModeControlling {
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  let bundleID = app.bundleIdentifier
+            guard let self,
+                  let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             else {
                 return
             }
-            self?.appDidActivate(bundleID: bundleID)
+            startSecureFocusMonitoring(pid: app.processIdentifier)
+            if let bundleID = app.bundleIdentifier {
+                appDidActivate(bundleID: bundleID)
+            }
         }
     }
 
@@ -424,19 +523,5 @@ final class VIMModeController: VIMModeControlling {
         (0x7A...0x7F).contains(keyCode) ||
             (0x60...0x65).contains(keyCode) ||
             keyCode == 0x67 || keyCode == 0x6D || keyCode == 0x6F
-    }
-}
-
-// MARK: - AXUIElement Extension
-
-extension AXUIElement {
-    fileprivate var focusedElement: AXUIElement? {
-        var element: CFTypeRef?
-        let result = AXUIElementCopyAttributeValue(self, kAXFocusedUIElementAttribute as CFString, &element)
-        guard result == .success, let element else {
-            return nil
-        }
-        // swiftlint:disable:next force_cast
-        return (element as! AXUIElement)
     }
 }

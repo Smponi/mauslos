@@ -36,8 +36,14 @@ protocol HintModeDelegate: AnyObject {
 class HintModeController: HintModeControlling {
     // MARK: - Lifecycle
 
-    init(settings: SettingsProviding = UserSettings.shared) {
+    init(
+        settings: SettingsProviding = UserSettings.shared,
+        access: (any AccessibilityAccessing)? = nil,
+        workspace: (any WorkspaceApplicationProviding)? = nil
+    ) {
         self.settings = settings
+        self.access = access ?? AccessibilityRuntime.shared.access
+        self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
     }
 
     // MARK: - Internal
@@ -60,7 +66,6 @@ class HintModeController: HintModeControlling {
 
         matcher.removeLastChar()
         overlayWindow?.showHints(elements, typed: matcher.typedChars, hintLabelScale: CGFloat(settings.hintLabelScale))
-        logDebug(.hintMode, "Backspace: buffer='\(matcher.typedChars)'")
         return true
     }
 
@@ -68,8 +73,6 @@ class HintModeController: HintModeControlling {
         guard isActive, let matcher else {
             return false
         }
-
-        logDebug(.hintMode, "Char: \(char)")
 
         let result = matcher.addChar(char)
 
@@ -82,25 +85,8 @@ class HintModeController: HintModeControlling {
             )
 
         case let .exactMatch(element):
-            logInfo(.hintMode, "Element selected: \(element.hint) at \(element.centerPoint)")
-
-            if isDragMode {
-                // In drag mode: move cursor + drop (mouseUp)
-                let point = element.centerPoint
-                let wasInDragMode = isDragMode
-                isDragMode = false // Clear before deactivate
-                deactivate()
-                delegate?.hintModeDidMoveCursor(to: point)
-                if wasInDragMode {
-                    delegate?.hintModeDidCompleteDrag(at: point)
-                }
-                logInfo(.hintMode, "Drag completed at \(element.hint)")
-            } else {
-                // Normal mode: move cursor + click
-                let point = element.centerPoint
-                deactivate()
-                delegate?.hintModeDidSelectElement(at: point)
-            }
+            logInfo(.hintMode, "Hint target selected")
+            select(element)
 
         case .noMatch:
             matcher.reset()
@@ -125,31 +111,42 @@ class HintModeController: HintModeControlling {
 
         isActive = true
         isDragMode = inDragMode
+        setupAppSwitchObserver()
 
         // In drag mode, mouseDown has already happened at current cursor
         if inDragMode {
             delegate?.hintModeDidStartDrag()
         }
 
-        // Try cache first for instant response
-        let cachedElements = HintCacheManager.shared.getCachedElements()
-        if !cachedElements.isEmpty {
-            showElements(cachedElements)
-            // Trigger background refresh for next time
-            HintCacheManager.shared.invalidateCache()
+        guard let application = workspace.frontmostApplication() else {
+            deactivate()
             return
         }
 
-        // No cache - scan now
-        Task {
-            let scannedElements = await scanner.scanClickableElements()
+        let cachedElements = HintCacheManager.shared.getCachedElements(for: application.pid)
+        if !cachedElements.isEmpty {
+            showElements(cachedElements)
+            HintCacheManager.shared.refresh(application: application)
+            return
+        }
 
-            await MainActor.run {
-                guard self.isActive else {
-                    return
-                }
-                self.showElements(scannedElements)
+        let makeRequest: LatestScanCoordinator.MakeRequest = { generation in
+            ScanRequestFactory.make(
+                application: application,
+                scope: .hints,
+                settings: self.settings,
+                generation: generation
+            )
+        }
+        scanCoordinator.start(
+            pid: application.pid,
+            makeRequest: makeRequest,
+            scan: access.scan
+        ) { [weak self] snapshot in
+            guard let self, isActive else {
+                return
             }
+            showElements(snapshot.targets.compactMap(HintableElement.init(target:)))
         }
     }
 
@@ -180,6 +177,10 @@ class HintModeController: HintModeControlling {
 
     func deactivate() {
         logInfo(.hintMode, "Deactivating")
+        scanCoordinator.cancel()
+        selectionTask?.cancel()
+        selectionTask = nil
+        removeAppSwitchObserver()
 
         // Cancel any ongoing drag
         if isDragMode {
@@ -198,11 +199,52 @@ class HintModeController: HintModeControlling {
     // MARK: - Private
 
     private let settings: SettingsProviding
+    private let access: any AccessibilityAccessing
+    private let workspace: any WorkspaceApplicationProviding
+    private let scanCoordinator = LatestScanCoordinator()
 
     private var overlayWindow: HintOverlayWindow?
-    private var scanner = ConcurrentAccessibilityScanner()
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
+    private var selectionTask: Task<Void, Never>?
+    private var appSwitchObserver: NSObjectProtocol?
+
+    private func select(_ element: HintableElement) {
+        let completesDrag = isDragMode
+        isDragMode = false
+        scanCoordinator.cancel()
+        performDeactivation()
+
+        selectionTask = Task { [weak self] in
+            guard let self else {
+                return
+            }
+            let result = await access.perform(TargetOperationRequest(
+                target: element.target,
+                operation: .validate,
+                deadline: ContinuousClock().now.advanced(by: .seconds(1))
+            ))
+            guard !Task.isCancelled else {
+                return
+            }
+            guard case let .valid(frame) = result else {
+                if completesDrag {
+                    delegate?.hintModeDidCancelDrag()
+                }
+                delegate?.hintModeDidCancel()
+                return
+            }
+
+            let point = CGPoint(x: frame.midX, y: frame.midY)
+            if completesDrag {
+                delegate?.hintModeDidMoveCursor(to: point)
+                delegate?.hintModeDidCompleteDrag(at: point)
+                logInfo(.hintMode, "Hint drag completed")
+            } else {
+                delegate?.hintModeDidSelectElement(at: point)
+            }
+        }
+    }
 
     private func showElements(_ scannedElements: [HintableElement]) {
         elements = scannedElements
@@ -218,6 +260,28 @@ class HintModeController: HintModeControlling {
         overlayWindow?.showHints(elements, hintLabelScale: CGFloat(settings.hintLabelScale))
 
         logInfo(.hintMode, "Active: \(elements.count) hints")
+    }
+
+    private func setupAppSwitchObserver() {
+        removeAppSwitchObserver()
+        appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self, isActive || selectionTask != nil else {
+                return
+            }
+            deactivate()
+            delegate?.hintModeDidCancel()
+        }
+    }
+
+    private func removeAppSwitchObserver() {
+        if let appSwitchObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(appSwitchObserver)
+            self.appSwitchObserver = nil
+        }
     }
 
     private func performDeactivation() {
