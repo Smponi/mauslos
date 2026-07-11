@@ -214,8 +214,7 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
         guard let visible = snapshot.visibleChildren, !visible.isEmpty else {
             return snapshot.children
         }
-        var seen = Set(visible)
-        return visible + snapshot.children.filter { seen.insert($0).inserted }
+        return visible
     }
 
     private func deduplicate(_ targets: [TargetSnapshot]) -> [TargetSnapshot] {

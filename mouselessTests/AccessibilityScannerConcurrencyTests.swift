@@ -29,6 +29,74 @@ final class AccessibilityScannerConcurrencyTests: XCTestCase {
         XCTAssertEqual(snapshot.targets.count, 1)
     }
 
+    @MainActor
+    func testVisibleChildAfterIndexFiftyIsScannedFirst() async throws {
+        let children = (0..<60).map { index in
+            FixtureAXNode(
+                id: index + 1,
+                snapshot: AXNodeSnapshot(
+                    role: "AXButton",
+                    frame: CGRect(
+                        x: 20,
+                        y: index == 55 ? 40 : 2_000 + CGFloat(index * 40),
+                        width: 80,
+                        height: 30
+                    ),
+                    actions: ["AXPress"],
+                    label: index == 55 ? "visible-late-child" : nil
+                )
+            )
+        }
+        let root = FixtureAXNode(
+            id: 0,
+            snapshot: AXNodeSnapshot(
+                role: "AXList",
+                frame: CGRect(x: 0, y: 0, width: 400, height: 500),
+                children: children,
+                visibleChildren: [children[55]]
+            )
+        )
+        let scanner = AccessibilityScanner(
+            transport: FixtureAXTransport(root: root),
+            clock: ContinuousScanClock()
+        )
+
+        let snapshot = try await scanner.scan(makeHintRequest(pid: 42, generation: 2))
+
+        XCTAssertEqual(snapshot.targets.map(\.label), ["visible-late-child"])
+        XCTAssertEqual(snapshot.metrics.visitedNodes, 2)
+    }
+
+    @MainActor
+    func testFramelessContainerDoesNotPruneValidDescendant() async throws {
+        let button = FixtureAXNode(
+            id: 2,
+            snapshot: AXNodeSnapshot(
+                role: "AXButton",
+                frame: CGRect(x: 300, y: 200, width: 120, height: 36),
+                actions: ["AXPress"],
+                label: "nested-button"
+            )
+        )
+        let framelessGroup = FixtureAXNode(
+            id: 1,
+            snapshot: AXNodeSnapshot(role: "AXGroup", frame: nil, children: [button])
+        )
+        let root = FixtureAXNode(
+            id: 0,
+            snapshot: AXNodeSnapshot(role: "AXApplication", frame: nil, children: [framelessGroup])
+        )
+        let scanner = AccessibilityScanner(
+            transport: FixtureAXTransport(root: root),
+            clock: ContinuousScanClock()
+        )
+
+        let snapshot = try await scanner.scan(makeHintRequest(pid: 42, generation: 3))
+
+        XCTAssertEqual(snapshot.targets.map(\.label), ["nested-button"])
+        XCTAssertEqual(snapshot.metrics.visitedNodes, 3)
+    }
+
     private func makeHintRequest(pid: pid_t, generation: UInt64) -> ScanRequest {
         ScanRequest(
             pid: pid,
