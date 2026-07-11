@@ -1,139 +1,139 @@
-# Implementation Details
+# Implementierungsdetails
 
-Dieses Dokument richtet sich an Entwickler und erklärt die komplexen Teile der Implementierung, insbesondere den Hint Mode und die Event-Verarbeitung.
+> read_when: Event-Tap, Accessibility-Scanner, Target-Aktionen, Overlays oder Grid Mode ändern
 
-## 1. Event Tap Manager (`Core/EventTapManager.swift`)
+## 1. Event Tap
 
-Wir nutzen einen `CGEventTap`, der am `headInsertEventTap` platziert ist. Das bedeutet, wir sehen Events, bevor sie die fokussierte App erreichen.
+`EventTapManager` nutzt einen `CGEventTap` am Session-Event-Stream. Der Callback filtert Keyboard-Ereignisse,
+routet den aktuellen Modus und entscheidet, ob das Ereignis ans System weitergeht.
 
-### Ablauf
-1.  **Filterung:** Wir abonnieren nur `.keyDown`, `.keyUp` und `.flagsChanged`.
-2.  **State Machine:**
-    *   Ist der *Activation Modifier* (z.B. Option ⌥) gedrückt?
-    *   Falls JA: Prüfe Tastendruck gegen `KeyBindings`.
-    *   Falls MATCH: Rückgabe von `nil` (Event wird "verschluckt" und nicht ans System weitergereicht) + Ausführung der Action.
-    *   Falls NEIN: `Unmanaged.passUnretained(event)` (Event geht normal weiter).
+Harte Invariante: Der Event-Tap macht keine Accessibility-Aufrufe und wartet nicht auf Scanner-Arbeit.
+`VIMModeController.checkSecureFieldFocus()` liest ausschließlich einen maximal eine Sekunde alten MainActor-Cache.
+Unbekannter oder abgelaufener Zustand fällt sicher auf Insert Mode zurück. Die Aktualisierung läuft asynchron über
+den gemeinsamen Accessibility-Executor.
 
-> **Achtung:** Der EventTap läuft in einem eigenen RunLoop Source. Blocking-Operationen hier drin frieren den Input des gesamten Systems ein! Teure Operationen müssen asynchron ausgelagert werden.
+Blocking-Arbeit im Callback gefährdet den globalen Input. Neue IO-, AX-, Lock- oder Main-Thread-Hops gehören nicht
+in diesen Pfad.
 
-## 2. Hint Mode (`HintMode/`)
+## 2. Accessibility-Modul
 
-Der Hint Mode ist das technisch anspruchsvollste Feature. Er muss in < 200ms tausende UI-Elemente scannen.
+### Request
 
-### Der Scanner (`ConcurrentAccessibilityScanner.swift`)
+Hint, Action und Scroll erfassen die Vordergrund-App jeweils einmal über `WorkspaceApplicationProviding`.
+`ScanRequestFactory` baut daraus einen unveränderlichen Request mit:
 
-> Details: siehe `docs/OPTIMIZATION_PLAN.md`
+- PID und optionaler Bundle-ID;
+- Display-Frames im AX-Koordinatensystem;
+- Scope, Tiefe, Ergebnislimit und Feature-Konfiguration;
+- Generation;
+- monotoner Deadline.
 
-Jeder `AXUIElementCopyAttributeValue`-Aufruf ist ein synchroner Mach-IPC-Roundtrip zum Zielprozess (~0.3-1ms). Bei 1000+ Nodes wird das zum Bottleneck.
+Der Scanner fragt `NSWorkspace.frontmostApplication` nicht selbst ab.
 
-#### Architektur-Entscheidungen:
+### Executor
 
-1.  **Batch IPC (`AXUIElementCopyMultipleAttributeValues`):**
-    6 Attribute (role, subrole, position, size, hidden, children) werden in **1 IPC-Call** statt 6+ geholt. Reduziert Roundtrips pro Node um ~5x.
+`AccessibilityScanner` ist ein Actor mit einem eigenen `DispatchSerialQueue`-Executor. Der produktive
+`AccessibilityRuntime` injiziert dieselbe Queue in Scanner und `SystemAccessibilityObserver`. Alle synchronen
+AX-Aufrufe und alle Live-Handles bleiben dort.
 
-2.  **Concurrency:**
-    Fenster-Liste (`AXWindows`) holen → für jedes Fenster einen parallelen `Task` starten.
+Warum seriell: AX ist synchrones Cross-Process-IPC; Ziel-Apps bearbeiten UI-nahe AX-Arbeit häufig selbst seriell.
+Lokale Subtree-Parallelität würde Ownership, Cancellation und Ziel-App-Contention verschärfen, ohne belegten
+Durchsatzgewinn. Eine Änderung braucht reale Instruments-Traces.
 
-3.  **Role-First Rejection:**
-    Role wird aus dem Batch-Ergebnis **vor** der Frame-Extraktion geprüft. Irrelevante Roles (AXScrollBar, AXSplitter, etc.) werden ohne jede weitere Verarbeitung abgelehnt.
+### Transport und Batch
 
-4.  **Scan Bounds (Xcode-Fix):**
-    *   `maxElements = 300` — globaler Cap mit Early Termination.
-    *   `maxChildrenPerNode = 50` — verhindert Explosion bei großen Tabellen/Outlines.
-    *   `AXTextArea` als Stop-Role — Code-Editoren haben tausende AXStaticText-Kinder pro Editor.
-    *   `isWebContent`-Flag — Container-Depth-Skip nur für Electron (native Apps zählen ehrlich).
+`SystemAccessibilityTransport` kapselt die System-API. `SystemAXNode` hält ein retained
+`Unmanaged<AXUIElement>`, ist absichtlich nicht Sendable und verlässt den Actor nie.
 
-5.  **Viewport-Aware Scanning (clipRect):**
-    *   `clipRect` wird durch die Rekursion propagiert und an Scroll-Containern (AXScrollArea, AXList, AXOutline, AXTable) verengt.
-    *   Kinder außerhalb des sichtbaren Viewports werden sofort nach Frame-Extraktion abgelehnt — kein Clickability-Check, keine Rekursion.
-    *   Bei Xcode File Navigator (500+ Rows, ~30 sichtbar): ~94% weniger IPC-Calls für den Navigator.
+`AXUIElementCopyMultipleAttributeValues` liefert pro besuchtem Node einen internen Snapshot mit Rollen, Geometrie,
+Children/VisibleChildren, Labels, Identifiern, Fokus-/Enabled-State, DOM-Klassen, Scrollbars und Shortcut-Daten.
+Action-Namen werden nur bei Bedarf gelesen und im Scan-State gecacht.
 
-6.  **Early Pruning:**
-    *   **Visibility:** Frame aus Batch extrahiert, gegen gecachtes `screenFrame`/`clipRect` geprüft.
-    *   **Leaf Roles:** Buttons, Links etc. → Kinder nicht scannen.
-    *   **Hidden Check:** Aus Batch-Ergebnis, kein extra IPC.
+### Traversal
 
-7.  **Deduplizierung (`postProcess`):**
-    Spatial-Hash-Grid (15px Zellgröße) für O(n)-Deduplizierung statt O(n²). Sortiert nach Beschreibungs-Qualität und Elementgröße.
+- Cancellation/Deadline-Checkpoint vor jedem Node und Menü-Schritt.
+- Cycle-Schutz über actor-confined Node-Identität.
+- Nichtleere `AXVisibleChildren` vor `AXChildren`.
+- Kein willkürliches First-50-Prefix.
+- Frameless Container werden weiter traversiert.
+- Leaf-Rollen stoppen Rekursion.
+- WebArea setzt effektive Web-Tiefe zurück; Wrapper zählen nur innerhalb Web-Content speziell.
+- Positionierte Ergebnisse müssen einen erfassten Display-Frame schneiden.
+- Hint/Action maximal 300, Scroll maximal 50 Ergebnisse.
 
-### Overlay System (`HintOverlayWindow.swift`)
+### Value-only Seam
 
-Das Overlay ist ein `NSWindow`, das den gesamten Bildschirm abdeckt (`.fullScreenAuxiliary`).
+`ScanSnapshot` und `TargetSnapshot` sind Sendable Value-Daten. Mode, Overlay und Cache besitzen kein
+`AXUIElement`, `Unmanaged` oder anderes Live-Target. `LatestScanCoordinator` erlaubt einen Commit nur, wenn PID,
+Generation, Task-Zustand und Resultat weiterhin zusammenpassen.
 
-*   **Coordinate Space:** `AXUIElement` liefert Koordinaten in "Global Screen Coordinates" (Y = 0 ist oben).
-*   **SwiftUI Integration:** Wir nutzen `NSHostingView`.
-*   **Positionierung:** Wichtig ist die Nutzung von `ZStack(alignment: .topLeading)`. Damit entsprechen die SwiftUI `.position(x, y)` Koordinaten exakt den globalen Screen-Koordinaten.
+Cancellation kann einen bereits laufenden synchronen System-Call nicht präemptieren. Sie beendet den Scan am
+nächsten Checkpoint und verhindert in jedem Fall den State-Commit.
 
-## 3. Bekannte Hürden & Workarounds
+### Target-Aktionen
 
-### Electron Apps (VS Code, Discord)
-*   **Problem:** Diese Apps nutzen oft nicht standardkonforme AX-Rollen oder verschachteln Inhalte tief in `AXWebArea`.
-*   **Lösung:** Der Scanner prüft explizit auf `AXActions` ("AXPress", "AXShowMenu", "AXPick", etc.), auch wenn die Rolle generisch ist.
-*   **Unterstützte Rollen:** `AXGroup`, `AXImage`, `AXStaticText`, `AXCell`, `AXRow`, `AXOutlineRow`, `AXTreeItem`, `AXListItem`, `AXHeading`, `AXParagraph`, `AXGenericElement`
-*   **Frame Detection:** Fallback zu `AXFrame` Attribut wenn `AXPosition`/`AXSize` nicht verfügbar.
+Ein Snapshot ist keine Action-Capability. Unmittelbar vor Klick, Drag, Menüaktion oder Scroll-Auswahl:
 
-**VSCode Accessibility aktivieren:**
-1. Öffne Settings (⌘,)
-2. Suche nach "accessibility"
-3. Setze "Editor: Accessibility Support" auf "on"
-4. Alternativ: `"editor.accessibilitySupport": "on"` in settings.json
+1. frisches Application-Element für die Snapshot-PID erzeugen;
+2. Screen-Target per Hit-Test/Parent-Walk oder Menü per Breadcrumb auflösen;
+3. Rolle, optionalen Identifier und erwarteten Frame validieren;
+4. aktuelle Geometrie zurückgeben oder AX-Aktion ausführen;
+5. bei Abweichung `staleTarget` liefern.
 
-*   **Tipp:** Falls Elemente nicht erkannt werden, Scan Depth in Settings erhöhen (Default: 15, max: 50).
+## 3. Mode-Flows
 
-### Sandbox Permission
-*   **Problem:** `AXErrorCannotComplete` (-25211).
-*   **Lösung:** Sandbox im Xcode Target deaktivieren und `tccutil reset Accessibility` ausführen.
+### Hint
 
-### Border Detection
-*   Aktuell nutzen wir eine einfache Rechteck-Erkennung.
-*   **Future:** Nutzung von `AXPath` (falls verfügbar) für nicht-rechteckige Buttons.
+`HintCacheManager` hält PID-gebundene Value-Projektionen mit 30 Sekunden TTL. AX-Notifications invalidieren mit
+500 ms Debounce. Cache-Hit rendert sofort und startet Refresh; die Auswahl wird trotzdem live validiert.
 
-## 4. Grid Mode (`GridMode/`)
+### Action
 
-Grid Mode bietet präzise Zwei-Tasten-Navigation mit Liquid Glass UI (macOS 26+).
+Der gemeinsame `.actions`-Scan enthält klickbare Targets und optional die Menü-Hierarchie. `ActionScanner` ist nur
+ein Value-Mapper. `FuzzyMatcher` indexiert gecachte Character-Arrays; die Aktion wird live aufgelöst.
 
-### State Machine (`GridModeController.swift`)
+### Scroll
+
+`.scrollAreas` erkennt Rollen, Scrollbars, Actions und Web-Fallbacks. Ein ausgewähltes Target durchläuft zuerst den
+`validating`-Zustand. `scrollTargetPoint` wird erst nach erfolgreicher Live-Validierung publiziert und danach alle
+zwei Sekunden erneuert.
+
+### Grid
+
+Grid Mode nutzt nur Bildschirmgeometrie und keine Accessibility:
 
 ```swift
 enum GridModeState {
-    case selectingColumn          // Warte auf Spalten-Taste (A-;)
-    case selectingCell(column: Int)  // Warte auf Zellen-Taste (Q-/)
-    case cellSelected(column: Int, row: Int)  // Feinpositionierung möglich
+    case selectingColumn
+    case selectingCell(column: Int)
+    case cellSelected(column: Int, row: Int)
 }
 ```
 
-### Ablauf
-1.  **Aktivierung** (`G`): Zeigt 10×30 Grid mit Liquid Glass Effekt.
-2.  **Spalte wählen**: Drücke A-; (Home Row) → Spalte wird hervorgehoben.
-3.  **Zelle wählen**: Drücke Q-/ (alle 30 Tasten) → Cursor springt zum Zellmittelpunkt.
-4.  **Aktion**: Space/Enter = Klick, oder Sub-Zellen-Taste für Feinpositionierung.
-5.  **Backspace**: Geht einen Schritt zurück.
+Die Liquid-Glass-UI liegt in `GridOverlayView`.
 
-### Liquid Glass UI (`GridOverlayView.swift`)
+## 4. Koordinaten und Overlays
 
-```swift
-GlassEffectContainer(spacing: 0) {
-    ForEach(cells) { cell in
-        Rectangle()
-            .fill(.clear)
-            .glassEffect(.regular.tint(columnColor).interactive(), in: .rect(cornerRadius: 2))
-    }
-}
-```
+AX-Frames verwenden globale Screen-Koordinaten. `DesktopSnapshot` erfasst alle Displays; Tests sichern negative
+X-Koordinaten und Multi-Monitor-Filterung. Overlays projizieren diese Werte in ihre AppKit/SwiftUI-Hosts.
+Klick-/Drag-Punkte kommen aus dem frisch validierten Frame.
 
-Rainbow-Farbschema als Glass Tints für schnelle visuelle Spalten-Identifikation.
+## 5. Observability
 
-## 5. Logging (`Core/Logger.swift`)
+`AccessibilityScanInstrumentation` erzeugt Points-of-Interest für Scan-Dauer, erstes brauchbares Resultat,
+Cancellation und Stale-Discard. Logger-Felder enthalten nur Dauer und Counts: visited nodes, AX calls, batch calls,
+results.
 
-Opt-in Logging via OSLog mit Kategorien und Leveln.
+Keine Labels, getippten Zeichen, Menüpfade, Identifier oder Koordinaten loggen.
 
-### Kategorien
-- `eventTap`, `hintMode`, `gridMode`, `mouse`, `accessibility`, `settings`
+Messablauf, opt-in Real-Workload-Harness und vorläufige Budgets:
+[Accessibility scanning](docs/accessibility-scanning.md).
 
-### Level
-- `debug`, `info`, `warn`, `error`
+## 6. Permissions und Swift-Modus
 
-### Aktivierung
-Settings → Developer → "Enable Debug Logging" aktivieren.
+App Sandbox bleibt für Cross-Process-AX deaktiviert. Accessibility und Input Monitoring sind getrennte TCC-Rechte.
+Secure Input kann den Event-Tap systemseitig deaktivieren.
 
-Logs erscheinen in Console.app (Filter: `mouseless`).
+Das Accessibility-Modul ist Swift-6-strict-konzipiert und nutzt keinen neuen `@unchecked Sendable` Escape Hatch.
+Das Gesamtprojekt baut weiterhin in Swift 5 mit Default MainActor; bestehende Swift-6-Schulden liegen unter anderem
+in `Core/AccessibilityManager.swift` und einzelnen Tests.

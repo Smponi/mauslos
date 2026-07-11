@@ -190,7 +190,7 @@ hintsToShow = hintElements.filter { matchingHintCodes.contains($0.hint.lowercase
 
 ### After
 ```swift
-// Pre-computed at scan time (parallel array)
+// Pre-computed when the value snapshot is committed (side-by-side cache)
 hintLowerCodes = result.hintElements.map { $0.hint.lowercased() }
 
 // Filter uses pre-computed codes
@@ -243,7 +243,7 @@ These were already in place before the optimization:
 | 30ms debounce | `ActionModeController.updateQuery()` | Prevents matching on every keystroke during fast typing |
 | 100-item cap | `FuzzyMatcher.match()` | Limits rendered rows |
 | Cache check | `updateHintHighlight()` | Skips HintOverlay update when query+selection unchanged |
-| Menu cache (5s TTL) | `ActionScanner` | Avoids re-scanning menu bar |
+| Common scoped scanner | `AccessibilityScanner` + `ActionScanner` mapper | One PID-bound value snapshot for menu and hint targets |
 
 ---
 

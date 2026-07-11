@@ -1,295 +1,133 @@
-# Hint Mode Performance Optimization Plan
+# Accessibility performance plan
 
-> read_when: debugging scan latency, Xcode/native-app lag, adding new AX attributes, modifying UIChangeWatcher or ConcurrentAccessibilityScanner
->
-> Goal: Instant hint/action mode trigger (<16ms cached, <200ms miss for native, <400ms miss for Electron), minimal memory
+> read_when: debugging scan latency, Xcode/native-app lag, changing AX attributes, cache invalidation, or the shared
+> Accessibility runtime
 
-## Implementation Status
+Goal: keep input and overlay work responsive while bounding synchronous Accessibility IPC. Latency budgets below are
+provisional review targets, not measured achievements.
 
-| Phase | Status | Impact |
-|-------|--------|--------|
-| Phase 1: Electron Fast Path | Done | ~50ms saved for known Electron apps |
-| Phase 2: Smart Cache Invalidation | Done (revised) | Structural-only notifications, 500ms debounce, toggle |
-| Phase 3: Memory Optimization | Done | `CachedHintEntry` lightweight type |
-| Phase 4: Concurrency | Skipped | Already per-window parallel |
-| Phase 5: Batch IPC | Done | ~5x fewer Mach IPC roundtrips per node |
-| Phase 6: Native App Scan Bounds | Done | maxElements, maxChildren, AXTextArea skip, honest depth |
-| Phase 7: Hot-Loop Allocation | Done | All constant Sets hoisted to instance properties |
-| Phase 8: Viewport-Aware Scanning | Done | Skips scrolled-out-of-view subtrees entirely |
-| Phase 9: Accessibility Labels | Done | All settings controls labeled for Action Mode |
+## Status
 
----
+| Workstream | Status | Evidence |
+|------------|--------|----------|
+| Dedicated non-MainActor AX executor | Complete | custom serial actor executor; deterministic main-thread regression |
+| PID-bound immutable requests | Complete | explicit app/desktop/config/generation/deadline |
+| Value-only result seam | Complete | no live AX handles in snapshots, modes, or cache |
+| Latest-request-wins | Complete | PID + generation + cancellation commit gate |
+| Common Hint/Action/Scroll transport | Complete | one scoped scanner and runtime |
+| Batch attribute reads | Complete | one multiple-attribute request per visited node |
+| Visible/frameless traversal fixes | Complete | regression tests beyond child 50 and through frameless groups |
+| Event-tap AX isolation | Complete | cached secure-focus state; zero-read event-path regression |
+| Privacy-aware signposts and metrics | Complete | duration, first useful, nodes, calls, batches, results, stale/cancel |
+| Native/Electron/Xcode p95 validation | Pending | opt-in harness exists; repeatable real-app dataset still required |
+| Whole-project Swift 6 migration | Pending | scanner seam clean; pre-existing Core/test debt remains |
 
-## Architecture: Why AX Scanning Is Expensive
+Implementation contract: [Accessibility scanning](accessibility-scanning.md).
 
-The macOS Accessibility API (`AXUIElement`) is IPC-based. Every `AXUIElementCopyAttributeValue` call is a **synchronous Mach message** to the target process and back (~0.3-1ms each). The target process must serialize the response on its main thread.
+## Cost model
 
-For an app like Xcode:
-- AX tree: ~5000+ nodes (editors, navigators, toolbars, debug areas)
-- Pre-optimization: 6+ sequential IPC calls per node = 30,000+ roundtrips = **~10-15s**
-- Post-optimization: 1 batch IPC + bounded nodes = ~500-1000 roundtrips = **<1s**
+Accessibility reads are synchronous cross-process requests. Optimization has four reliable levers:
 
-There is no way to avoid IPC entirely while using the Accessibility API. The only levers are:
-1. **Fewer nodes visited** (early termination, depth/children caps, role skipping)
-2. **Fewer IPC calls per node** (batch API, role-first rejection)
-3. **Avoid unnecessary rescans** (smart cache invalidation)
+1. keep every call off latency-sensitive executors;
+2. visit fewer nodes;
+3. request required attributes in batches;
+4. avoid scans whose value state is already usable.
 
----
+Local subtree fan-out is not assumed to be faster. The target application frequently serializes UI work, so more
+workers may only increase contention and weaken ownership. The production runtime uses one serial, user-initiated
+executor until real traces justify a different bound.
 
-## Phase 1: Electron Fast Path
+## Delivered architecture
 
-**File:** `HintMode/KnownElectronApps.swift`
+### Confinement
 
-Known Electron apps get a 5-level fast search for WebArea instead of 15-level default.
-Falls back to full search if WebArea not found quickly.
+`AccessibilityRuntime` owns one serial queue shared by scanner and AX observer. `SystemAXNode` retains live handles
+only on that actor. MainActor controllers receive `ScanSnapshot` values.
 
-```swift
-KnownElectronApps.bundleIDs = [
-    "com.microsoft.VSCode",
-    "md.obsidian",
-    "com.tinyspeck.slackmacgap",
-    "com.hnc.Discord",
-    ...
-]
-```
+### Request capture
 
----
+Each mode captures `NSWorkspace.frontmostApplication` once through `WorkspaceApplicationProviding`. The request
+freezes PID, bundle identifier, screen frames, scan scope, limits, generation, and two-second deadline.
 
-## Phase 2: Smart Cache Invalidation (Revised)
+### Batching
 
-**File:** `HintMode/UIChangeWatcher.swift`
+`SystemAccessibilityTransport.snapshot(of:)` requests role, subrole, geometry, hidden state, children,
+`AXVisibleChildren`, presentation fields, identifier, enabled/focusable state, DOM classes, scroll bars, and menu
+shortcut fields together. Action names are queried only when candidate logic needs them and cached for that node.
 
-Uses `AXObserverCreate()` + `AXObserverAddNotification()` to watch for **structural-only** notifications:
+Batching reduces API crossings; the metrics count total calls and batch calls separately. Do not infer a fixed
+per-call IPC cost without Instruments data.
 
-```
-kAXUIElementDestroyedNotification      -- element removed
-kAXWindowMovedNotification             -- window geometry
-kAXWindowResizedNotification           -- window geometry
-kAXMenuOpenedNotification              -- menu state
-kAXMenuClosedNotification              -- menu state
-kAXFocusedUIElementChangedNotification -- focus navigation
-```
+### Traversal bounds
 
-**Removed** (caused false-positive thrashing):
-- ~~`kAXValueChangedNotification`~~ -- fires on every cursor blink, keystroke
-- ~~`kAXSelectedChildrenChangedNotification`~~ -- fires on selection changes in editors
+- Hint/Action: configured depth, maximum 300 results.
+- Scroll: depth 25, maximum 50 results.
+- non-empty visible children take priority over the complete child list;
+- no first-50 child truncation;
+- frameless containers remain traversable;
+- display clipping rejects off-desktop positioned targets;
+- leaf roles stop recursion;
+- web wrappers preserve depth only within web content;
+- visited-node identity prevents cycles.
 
-**Debounce:** 500ms (was 50ms). Collapses rapid focus changes (tab switching, dialog open/close) into a single rescan. Cursor blink at ~500ms interval no longer causes constant invalidation.
+### Cache
 
-**Toggle:** `UserSettings.uiChangeWatcherEnabled` (Settings > Hint Mode > "Smart Cache Invalidation"). When off, cache relies on 30s TTL only. For users where AXObserver still causes CPU issues.
+`HintCacheManager` stores PID-bound value projections for up to 30 seconds. Structural/focus/window/menu AX
+notifications invalidate through a 500 ms debounce. A cache hit can render immediately while a refresh starts, but
+target actions are still re-resolved.
 
-**File:** `HintMode/HintCacheManager.swift` -- guards both `uiWatcher.watch()` calls on the setting.
+### Electron
 
----
+When enabled, browser accessibility attributes are set once per PID/bundle identity on the confined executor.
+`AXWebArea` traversal uses web-specific wrapper-depth behavior. Known app names are an optimization hint, never a
+source of target identity.
 
-## Phase 3: Memory Optimization
+### Observability
 
-**File:** `HintMode/HintableElement.swift`
+Points of Interest delimit total scan and first useful result. Count-only logger fields permit correlation with
+visited nodes and transport calls. Cancellation and stale discard have explicit events. Sensitive AX content is
+never logged.
 
-`CachedHintEntry` struct -- lightweight version without `AXUIElement` ref:
+## Provisional budgets
 
-```swift
-struct CachedHintEntry: Identifiable {
-    let frame: CGRect
-    let hint: String
-    let description: String?
-    let role: String
-}
-```
+| Workload | Target |
+|----------|--------|
+| Cached first frame | <16 ms |
+| Native simple p95 | <200 ms |
+| Electron p95 | <400 ms |
+| Xcode p95 | <800 ms |
 
-`resolveElement(at: CachedHintEntry)` in `ConcurrentAccessibilityScanner` for on-demand resolution.
-
----
-
-## Phase 5: Batch IPC (Major Performance Win)
-
-**File:** `HintMode/ConcurrentAccessibilityScanner.swift`
-
-### Problem
-
-Each `AXUIElementCopyAttributeValue` = 1 Mach IPC roundtrip. The scanner needed 6+ per node:
-
-```
-getFrame()    → 2 calls (AXPosition + AXSize) or 3 (+ AXFrame attempt)
-hidden check  → 1 call  (AXHidden)
-role/subrole  → 2 calls (AXRole + AXSubrole)
-children      → 1 call  (AXChildren)
-─────────────────────────
-Total: 6+ IPC per node × 1000+ nodes = seconds of latency
-```
-
-### Fix
-
-`AXUIElementCopyMultipleAttributeValues` batches all 6 attributes into **1 IPC call**:
-
-```swift
-AXUIElementCopyMultipleAttributeValues(
-    element,
-    [kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute,
-     kAXSizeAttribute, "AXHidden", kAXChildrenAttribute] as CFArray,
-    AXCopyMultipleAttributeOptions(rawValue: 0),
-    &rawValues
-)
-```
-
-Returns a CFArray where each entry is either the value or an error marker for missing attributes. Values extracted via type checking (`CFGetTypeID` for AXValue, `as?` for String/Bool/Array).
-
-### Role-First Rejection
-
-Role is checked **before** frame extraction. Nodes with ignored roles (AXScrollBar, AXSplitter, etc.) are rejected with 0 additional processing -- the role is already in the batch result.
-
-### Screen Frame Caching
-
-`NSScreen.main?.frame` captured once per scan via `MainActor.run` and passed as parameter. Previously accessed per-element from background threads (also a thread-safety bug).
-
----
-
-## Phase 6: Native App Scan Bounds
-
-**File:** `HintMode/ConcurrentAccessibilityScanner.swift`
-
-Native apps like Xcode have wide, deep AX trees. Without bounds, the scanner visits thousands of non-clickable nodes.
-
-### Bounds Applied
-
-| Bound | Value | Rationale |
-|-------|-------|-----------|
-| `maxElements` | 300 | Global cap. More hints than 300 are unusable (2-3 char labels). Triggers early termination. |
-| `maxChildrenPerNode` | 50 | Caps tables/outlines. Xcode file navigator can have 500+ rows; off-screen rows are wasted work. |
-| `AXTextArea` in stopRecursionRoles | -- | Code editors have thousands of AXStaticText children (one per line). The AXTextArea itself is clickable but children are not useful click targets. |
-| `isWebContent` flag | -- | Container-depth-skip (AXGroup/AXGenericElement don't count as depth) now only applies inside Electron WebAreas. Native apps count every level honestly. |
-
-### Why Container-Depth-Skip Was Wrong for Native Apps
-
-Electron apps wrap everything in artificial AXGroup/AXGenericElement layers (~10 deep). Skipping these for depth counting lets depth=15 reach the actual content.
-
-Native apps (Xcode, Finder) use AXGroup for real structural grouping. Without counting them, effective depth was unbounded -- depth=15 could walk 50+ real levels deep, scanning thousands of irrelevant nodes.
-
----
-
-## Phase 7: Hot-Loop Allocation Cleanup
-
-**File:** `HintMode/ConcurrentAccessibilityScanner.swift`
-
-Six `Set<String>` constants were allocated as local variables inside `scanRecursively` and `isElementClickable` -- recreated on every recursive call (thousands of times per scan):
-
-```swift
-// BEFORE (inside function body, per-call allocation):
-let ignoreRoles: Set<String> = ["AXScrollBar", ...]
-let alwaysClickableRoles: Set<String> = ["AXButton", ...]
-
-// AFTER (instance property, allocated once):
-private let ignoreRoles: Set<String> = [...]
-private let alwaysClickableRoles: Set<String> = [...]
-```
-
-Hoisted: `ignoreRoles`, `alwaysClickableRoles`, `clickableActions`, `webContentRoles`, `textRoles`, `stopRecursionRoles`.
-
----
-
-## Phase 8: Viewport-Aware Scanning
-
-**File:** `HintMode/ConcurrentAccessibilityScanner.swift`
-
-### Problem
-
-Scroll containers (AXScrollArea, AXList, AXOutline, AXTable) can have hundreds of children. Only ~30 are visible in the viewport. The scanner visited ALL children, fetched their frames via batch IPC, then rejected off-screen ones. For Xcode's file navigator with 500+ rows, that's ~470 wasted batch calls.
-
-### Fix
-
-`clipRect` parameter propagated through recursion. Narrows at each scroll container:
-
-```swift
-// When entering a scroll container, narrow the visible rect
-if scrollContainerRoles.contains(role) {
-    childClipRect = visibleRect.intersection(frame)
-}
-```
-
-Children whose frame doesn't intersect the `clipRect` are rejected immediately after frame extraction — no further processing (clickability, description, children recursion).
-
-**Key insight:** AXScrollArea's `frame` = the visible viewport rectangle. Children that are scrolled out of view have positions outside this rect. By intersecting the clip rect with the scroll area frame, we get the precise visible region.
-
-**Cascading effect:** Nested scroll areas (e.g., Xcode: window → split view → navigator scroll area → outline) each narrow the clip rect further.
-
-### Impact
-
-For Xcode with file navigator open:
-- Before: ~500 rows visited × 1 batch IPC = ~500 calls for navigator alone
-- After: ~30 visible rows × 1 batch IPC = ~30 calls
-- **~94% reduction** in navigator-related IPC calls
-
----
-
-## Phase 9: Accessibility Labels for Own UI
-
-**Files:** `UI/SettingsView.swift`, `UI/VIMModeSettingsView.swift`
-
-### Problem
-
-In macOS SwiftUI Forms, controls (Toggle, Slider, Stepper) get separated from their labels in the AX tree. The checkbox/slider becomes a standalone AXCheckBox/AXSlider without description → Action Mode shows "UI Element" instead of the setting name.
-
-### Fix
-
-Added `.accessibilityLabel()` to all form controls:
-
-```swift
-Toggle("Hint Mode", isOn: $settings.hintModeEnabled)
-    .accessibilityLabel("Hint Mode")
-
-Stepper("", value: $settings.hintScanningDepth, in: 5...50)
-    .accessibilityLabel("Scan Depth")
-
-Slider(value: $settings.hintLabelScale, in: 0.6...1.2, step: 0.05)
-    .accessibilityLabel("Hint Label Size")
-```
-
-**Controls labeled:** All Toggles (14), Sliders (4), Steppers (1) across GeneralSettingsView, ScrollSettingsView, and VIMModeSettingsView.
-
----
-
-## Files Modified/Created
-
-| File | Changes |
-|------|---------|
-| `HintMode/KnownElectronApps.swift` | Bundle ID set for Electron fast path |
-| `HintMode/UIChangeWatcher.swift` | AXObserver wrapper; structural-only notifications; 500ms debounce |
-| `HintMode/HintCacheManager.swift` | UIChangeWatcher integration, toggle guard, TTL 30s |
-| `HintMode/ConcurrentAccessibilityScanner.swift` | Batch IPC, role-first rejection, scan bounds, instance properties, screenFrame caching, viewport-aware clipRect |
-| `HintMode/HintableElement.swift` | `CachedHintEntry` struct |
-| `Core/MouseAction.swift` | `uiChangeWatcherEnabled` setting |
-| `UI/SettingsView.swift` | Smart Cache Invalidation toggle, Action Mode key recorder, accessibility labels |
-| `UI/VIMModeSettingsView.swift` | Accessibility labels for VIM settings controls |
-
----
-
-## Verification
-
-### Manual Test Apps
-- **Xcode** (native, complex) -- the stress test. Should activate in <1s uncached.
-- **VS Code** (Electron, known list) -- tests WebArea fast path + container-depth-skip
-- **Obsidian** (Electron, heuristics) -- tests experimental heuristics path
-- **Finder** (native, simple) -- baseline
-- **Safari** (native, medium) -- web content without Electron wrappers
-
-### Target Metrics
-- Cache hit rate: >80%
-- Hint latency (cached): <16ms
-- Hint latency (miss, native simple): <200ms
-- Hint latency (miss, native complex/Xcode): <800ms
-- Hint latency (miss, Electron): <400ms
-- Memory per app: <1MB
-
----
-
-## Rollback
-
-Each phase is independent:
-1. Remove `KnownElectronApps.swift`, revert `scanTree()` fast path
-2. Remove `UIChangeWatcher.swift`, revert HintCacheManager TTL to 3s
-3. Revert to `[HintableElement]` only, remove `CachedHintEntry`
-4. Revert `scanRecursively` to individual `AXUIElementCopyAttributeValue` calls
-5. Remove scan bounds (maxElements, maxChildrenPerNode), remove AXTextArea from stopRecursionRoles
-6. Move Sets back to local variables (no functional change, just allocation overhead)
-7. Remove `clipRect` parameter from `scanRecursively`, revert to screenFrame-only visibility check
-8. Remove `.accessibilityLabel()` modifiers from settings views (cosmetic only, no functional impact)
+These budgets require at least 20 representative samples per workload, documented hardware/OS/target state, and
+separate cold/warm runs. Unit-test wall time is not product latency.
+
+## Measurement gate
+
+Before claiming or tuning a regression:
+
+1. reproduce using the opt-in explicit-PID workload harness;
+2. record Points of Interest and Time Profiler traces;
+3. verify no AX stack on the main thread or event-tap callback;
+4. compare p50/p95 plus visited nodes, AX calls, batch calls, and results;
+5. inspect target-app state—open menus, large trees, and Electron accessibility warm-up matter;
+6. keep the workload real; do not optimize a synthetic tree at the expense of Finder, Electron, or Xcode.
+
+Detailed commands and Instruments procedure: [Accessibility scanning](accessibility-scanning.md).
+
+## Next work, in evidence order
+
+1. Establish native-simple, Electron, and Xcode baselines on representative hardware.
+2. Identify whether p95 is dominated by node count, individual target stalls, or rendering.
+3. Consider adaptive per-role traversal limits only when traces show a stable waste pattern.
+4. Consider incremental subtree invalidation only if observer notifications can identify changes reliably.
+5. Consider streamed first-frame results only with a single centralized partial-state owner.
+6. Consider bounded parallel AX requests only if target-side traces show independent service capacity.
+
+## Guardrails
+
+- No `Task.detached`, task group, or global queue around a MainActor-bound scanner.
+- No `@unchecked Sendable` wrapper around live AX/CF handles.
+- No mode-owned Accessibility transport.
+- No frontmost-app lookup inside scanner recursion.
+- No cached live target used as an action capability.
+- No fixed latency success claim without real-workload p95 evidence.
+- Keep event-tap callbacks free of AX calls and waiting.

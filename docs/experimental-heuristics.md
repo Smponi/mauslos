@@ -1,115 +1,67 @@
-# Experimental Heuristics für Electron/Chromium Apps
+# Experimental click heuristics
 
-> Implementiert: Januar 2025
+> read_when: changing detection for poorly exposed Electron/Chromium controls, DOM-class patterns, or spatial
+> deduplication
 
-## Problem
+Some applications expose interactive visuals without standard AX roles or actions. The “Experimental Heuristics”
+setting broadens click-target detection. It is opt-in because semantic false positives are possible.
 
-Apps wie Obsidian haben schlechte Accessibility-Implementierung:
-- Nur ~7 klickbare Elemente gefunden trotz voller UI
-- Elemente als `AXStaticText`/`AXImage` statt `AXButton` markiert
-- Kein `AXPress` Action auf interaktiven Elementen
-- `aria-label` wird als `AXDescription` exponiert, aber Standard-Detection ignoriert es
+## Detection
 
-## Lösung
+Standard detection always runs first:
 
-Opt-in Heuristics die klickbare Elemente ohne Standard-AX-Actions erkennen.
+- known clickable role; or
+- action intersecting the scanner's clickable action set.
 
-### Setting
+With heuristics enabled, `AccessibilityScanner+Traversal.swift` additionally accepts:
 
-```
-Settings → General → Hint Mode → "Experimental Heuristics"
-```
+1. a 16–400 point wide, 16–60 point high focusable `AXGroup` or `AXImage`; or
+2. a node whose batch-provided DOM class contains an interactive pattern such as `button`, `click`, `link`, `tab`,
+   `toggle`, or `menu-item`.
 
-`@AppStorage("experimentalHeuristicsEnabled")` in `UserSettings`
+Geometry, focusability, DOM classes, and label candidates come from the same internal batch snapshot. The heuristic
+does not make additional frontmost-app calls and does not leak live AX handles.
 
-### Heuristics-Logik
+## Labels and deduplication
 
-**File:** `ConcurrentAccessibilityScanner.swift` → `isElementClickableByHeuristics()`
+The transport selects the first non-empty value from description, title, and value. Text roles can expose value text
+as presentation metadata, but scanner instrumentation never logs it.
 
-1. **Frame-Check zuerst** (keine AX-Calls) - Button-ähnliche Größe: 16-400px breit, 16-60px hoch
-2. **AXFocusable** für Groups/Images - fokussierbare Elemente sind meist interaktiv
-3. **DOM-Klassen** (Electron/Chromium) - Patterns: `btn`, `button`, `click`, `link`, `tab`, `action`
+Post-processing:
 
-### Description-Extraction
+- prefers labelled targets when two candidates overlap;
+- spatially deduplicates centers within a 15-point Manhattan distance;
+- orders by visible area;
+- assigns stable-length hints from the configured alphabet.
 
-**File:** `ConcurrentAccessibilityScanner.swift` → `getEnhancedDescription()`
+These are behavior policies, not evidence that the underlying node is truly clickable. The action path still
+re-resolves and validates PID, identity, and frame immediately before use.
 
-Priorität:
-1. `AXDescription` (= `aria-label` in HTML)
-2. `AXTitle`
-3. `AXValue` (für Text-Elemente, max 40 chars)
+## Cache interaction
 
-**Wichtig:** `getString()` in AXUIElement-Extension gibt `nil` für leere Strings zurück, sonst fällt `bestLabel()` nicht durch zu AXDescription.
+`HintCacheManager` stores only value projections, keyed by PID with a 30-second TTL. Structural/focus/window/menu
+notifications invalidate through `UIChangeWatcher` after 500 ms. A cached target never carries a live
+`AXUIElement` and is not used directly as an action capability.
 
-### Deduplizierung
+## Evaluation
 
-**Problem:** Parent-Element (AXGroup) hat `aria-label`, Kind-Element (AXImage) hat nur generische RoleDescription → Kind gewinnt bei size-based Dedup.
+For each pattern change:
 
-**Lösung:** Spatial Hashing O(n) statt O(n²), Elemente mit guter Description (length >= 3) bevorzugen.
+1. add a transport-fixture regression for the exact AX shape;
+2. compare result count and false positives with heuristics off/on;
+3. inspect real-app first-useful and total scan metrics;
+4. verify action-time resolution fails closed after navigation/layout changes;
+5. avoid logging raw labels, DOM classes, identifiers, or coordinates.
 
-## Performance-Optimierungen
+Do not add per-mode copies or parallel subtree scanners. Shared scanner tests must keep Hint, Action, and Scroll
+behavior coherent.
 
-### Vorher → Nachher
+## Relevant files
 
-| Bereich | Vorher | Nachher |
-|---------|--------|---------|
-| `postProcess` | O(n²) + AX-Calls im Sort | O(n) Spatial Hash, keine AX-Calls |
-| `getEnhancedDescription` | 7 AX-Calls | max 3, early return |
-| `isElementClickableByHeuristics` | 4 AX-Calls immer | Frame-check first, max 2 |
-
-### Pre-Caching
-
-**File:** `HintCacheManager.swift`
-
-- Scannt im Hintergrund wenn App in Vordergrund kommt (100ms delay)
-- Cache gültig für 3 Sekunden
-- `HintModeController` nutzt Cache wenn verfügbar → instant Hint Mode
-- Cache wird nach Nutzung invalidiert
-
-**Start:** `AppDelegate.startEventTap()` → `HintCacheManager.shared.startWatching()`
-
-## Offene Punkte / Verbesserungspotential
-
-### Unsicherheiten
-
-1. **Cache-Invalidierung:** 3 Sekunden ist arbiträr. UI kann sich schneller ändern (Dropdown öffnen, Tab wechseln). Evtl. sollte der Cache bei jedem UI-Event invalidiert werden, aber das ist schwer zu detecten.
-
-2. **Spatial Hash Cell Size:** 15px ist arbiträr. Zu klein = mehr false negatives bei Dedup, zu groß = mehr false positives.
-
-3. **Heuristics false positives:** Button-sized + focusable kann auch nicht-klickbare Elemente matchen. Evtl. brauchen wir eine Blacklist für bestimmte DOM-Klassen.
-
-### Verbesserungspotential
-
-1. **Parallele Scans:** `scanRecursively` ist single-threaded. Könnte pro Top-Level-Child parallelisieren (aber Synchronisation der `results` array ist tricky).
-
-2. **Inkrementelle Updates:** Statt komplettem Re-Scan nur geänderte Teile des AX-Trees updaten. Braucht aber Change-Detection.
-
-3. **AX Attribute Batching:** Theoretisch kann man mehrere Attribute auf einmal fetchen mit `AXUIElementCopyMultipleAttributeValues`, aber das ist in Swift umständlich.
-
-4. **WebArea-Optimierung:** Electron-Apps haben oft einen `AXWebArea` Container. Könnte diesen direkt anspringen statt durch Wrapper zu traversieren.
-
-5. **Element-Priorität für Action Mode:** Aktuell werden alle Hint-Elemente gleich behandelt. Könnte Elemente mit guter Description höher ranken.
-
-6. **Memory:** `HintCacheManager` hält `[HintableElement]` mit `AXUIElement` Referenzen. Bei großen Apps könnte das viel Memory sein. Evtl. nur Frames + Descriptions cachen, AXUIElement bei Bedarf neu holen.
-
-## Files geändert
-
-| File | Änderung |
-|------|----------|
-| `MouseAction.swift` | `experimentalHeuristicsEnabled` Setting |
-| `SettingsProviding.swift` | Protocol property |
-| `ConcurrentAccessibilityScanner.swift` | Heuristics, optimierte Description, Spatial Hash Dedup |
-| `SettingsView.swift` | Toggle UI |
-| `HintCacheManager.swift` | NEU - Pre-caching |
-| `HintModeDelegate.swift` | Cache-Nutzung in `activate()` |
-| `AppDelegate.swift` | Cache-Manager Start |
-| `ActionScanner.swift` | `hint.description` vor `bestLabel()` |
-| `MockDependencies.swift` | Test-Mock updated |
-
-## Test-Anleitung
-
-1. Settings → General → Hint Mode → "Experimental Heuristics" aktivieren
-2. Obsidian öffnen
-3. Hint Mode triggern
-4. Sollte deutlich mehr Elemente finden (~50+ statt ~7)
-5. Action Mode: Elemente sollten Labels wie "Open graph view" haben
+| File | Responsibility |
+|------|----------------|
+| `Accessibility/AccessibilityScanner+Traversal.swift` | standard and heuristic candidacy, dedupe |
+| `Accessibility/SystemAccessibilityTransport.swift` | batch value extraction |
+| `Accessibility/AccessibilityScanModels.swift` | immutable configuration and target values |
+| `HintMode/HintCacheManager.swift` | PID-bound value cache |
+| `Core/UserSettings.swift` | persisted opt-in setting |

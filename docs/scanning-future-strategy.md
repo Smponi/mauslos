@@ -1,186 +1,108 @@
-# Scanning Performance: Future Strategy
+# Accessibility scanning: future strategy
 
-> read_when: Xcode/native-app scanning still too slow, exploring alternatives to AX tree walking, evaluating UIKit/AppKit/CoreAnimation for overlays
+> read_when: current real-workload traces miss latency budgets, evaluating alternate macOS UI discovery, or changing
+> the scanner result model
 
-## Current State (Post Phase 5-7)
+The current baseline is a PID-bound, value-only scanner on one serial Accessibility executor. Start with
+[Accessibility scanning](accessibility-scanning.md) and its measurement protocol. This document lists possible next
+steps; none is approved without workload evidence.
 
-| App Type | Uncached Latency | Bottleneck |
-|----------|-----------------|------------|
-| Finder, Settings | <200ms | None (few elements) |
-| Safari, Terminal | <300ms | Medium AX tree |
-| VS Code, Obsidian | <400ms | Deep Electron nesting (mitigated by WebArea fast path) |
-| **Xcode** | **500-1000ms** | **Wide + deep native AX tree, many IPC calls** |
+## Current constraints
 
-Xcode is the stress test. Its AX tree has ~5000+ nodes across editors, navigators, inspectors, debug area, toolbar, and tab bar. Even with batch IPC and scan bounds, we visit 500-1000 nodes with 1-2 IPC calls each.
+- AX attribute/action APIs are synchronous cross-process calls.
+- Target applications can service Accessibility work on latency-sensitive UI paths.
+- Live AX handles are confined and intentionally non-Sendable.
+- Hint, Action, and Scroll share traversal, transport, cancellation, and metrics.
+- The UI accepts complete value snapshots; it does not own partial streams.
+- A running system call cannot be preempted, but stale commits are forbidden.
 
----
+Any future design must preserve those ownership and event-tap guarantees.
 
-## Would UIKit / AppKit Help?
+## Decision ladder
 
-**Short answer: No.** The bottleneck is AX tree scanning (IPC), not UI rendering.
+### 1. Tune traversal from traces
 
-### Overlay Rendering (Not the Bottleneck)
+Lowest-risk option. Correlate p95 with visited nodes, roles, batch-call counts, and first-useful-result. Potential
+changes include role-specific depth, viewport-aware child selection, or scope-specific attribute profiles.
 
-The hint overlay uses SwiftUI via `NSHostingView`. After the Phase 1 fix (state-based updates, no view tree rebuild), rendering 300 hint labels takes <20ms. Alternatives:
+Acceptance criteria:
 
-| Approach | Potential Gain | Effort | Verdict |
-|----------|---------------|--------|---------|
-| SwiftUI (current) | Baseline | -- | Good enough. State-based diffs are fast. |
-| AppKit `NSView.draw()` | ~5-10ms | Medium | Marginal gain. Only worth it for 1000+ labels. |
-| Core Animation (`CATextLayer`) | ~10-15ms | High | Fastest possible. Skip SwiftUI entirely, position CALayers directly. No diff overhead. |
-| Metal / Core Graphics | ~15ms | Very high | Overkill. We're drawing text labels, not a game. |
+- a repeatable real-app trace identifies wasted work;
+- behavior tests cover the role/tree shape;
+- Hint/Action/Scroll do not fork separate transports;
+- no arbitrary prefix drops visible descendants.
 
-**Verdict:** Overlay rendering is solved. Don't touch it unless profiling shows >50ms in rendering.
+### 2. Incremental value snapshots
 
-### AX Scanning (The Actual Bottleneck)
+Keep a PID/window-keyed value index and update affected subtrees after AX notifications.
 
-UIKit/AppKit have zero relevance here. The Accessibility API is the only macOS API for discovering UI elements in other processes. There is no alternative API.
+Hard parts:
 
----
+- notifications do not always identify a sufficient changed root;
+- Electron trees can rebuild identities wholesale;
+- missed notifications must not leave actionable stale targets;
+- window/display changes require coherent generation invalidation.
 
-## Potential Future Optimizations
+Treat the index as a presentation optimization only. Actions must still resolve live targets just in time.
 
-### Tier 1: High Impact, Feasible
+### 3. Progressive first frame
 
-#### 1. App-Specific Scan Profiles
+A centralized scanner-owned stream could publish a bounded first batch and a complete snapshot. This may reduce
+visible latency when total scan time is unavoidable.
 
-Different apps need different scan strategies. Instead of one-size-fits-all depth/bounds:
+Required design work:
 
-```swift
-struct ScanProfile {
-    let maxDepth: Int
-    let maxElements: Int
-    let maxChildrenPerNode: Int
-    let skipRoles: Set<String>    // app-specific roles to skip
-    let priorityRoles: Set<String> // scan these subtrees first
-}
+- one partial-state coordinator with PID/generation semantics;
+- deterministic replacement and hint-code stability;
+- cancellation that removes every partial commit capability;
+- overlays that avoid label reshuffling;
+- metrics separating first frame, first useful target, and completion.
 
-// Xcode: shallow, skip source editor internals, prioritize toolbar/navigator
-// VS Code: deep web area, skip wrapper layers
-// Finder: simple, default settings
-```
+Do not add independent streams to each mode.
 
-**Impact:** Xcode could skip the entire source editor subtree (AXTextArea already skipped, but surrounding AXScrollArea/AXSplitGroup still visited). Could reduce visited nodes by ~30-50%.
+### 4. Bounded parallel transport
 
-**Effort:** Medium. Need per-app configuration + UI for custom profiles.
+Not a default optimization. More callers can contend on the same target application's UI thread and complicate AX
+ownership. Evaluate only if Instruments shows long independent branches serviced concurrently by the target.
 
-#### 2. Viewport-Aware Scanning — IMPLEMENTED (Phase 8)
+A viable experiment would:
 
-`clipRect` parameter propagated through `scanRecursively`. At each scroll container (AXScrollArea, AXList, AXOutline, AXTable), the clip rect narrows to the container's visible frame. Children outside are rejected after frame extraction — no clickability check, no description fetch, no recursion.
+- keep a single module and strict small bound;
+- use isolated per-worker transports without sharing live handles;
+- preserve deterministic result order;
+- measure target-app CPU/main-thread impact, not just Mouseless wall time;
+- compare p50/p95 across native-simple, Electron, and Xcode workloads.
 
-For Xcode's file navigator (500+ rows, ~30 visible): ~94% reduction in navigator IPC calls.
+### 5. Alternate discovery sources
 
-See `docs/OPTIMIZATION_PLAN.md` Phase 8 for details.
+Window Server data can help with window geometry, not semantic controls. Screen capture plus OCR/computer vision can
+find visual targets but introduces Screen Recording permission, sensitive pixels, model/runtime cost, and weaker
+action identity. Use only as an explicit fallback product feature—not a silent replacement for AX.
 
-#### 3. Incremental Cache Updates
+## Rejected shortcuts
 
-Currently any structural change → full rescan. Instead, track which subtree changed and only rescan that branch:
+| Shortcut | Why rejected |
+|----------|--------------|
+| `Task.detached` around an implicitly MainActor scanner | Does not move isolated calls off that actor |
+| `DispatchQueue.global` around the old live object graph | Loses ownership without creating a coherent module |
+| More `@unchecked Sendable` wrappers | Makes compiler guarantees disappear at the exact CF boundary |
+| One scanner per mode | Duplicates AX policy and lets correctness drift |
+| Store live AX targets in cache | Stale cross-process capability and lifetime risk |
+| Trust cached coordinates for actions | Can act on the wrong control after layout/app changes |
+| Synthetic timing-only benchmarks | Do not represent target-app AX behavior |
 
-```swift
-// AXObserver callback includes the changed element
-func handleUIChange(element: AXUIElement, notification: String) {
-    let changedSubtree = identifySubtree(element)
-    partialRescan(subtree: changedSubtree)
-}
-```
+## Evaluation record
 
-**Impact:** Menu open/close only rescans the menu, not the entire window. Window resize only rescans affected panels.
+For every experiment, record:
 
-**Effort:** High. Requires tree diffing, subtree identification, and careful cache merging. Risk of stale cache entries.
-
-#### 4. Breadth-First with Priority Queue
-
-Current scan is depth-first. Buttons/links near the top of the tree are found quickly, but we keep scanning deeper before returning. A priority-based approach:
-
-```swift
-// Scan toolbar/menu first (depth 0-3), then content (depth 3-8), then deep nesting
-// Return early partial results for instant display, continue scanning in background
-```
-
-Combined with **progressive hint display**: show hints as they're found, not after full scan completes. User can start typing before scan finishes.
-
-**Impact:** Perceived latency drops to <100ms even for Xcode (toolbar hints appear instantly). Full scan continues in background.
-
-**Effort:** Medium-High. Requires streaming results to the overlay, hint reassignment as new elements arrive.
-
-### Tier 2: Moderate Impact, Exploratory
-
-#### 5. Hit-Test Grid Sampling
-
-Instead of walking the AX tree, sample the screen at regular intervals using `AXUIElementCopyElementAtPosition`:
-
-```swift
-// Sample every 20px across the visible area
-for x in stride(from: 0, to: screenWidth, by: 20) {
-    for y in stride(from: 0, to: screenHeight, by: 20) {
-        AXUIElementCopyElementAtPosition(app, x, y, &element)
-        // Collect unique elements
-    }
-}
-```
-
-**Pros:** O(screen_area / grid_size²) calls regardless of tree complexity. For 1920×1080 at 20px grid = ~5000 calls. But each call is 1 IPC.
-
-**Cons:** Misses small elements between grid points. Misses overlapped elements. Same IPC cost as tree walk for dense UIs. Not suitable as primary strategy.
-
-**Use case:** Hybrid approach — grid sampling for quick initial results + targeted tree walk for missed areas.
-
-#### 6. Process-Side AX Helper (Injection)
-
-macOS allows code injection via `DYLD_INSERT_LIBRARIES` or accessibility bundles. A helper dylib loaded into the target process could query the AX tree **locally** (no IPC):
-
-```swift
-// Inside target process:
-let elements = NSAccessibility.accessibilityElements() // local call, no IPC
-// Send result back via XPC/Mach port
-```
-
-**Pros:** Eliminates IPC entirely. Local AX queries are ~100x faster.
-
-**Cons:** Requires SIP workaround or entitlement. Privacy/security concerns. App-specific compatibility issues. Not viable for App Store distribution. Fragile across macOS versions.
-
-**Verdict:** Research only. Not production-viable without significant compromise.
-
-#### 7. Window Server Compositor Information
-
-`CGWindowListCopyWindowInfo` provides window-level metadata without AX queries. Combined with `CGWindowListCreateImage` for visual analysis:
-
-```swift
-let windowInfo = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
-// Get window bounds, layer, owner — but NOT internal UI elements
-```
-
-**Limitation:** Only provides window-level granularity. Cannot discover buttons, links, or other interactive elements within windows. Would need computer vision / OCR to find clickable regions — unreliable and slow.
-
-**Verdict:** Not applicable for element-level scanning.
-
----
-
-## Recommended Next Steps
-
-1. **Measure first.** Add timing instrumentation to `scanClickableElements`:
-   ```swift
-   let start = CFAbsoluteTimeGetCurrent()
-   // ... scan ...
-   let elapsed = CFAbsoluteTimeGetCurrent() - start
-   logInfo(.hintMode, "Scan: \(Int(elapsed * 1000))ms, \(results.count) elements, \(nodesVisited) nodes")
-   ```
-   This tells us exactly where time goes per app.
-
-2. ~~**Viewport-aware scanning**~~ — **DONE** (Phase 8). clipRect narrows at scroll containers.
-
-3. **Progressive hint display** (Tier 1, #4) — best perceived-latency improvement. Show what we have immediately, refine in background.
-
-4. **App profiles** (Tier 1, #1) — quick win for known heavy apps. Could ship as a built-in config.
-
----
-
-## What Will NOT Help
-
-| Approach | Why Not |
-|----------|---------|
-| More parallelism (per-subtree tasks) | AX calls serialize on the target process main thread. More threads = more contention, not more throughput. |
-| Caching AXUIElement refs across scans | Elements become stale. AXUIElement is a Mach port proxy — the target process can invalidate it anytime. |
-| Using `NSAccessibility` protocol instead of `AXUIElement` C API | Same IPC underneath. `NSAccessibility` is a convenience wrapper, not a different transport. |
-| Replacing SwiftUI overlay with AppKit | Rendering is <20ms. Not the bottleneck. |
-| GPU-accelerated scanning | AX is CPU-bound IPC. GPU cannot help with Mach messages. |
+- app and representative state;
+- hardware and macOS build;
+- cold/warm cache state;
+- 20+ sample p50/p95 for total and first useful result;
+- visited nodes, AX calls, batch calls, result count;
+- target-app and Mouseless main-thread effects;
+- cancellation/app-switch behavior;
+- semantic regressions in hint generation, dedupe, coordinates, actions, and scroll selection.
+
+The provisional budgets remain: cached first frame <16 ms, native-simple p95 <200 ms, Electron p95 <400 ms, and
+Xcode p95 <800 ms. They are targets until measured.

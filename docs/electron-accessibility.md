@@ -1,135 +1,81 @@
-# Electron App Accessibility
+# Electron Accessibility
 
-Electron-Apps (VS Code, Discord, Slack, Obsidian, etc.) haben spezielle Accessibility-Anforderungen, die sich von nativen macOS-Apps unterscheiden.
+> read_when: debugging missing Electron targets, changing browser accessibility activation, web traversal depth, or
+> experimental click/scroll heuristics
 
-## Das Problem
+Electron/Chromium applications expose deeper and less consistent macOS Accessibility trees than many native apps.
+They still use the same PID-bound scanner, executor, request model, and value result as every other target.
 
-### 1. Accessibility ist standardmäßig deaktiviert
+## Browser Accessibility activation
 
-Electron deaktiviert den Accessibility-Tree aus Performance-Gründen. Ohne explizite Aktivierung meldet eine Electron-App **keine UI-Elemente** an die macOS Accessibility API.
+When Electron support is enabled, `SystemAccessibilityTransport` sets:
 
-**Symptom:** Hint Mode findet 0 Elemente in Electron-Apps.
+- `AXManualAccessibility = true`;
+- `AXEnhancedUserInterface = true`.
 
-**Lösung:** Wir setzen `AXManualAccessibility = true` auf die App, bevor wir scannen. Das triggert Electron, seinen A11y-Tree zu generieren.
+The operation runs on the confined Accessibility executor and is attempted once per captured PID plus bundle
+identifier. The scanner does not re-read the frontmost app and does not keep the resulting application element.
 
-```swift
-// ConcurrentAccessibilityScanner.swift
-AXUIElementSetAttributeValue(
-    appElement,
-    "AXManualAccessibility" as CFString,
-    true as CFTypeRef
-)
-```
+These attributes ask compatible browser runtimes to expose richer Accessibility state. Unsupported apps can ignore
+them.
 
-Referenz: [Electron Accessibility Docs](https://www.electronjs.org/docs/latest/tutorial/accessibility)
+## Deep wrapper trees
 
----
+Chromium content commonly contains many `AXGroup` and `AXGenericElement` wrappers around an `AXWebArea`.
+The common traversal:
 
-### 2. Extrem tiefe Verschachtelung
+1. walks native chrome with normal configured depth;
+2. resets effective depth when entering `AXWebArea`;
+3. does not charge web-only wrapper groups against content depth;
+4. continues to count native structural groups normally;
+5. prefers non-empty `AXVisibleChildren` and preserves frameless descendants.
 
-Electron/Chromium-Apps wrappen jeden DOM-Node in `AXGroup`-Container. Eine einfache Button-Hierarchie:
+This policy is inside `AccessibilityScanner+Traversal.swift` and applies consistently to Hint, Action, and Scroll
+scopes.
 
-```
-Native App:     AXWindow → AXToolbar → AXButton (Tiefe 3)
-Electron App:   AXWindow → AXGroup×20 → AXWebArea → AXGroup×10 → AXButton (Tiefe 32)
-```
+## Incomplete semantics
 
-**Symptom:** Mit Standard-Tiefe (15) werden viele Elemente nicht gefunden.
+Some web applications expose visual controls as `AXStaticText`, `AXImage`, or generic groups without press actions.
+When “Experimental Heuristics” is enabled, the scanner may accept:
 
-**Lösungen:**
+- button-sized focusable groups/images;
+- DOM classes containing known interactive patterns.
 
-1. **WebArea-Optimierung:** Wir suchen zuerst nach `AXWebArea` (der Web-Content-Container) und starten den Scan dort mit Tiefe 0. Das spart die Chrome-UI-Wrapper.
+The setting is opt-in because false positives are possible. Labels are selected from batch snapshot values, but raw
+labels, DOM classes, coordinates, and identifiers are never logged.
 
-2. **Container-Rollen ignorieren:** `AXGroup` und `AXGenericElement` erhöhen die Tiefe nicht, da sie nur leere Wrapper sind.
+Scroll scope additionally recognizes large groups/generic elements with many children and falls back to the
+`AXWebArea` when no specific scroll target exists.
 
-```swift
-// Smart depth: Container-Rollen zählen nicht
-let isContainerRole = role == "AXGroup" || role == "AXGenericElement"
-let nextDepth = isContainerRole ? depth : depth + 1
-```
+## Measurement
 
----
-
-### 3. Fehlende Actions (App-spezifisch)
-
-Manche Electron-Apps (z.B. Obsidian) implementieren Accessibility schlecht:
-- Elemente haben keine `AXPress`-Action
-- Klickbare Elemente sind als `AXStaticText` oder `AXImage` markiert
-- Buttons fehlen komplett
-
-**Symptom:** Sehr wenige klickbare Elemente gefunden, obwohl UI voll ist.
-
-**Diagnose-Beispiel:**
-
-| App | Klickbar | AXButton | AXStaticText |
-|-----|----------|----------|--------------|
-| VS Code | 81 | 46 | 139 |
-| Obsidian | 7 | 7 | 185 |
-
-**Aktueller Status:** Kein Workaround möglich. Die App muss Accessibility korrekt implementieren.
-
-**Mögliche zukünftige Lösung:** Heuristik basierend auf Frame-Größe und Position (falls Element "klickbar aussieht").
-
----
-
-## Implementierung in mouseless
-
-### Setting
-
-```swift
-// UserSettings
-@AppStorage("electronAccessibilityEnabled") var electronAccessibilityEnabled = true
-```
-
-UI-Toggle in: Settings → General → Hint Mode → "Enable Electron App Support"
-
-### Scanner-Flow
-
-```
-1. App fokussiert
-2. AXManualAccessibility setzen (falls Electron-Support an)
-3. AXWebArea suchen (max 15 Ebenen tief)
-4. Falls gefunden:
-   - WebArea mit Tiefe 0 scannen (volle Tiefe für Web-Content)
-   - Rest (Toolbars) flach scannen (max 10)
-5. AXGroup/AXGenericElement erhöhen Tiefe nicht
-6. Standard hintScanningDepth (15) reicht jetzt für die meisten Apps
-```
-
----
-
-## Diagnose-Tool
+Do not use a compatibility or latency claim without a named app version and representative state. Run:
 
 ```bash
-# Fokussiere die zu analysierende App, dann:
-sleep 3 && swift tools/ax-dumper.swift 50
-# Ergebnis in /tmp/ax-dump.txt
+MOUSELESS_AX_PERF_PID=<electron-pid> xcodebuild test -scheme mouseless -destination 'platform=macOS' \
+  CODE_SIGNING_ALLOWED=NO \
+  -only-testing:mouselessTests/AccessibilityRealWorkloadHarnessTests/testExplicitPIDRealWorkload
 ```
 
-### Wichtige Metriken
+Then record Points of Interest and Time Profiler as described in
+[Accessibility scanning](accessibility-scanning.md). The provisional Electron target is p95 <400 ms; it is not yet a
+measured success claim.
 
-- **AXWebArea depth:** Wo beginnt der Web-Content?
-- **Clickable elements:** Wie viele wurden erkannt?
-- **Elements with AXActions:** Haben Elemente überhaupt Actions?
-- **AXGroup in paths:** Wie viele Container-Wrapper?
+For manual tree diagnosis, `tools/ax-dumper.swift` can inspect an explicitly focused app. Its output can contain
+sensitive UI text; keep it local, do not attach it to public logs, and remove it after diagnosis.
 
----
+## Troubleshooting
 
-## Bekannte App-Kompatibilität
+| Symptom | Check |
+|---------|-------|
+| Zero targets | Accessibility permission, setting enabled, activation attempt, target PID |
+| Only native title-bar controls | Whether an `AXWebArea` exists and browser state has warmed |
+| Many missing clicks | Press actions, focusable state, and opt-in heuristic metrics |
+| Wrong/deep targets | visible-child order, web-wrapper depth, result cap |
+| Stale action after navigation | generation discard and just-in-time target resolution |
 
-| App | Status | Anmerkung |
-|-----|--------|-----------|
-| VS Code | ✅ Gut | Viele Elemente, tiefe Struktur |
-| Discord | ✅ Gut | Standard Electron |
-| Slack | ✅ Gut | Standard Electron |
-| Obsidian | ⚠️ Eingeschränkt | Wenig A11y-Info, nur Window-Buttons |
-| Figma | 🔍 Ungetestet | |
-| Notion | 🔍 Ungetestet | |
+## References
 
----
-
-## Referenzen
-
-- [Electron Accessibility Tutorial](https://www.electronjs.org/docs/latest/tutorial/accessibility)
-- [GitHub Issue: AXManualAccessibility](https://github.com/electron/electron/issues/7206)
+- [Electron Accessibility](https://www.electronjs.org/docs/latest/tutorial/accessibility)
 - [Chromium Accessibility](https://www.chromium.org/developers/design-documents/accessibility/)
+- [Mouseless Accessibility scanning](accessibility-scanning.md)

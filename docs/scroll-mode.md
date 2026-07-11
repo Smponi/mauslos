@@ -1,82 +1,93 @@
 # Scroll Mode
 
-**Read when:** modifying scroll area detection, adding scroll commands, debugging Electron/web scroll issues, or working on the highlight overlay.
+> read_when: modifying scroll-area detection, selection validation, scroll commands, Electron/web behavior, or the
+> highlight overlay
 
-Key files: `ScrollMode/ScrollModeController.swift` (263 LOC), `ScrollMode/ScrollAreaScanner.swift` (442 LOC), `ScrollMode/ScrollHighlightOverlay.swift`.
+Key files:
 
----
+- `Accessibility/AccessibilityScanner+Traversal.swift` — common scoped detection;
+- `ScrollMode/ScrollModeController.swift` — state and target lifecycle;
+- `ScrollMode/ScrollHighlightOverlay.swift` — selected-area highlight.
 
-## State Machine
+## State machine
 
+```text
+idle
+  -> activate
+selecting
+  -> common .scrollAreas ScanRequest
+  -> zero results: cancel
+  -> one result: validating
+  -> multiple results: hints, then validating
+validating
+  -> just-in-time PID + identity resolution
+  -> stale/unsupported: cancel
+  -> current frame: scrolling
+scrolling
+  -> event-tap scroll commands target validated midpoint
+  -> revalidate every 2 seconds
+  -> stale/app switch/exit: idle
 ```
-inactive
-    │
-    activate() ──→ selecting
-                        │
-                        ├── scan complete → show ScrollHighlightOverlay with hint labels
-                        ├── hint char typed → handleChar() → match? → scrolling(point, ...)
-                        ├── backspace → handleBackspace() → remove last char
-                        └── ESC / Space / Enter → deactivate → inactive
-                              │
-                              ▼
-                           scrolling(point, overlayWindow, scanner)
-                              │
-                              ├── j/k/h/l → continuous scroll via tick() (scrollVectors)
-                              ├── d/u → half-page burst (scrollBurstAt)
-                              ├── G (shift) → scroll to bottom (burst dy: -50000)
-                              ├── gg (two g within 0.5s) → scroll to top (burst dy: +50000)
-                              └── ESC / Space / Enter → deactivate → inactive
-```
 
-`scrollTargetPoint` (non-nil in `.scrolling`) is what `EventTapManager.tick()` reads to target scroll events at the correct location.
+`scrollTargetPoint` is nil in idle, selecting, and validating states. It becomes visible to
+`EventTapManager.tick()` only after the common Accessibility runtime returns a freshly validated target frame.
 
----
+## Detection
 
-## Multi-Layer Scroll Area Detection
+Scroll is a scope of the shared Accessibility scanner, not a separate AX implementation. A node is a scroll
+candidate when it has:
 
-`ScrollAreaScanner.scanScrollAreas()` tries three detection strategies in order:
+- role `AXScrollArea`, `AXList`, `AXOutline`, `AXTable`, or `AXTextArea`;
+- a vertical or horizontal scrollbar attribute;
+- a page-scroll action; or
+- for Electron/web fallback, a large group/generic element with at least 15 children.
 
-### 1. Native Scroll Views
-Walks the AX tree looking for elements with role `AXScrollArea` or `AXWebArea`. These are reliable for native AppKit/UIKit apps.
+Candidates must have a positioned frame of at least 50 × 50 points intersecting the captured desktop. If an
+`AXWebArea` contains no more-specific candidate, the WebArea itself is used as fallback. Results are spatially
+deduplicated, bounded to 50, ordered by visible area, and assigned the configured hint alphabet.
 
-### 2. Electron / WebView
-Electron apps host a `WKWebView` or `NSView` subclass that doesn't expose `AXScrollArea`. The scanner looks for `AXGroup` / `AXStaticText` containers with a large bounding box as a proxy.
+Traversal uses non-empty `AXVisibleChildren` before the full child list and does not truncate at child 50. Frameless
+containers remain traversable.
 
-See `docs/electron-accessibility.md` for background.
+## Selection ownership
 
-### 3. Heuristic Fallback
-If neither strategy finds scroll areas, the scanner falls back to heuristic detection: large views with non-trivial content height, ranked by visible area.
+The scan result contains a `TargetSnapshot` value, not a live AX handle. Selection:
 
-See `docs/experimental-heuristics.md` for the ranking algorithm.
+1. dismisses hint UI and enters validating state;
+2. requests `.validate` through `AccessibilityAccessing`;
+3. recreates an application element for the recorded PID;
+4. hit-tests and validates role, identifier when present, and expected frame;
+5. publishes the validated midpoint and highlight only on success.
 
-### Ranking
-Detected areas are ranked by visible area size. The top candidates are assigned hint labels and shown in `ScrollHighlightOverlay`.
+Deactivation cancels both scan and selection tasks. App switches exit Scroll Mode. A two-second timer repeats the
+same live validation while scrolling and updates the target point if layout moves.
 
----
-
-## Scroll Commands (in `.scrolling` state)
+## Commands while scrolling
 
 | Key | Action |
 |-----|--------|
-| `j` (0x26) | Scroll down (continuous) |
-| `k` (0x28) | Scroll up (continuous) |
-| `h` (0x04) | Scroll left (continuous) |
-| `l` (0x25) | Scroll right (continuous) |
-| `d` (0x02) | Half-page down burst |
-| `u` (0x20) | Half-page up burst |
-| `G` (shift+g, 0x05) | Scroll to bottom |
-| `gg` (g twice within 0.5 s) | Scroll to top |
-| ESC / Space / Enter | Exit scroll mode |
+| `j` | continuous down |
+| `k` | continuous up |
+| `h` | continuous left |
+| `l` | continuous right |
+| `d` | half-page down burst |
+| `u` | half-page up burst |
+| `G` | bottom burst |
+| `gg` within 0.5 s | top burst |
+| Escape / Space / Enter | exit |
 
-Configured scroll keys (via `UserSettings`) are also accepted.
+Configured scroll keys are also accepted. macOS natural-scroll signs are intentionally inverted relative to content
+movement; see EventTap scroll routing.
 
-**Note on scroll direction:** macOS natural scrolling — negative `wheelDeltaY` = content scrolls up (viewport moves down to reveal later content). Signs are inverted vs intuition; see `EventTapManager` scroll handling.
+## Verification
 
----
+`ScrollModeTargetValidationTests` deterministically proves that a single detected area does not publish a scroll
+point before live validation and that stale resolution fails closed. Common scanner tests cover Scroll scope,
+PID-bound value identity, visible descendants, and frameless traversal.
 
-## Known Limitations
+## Limitations
 
-- **Secure Input:** CGEventTap is disabled when a password field is focused. Scroll mode can't be triggered.
-- **Nested scroll areas:** Only top-ranked areas are shown as hints. Nested scrollers (e.g. a sidebar inside a main scroll view) may not all be surfaced.
-- **Electron apps:** Heuristic detection may miss some scrollable areas or include non-scrollable ones. See `docs/electron-accessibility.md`.
-- **App switch during scroll mode:** `setupAppSwitchObserver()` in `ScrollModeController` exits scroll mode when the frontmost app changes, since the scanned areas no longer apply.
+- Secure Input can disable the global event tap.
+- Electron heuristics can miss or over-identify poorly exposed containers.
+- Multiple overlapping/nested areas are deduplicated and may not all receive hints.
+- A synchronous validation call already in flight is not preemptible; cancellation still prevents its state commit.

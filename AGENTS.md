@@ -55,21 +55,23 @@ Keyboard Input
 
 | Module | Key Files | Role |
 |--------|-----------|------|
+| **Accessibility** | `Accessibility/AccessibilityScanner.swift` | PID-bound value scans on one custom serial executor |
+| | `Accessibility/SystemAccessibilityTransport.swift` | Actor-confined synchronous AX transport and batch reads |
+| | `Accessibility/LatestScanCoordinator.swift` | MainActor PID/generation/cancellation commit guard |
+| | `Accessibility/AccessibilityRuntime.swift` | Shared scanner, observer, workspace snapshot, request factory |
 | **Core** | `Core/EventTapManager.swift` | Global keyboard intercept; mode dispatch; delegates for all modes |
 | | `Core/MouseController.swift` | CGEvent synthesis (click, move, scroll, drag) |
 | | `Core/MouseAction.swift` | Actions, keybindings, `UserSettings` (`@Observable`) |
 | | `Core/Logger.swift` | OSLog wrapper — categories: `eventTap`, `hintMode`, `gridMode`, `mouse`, `accessibility`, `settings`, `scrollMode` |
 | | `Core/Protocols/` | DI protocols: `MouseControlling`, `SettingsProviding`, `*ModeControlling` |
-| **HintMode** | `HintMode/ConcurrentAccessibilityScanner.swift` | Batch AXUIElement scanning; viewport clipping; max 300 elements |
-| | `HintMode/HintModeDelegate.swift` | Mode controller + delegate |
+| **HintMode** | `HintMode/HintModeDelegate.swift` | Value-only mode controller + delegate |
 | | `HintMode/HintOverlayWindow.swift` | Renders hint labels |
 | | `HintMode/HintCacheManager.swift` | Pre-scans on app switch; invalidates on UI change |
 | **GridMode** | `GridMode/GridModeController.swift` | Two-key grid navigation (col A-; → row Q-/) |
 | | `GridMode/GridOverlayView.swift` | Liquid Glass cells with rainbow tints |
 | **ActionMode** | `ActionMode/ActionModeController.swift` | Command palette (menu bar + AX actions) |
-| | `ActionMode/ActionScanner.swift` | Scans menu bar items + accessibility actions |
+| | `ActionMode/ActionScanner.swift` | Pure mapper from common scan values to action items |
 | **ScrollMode** | `ScrollMode/ScrollModeController.swift` | Scroll area detection + event routing |
-| | `ScrollMode/ScrollAreaScanner.swift` | Multi-layer detection (Electron/web apps) |
 | | `ScrollMode/ScrollHighlightOverlay.swift` | Scroll area selection highlight UI |
 | **VIM** | `VIM/VIMModeController.swift` | Normal/Insert state machine + leader keys |
 | | `VIM/VIMTypes.swift` | `VIMState`, `VIMAction`, `LeaderAction`, `VIMModeConfig` types |
@@ -78,8 +80,6 @@ Keyboard Input
 | **App** | `App/LaunchAtLoginManager.swift` | Launch-at-login via `SMAppService` |
 | | `App/Notifications.swift` | Notification name constants for settings changes |
 | | `App/SettingsWindowManager.swift` | Settings window lifecycle (open/focus) |
-| **Shared** | `Shared/AXElementRef.swift` | CF reference-counting wrapper for `AXUIElement` — prevents double-free when structs are copied |
-| **Debug** | `Debug/AccessibilityTreeDumper.swift` | Dumps full AX tree of frontmost app; useful when debugging scanner issues |
 
 ### Patterns
 

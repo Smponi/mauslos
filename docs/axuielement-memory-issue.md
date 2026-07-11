@@ -1,90 +1,75 @@
-# AXUIElement Memory Management Issue
+# AXUIElement ownership
 
-> **Status:** ✅ Fixed via `AXElementRef` wrapper class
-> **Affected:** `HintableElement`, `ActionItem`
-> **Read when:** Working on HintableElement, HintMatcher, or accessibility scanning
+> read_when: changing Accessibility handle lifetime, Sendability, target snapshots, cache entries, or target actions
 
-## Problem (Solved)
+**Status:** resolved structurally by executor confinement and a value-only concurrency seam.
 
-`AXUIElement` is a Core Foundation type (`CFTypeRef`) that uses manual reference counting. When stored in a Swift struct, Swift's ARC does **not** automatically manage the CF retain/release cycle.
+## Previous failure mode
 
-When a struct containing `AXUIElement` is copied (value semantics), the pointer is copied but the CF retain count is **not** increased:
+Hint and Action values retained live `AXUIElement` references through a reference-count wrapper marked
+`@unchecked Sendable`. Copies could outlive the target app, cross actor/queue boundaries, and turn cached presentation
+state into a live cross-process capability. The wrapper addressed retain/release mechanics but did not establish safe
+concurrency ownership or stale-target semantics.
 
-1. Original struct destroyed → CF release called
-2. Copy still holds now-invalid pointer
-3. Copy destroyed → **double-free crash**
+## Current ownership model
 
-### Crash Signature (Before Fix)
-
-```
-___BUG_IN_CLIENT_OF_LIBMALLOC_POINTER_BEING_FREED_WAS_NOT_ALLOCATED
-swift::TaskLocal::StopLookupScope::~StopLookupScope()
-HintMatcher.__deallocating_deinit
-```
-
-## Solution Implemented
-
-**Option 4: Wrapper class** - See `AXElementRef.swift`
-
-```swift
-// AXElementRef.swift
-final class AXElementRef: @unchecked Sendable {
-    private let unmanagedElement: Unmanaged<AXUIElement>
-
-    var element: AXUIElement {
-        unmanagedElement.takeUnretainedValue()
-    }
-
-    init(_ element: AXUIElement) {
-        // passRetained: +1 retain count
-        self.unmanagedElement = Unmanaged.passRetained(element)
-    }
-
-    deinit {
-        // release: -1 retain count
-        unmanagedElement.release()
-    }
-}
-
-// Usage in HintableElement.swift
-struct HintableElement {
-    let elementRef: AXElementRef  // Wrapper class - proper reference counting
-    var element: AXUIElement { elementRef.element }  // Convenience accessor
-}
+```text
+SystemAccessibilityTransport
+  -> SystemAXNode (retained Unmanaged<AXUIElement>, deliberately non-Sendable)
+  -> AccessibilityScanner actor on dedicated serial executor
+  -> TargetSnapshot / ScanSnapshot values
+  -> MainActor mode and cache
 ```
 
-### Why This Works
+`SystemAXNode` is the only retained scan-node wrapper. It is actor-confined and never appears in an async protocol,
+request, snapshot, mode model, cache, or callback. `AXElementRef` and the old live-element properties were removed.
+No new `@unchecked Sendable` escape hatch is used.
 
-1. `AXElementRef` is a **class** (reference type) → Swift's ARC manages it
-2. When struct is copied, only the class pointer is copied (not the AXUIElement)
-3. Multiple struct copies share the same `AXElementRef` instance
-4. `deinit` is called exactly once when last reference goes away
+`SystemAccessibilityObserver` similarly confines its live observer, run-loop source, application element, and
+`Unmanaged` callback context to the same serial executor. The callback ignores the supplied element and emits only a
+Sendable change signal.
 
-### Files Changed
+## Value seam
 
-| File | Change |
-|------|--------|
-| `mouseless/Shared/AXElementRef.swift` | New wrapper class |
-| `mouseless/HintMode/HintableElement.swift` | `element` → `elementRef: AXElementRef` |
-| `mouseless/ActionMode/ActionItem.swift` | `element` → `elementRef: AXElementRef` |
-| `mouseless/HintMode/ConcurrentAccessibilityScanner.swift` | Wrap with `AXElementRef(element)` |
-| `mouseless/ActionMode/ActionScanner.swift` | Wrap with `AXElementRef(element)` |
+`TargetSnapshot` records only:
+
+- PID;
+- role/subrole;
+- optional stable Accessibility identifier;
+- expected frame;
+- menu breadcrumb for menu targets;
+- presentation values such as hint, label, shortcut, and target kind.
+
+`ScanSnapshot` is compile-time asserted Sendable in tests and recursively inspected to guard against accidental
+`AXUIElement`, `AXElementRef`, or `Unmanaged` storage.
+
+## Action-time resolution
+
+A snapshot is not authority to act. Before a click, drag, menu action, or scroll-target commit:
+
+1. create a fresh application AX element for the recorded PID;
+2. resolve by hit-test plus bounded parent walk, or by menu breadcrumb;
+3. validate role, identifier when present, and expected geometry;
+4. perform the action or return the newly validated frame;
+5. fail as stale on mismatch.
+
+This handles both ownership and wrong-app/stale-layout risk. The value cache can remain lightweight without keeping
+foreign-process objects alive.
 
 ## Verification
 
-Memory management tests pass:
-- `testAXElementRefMemoryManagement()` - ✅
-- `testHintableElementCopy()` - ✅
-- `testArrayStorageInClass()` - ✅
+Relevant tests:
 
-No more `___BUG_IN_CLIENT_OF_LIBMALLOC_POINTER_BEING_FREED_WAS_NOT_ALLOCATED` crashes.
+- `testScanSnapshotIsSendableValueDataWithoutLiveAXReferences`;
+- `testTargetIsResolvedAndValidatedJustBeforeOperation`;
+- `testRequestPIDStampsSnapshotAndEveryTargetIdentity`;
+- latest-generation and cancellation commit tests;
+- HintableElement value-copy tests.
 
-## Known Issue: HintMatcher Tests
+## Remaining limitations
 
-Some HintMatcher tests still fail with `signal abrt` but this is a **separate test infrastructure issue**, not the memory bug. The memory-specific tests (`testAXElementRefMemoryManagement`, `testHintableElementCopy`) pass, proving the memory fix works.
-
-The HintMatcher test failures appear to be related to:
-- Test process startup/initialization
-- App delegate lifecycle during testing
-
-This needs separate investigation.
+- A synchronous AX call already in flight cannot be cancelled by the system API.
+- Controls without stable identifiers can be ambiguous; geometry/role validation intentionally fails closed when
+  resolution does not match.
+- Swift 6 complete checking for the whole project remains separate debt, but the scanner boundary itself does not
+  rely on unchecked live-handle transfer.

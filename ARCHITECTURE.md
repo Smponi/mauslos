@@ -1,141 +1,193 @@
 # Architecture Overview
 
-Read when: changing mode routing, AX scanning, overlays, settings, permissions, or release-critical app boundaries.
+Read when: changing mode routing, Accessibility scanning, overlays, settings, permissions, or concurrency boundaries.
 
-This document describes the high-level architecture of Mouseless, its security implications, and key design decisions.
+Mouseless is a native macOS event interceptor and input synthesizer. Its three system boundaries are:
 
-## Core Design
+1. global keyboard input through `CGEventTap`;
+2. mouse synthesis through `CGEvent`;
+3. third-party UI analysis through `AXUIElement`.
 
-Mouseless acts as an **Event Interceptor** and **Input Synthesizer**. Architecture rests on three pillars:
-
-1. **Input Monitoring (The Ears):** Intercept global keyboard events via `CGEventTap`.
-2. **Mouse Control (The Hands):** Synthesize mouse events via `CGEvent`.
-3. **UI Analysis (The Eyes):** Scan screen content via the Accessibility API (`AXUIElement`).
+## Runtime flow
 
 ```mermaid
-graph TD
-    User[User Input] -->|CGEventTap| EventManager[EventTapManager]
+flowchart TD
+    Keys["Keyboard input"] --> Tap["EventTapManager"]
+    Tap --> VIM["VIMModeController<br/>cached secure-focus state only"]
+    Tap --> Hint["HintModeController"]
+    Tap --> Action["ActionModeController"]
+    Tap --> Scroll["ScrollModeController"]
+    Tap --> Grid["GridModeController"]
 
-    EventManager -->|VIM enabled?| VIMController[VIMModeController]
-    VIMController -->|enterHint/Grid/Action/Scroll| EventManager
+    Hint --> Coordinator["LatestScanCoordinator<br/>PID + generation"]
+    Action --> Coordinator
+    Scroll --> Coordinator
+    Cache["HintCacheManager"] --> Coordinator
 
-    EventManager -->|Hint Mode| HintController[HintModeController]
-    EventManager -->|Grid Mode| GridController[GridModeController]
-    EventManager -->|Action Mode| ActionController[ActionModeController]
-    EventManager -->|Scroll Mode| ScrollController[ScrollModeController]
-    EventManager -->|No Match| System[System Pass-through]
+    Coordinator --> Request["ScanRequest<br/>immutable PID, desktop, config,<br/>generation, deadline"]
+    Request --> Scanner["AccessibilityScanner actor"]
+    Observer["SystemAccessibilityObserver"] --> Queue["one shared serial<br/>Accessibility executor"]
+    Scanner --> Queue
+    Queue --> Transport["SystemAccessibilityTransport"]
+    Transport --> Target["Target application AX tree"]
 
-    HintController -->|Scan Request| ConcurrentScanner[ConcurrentAccessibilityScanner]
-    ConcurrentScanner -->|AXUIElement| TargetApp[Target App]
-    ConcurrentScanner -->|Hint Data| HintOverlay[HintOverlayWindow]
+    Scanner --> Snapshot["ScanSnapshot<br/>Sendable value data only"]
+    Snapshot --> Coordinator
+    Coordinator --> UI["MainActor UI state"]
 
-    ActionController -->|Scan Request| ActionScanner[ActionScanner]
-    ActionScanner -->|Menu + AX| TargetApp
-
-    ScrollController -->|Scan Request| ScrollScanner[ScrollAreaScanner]
-    ScrollScanner -->|Native/Electron/Heuristic| TargetApp
-    ScrollController -->|Selection UI| ScrollHighlight[ScrollHighlightOverlay]
-
-    GridController -->|State Machine| GridOverlay[GridOverlayWindow]
-    GridOverlay -->|Liquid Glass| User
-
-    EventManager -->|Click/Move/Scroll| MouseController[MouseController]
-    MouseController -->|CGEvent Post| System
+    UI --> Resolve["perform/validate<br/>just-in-time target resolution"]
+    Resolve --> Scanner
+    Tap --> Mouse["MouseController"]
+    Mouse --> System["macOS"]
 ```
 
-## Tech Stack & Frameworks
+Grid mode is geometric and does not use Accessibility. Hint, Action, Scroll, cache refreshes, secure-focus reads, and
+AX observation share the same Accessibility runtime instead of owning divergent AX transports.
 
-### Why native frameworks?
+## Accessibility concurrency boundary
 
-Mouseless must be extremely performant and reach deep into the system. Cross-platform solutions (Electron etc.) lack access to low-level `CGEvent` APIs or would be too slow for real-time cursor rendering.
+### Before
 
-| Component | Framework | Rationale |
-|-----------|-----------|-----------|
-| **Core Logic** | `Foundation` / `Swift` | Type safety, concurrency (`async/await`, strict Swift 6). |
-| **Input** | `CoreGraphics` (`CGEventTap`) | Only API that can intercept global input *before* other apps. |
-| **UI Scanning** | `ApplicationServices` (`AXUIElement`) | Access to the UI tree (DOM-like) of third-party apps. |
-| **Overlay UI** | `AppKit` + `SwiftUI` | `NSWindow` for transparent overlays, `SwiftUI` for declarative UI. |
-| **Liquid Glass** | `SwiftUI` (macOS 26+) | `GlassEffectContainer`, `.glassEffect()` for modern UI. |
+```text
+MainActor controller
+  -> Task / TaskGroup / Task.detached
+     -> scanner type implicitly MainActor because SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+        -> synchronous recursive AX IPC
+        -> live AXUIElement references returned to UI/cache
+```
 
-## SwiftUI / AppKit Boundaries
+Task syntax did not create an isolation boundary. Calls to the implicitly isolated scanner could hop back to the
+MainActor, so blocking AX work competed with overlays and the global input path.
 
-Mouseless is a macOS app, so the imperative bridge is AppKit rather than UIKit.
-SwiftUI owns settings, labels, overlays, and declarative view composition. AppKit
-is intentionally limited to system edges SwiftUI does not model cleanly:
+### After
 
-- `NSWindow` overlay hosts for hint, grid, action, scroll, status, onboarding, and VIM indicators.
-- `NSStatusItem`, `NSPopover`, and app lifecycle hooks in `AppDelegate`.
-- Global event interception via `CGEventTap`.
-- Accessibility tree access via `AXUIElement`.
-- Launch-at-login and notification observers.
+```text
+MainActor
+  -> capture frontmost application once
+  -> construct immutable ScanRequest
+  -> LatestScanCoordinator
+     -> AccessibilityScanner custom SerialExecutor
+        -> all synchronous AX transport calls
+        -> ScanSnapshot values
+     -> PID + generation + cancellation validation
+  -> small value-only UI/cache state
+```
 
-Keep future bridges narrow: wrap the AppKit object at the boundary, pass value
-state into SwiftUI views, and avoid letting `NSWindow`, `AXUIElement`, or
-`NSStatusItem` leak through unrelated UI layers.
+`AccessibilityScanner` is an actor whose `unownedExecutor` is a dedicated `DispatchSerialQueue`. The same queue
+confines observer setup and teardown. Live `AXUIElement`, `AXObserver`, `CFRunLoopSource`, and `Unmanaged`
+storage never cross that boundary.
 
-## Permissions & Security
+### Why one serial executor
 
-Mouseless requires broad permissions because it monitors and controls user input.
+AX calls are synchronous cross-process requests. The target app often must service them on its own UI thread.
+Parallel subtree workers can therefore increase queueing, target-app contention, cancellation complexity, and live
+handle ownership without guaranteeing throughput. One user-initiated serial executor provides:
 
-### 1. Accessibility
+- deterministic ownership for non-Sendable AX handles;
+- no blocking work on the MainActor or Swift cooperative global executor;
+- one cancellation checkpoint sequence;
+- stable batching and traversal order;
+- shared back-pressure across Hint, Action, Scroll, focus, and observation work.
 
-- **Required for:** `CGEventTap` (keyboard reading) and `AXUIElement` (screen reading).
-- **Without it:** App launches but receives no events and can't scan windows.
-- **Check:** `AXIsProcessTrusted()` — must return `true` before starting the event tap.
-- **Settings URL:** `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`
+Bounded parallelism should only be reconsidered after real application traces demonstrate independent target-side
+capacity. See [Accessibility scanning](docs/accessibility-scanning.md).
 
-### 2. Input Monitoring
+## Request, snapshot, and action ownership
 
-- **Required for:** `CGEventTap` at `.cgSessionEventTap` on macOS 10.15+.
-- **Without it:** `CGEvent.tapCreate` returns `nil` even when Accessibility is granted. This is a separate TCC category.
-- **Distinction:** `.cgSessionEventTap` intercepts the event *stream* (before delivery); `.cghidEventTap` intercepts at the HID driver level. Mouseless uses `.cgSessionEventTap` for lower latency.
-- **Settings URL:** `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_InputMonitoring`
+`ScanRequest` binds:
 
-### 3. App Sandbox — Disabled
+- explicit target PID and optional bundle identifier;
+- immutable display frames and desktop union captured on the MainActor;
+- immutable scope and scan limits;
+- monotonically increasing generation;
+- optional monotonic deadline.
 
-- **Status:** ❌ Must be OFF.
-- **Reason:** Sandbox isolates processes. Mouseless *must* perform IPC with other apps (Xcode, Chrome, Finder) to read their buttons and links. With sandbox active, macOS blocks every `AXUIElement` call with `AXErrorCannotComplete -25211`.
+The scanner never asks `NSWorkspace.frontmostApplication` itself. `ScanSnapshot` and `TargetSnapshot` contain
+only value data: PID, stable identity hints, role, optional identifier/frame, generated hint, and presentation
+metadata. No live AX reference enters a mode controller or cache.
 
-### 4. Secure Input Limitation
+`LatestScanCoordinator` permits a commit only when request PID, result PID, request generation, current generation,
+and cancellation state still agree. Cancellation cannot interrupt a synchronous AX call already executing because
+the system API has no cancellation primitive; it stops at the next boundary and always prevents a stale commit.
 
-- When a password field has focus, macOS activates "Secure Input."
-- `CGEventTap` is temporarily disabled by the system — Mouseless cannot intercept keyboard input in this mode. This is a macOS security feature, not a bug.
+Immediately before a click, menu action, drag completion, or scroll selection, the scanner creates a fresh
+application element for the recorded PID, resolves the target by menu path or hit-test plus stable identity, validates
+role/identifier/frame, and only then performs the action or returns a current frame.
 
-### 5. `AXEnabledChanged` Notification
+## Traversal invariants
 
-- When the user revokes Accessibility in System Settings, `DistributedNotificationCenter` posts `com.apple.AXEnabledChanged`.
-- `AppDelegate` observes this and calls `eventTapManager.stop()` to cleanly shut down.
+- `AXVisibleChildren` is preferred whenever non-empty; no arbitrary first-50 child prefix exists.
+- A frameless container is traversed. Only the container itself is ineligible as a positioned target.
+- Cycles are rejected through an actor-confined visited set.
+- Batch attribute reads populate an internal node snapshot; actions are cached per node during a scan.
+- Web-area depth treats Chromium wrapper groups specially; native containers count normally.
+- Results are deduplicated, clipped to the captured display snapshot, bounded by scope, then assigned hints.
 
-## Project Structure
+## Event-tap invariant
+
+The event callback performs zero AX calls. VIM secure-field detection is refreshed asynchronously on the shared
+Accessibility executor and exposed as a one-second MainActor cache. Missing or expired state fails safe to Insert
+mode. The AX observer callback only schedules a value-free notification; it does not inspect the callback element.
+
+## SwiftUI and AppKit boundaries
+
+SwiftUI owns settings and view composition. AppKit is limited to:
+
+- overlay and settings `NSWindow` hosts;
+- `NSStatusItem`, notifications, and app lifecycle;
+- `CGEventTap`;
+- the narrow Accessibility runtime;
+- launch-at-login integration.
+
+Pass value state into SwiftUI. Do not leak `NSWindow`, `NSStatusItem`, or AX handles across unrelated modules.
+
+## Permissions and security
+
+- Accessibility permission is required for event taps and AX IPC.
+- Input Monitoring is a separate TCC permission for global input.
+- App Sandbox remains disabled because Mouseless performs cross-process Accessibility IPC.
+- Secure Input can disable event interception; Mouseless cannot bypass that system restriction.
+- Logs and signposts expose counts and durations only—never labels, typed input, menu paths, or coordinates.
+
+## Project structure
 
 ```text
 mouseless/
-├── App/                      # LaunchAtLoginManager, Notifications, SettingsWindowManager
-├── Core/                     # EventTapManager base, routing/actions/modes/delegates, MouseController, settings, Logger
-│   └── Protocols/            # DI protocols: MouseControlling, SettingsProviding, *ModeControlling
-├── HintMode/                 # Scanner base + tree/clickability/post-process extensions, HintModeController, overlay, cache
-├── GridMode/                 # GridModeController, GridOverlayWindow, GridTypes
-├── ActionMode/               # ActionModeController, ActionScanner, ActionItem, ActionOverlayWindow
-├── ScrollMode/               # ScrollModeController, ScrollAreaScanner, ScrollHighlightOverlay
-├── VIM/                      # VIMModeController, VIMTypes, VIMIndicatorWindow
-├── UI/                       # Settings root plus focused General/Grid/Scroll/Keybinding/Click/VIM panes
-├── Shared/                   # AXElementRef (CF ref-count wrapper)
-├── Debug/                    # AccessibilityTreeDumper
-└── Resources/                # Assets.xcassets, Info.plist
+├── Accessibility/            # Request/snapshot API, serial scanner, transport, observer, metrics, latest-wins
+├── App/                      # Lifecycle, notifications, launch at login, settings window
+├── Core/                     # Event tap, routing, mouse synthesis, settings, logging, DI protocols
+├── HintMode/                 # Value projections, cache, UI watcher, controller, overlay
+├── ActionMode/               # Value mapper, controller, fuzzy matcher, overlay
+├── ScrollMode/               # Common scanner consumer, selection/highlight UI
+├── GridMode/                 # Geometry-only grid state and overlay
+├── VIM/                      # VIM state, cached focus state, indicator
+├── UI/                       # Settings and onboarding views
+└── Resources/                # Assets and Info.plist
 ```
 
-## Dependency Injection
+## Dependency injection
 
-All core components use protocol-based DI for testability:
+Production uses `AccessibilityRuntime.shared`. Tests inject:
 
-- `MouseControlling` — mouse operations
-- `SettingsProviding` — settings access
-- `HintModeControlling` / `GridModeControlling` / `ActionModeControlling` / `ScrollModeControlling` — mode controllers
+- `AccessibilityTransport` for synchronous AX behavior;
+- `AccessibilityScanClock` for monotonic time;
+- `AccessibilityAccessing` for async scans, focus reads, and actions;
+- `WorkspaceApplicationProviding` for a single frontmost-app snapshot;
+- existing mouse, settings, and mode protocols.
 
-`EventTapManager` accepts all dependencies via its full initializer; the convenience `init` wires up production defaults.
+The transport is internal. Mode code depends only on the small value-oriented async interface.
+
+## Swift concurrency status
+
+The Accessibility module is written for Swift 6 complete concurrency checking and introduces no
+`@unchecked Sendable` escape hatch. The project still compiles in Swift 5 mode with default MainActor isolation.
+Forcing Swift 6 complete checking currently exposes pre-existing debt in `Core/AccessibilityManager.swift` and
+some test conformances. That migration is separate; do not infer whole-project Swift 6 compliance.
 
 ## References
 
-- [Quartz Event Services (CGEvent)](https://developer.apple.com/documentation/coregraphics/quartz_event_services)
-- [Accessibility API (AXUIElement)](https://developer.apple.com/documentation/applicationservices/axuielement_information)
-- [TCC / Privacy (Input Monitoring)](https://developer.apple.com/documentation/bundleresources/information_property_list/nsinputmonitoringusagedescription)
+- [Accessibility scanning and measurement](docs/accessibility-scanning.md)
+- [Quartz Event Services](https://developer.apple.com/documentation/coregraphics/quartz-event-services)
+- [AXUIElement](https://developer.apple.com/documentation/applicationservices/axuielement)
+- [Swift SerialExecutor](https://developer.apple.com/documentation/swift/serialexecutor)
+- [AXUIElementCopyMultipleAttributeValues](https://developer.apple.com/documentation/applicationservices/1462051-axuielementcopymultipleattribute)
