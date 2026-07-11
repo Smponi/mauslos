@@ -105,6 +105,7 @@ final class AccessibilityScannerConcurrencyTests: XCTestCase {
             configuration: AccessibilityScanConfiguration(
                 scope: .hints,
                 maxDepth: 10,
+                maxResults: 300,
                 hintCharacters: "asdf",
                 electronAccessibilityEnabled: false,
                 experimentalHeuristicsEnabled: false
@@ -115,7 +116,7 @@ final class AccessibilityScannerConcurrencyTests: XCTestCase {
     }
 }
 
-private final class FixtureAXNode: Hashable {
+private final class FixtureAXNode: Hashable, Sendable {
     let id: Int
     let snapshot: AXNodeSnapshot<FixtureAXNode>
 
@@ -140,7 +141,17 @@ private struct FixtureAXTransport: AccessibilityTransport {
         root
     }
 
-    func enableBrowserAccessibility(for _: FixtureAXNode) {}
+    func systemWide() -> FixtureAXNode {
+        root
+    }
+
+    func focusedElement(of _: FixtureAXNode) -> FixtureAXNode? {
+        nil
+    }
+
+    func enableBrowserAccessibility(for _: FixtureAXNode) -> Int {
+        0
+    }
 
     func windows(of _: FixtureAXNode) -> [FixtureAXNode] {
         []
@@ -148,6 +159,10 @@ private struct FixtureAXTransport: AccessibilityTransport {
 
     func snapshot(of node: FixtureAXNode) -> AXNodeSnapshot<FixtureAXNode>? {
         node.snapshot
+    }
+
+    func actions(of node: FixtureAXNode) -> Set<String> {
+        node.snapshot.actions
     }
 
     func menuBar(of _: FixtureAXNode) -> FixtureAXNode? {

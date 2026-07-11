@@ -1,25 +1,29 @@
 import CoreGraphics
 import Foundation
 
-// MARK: - Scan Request
+// MARK: - AccessibilityScanScope
 
-nonisolated enum AccessibilityScanScope: Sendable, Equatable {
+nonisolated enum AccessibilityScanScope: Equatable {
     case hints
     case actions(includeMenuBar: Bool, includeSystemMenu: Bool)
     case scrollAreas
 }
 
-nonisolated struct AccessibilityScanConfiguration: Sendable, Equatable {
+// MARK: - AccessibilityScanConfiguration
+
+nonisolated struct AccessibilityScanConfiguration: Equatable {
     let scope: AccessibilityScanScope
     let maxDepth: Int
+    let maxResults: Int
     let hintCharacters: String
     let electronAccessibilityEnabled: Bool
     let experimentalHeuristicsEnabled: Bool
 }
 
-nonisolated struct DesktopSnapshot: Sendable, Equatable {
-    let accessibilityFrames: [CGRect]
-    let accessibilityDesktopFrame: CGRect
+// MARK: - DesktopSnapshot
+
+nonisolated struct DesktopSnapshot: Equatable {
+    // MARK: - Lifecycle
 
     init(accessibilityFrames: [CGRect]) {
         self.accessibilityFrames = accessibilityFrames
@@ -27,9 +31,16 @@ nonisolated struct DesktopSnapshot: Sendable, Equatable {
             $0.union($1)
         }
     }
+
+    // MARK: - Internal
+
+    let accessibilityFrames: [CGRect]
+    let accessibilityDesktopFrame: CGRect
 }
 
-nonisolated struct ScanRequest: Sendable {
+// MARK: - ScanRequest
+
+nonisolated struct ScanRequest {
     let pid: pid_t
     let bundleIdentifier: String?
     let desktop: DesktopSnapshot
@@ -38,15 +49,17 @@ nonisolated struct ScanRequest: Sendable {
     let deadline: ContinuousClock.Instant?
 }
 
-// MARK: - Value-only Results
+// MARK: - AccessibilityTargetKind
 
-nonisolated enum AccessibilityTargetKind: Sendable, Equatable {
+nonisolated enum AccessibilityTargetKind: Equatable {
     case clickable
     case menuItem
     case scrollArea
 }
 
-nonisolated struct TargetIdentity: Sendable, Equatable {
+// MARK: - TargetIdentity
+
+nonisolated struct TargetIdentity: Equatable {
     let pid: pid_t
     let role: String
     let subrole: String
@@ -55,7 +68,9 @@ nonisolated struct TargetIdentity: Sendable, Equatable {
     let menuPath: [String]
 }
 
-nonisolated struct TargetSnapshot: Identifiable, Sendable, Equatable {
+// MARK: - TargetSnapshot
+
+nonisolated struct TargetSnapshot: Identifiable, Equatable {
     let id: UUID
     let identity: TargetIdentity
     let kind: AccessibilityTargetKind
@@ -68,7 +83,9 @@ nonisolated struct TargetSnapshot: Identifiable, Sendable, Equatable {
     let isTextElement: Bool
 }
 
-nonisolated struct ScanMetrics: Sendable, Equatable {
+// MARK: - ScanMetrics
+
+nonisolated struct ScanMetrics: Equatable {
     let totalDurationNanoseconds: UInt64
     let firstUsefulResultNanoseconds: UInt64?
     let visitedNodes: Int
@@ -78,47 +95,67 @@ nonisolated struct ScanMetrics: Sendable, Equatable {
     let mainThreadAXCalls: Int
 }
 
-nonisolated struct ScanSnapshot: Sendable, Equatable {
+// MARK: - ScanSnapshot
+
+nonisolated struct ScanSnapshot: Equatable {
     let pid: pid_t
     let generation: UInt64
     let targets: [TargetSnapshot]
     let metrics: ScanMetrics
 }
 
-// MARK: - Just-in-time Target Operations
+// MARK: - TargetOperation
 
-nonisolated enum TargetOperation: Sendable, Equatable {
+nonisolated enum TargetOperation: Equatable {
     case press
     case showMenu
     case validate
 }
 
-nonisolated struct TargetOperationRequest: Sendable {
+// MARK: - TargetOperationRequest
+
+nonisolated struct TargetOperationRequest {
     let target: TargetSnapshot
     let operation: TargetOperation
     let deadline: ContinuousClock.Instant?
 }
 
-nonisolated enum TargetOperationResult: Sendable, Equatable {
+// MARK: - TargetOperationResult
+
+nonisolated enum TargetOperationResult: Equatable {
     case performed
     case valid(frame: CGRect)
     case staleTarget
     case unsupported
 }
 
-nonisolated enum AccessibilityScanError: Error, Sendable, Equatable {
+// MARK: - AccessibilityScanError
+
+nonisolated enum AccessibilityScanError: Error, Equatable {
     case cancelled
     case deadlineExceeded
     case targetApplicationUnavailable
 }
 
+// MARK: - AccessibilityScanning
+
 nonisolated protocol AccessibilityScanning: Sendable {
     func scan(_ request: ScanRequest) async throws -> ScanSnapshot
 }
+
+// MARK: - AccessibilityTargetPerforming
 
 nonisolated protocol AccessibilityTargetPerforming: Sendable {
     func perform(_ request: TargetOperationRequest) async -> TargetOperationResult
 }
 
-nonisolated protocol AccessibilityAccessing: AccessibilityScanning, AccessibilityTargetPerforming {}
+// MARK: - AccessibilityFocusReading
 
+nonisolated protocol AccessibilityFocusReading: Sendable {
+    func focusedRole() async -> String?
+}
+
+// MARK: - AccessibilityAccessing
+
+nonisolated protocol AccessibilityAccessing: AccessibilityScanning, AccessibilityTargetPerforming,
+    AccessibilityFocusReading {}

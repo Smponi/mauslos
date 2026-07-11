@@ -52,6 +52,8 @@
 # Misc
 --self remove
 --selfrequired
+# SwiftLint requires isolation modifiers before access/final modifiers.
+--modifierorder override,isolated,nonisolated,nonisolated(unsafe),private,fileprivate,internal,package,public,open,private(set),fileprivate(set),internal(set),package(set),public(set),open(set),final,dynamic,optional,required,convenience,indirect,lazy,weak,unowned,unowned(safe),unowned(unsafe),static,class,borrowing,consuming,mutating,nonmutating,prefix,infix,postfix,async
 --extensionacl on-declarations
 --redundanttype inferred
 --emptybraces no-space
