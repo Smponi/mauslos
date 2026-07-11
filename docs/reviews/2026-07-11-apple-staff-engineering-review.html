@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mouseless — Apple Staff Engineering Review</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "base", securityLevel: "loose" });
+  </script>
+  <style>
+    :root { color-scheme: light; --ink:#13201c; --paper:#f3f1ea; --accent:#087f5b; --danger:#b42318; --amber:#9a6700; }
+    html { scroll-behavior:smooth; }
+    body { background:var(--paper); color:var(--ink); font-family:"Avenir Next",Avenir,"Helvetica Neue",sans-serif; }
+    h1,h2,h3,.editorial { font-family:Iowan Old Style,Baskerville,Georgia,serif; }
+    .noise { background-image:radial-gradient(rgba(19,32,28,.08) .7px,transparent .7px); background-size:8px 8px; }
+    .hairline { box-shadow:0 1px 0 rgba(19,32,28,.1); }
+    .card { background:rgba(255,255,252,.78); border:1px solid rgba(19,32,28,.12); box-shadow:0 18px 50px rgba(19,32,28,.06); }
+    .p0 { border-left:5px solid var(--danger); }
+    .p1 { border-left:5px solid var(--amber); }
+    .p2 { border-left:5px solid #64748b; }
+    .module { border:1px solid #9aa6a0; background:#fff; border-radius:.65rem; padding:.65rem; font-size:.72rem; text-align:center; }
+    .module.deep { border:3px solid #163f35; background:#163f35; color:white; min-height:9rem; display:flex; flex-direction:column; justify-content:center; }
+    .seam { border-top:2px dashed #7c8b85; }
+    .leak { color:var(--danger); font-weight:700; }
+    .meter { background:#deddd5; height:7px; border-radius:999px; overflow:hidden; }
+    .meter > div { display:block; height:100%; background:#163f35; border-radius:inherit; }
+    code { font-family:"SFMono-Regular",Consolas,monospace; font-size:.88em; }
+    @media print { .no-print { display:none !important; } body { background:#fff; } .card { box-shadow:none; break-inside:avoid; } }
+  </style>
+</head>
+<body>
+  <header class="noise border-b border-emerald-950/15">
+    <div class="mx-auto max-w-6xl px-6 py-16 lg:py-24">
+      <div class="mb-8 flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[.2em] text-emerald-900/70">
+        <span>Senior Apple Staff Review</span><span>·</span><span>11. Juli 2026</span><span>·</span><span>Revision cfce5680</span>
+      </div>
+      <div class="grid gap-10 lg:grid-cols-[1fr_280px] lg:items-end">
+        <div>
+          <h1 class="max-w-4xl text-5xl font-semibold leading-[.95] tracking-[-.035em] md:text-7xl">Mouseless hat eine starke Basis. Für 1.0 fehlen noch die Sicherheitsgurte.</h1>
+          <p class="mt-8 max-w-3xl text-lg leading-8 text-emerald-950/70">Native Frameworks, gute AX-Ideen, saubere Formatierung. Aber: fünf Release-Stopper, falsches Concurrency-Modell, nicht-gatende CI und zentrale Interaktionen ohne belastbare Tests.</p>
+        </div>
+        <div class="rounded-3xl bg-[#b42318] p-7 text-white shadow-2xl shadow-red-950/15">
+          <div class="text-xs font-bold uppercase tracking-[.24em] text-white/70">Ship verdict</div>
+          <div class="editorial mt-3 text-5xl font-bold">NO‑GO</div>
+          <p class="mt-3 text-sm leading-6 text-white/80">Nicht als öffentliche 1.0 releasen, bevor P0 geschlossen und CI wirklich rot werden kann.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="no-print sticky top-0 z-20 border-b border-emerald-950/10 bg-[#f3f1ea]/90 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-6xl gap-6 overflow-x-auto px-6 py-4 text-sm font-semibold">
+      <a href="#score" class="hover:text-emerald-700">Score</a><a href="#blocker" class="hover:text-emerald-700">P0</a>
+      <a href="#findings" class="hover:text-emerald-700">Findings</a><a href="#ux" class="hover:text-emerald-700">UI/UX</a>
+      <a href="#architecture" class="hover:text-emerald-700">Architektur</a><a href="#sequence" class="hover:text-emerald-700">Reihenfolge</a>
+      <a href="2026-07-11-apple-staff-engineering-review.md" class="ml-auto whitespace-nowrap text-emerald-800">Vollständiger Agent-Handoff ↗</a>
+    </div>
+  </nav>
+
+  <main class="mx-auto max-w-6xl space-y-24 px-6 py-16">
+    <section id="score">
+      <div class="mb-10 flex items-end justify-between gap-6"><div><div class="text-xs font-bold uppercase tracking-[.2em] text-emerald-800">Readiness</div><h2 class="mt-2 text-4xl font-semibold">Die Lücke ist nicht Styling. Es sind Invarianten.</h2></div><div class="hidden text-right text-sm text-slate-500 md:block">Lint ✓ · Format ✓ · unsigned Build ✓ · Tests ✓<br>Dokumentierter Build ✗ · App Coverage 11,71%</div></div>
+      <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div class="card rounded-2xl p-6"><div class="flex justify-between"><b>Input correctness</b><span>4/10</span></div><div class="meter mt-4"><div style="width:40%"></div></div><p class="mt-3 text-sm text-slate-600">Drag und Leader-Aktionen nicht single-owner.</p></div>
+        <div class="card rounded-2xl p-6"><div class="flex justify-between"><b>Performance</b><span>5/10</span></div><div class="meter mt-4"><div style="width:50%"></div></div><p class="mt-3 text-sm text-slate-600">AX effektiv auf MainActor; IPC im Event-Tap.</p></div>
+        <div class="card rounded-2xl p-6"><div class="flex justify-between"><b>Native UI/UX</b><span>6/10</span></div><div class="meter mt-4"><div style="width:60%"></div></div><p class="mt-3 text-sm text-slate-600">Gute Primitives, schwache Semantik.</p></div>
+        <div class="card rounded-2xl p-6"><div class="flex justify-between"><b>Test confidence</b><span>3/10</span></div><div class="meter mt-4"><div style="width:30%"></div></div><p class="mt-3 text-sm text-slate-600">Produktcode-Coverage 11,71%.</p></div>
+        <div class="card rounded-2xl p-6"><div class="flex justify-between"><b>CI / Release</b><span>3/10</span></div><div class="meter mt-4"><div style="width:30%"></div></div><p class="mt-3 text-sm text-slate-600">Lint, Format, Tests dürfen fehlschlagen.</p></div>
+        <div class="card rounded-2xl p-6"><div class="flex justify-between"><b>Open Source</b><span>2/10</span></div><div class="meter mt-4"><div style="width:20%"></div></div><p class="mt-3 text-sm text-slate-600">Keine License, Security- oder Contribution-Policy.</p></div>
+      </div>
+    </section>
+
+    <section id="blocker">
+      <div class="mb-10"><div class="text-xs font-bold uppercase tracking-[.2em] text-red-700">P0 · Release blockers</div><h2 class="mt-2 text-4xl font-semibold">Fünf Dinge, die vor jeder öffentlichen 1.0 weg müssen</h2></div>
+      <div class="grid gap-5 lg:grid-cols-2">
+        <article class="card p0 rounded-2xl p-7 lg:col-span-2"><div class="flex gap-5"><div class="editorial text-5xl text-red-700">01</div><div><h3 class="text-2xl font-bold">Drag toggelt beim Eintritt zweimal</h3><p class="mt-3 leading-7 text-slate-700">Manager startet Drag, Controller meldet Start, Delegate toggelt erneut. Beim Abschluss kann ein neues mouseDown statt mouseUp entstehen — macOS bleibt potenziell im Drag hängen.</p><div class="mt-4 rounded-xl bg-red-50 p-4 font-mono text-sm text-red-900">EventTapManager+Modes:12–17,42–47 → Hint/Grid start delegate → EventTapManager+Delegates:41–58,133–150</div><p class="mt-4 font-semibold">Fix: <code>beginDrag / updateDrag / endDrag</code>, idempotent, exakt ein Lifecycle-Owner.</p></div></div></article>
+        <article class="card p0 rounded-2xl p-7"><div class="text-xs font-bold uppercase tracking-widest text-red-700">02 · Performance</div><h3 class="mt-2 text-2xl font-bold">“Concurrent” Scanner läuft MainActor</h3><p class="mt-3 leading-7 text-slate-700">Default MainActor Isolation + Scanner ohne explizite Isolation + synchrones rekursives AX-IPC. Task groups hoppen zurück; UI und Input teilen den Engpass.</p><p class="mt-4 font-semibold">Fix: PID-gebundener Scanner auf eigenem Executor, reine Value-Snapshots, Cancellation, Signposts.</p></article>
+        <article class="card p0 rounded-2xl p-7"><div class="text-xs font-bold uppercase tracking-widest text-red-700">03 · Input latency</div><h3 class="mt-2 text-2xl font-bold">AX-IPC im CGEvent-Tap</h3><p class="mt-3 leading-7 text-slate-700">VIM prüft bei jedem Key Event synchron das Secure Text Field. Ein langsamer Zielprozess kann den Tap timeouten und Keys verlieren.</p><p class="mt-4 font-semibold">Fix: Secure-Focus per AXObserver cachen; Callback nur pure Snapshot-Routing, p99 &lt;1 ms.</p></article>
+        <article class="card p0 rounded-2xl p-7"><div class="text-xs font-bold uppercase tracking-widest text-red-700">04 · Quality gate</div><h3 class="mt-2 text-2xl font-bold">CI ist absichtlich false-green</h3><p class="mt-3 leading-7 text-slate-700"><code>continue-on-error: true</code> bei SwiftLint und Tests; Formatfehler werden nur notiert. Master kann grün sein, obwohl Gates rot sind.</p><p class="mt-4 font-semibold">Fix: ein erforderlicher Gate-Workflow; keine Failure Suppression; Branch Protection.</p></article>
+        <article class="card p0 rounded-2xl p-7"><div class="text-xs font-bold uppercase tracking-widest text-red-700">05 · Effect ownership</div><h3 class="mt-2 text-2xl font-bold">VIM Leader kann doppelt ausführen</h3><p class="mt-3 leading-7 text-slate-700">Controller feuert Delegate und gibt gleichzeitig <code>.action</code> zurück. EventTapManager führt beide Wege aus. Click wird Double Click; Drag kann sich selbst zurückschalten.</p><p class="mt-4 font-semibold">Fix: State Machine liefert genau einen Effect; keine User-Side-Effects im Controller.</p></article>
+      </div>
+    </section>
+
+    <section id="findings">
+      <div class="mb-10"><div class="text-xs font-bold uppercase tracking-[.2em] text-amber-700">Priorisierte Findings</div><h2 class="mt-2 text-4xl font-semibold">Danach: Correctness, Lifecycle, Vertrauen</h2></div>
+      <div class="overflow-hidden rounded-2xl border border-emerald-950/15 bg-white/70">
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Scanner übersieht sichtbare Zeilen</b><p class="text-sm text-slate-600">Nur Prefix der ersten 50 AXChildren. <code>AXVisibleChildren</code> priorisieren.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Frameless Container schneiden gültige Subtrees ab</b><p class="text-sm text-slate-600">Traversal-Eignung von Candidate-Eignung trennen.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Action-Scan überlebt Escape</b><p class="text-sm text-slate-600">Task nicht gespeichert/cancelled; Overlay kann wieder auferstehen. Generation + PID prüfen.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Cache kann Ergebnis unter falscher App stempeln</b><p class="text-sm text-slate-600">Frontmost-App zweimal unabhängig gelesen; “latest request wins” fehlt.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>“Lightweight” Cache hält AX-Refs</b><p class="text-sm text-slate-600">Full + value entries gespeichert; value path unbenutzt; “refresh” invalidiert nur.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Disabled heißt nicht inaktiv</b><p class="text-sm text-slate-600">AX Watcher/Scans laufen nach Toggle-off oder Permission-Revoke weiter.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Swift‑6-Claim, Swift‑5-Compiler</b><p class="text-sm text-slate-600"><code>SWIFT_VERSION = 5.0</code>; <code>@unchecked Sendable</code> transportiert Live-AX-Objekte.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Tests schützen die Kernpfade nicht</b><p class="text-sm text-slate-600">Placeholder, Mock-Selbsttests, nachimplementierte Algorithmen, echter Cursor; App Coverage 11,71%.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Cursor overshoot + stale clicks</b><p class="text-sm text-slate-600">Unclamped intended position; 2-Sekunden-Cache; Diagonalen √2 schneller.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Hint verwirft semantische AX-Aktion</b><p class="text-sm text-slate-600">Punkt → Warp → magische 50 ms → CGEvent. Semantic-first Aktivierung fehlt.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] border-b border-emerald-950/10 p-5"><b>P1</b><div><b>Logs markieren dynamische Daten public</b><p class="text-sm text-slate-600">Typed chars, Keycodes und Koordinaten landen unredigiert im Unified Log.</p></div></div>
+        <div class="grid grid-cols-[58px_1fr] p-5"><b>P1</b><div><b>Open-Source-Paket unvollständig</b><p class="text-sm text-slate-600">Contributor-Build verlangt Maintainer-Team; License, Security, Contributing, Threat Model fehlen.</p></div></div>
+      </div>
+    </section>
+
+    <section id="ux">
+      <div class="mb-10"><div class="text-xs font-bold uppercase tracking-[.2em] text-sky-800">Apple-native UI/UX</div><h2 class="mt-2 text-4xl font-semibold">Native Qualität heißt: Systemverhalten, nicht nur SwiftUI.</h2></div>
+      <div class="grid gap-5 md:grid-cols-2">
+        <article class="card rounded-2xl p-7"><h3 class="text-2xl font-bold">Permission Journey</h3><p class="mt-3 leading-7 text-slate-700">Accessibility ist erklärt, Input Monitoring erst Fehler-Fallback. Danach Shell-Relaunch. Besser: zwei Live-Status, klare Begründung, in-process Retry, First-success-Übung.</p><div class="mt-5 flex gap-2 text-xs font-bold"><span class="rounded-full bg-red-100 px-3 py-1 text-red-800">Friction hoch</span><span class="rounded-full bg-slate-200 px-3 py-1">P2</span></div></article>
+        <article class="card rounded-2xl p-7"><h3 class="text-2xl font-bold">Action Palette</h3><p class="mt-3 leading-7 text-slate-700">Gemaltes Suchfeld und Tap-Gestures statt semantischer Controls. VoiceOver, Voice Control, Text Services und Standard Search Behavior verlieren.</p><div class="mt-5 flex gap-2 text-xs font-bold"><span class="rounded-full bg-amber-100 px-3 py-1 text-amber-800">Semantik schwach</span><span class="rounded-full bg-slate-200 px-3 py-1">P1</span></div></article>
+        <article class="card rounded-2xl p-7"><h3 class="text-2xl font-bold">Settings</h3><p class="mt-3 leading-7 text-slate-700">Native Pane-Idee gut. Aber manuelles miniaturisierbares Fenster, kein Pane-Titel/Restore, sechs dichte Tabs ohne Suche, Advanced-Optionen in General.</p><div class="mt-5 text-sm text-slate-600">Empfehlung: Standard Settings Scene/Commands, letzte Pane merken, Titel synchronisieren, Advanced trennen.</div></article>
+        <article class="card rounded-2xl p-7"><h3 class="text-2xl font-bold">Accessibility Preferences</h3><p class="mt-3 leading-7 text-slate-700">Reduce Motion, Differentiate Without Color und Increased Contrast werden nicht zentral beachtet. Status ist rot/grün-only; Overlays animieren trotz Systempräferenz.</p><div class="mt-5 text-sm text-slate-600">System accommodation schlägt App-Präferenz. Immer.</div></article>
+        <article class="card rounded-2xl p-7"><h3 class="text-2xl font-bold">Menu Bar State</h3><p class="mt-3 leading-7 text-slate-700">„Active/Disabled“ plus Farbdot reicht nicht für Permission Needed, Secure Input, Paused oder Scan-Fehler. Nutzer braucht Zustand + nächste Aktion.</p></article>
+        <article class="card rounded-2xl p-7"><h3 class="text-2xl font-bold">Defaults & Sprache</h3><p class="mt-3 leading-7 text-slate-700">Debug Overlay default ON; Scan-Default Copy 15 vs Code 30; keine Localization Catalogs. Für OSS und Apple-Polish: off, single source of truth, lokalisierbar.</p></article>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="mb-10"><div class="text-xs font-bold uppercase tracking-[.2em] text-emerald-800">Deep-module review</div><h2 class="mt-2 text-4xl font-semibold">Vier Seams mit hohem Leverage</h2><p class="mt-4 max-w-3xl text-slate-600">Dunkel = deep module. Gestrichelt = seam. Rot = heutige Leakage. Ziel: kleine Interface, viel korrektes Verhalten dahinter.</p></div>
+      <div class="space-y-8">
+        <article class="card rounded-3xl p-7"><div class="flex flex-wrap items-center gap-3"><h3 class="text-3xl font-bold">1. Accessibility Scanner</h3><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">STRONG</span></div><p class="mt-3 text-slate-600"><code>ConcurrentAccessibilityScanner*</code> · <code>ScrollAreaScanner</code> · <code>ActionScanner</code> · Cache/Watcher</p><div class="mt-7 grid gap-6 md:grid-cols-2"><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Before · duplicated + leaking</div><div class="grid grid-cols-3 gap-2"><div class="module">Hint<br><span class="leak">front app</span></div><div class="module">Action<br><span class="leak">live AX</span></div><div class="module">Scroll<br><span class="leak">WebArea copy</span></div></div><div class="seam my-4"></div><div class="module">MainActor AX recursion + cache identity</div></div><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">After · one deep interface</div><div class="module deep"><b>AccessibilityScanner</b><span class="mt-2 text-white/70">PID + config + deadline in<br>value snapshots + metrics out</span><small class="mt-3 text-white/50">AX transport · profiles · cache internal</small></div></div></div><p class="mt-6 text-sm"><b>Locality:</b> AX correctness and latency in one module. <b>Leverage:</b> Hint, Action, Scroll share one measured interface.</p></article>
+
+        <article class="card rounded-3xl p-7"><div class="flex flex-wrap items-center gap-3"><h3 class="text-3xl font-bold">2. Input Runtime + Interaction Session</h3><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">STRONG</span></div><p class="mt-3 text-slate-600"><code>EventTapManager*</code> · <code>MouseController</code> · Mode delegates · <code>AppDelegate</code></p><div class="mt-7 grid gap-6 md:grid-cols-2"><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Before · ownership scattered</div><div class="grid gap-2"><div class="module">CGEvent callback + settings + AX</div><div class="module">Delegates toggle drag</div><div class="module">Modes deactivate each other</div></div></div><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">After · pure routing, atomic effects</div><div class="module deep"><b>Input Runtime</b><span class="mt-2 text-white/70">InputSnapshot → RoutingEffect</span><small class="mt-3 text-white/50">tap · effect queue · interaction session · cleanup</small></div></div></div><p class="mt-6 text-sm"><b>Locality:</b> one owner for drag, timers and shutdown. <b>Leverage:</b> every mode gets the same safety invariants.</p></article>
+
+        <article class="card rounded-3xl p-7"><div class="flex flex-wrap items-center gap-3"><h3 class="text-3xl font-bold">3. Target Activation</h3><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">STRONG</span></div><div class="mt-7 grid gap-6 md:grid-cols-2"><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Before</div><div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2"><div class="module">Hint target</div><div class="leak">→</div><div class="module">point + 50ms + click</div></div><div class="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2"><div class="module">Action target</div><div class="leak">→</div><div class="module">AXPress only</div></div></div><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">After</div><div class="module deep"><b>TargetActivation</b><span class="mt-2 text-white/70">semantic first · cursor policy · physical fallback · typed result</span></div></div></div><p class="mt-6 text-sm"><b>Interface shrinks;</b> stale resolution, fallback and timing disappear from callers.</p></article>
+
+        <article class="card rounded-3xl p-7"><div class="flex flex-wrap items-center gap-3"><h3 class="text-3xl font-bold">4. Configuration Snapshots</h3><span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">WORTH EXPLORING</span></div><div class="mt-7 grid gap-6 md:grid-cols-2"><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">Before · shallow interface</div><div class="module min-h-36"><b>SettingsProviding</b><br><span class="mt-2 inline-block text-slate-500">25+ mutable properties<br>every mode knows global settings<br>mocks mirror everything</span></div></div><div><div class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">After · focused values</div><div class="grid gap-2"><div class="module">MovementConfiguration</div><div class="module">HintScanConfiguration</div><div class="module">ActionModeConfiguration</div></div><div class="seam my-4"></div><div class="module">Persistence maps versioned UserDefaults</div></div></div><p class="mt-6 text-sm"><b>Locality:</b> persistence stays behind its seam. <b>Leverage:</b> modes and tests learn only the configuration they use.</p></article>
+      </div>
+      <div class="mt-8 rounded-3xl bg-[#163f35] p-8 text-white"><div class="text-xs font-bold uppercase tracking-[.2em] text-white/55">Top recommendation</div><h3 class="mt-2 text-3xl font-bold">Zuerst Input-Sicherheit, dann Scanner-Confinement.</h3><p class="mt-3 max-w-3xl text-white/70">Drag + single-effect Routing verhindern direkte Fehlaktionen. Danach schafft der tiefe Scanner die Voraussetzung für echte Performance, Swift 6 und verlässliche Cache-Identität.</p></div>
+    </section>
+
+    <section id="sequence">
+      <div class="mb-10"><div class="text-xs font-bold uppercase tracking-[.2em] text-violet-800">Execution</div><h2 class="mt-2 text-4xl font-semibold">Kleine JJ-Changes. Erst Beweis, dann Umbau.</h2></div>
+      <div class="relative ml-4 border-l-2 border-emerald-900/20 pl-8">
+        <div class="mb-8"><div class="absolute -left-[9px] h-4 w-4 rounded-full bg-red-700"></div><b>1–3 · Safety</b><p class="mt-1 text-slate-600">Failing tests für Drag und VIM → idempotenter Drag → pure Routing Effects.</p></div>
+        <div class="mb-8"><div class="absolute -left-[9px] h-4 w-4 rounded-full bg-amber-600"></div><b>4–5 · Trust</b><p class="mt-1 text-slate-600">CI wirklich gaten → Action/Mode Tasks canceln und generation-stampen.</p></div>
+        <div class="mb-8"><div class="absolute -left-[9px] h-4 w-4 rounded-full bg-emerald-700"></div><b>6–8 · Performance architecture</b><p class="mt-1 text-slate-600">Value snapshots + Executor + Signposts → AX traversal correctness → transactional runtime lifecycle.</p></div>
+        <div class="mb-8"><div class="absolute -left-[9px] h-4 w-4 rounded-full bg-sky-700"></div><b>9–10 · Interface + Concurrency</b><p class="mt-1 text-slate-600">Semantic TargetActivation → Swift 6 complete strict concurrency.</p></div>
+        <div><div class="absolute -left-[9px] h-4 w-4 rounded-full bg-violet-700"></div><b>11–12 · Product polish</b><p class="mt-1 text-slate-600">Permission/Accessibility/Settings QA → License, Security, notarized Release, Homebrew.</p></div>
+      </div>
+      <div class="mt-12 grid gap-4 md:grid-cols-3"><div class="card rounded-2xl p-6"><div class="text-3xl font-bold">&lt;1 ms</div><p class="mt-2 text-sm text-slate-600">provisional p99 Event-Tap budget, 0 AX calls</p></div><div class="card rounded-2xl p-6"><div class="text-3xl font-bold">&lt;16 ms</div><p class="mt-2 text-sm text-slate-600">cached Hint first frame</p></div><div class="card rounded-2xl p-6"><div class="text-3xl font-bold">0</div><p class="mt-2 text-sm text-slate-600">tap timeouts in 30-minute stress run</p></div></div>
+    </section>
+
+    <section class="rounded-3xl border border-emerald-950/15 bg-white/70 p-8">
+      <h2 class="text-3xl font-semibold">Was bereits gut ist</h2>
+      <div class="mt-6 grid gap-3 text-sm md:grid-cols-2"><p>✓ AppKit an echten macOS-Systemseams</p><p>✓ Bounded AX traversal und batch attribute reads</p><p>✓ Multi-monitor geometry helpers + tests</p><p>✓ Canvas-basiertes Grid statt hunderter Views</p><p>✓ SwiftLint/SwiftFormat lokal sauber</p><p>✓ Protocol injection als Ausgangspunkt</p><p>✓ Permission-Erklärung und install-location awareness</p><p>✓ Dokumentierte Performance-Zielbilder</p></div>
+      <p class="mt-7 text-slate-600">Die nächste Qualitätsstufe entsteht nicht durch Rewrite, sondern durch klare Ownership, messbare Budgets und Interfaces, die Fehlzustände unmöglich machen.</p>
+    </section>
+  </main>
+
+  <footer class="border-t border-emerald-950/15 px-6 py-10 text-center text-sm text-slate-500">Mouseless · Apple Staff Engineering Review · Vollständige Evidenz und Akzeptanzkriterien im Markdown-Agent-Handoff.</footer>
+</body>
+</html>
