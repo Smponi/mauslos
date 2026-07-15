@@ -37,12 +37,25 @@ flowchart TD
 
     UI --> Resolve["perform/validate<br/>just-in-time target resolution"]
     Resolve --> Scanner
-    Tap --> Mouse["MouseController"]
-    Mouse --> System["macOS"]
+    Tap --> Session["InteractionSession<br/>sole drag lifecycle owner"]
+    Session --> Poster["SystemDragEventPoster<br/>stateless CGEvent adapter"]
+    Tap --> Mouse["MouseController<br/>movement + clicks"]
+    Poster --> System["macOS"]
+    Mouse --> System
 ```
 
 Grid mode is geometric and does not use Accessibility. Hint, Action, Scroll, cache refreshes, secure-focus reads, and
 AX observation share the same Accessibility runtime instead of owning divergent AX transports.
+
+## Interaction lifecycle
+
+`InteractionSession` owns the drag state machine on the MainActor. Hint and Grid publish selection/cancellation intent;
+they never post mouse down/up and retain no drag flag. Successful sessions are ordered `down, dragged*, up`. Begin, end,
+and cleanup are idempotent, and state survives a failed up-event creation so a later terminal callback can retry cleanup.
+
+App disable, event-tap failure/invalidation, Accessibility revocation, sleep, termination, incompatible mode entry, and
+owner deinitialization all converge on the same cleanup path. Full contract and trigger matrix:
+[Interaction session lifecycle](docs/interaction-lifecycle.md).
 
 ## Accessibility concurrency boundary
 

@@ -154,4 +154,6 @@ Prefer the automated workflow when possible. It attaches Sparkle signature outpu
 - [ ] Grant Accessibility + Input Monitoring permissions.
 - [ ] Verify hint mode, grid mode, action mode, scroll mode all activate.
 - [ ] Verify VIM mode state transitions.
+- [ ] Verify Hint and Grid drag complete/cancel in native and Electron apps without a stuck mouse button.
+- [ ] Verify an active drag releases on disable, sleep/wake, Accessibility revoke, and quit.
 - [ ] Verify Sparkle update check finds the new version from the previous release.

@@ -60,6 +60,11 @@ budgets, and complete one permission-to-first-success usability pass before invi
 
 ### P0.1 Drag mode toggles twice and can leave macOS stuck dragging
 
+> **Implemented:** JJ change `lopskqvz` (`fix: centralize drag interaction lifecycle`) replaces distributed toggles with
+> one idempotent `InteractionSession`, recording-poster regressions, and lifecycle cleanup coverage. Manual macOS drag,
+> sleep, and TCC-revoke QA remains part of release verification. This breadcrumb closes P0.1 only; other review findings
+> remain unchanged.
+
 **Evidence**
 
 - `Core/EventTapManager+Modes.swift:12-17` and `:42-47` toggle drag before activating Hint/Grid Mode.

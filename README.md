@@ -100,6 +100,7 @@ Hint Mode, Grid Mode, Scroll Mode, drag mode, and VIM leader sequences are confi
 
 - [Architecture Overview](ARCHITECTURE.md)
 - [Implementation Details](IMPLEMENTATION.md)
+- [Interaction Session Lifecycle](docs/interaction-lifecycle.md)
 - [Permissions Reference](docs/permissions.md)
 - [VIM Mode](docs/vim-mode.md)
 - [Scroll Mode](docs/scroll-mode.md)

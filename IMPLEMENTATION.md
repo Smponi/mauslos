@@ -15,6 +15,16 @@ den gemeinsamen Accessibility-Executor.
 Blocking-Arbeit im Callback gefährdet den globalen Input. Neue IO-, AX-, Lock- oder Main-Thread-Hops gehören nicht
 in diesen Pfad.
 
+### Interaction Session
+
+`InteractionSession` besitzt als einziges MainActor-Modul Drag-State und Reihenfolge. Hint/Grid liefern ausschließlich
+Movement-, Selection- oder Cancel-Intent. `SystemDragEventPoster` ist zustandslos; `MouseController` besitzt keinen
+Drag-Bool und kein Toggle-Lifecycle-Interface mehr.
+
+Die Sequenz ist `leftMouseDown`, null bis viele `leftMouseDragged`, exakt ein `leftMouseUp`. Wiederholte Begin-/End-/
+Cleanup-Aufrufe sind No-ops. Disable, Tap-Failure/-Invalidierung, Permission-Revoke, Sleep, Termination, Mode-Wechsel und
+Owner-Deinit laufen über denselben Cleanup-Pfad. Details: [Interaction session lifecycle](docs/interaction-lifecycle.md).
+
 ## 2. Accessibility-Modul
 
 ### Request
@@ -111,6 +121,8 @@ enum GridModeState {
 ```
 
 Die Liquid-Glass-UI liegt in `GridOverlayView`.
+Grid publiziert für Center- und Subcell-Aktionen denselben Positions-Intent; `EventTapManager` entscheidet anhand der
+Interaction Session zwischen normalem Click und Drag-Abschluss.
 
 ## 4. Koordinaten und Overlays
 

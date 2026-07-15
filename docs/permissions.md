@@ -83,9 +83,17 @@ AXIsProcessTrusted()?
 
 Current behavior in `AppDelegate.setupAccessibilityObserver()`:
 
-- If trust is revoked, Mouseless stops the event tap
+- If trust is revoked, Mouseless cancels the active mode, releases any active drag, and stops the event tap
 - The app shows an alert and offers to open Accessibility Settings
 - Re-granting permission still requires a relaunch for a clean restart path
+
+### Sleep and termination
+
+- `NSWorkspace.willSleepNotification` cancels the active interaction and releases any drag before sleep.
+- `applicationWillTerminate` performs the same release through runtime stop before process exit.
+- Event-tap timeout/user disable and Mach-port invalidation also release an active drag before re-enable or shutdown.
+
+See [Interaction session lifecycle](interaction-lifecycle.md) for the complete cleanup matrix.
 
 ### Secure Input
 
