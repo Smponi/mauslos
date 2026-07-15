@@ -5,9 +5,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Lifecycle
 
     deinit {
+        eventTapManager?.stop(reason: .ownerDeinitialized)
         settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
         if let axObserver {
             DistributedNotificationCenter.default().removeObserver(axObserver)
+        }
+        if let sleepObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver)
         }
     }
 
@@ -17,6 +21,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupMenuBar()
         setupSettingsObservers()
         setupAccessibilityObserver()
+        setupSleepObserver()
 
         let trusted = AccessibilityManager.checkAccess()
 
@@ -41,6 +46,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsWindowManager.shared.showSettings()
     }
 
+    func applicationWillTerminate(_: Notification) {
+        eventTapManager?.stop(reason: .appTermination)
+    }
+
     // MARK: - Private
 
     private var statusItem: NSStatusItem?
@@ -50,6 +59,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var vimIndicator: VIMIndicatorWindow?
     private var settingsObservers: [NSObjectProtocol] = []
     private var axObserver: NSObjectProtocol?
+    private var sleepObserver: NSObjectProtocol?
 
     private func setupMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -94,7 +104,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func toggleMouseless() {
         if eventTapManager?.isRunning == true {
-            eventTapManager?.stop()
+            eventTapManager?.stop(reason: .appDisabled)
             statusOverlay?.hide()
             vimIndicator?.hide()
         } else {
@@ -182,7 +192,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             if !isTrusted {
                 logWarn(.accessibility, "Accessibility permission revoked — stopping event tap")
-                eventTapManager?.stop()
+                eventTapManager?.stop(reason: .accessibilityPermissionRevoked)
                 let alert = NSAlert()
                 alert.messageText = "Mouseless Paused"
                 alert.informativeText = "Accessibility permission was revoked. Re-grant it in System Settings, then relaunch Mouseless."
@@ -194,6 +204,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     AccessibilityManager.openAccessibilitySettings()
                 }
             }
+        }
+    }
+
+    private func setupSleepObserver() {
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.eventTapManager?.cancelActiveInteraction(reason: .systemSleep)
         }
     }
 

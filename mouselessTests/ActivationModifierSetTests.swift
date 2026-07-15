@@ -2,6 +2,9 @@ import CoreGraphics
 @testable import mouseless
 import XCTest
 
+// MARK: - ActivationModifierSetTests
+
+@MainActor
 final class ActivationModifierSetTests: XCTestCase {
     func testMatchesAllSelectedModifiers() {
         let selection = ActivationModifierSet(keys: [.command, .option, .shift])

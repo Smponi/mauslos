@@ -18,17 +18,6 @@ protocol HintModeDelegate: AnyObject {
 
     /// Called when hint mode is cancelled (ESC pressed)
     func hintModeDidCancel()
-
-    // MARK: - Drag Operations
-
-    /// Called when drag should start (mouseDown at current position)
-    func hintModeDidStartDrag()
-
-    /// Called when drag should complete (move to point, then mouseUp)
-    func hintModeDidCompleteDrag(at point: CGPoint)
-
-    /// Called when drag is cancelled (mouseUp at current position)
-    func hintModeDidCancelDrag()
 }
 
 // MARK: - HintModeController
@@ -51,7 +40,6 @@ class HintModeController: HintModeControlling {
     weak var delegate: HintModeDelegate?
 
     private(set) var isActive = false
-    private(set) var isDragMode = false // True when started via drag hotkey
 
     // MARK: - Public Interface
 
@@ -102,24 +90,18 @@ class HintModeController: HintModeControlling {
         false
     }
 
-    func activate(inDragMode: Bool = false) {
-        logInfo(.hintMode, "Activating\(inDragMode ? " (drag mode)" : "")")
+    func activate() {
+        logInfo(.hintMode, "Activating")
 
         // Clean up any existing overlay first
         overlayWindow?.dismiss()
         overlayWindow = nil
 
         isActive = true
-        isDragMode = inDragMode
         setupAppSwitchObserver()
 
-        // In drag mode, mouseDown has already happened at current cursor
-        if inDragMode {
-            delegate?.hintModeDidStartDrag()
-        }
-
         guard let application = workspace.frontmostApplication() else {
-            deactivate()
+            cancel()
             return
         }
 
@@ -182,11 +164,6 @@ class HintModeController: HintModeControlling {
         selectionTask = nil
         removeAppSwitchObserver()
 
-        // Cancel any ongoing drag
-        if isDragMode {
-            delegate?.hintModeDidCancelDrag()
-        }
-
         if Thread.isMainThread {
             performDeactivation()
         } else {
@@ -210,8 +187,6 @@ class HintModeController: HintModeControlling {
     private var appSwitchObserver: NSObjectProtocol?
 
     private func select(_ element: HintableElement) {
-        let completesDrag = isDragMode
-        isDragMode = false
         scanCoordinator.cancel()
         performDeactivation()
 
@@ -228,21 +203,12 @@ class HintModeController: HintModeControlling {
                 return
             }
             guard case let .valid(frame) = result else {
-                if completesDrag {
-                    delegate?.hintModeDidCancelDrag()
-                }
                 delegate?.hintModeDidCancel()
                 return
             }
 
             let point = CGPoint(x: frame.midX, y: frame.midY)
-            if completesDrag {
-                delegate?.hintModeDidMoveCursor(to: point)
-                delegate?.hintModeDidCompleteDrag(at: point)
-                logInfo(.hintMode, "Hint drag completed")
-            } else {
-                delegate?.hintModeDidSelectElement(at: point)
-            }
+            delegate?.hintModeDidSelectElement(at: point)
         }
     }
 
@@ -251,7 +217,7 @@ class HintModeController: HintModeControlling {
 
         if elements.isEmpty {
             logWarn(.hintMode, "No clickable elements found")
-            deactivate()
+            cancel()
             return
         }
 
@@ -272,8 +238,7 @@ class HintModeController: HintModeControlling {
             guard let self, isActive || selectionTask != nil else {
                 return
             }
-            deactivate()
-            delegate?.hintModeDidCancel()
+            cancel()
         }
     }
 
@@ -296,8 +261,12 @@ class HintModeController: HintModeControlling {
         matcher = nil
         elements = []
         isActive = false
-        isDragMode = false
 
         logInfo(.hintMode, "Deactivated")
+    }
+
+    private func cancel() {
+        deactivate()
+        delegate?.hintModeDidCancel()
     }
 }

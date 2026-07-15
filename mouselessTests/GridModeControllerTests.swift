@@ -154,7 +154,7 @@ final class GridModeControllerTests: XCTestCase {
 
     // MARK: - Click Actions
 
-    func testSpaceKeyTriggersClickInCellSelected() {
+    func testSpaceKeySelectsCellCenterIntent() {
         controller.activate()
         _ = controller.handleKeyCode(0x00, modifiers: []) // Column
         _ = controller.handleKeyCode(0x0C, modifiers: []) // Cell
@@ -162,11 +162,11 @@ final class GridModeControllerTests: XCTestCase {
         let consumed = controller.handleKeyCode(0x31, modifiers: []) // Space
 
         XCTAssertTrue(consumed)
-        XCTAssertEqual(mockDelegate.didClickCallCount, 1)
-        XCTAssertEqual(mockDelegate.lastClickAction, .leftClick)
+        XCTAssertEqual(mockDelegate.selectPositionCallCount, 1)
+        XCTAssertEqual(mockDelegate.lastSelectAction, .leftClick)
     }
 
-    func testEnterKeyTriggersClickInCellSelected() {
+    func testEnterKeySelectsCellCenterIntent() {
         controller.activate()
         _ = controller.handleKeyCode(0x00, modifiers: [])
         _ = controller.handleKeyCode(0x0C, modifiers: [])
@@ -174,7 +174,7 @@ final class GridModeControllerTests: XCTestCase {
         let consumed = controller.handleKeyCode(0x24, modifiers: []) // Enter
 
         XCTAssertTrue(consumed)
-        XCTAssertEqual(mockDelegate.didClickCallCount, 1)
+        XCTAssertEqual(mockDelegate.selectPositionCallCount, 1)
     }
 
     func testShiftModifierTriggersRightClick() {
@@ -187,7 +187,7 @@ final class GridModeControllerTests: XCTestCase {
         let consumed = controller.handleKeyCode(0x31, modifiers: rightClickModifier)
 
         XCTAssertTrue(consumed)
-        XCTAssertEqual(mockDelegate.lastClickAction, .rightClick)
+        XCTAssertEqual(mockDelegate.lastSelectAction, .rightClick)
     }
 
     func testSubCellKeyTriggersPositionClick() {
@@ -247,13 +247,6 @@ final class MockGridDelegate: GridModeDelegate {
 
     var cancelCallCount = 0
 
-    // MARK: - Drag Operations
-
-    var startDragCallCount = 0
-    var completeDragCallCount = 0
-    var lastCompleteDragPoint: CGPoint?
-    var cancelDragCallCount = 0
-
     func gridModeDidMoveCursor(to point: CGPoint) {
         moveCursorCallCount += 1
         lastMoveCursorPoint = point
@@ -272,18 +265,5 @@ final class MockGridDelegate: GridModeDelegate {
 
     func gridModeDidCancel() {
         cancelCallCount += 1
-    }
-
-    func gridModeDidStartDrag() {
-        startDragCallCount += 1
-    }
-
-    func gridModeDidCompleteDrag(at point: CGPoint) {
-        completeDragCallCount += 1
-        lastCompleteDragPoint = point
-    }
-
-    func gridModeDidCancelDrag() {
-        cancelDragCallCount += 1
     }
 }

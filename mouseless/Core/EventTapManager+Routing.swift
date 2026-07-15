@@ -42,6 +42,7 @@ extension EventTapManager {
         guard type == .tapDisabledByTimeout || type == .tapDisabledByUserInput else {
             return false
         }
+        cancelActiveInteraction(reason: .eventTapFailure)
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: true)
         }
@@ -142,7 +143,7 @@ extension EventTapManager {
             return .consume
         }
         if keyCode == 0x35 {
-            exitHintMode()
+            exitHintMode(reason: .cancellation)
         } else if keyCode == 0x33 {
             _ = hintController.handleBackspace()
         } else if let char = firstCharacter(from: event), settings.hintCharacters.lowercased().contains(char) {
@@ -162,7 +163,7 @@ extension EventTapManager {
             return .consume
         }
         if keyCode == 0x35 {
-            exitGridMode()
+            exitGridMode(reason: .cancellation)
         } else if keyCode == 0x33 {
             _ = gridController.handleBackspace()
         } else {

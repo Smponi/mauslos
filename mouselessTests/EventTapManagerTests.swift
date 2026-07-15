@@ -3,52 +3,21 @@
 //  mouselessTests
 //
 //  Tests for EventTapManager
-//  Note: Full DI-based testing will be enabled after Phase 3 refactor
 //
 
 import CoreGraphics
 @testable import mouseless
 import XCTest
 
+// MARK: - EventTapManagerTests
+
+@MainActor
 final class EventTapManagerTests: XCTestCase {
-    // MARK: - Basic Lifecycle Tests
-
-    // MARK: - Basic Tests (Skip those requiring event tap permissions)
-
-    // Note: EventTapManager.start() requires accessibility permissions
-    // which are not available in the test sandbox. These tests will be
-    // enabled after Phase 3 DI refactor when we can mock the CGEvent tap.
+    // MARK: - Internal
 
     func testModifierKeyFlagsAreCorrect() {
         XCTAssertEqual(ModifierKey.option.rawValue, 524_288)
         XCTAssertEqual(ModifierKey.command.rawValue, 1_048_576)
-    }
-
-    // MARK: - Integration Preparation Tests
-
-    // These tests document expected behavior for after DI refactor
-
-    func testModeTransitionDocumentation() {
-        // Document expected mode transitions:
-        // inactive -> command (when modifier pressed)
-        // command -> hint (when hint mode action triggered)
-        // command -> grid (when grid mode action triggered)
-        // hint -> inactive (ESC or selection)
-        // grid -> inactive (ESC or selection)
-
-        // After DI: Test with mock controllers
-        XCTAssertTrue(true, "Mode transitions documented")
-    }
-
-    func testKeyMappingDocumentation() {
-        // Document expected key handling:
-        // - Movement keys: Y U I O (YUIO layout)
-        // - Click: Space, Q
-        // - Right click: E
-        // - Scroll: B, V
-
-        // After DI: Test with mock settings
-        XCTAssertTrue(true, "Key mappings documented")
     }
 
     // MARK: - Helper Tests
@@ -66,65 +35,216 @@ final class EventTapManagerTests: XCTestCase {
         let optionFlag = ModifierKey.option.flag
         XCTAssertEqual(optionFlag.rawValue, UInt64(ModifierKey.option.rawValue))
     }
+
+    func testHintDragCompletionPostsDownDraggedUp() {
+        let fixture = makeFixture()
+        let target = CGPoint(x: 720, y: 460)
+
+        fixture.manager.enterHintMode(inDragMode: true)
+        fixture.manager.hintModeDidSelectElement(at: target)
+
+        assertCompletedDrag(fixture, target: target)
+    }
+
+    func testGridDragCompletionPostsDownDraggedUp() {
+        let fixture = makeFixture()
+        let target = CGPoint(x: 880, y: 640)
+
+        fixture.manager.enterGridMode(inDragMode: true)
+        fixture.manager.gridModeDidSelectPosition(target, action: .leftClick)
+
+        assertCompletedDrag(fixture, target: target)
+    }
+
+    func testHintDragCancelPostsDownUp() {
+        let fixture = makeFixture()
+
+        fixture.manager.enterHintMode(inDragMode: true)
+        fixture.manager.hintModeDidCancel()
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testGridDragCancelPostsDownUp() {
+        let fixture = makeFixture()
+
+        fixture.manager.enterGridMode(inDragMode: true)
+        fixture.manager.gridModeDidCancel()
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testDisableDuringDragEndsSession() {
+        let fixture = makeFixture()
+        fixture.manager.enterHintMode(inDragMode: true)
+
+        fixture.manager.stop(reason: .appDisabled)
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testEventTapInvalidationDuringDragEndsSession() {
+        let fixture = makeFixture()
+        fixture.manager.enterGridMode(inDragMode: true)
+
+        fixture.manager.eventTapDidInvalidate()
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testEventTapFailureDuringDragEndsSession() {
+        let fixture = makeFixture()
+        fixture.manager.enterHintMode(inDragMode: true)
+
+        XCTAssertTrue(fixture.manager.reenableTapIfNeeded(type: .tapDisabledByTimeout))
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testPermissionRevokeDuringDragEndsSession() {
+        let fixture = makeFixture()
+        fixture.manager.enterGridMode(inDragMode: true)
+
+        fixture.manager.stop(reason: .accessibilityPermissionRevoked)
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testSleepDuringDragEndsSession() {
+        let fixture = makeFixture()
+        fixture.manager.enterHintMode(inDragMode: true)
+
+        fixture.manager.cancelActiveInteraction(reason: .systemSleep)
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testTerminationDuringDragEndsSession() {
+        let fixture = makeFixture()
+        fixture.manager.enterGridMode(inDragMode: true)
+
+        fixture.manager.stop(reason: .appTermination)
+
+        assertCancelledDrag(fixture)
+    }
+
+    func testIncompatibleModeChangeEndsDragAndDeactivatesPreviousMode() {
+        let fixture = makeFixture()
+        fixture.manager.enterHintMode(inDragMode: true)
+
+        fixture.manager.enterActionMode()
+
+        assertCancelledDrag(fixture)
+        XCTAssertEqual(fixture.hint.deactivateCallCount, 1)
+        XCTAssertFalse(fixture.manager.interactionSession.isDragging)
+    }
+
+    // MARK: - Private
+
+    private func makeFixture() -> DragFixture {
+        let mouse = MockMouseController()
+        mouse.currentPosition = CGPoint(x: 240, y: 180)
+        let settings = MockSettings()
+        settings.dragModeModifierFlags = [.maskCommand, .maskShift]
+        let hint = MockHintController()
+        let grid = MockGridController()
+        let poster = EventTapRecordingDragEventPoster()
+        let manager = EventTapManager(
+            mouseController: mouse,
+            settings: settings,
+            hintController: hint,
+            gridController: grid,
+            actionController: TestActionModeController(),
+            dragEventPoster: poster
+        )
+        return DragFixture(manager: manager, settings: settings, hint: hint, poster: poster)
+    }
+
+    private func assertCompletedDrag(
+        _ fixture: DragFixture,
+        target: CGPoint,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertEqual(fixture.poster.events, [
+            DragMouseEvent(
+                phase: .down,
+                point: CGPoint(x: 240, y: 180),
+                modifiers: fixture.settings.dragModeModifierFlags
+            ),
+            DragMouseEvent(phase: .dragged, point: target, modifiers: fixture.settings.dragModeModifierFlags),
+            DragMouseEvent(phase: .up, point: target, modifiers: fixture.settings.dragModeModifierFlags),
+        ], file: file, line: line)
+        XCTAssertFalse(fixture.manager.interactionSession.isDragging, file: file, line: line)
+    }
+
+    private func assertCancelledDrag(_ fixture: DragFixture, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(fixture.poster.events, [
+            DragMouseEvent(
+                phase: .down,
+                point: CGPoint(x: 240, y: 180),
+                modifiers: fixture.settings.dragModeModifierFlags
+            ),
+            DragMouseEvent(
+                phase: .up,
+                point: CGPoint(x: 240, y: 180),
+                modifiers: fixture.settings.dragModeModifierFlags
+            ),
+        ], file: file, line: line)
+        XCTAssertFalse(fixture.manager.interactionSession.isDragging, file: file, line: line)
+    }
 }
 
-// MARK: - Extended Tests (Post-DI Refactor)
+// MARK: - DragFixture
 
-// These will be uncommented and expanded after Phase 3
+@MainActor
+private struct DragFixture {
+    let manager: EventTapManager
+    let settings: MockSettings
+    let hint: MockHintController
+    let poster: EventTapRecordingDragEventPoster
+}
 
-// extension EventTapManagerTests {
-//
-//    func testClickActionTriggersMouseController() {
-//        let mockMouse = MockMouseController()
-//        let mockSettings = MockSettings()
-//        mockSettings.keyMapping = [0x31: .click]
-//
-//        let manager = EventTapManager(
-//            mouseController: mockMouse,
-//            settings: mockSettings,
-//            hintController: MockHintController(),
-//            gridController: MockGridController()
-//        )
-//
-//        // Simulate keyDown for Space
-//        // ...
-//
-//        XCTAssertEqual(mockMouse.clickCount, 1)
-//    }
-//
-//    func testHintModeActivatesController() {
-//        let mockHint = MockHintController()
-//        let mockSettings = MockSettings()
-//        mockSettings.keyMapping = [0x03: .hintMode]
-//
-//        let manager = EventTapManager(
-//            mouseController: MockMouseController(),
-//            settings: mockSettings,
-//            hintController: mockHint,
-//            gridController: MockGridController()
-//        )
-//
-//        // Simulate keyDown for F
-//        // ...
-//
-//        XCTAssertEqual(mockHint.activateCallCount, 1)
-//    }
-//
-//    func testGridModeActivatesController() {
-//        let mockGrid = MockGridController()
-//        let mockSettings = MockSettings()
-//        mockSettings.keyMapping = [0x05: .gridMode]
-//
-//        let manager = EventTapManager(
-//            mouseController: MockMouseController(),
-//            settings: mockSettings,
-//            hintController: MockHintController(),
-//            gridController: mockGrid
-//        )
-//
-//        // Simulate keyDown for G
-//        // ...
-//
-//        XCTAssertEqual(mockGrid.activateCallCount, 1)
-//    }
-// }
+// MARK: - EventTapRecordingDragEventPoster
+
+@MainActor
+private final class EventTapRecordingDragEventPoster: DragEventPosting {
+    private(set) var events: [DragMouseEvent] = []
+
+    func post(_ event: DragMouseEvent) -> Bool {
+        events.append(event)
+        return true
+    }
+}
+
+// MARK: - TestActionModeController
+
+@MainActor
+private final class TestActionModeController: ActionModeControlling {
+    weak var delegate: ActionModeDelegate?
+    private(set) var isActive = false
+
+    func activate() {
+        isActive = true
+    }
+
+    func deactivate() {
+        isActive = false
+    }
+
+    func handleKeyCode(_: UInt16, flags _: CGEventFlags) -> Bool {
+        false
+    }
+
+    func appendToQuery(_: String) {
+        // No-op test adapter.
+    }
+
+    func handleBackspace() {
+        // No-op test adapter.
+    }
+
+    func clearQuery() {
+        // No-op test adapter.
+    }
+}

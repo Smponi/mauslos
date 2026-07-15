@@ -6,6 +6,12 @@ import CoreGraphics
 class EventTapManager {
     // MARK: - Lifecycle
 
+    deinit {
+        _ = MainActor.assumeIsolated {
+            interactionSession.cleanup(reason: .ownerDeinitialized)
+        }
+    }
+
     /// Production initializer with default dependencies
     convenience init(onActionExecuted: ((String, UInt16) -> Void)? = nil) {
         let settings = UserSettings.shared
@@ -31,6 +37,7 @@ class EventTapManager {
         vimController: VIMModeControlling? = nil,
         actionController: ActionModeControlling,
         scrollController: ScrollModeControlling? = nil,
+        dragEventPoster: (any DragEventPosting)? = nil,
         onActionExecuted: ((String, UInt16) -> Void)? = nil
     ) {
         self.mouseController = mouseController
@@ -40,6 +47,7 @@ class EventTapManager {
         self.vimController = vimController
         self.actionController = actionController
         self.scrollController = scrollController ?? ScrollModeController()
+        interactionSession = InteractionSession(eventPoster: dragEventPoster ?? SystemDragEventPoster())
         self.onActionExecuted = onActionExecuted
 
         self.hintController.delegate = self
@@ -101,6 +109,7 @@ class EventTapManager {
     var vimController: VIMModeControlling?
     let actionController: ActionModeControlling
     let scrollController: ScrollModeControlling
+    let interactionSession: InteractionSession
 
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
@@ -133,7 +142,14 @@ class EventTapManager {
                 .eventTap,
                 "CGEvent tap creation failed — check Accessibility + Input Monitoring in System Settings"
             )
+            cancelActiveInteraction(reason: .eventTapFailure)
             return false
+        }
+        CFMachPortSetInvalidationCallBack(tap) { _, info in
+            guard let info else {
+                return
+            }
+            Unmanaged<EventTapManager>.fromOpaque(info).takeUnretainedValue().eventTapDidInvalidate()
         }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
@@ -142,8 +158,10 @@ class EventTapManager {
         return true
     }
 
-    func stop() {
+    func stop(reason: InteractionSession.CleanupReason = .appDisabled) {
+        cancelActiveInteraction(reason: reason)
         if let tap = eventTap {
+            CFMachPortSetInvalidationCallBack(tap, nil)
             CGEvent.tapEnable(tap: tap, enable: false)
         }
         if let src = runLoopSource {
@@ -153,5 +171,12 @@ class EventTapManager {
         runLoopSource = nil
         isRunning = false
         stopTimer()
+    }
+
+    func eventTapDidInvalidate() {
+        cancelActiveInteraction(reason: .eventTapFailure)
+        eventTap = nil
+        runLoopSource = nil
+        isRunning = false
     }
 }

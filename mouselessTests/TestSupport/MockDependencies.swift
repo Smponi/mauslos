@@ -9,72 +9,6 @@ import CoreGraphics
 import Foundation
 @testable import mouseless
 
-// MARK: - MouseControlling
-
-protocol MouseControlling: AnyObject {
-    var currentPosition: CGPoint { get }
-    func moveTo(_ point: CGPoint)
-    func move(vector: CGVector, speedMultiplier: CGFloat)
-    func click(modifiers: CGEventFlags)
-    func rightClick(modifiers: CGEventFlags)
-    func doubleClick(modifiers: CGEventFlags)
-    func toggleDrag(modifiers: CGEventFlags)
-    func scroll(vector: CGVector)
-    func scrollAt(vector: CGVector, location: CGPoint)
-    func scrollBurstAt(dy: Int32, location: CGPoint)
-    func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)
-    func stopScrolling()
-    func invalidatePositionCache()
-}
-
-// MARK: - SettingsProviding
-
-protocol SettingsProviding: AnyObject {
-    var cursorSpeed: Double { get }
-    var activationModifiers: ActivationModifierSet { get }
-    var activationModifierFlags: CGEventFlags { get }
-    var hintCharacters: String { get }
-    var hintScanningDepth: Int { get }
-    var gridRightClickModifier: ModifierKey { get }
-    var keyMapping: [UInt16: MouseAction] { get }
-    var loggingEnabled: Bool { get }
-    var loggingLevel: Int { get }
-    var modeClickConfig: ModeClickConfig { get }
-    var scrollSpeed: Double { get }
-    var scrollAcceleration: Bool { get }
-    var scrollAccelerationMax: Double { get }
-    var vimModeConfig: VIMModeConfig { get }
-    var vimModeEnabled: Bool { get }
-    var scrollModeEnabled: Bool { get }
-    func action(for keyCode: UInt16) -> MouseAction?
-}
-
-// MARK: - HintModeControlling
-
-protocol HintModeControlling: AnyObject {
-    var delegate: HintModeDelegate? { get set }
-    var isActive: Bool { get }
-    var isDragMode: Bool { get }
-    func activate(inDragMode: Bool)
-    func deactivate()
-    func handleChar(_ char: Character) -> Bool
-    func handleBackspace() -> Bool
-    func handleActionKey() -> Bool
-}
-
-// MARK: - GridModeControlling
-
-protocol GridModeControlling: AnyObject {
-    var delegate: GridModeDelegate? { get set }
-    var isActive: Bool { get }
-    var allowsMovement: Bool { get }
-    var isDragMode: Bool { get }
-    func activate(inDragMode: Bool)
-    func deactivate()
-    func handleKeyCode(_ keyCode: UInt16, modifiers: CGEventFlags) -> Bool
-    func handleBackspace() -> Bool
-}
-
 // MARK: - MockMouseController
 
 final class MockMouseController: MouseControlling {
@@ -93,7 +27,6 @@ final class MockMouseController: MouseControlling {
     var rightClickCalledWithModifiers: [CGEventFlags] = []
     var doubleClickCallCount = 0
     var doubleClickCalledWithModifiers: [CGEventFlags] = []
-    var toggleDragCallCount = 0
     var scrollCallCount = 0
     var scrollCalledWith: [CGVector] = []
     var performClickCallCount = 0
@@ -136,10 +69,6 @@ final class MockMouseController: MouseControlling {
         doubleClickCalledWithModifiers.append(modifiers)
     }
 
-    func toggleDrag(modifiers _: CGEventFlags) {
-        toggleDragCallCount += 1
-    }
-
     func scroll(vector: CGVector) {
         scrollCallCount += 1
         scrollCalledWith.append(vector)
@@ -180,7 +109,6 @@ final class MockMouseController: MouseControlling {
         rightClickCalledWithModifiers = []
         doubleClickCallCount = 0
         doubleClickCalledWithModifiers = []
-        toggleDragCallCount = 0
         scrollCallCount = 0
         scrollCalledWith = []
         performClickCallCount = 0
@@ -262,10 +190,8 @@ final class MockSettings: SettingsProviding {
 final class MockHintController: HintModeControlling {
     weak var delegate: HintModeDelegate?
     private(set) var isActive = false
-    private(set) var isDragMode = false
 
     var activateCallCount = 0
-    var activateCalledWithDragMode: [Bool] = []
     var deactivateCallCount = 0
     var handleCharCallCount = 0
     var handleCharCalledWith: [Character] = []
@@ -278,17 +204,14 @@ final class MockHintController: HintModeControlling {
     var handleActionKeyCallCount = 0
     var handleActionKeyReturnValue = false
 
-    func activate(inDragMode: Bool = false) {
+    func activate() {
         activateCallCount += 1
-        activateCalledWithDragMode.append(inDragMode)
         isActive = true
-        isDragMode = inDragMode
     }
 
     func deactivate() {
         deactivateCallCount += 1
         isActive = false
-        isDragMode = false
     }
 
     func handleChar(_ char: Character) -> Bool {
@@ -309,9 +232,7 @@ final class MockHintController: HintModeControlling {
 
     func reset() {
         isActive = false
-        isDragMode = false
         activateCallCount = 0
-        activateCalledWithDragMode = []
         deactivateCallCount = 0
         handleCharCallCount = 0
         handleCharCalledWith = []
@@ -325,11 +246,9 @@ final class MockHintController: HintModeControlling {
 final class MockGridController: GridModeControlling {
     weak var delegate: GridModeDelegate?
     private(set) var isActive = false
-    private(set) var isDragMode = false
     var allowsMovement = false
 
     var activateCallCount = 0
-    var activateCalledWithDragMode: [Bool] = []
     var deactivateCallCount = 0
     var handleKeyCodeCallCount = 0
     var handleKeyCodeCalledWith: [(keyCode: UInt16, modifiers: CGEventFlags)] = []
@@ -339,17 +258,14 @@ final class MockGridController: GridModeControlling {
     var handleKeyCodeReturnValue = true
     var handleBackspaceReturnValue = true
 
-    func activate(inDragMode: Bool = false) {
+    func activate() {
         activateCallCount += 1
-        activateCalledWithDragMode.append(inDragMode)
         isActive = true
-        isDragMode = inDragMode
     }
 
     func deactivate() {
         deactivateCallCount += 1
         isActive = false
-        isDragMode = false
     }
 
     func handleKeyCode(_ keyCode: UInt16, modifiers: CGEventFlags) -> Bool {
@@ -365,10 +281,8 @@ final class MockGridController: GridModeControlling {
 
     func reset() {
         isActive = false
-        isDragMode = false
         allowsMovement = false
         activateCallCount = 0
-        activateCalledWithDragMode = []
         deactivateCallCount = 0
         handleKeyCodeCallCount = 0
         handleKeyCodeCalledWith = []

@@ -5,21 +5,25 @@ import CoreGraphics
 
 extension EventTapManager {
     func enterHintMode(inDragMode: Bool = false) {
+        prepareForModeEntry()
         mode = .hint
         movementVectors.removeAll() // Stop movement
         stopTimer()
 
-        // In drag mode, perform mouseDown at current cursor position first
         if inDragMode {
-            mouseController.toggleDrag(modifiers: settings.dragModeModifierFlags)
+            interactionSession.beginDrag(
+                at: mouseController.currentPosition,
+                modifiers: settings.dragModeModifierFlags
+            )
         }
 
-        hintController.activate(inDragMode: inDragMode)
+        hintController.activate()
     }
 
-    func exitHintMode() {
+    func exitHintMode(reason: InteractionSession.CleanupReason = .normalCompletion) {
         hintController.deactivate()
         mode = .inactive
+        interactionSession.cleanup(reason: reason)
 
         // VIM mode: respect exit target setting
         if let vimController, settings.vimModeEnabled {
@@ -35,21 +39,25 @@ extension EventTapManager {
     // MARK: - Grid Mode
 
     func enterGridMode(inDragMode: Bool = false) {
+        prepareForModeEntry()
         mode = .grid
         movementVectors.removeAll()
         stopTimer()
 
-        // In drag mode, perform mouseDown at current cursor position first
         if inDragMode {
-            mouseController.toggleDrag(modifiers: settings.dragModeModifierFlags)
+            interactionSession.beginDrag(
+                at: mouseController.currentPosition,
+                modifiers: settings.dragModeModifierFlags
+            )
         }
 
-        gridController.activate(inDragMode: inDragMode)
+        gridController.activate()
     }
 
-    func exitGridMode() {
+    func exitGridMode(reason: InteractionSession.CleanupReason = .normalCompletion) {
         gridController.deactivate()
         mode = .inactive
+        interactionSession.cleanup(reason: reason)
 
         // VIM mode: respect exit target setting
         if let vimController, settings.vimModeEnabled {
@@ -65,6 +73,7 @@ extension EventTapManager {
     // MARK: - Action Mode
 
     func enterActionMode() {
+        prepareForModeEntry()
         mode = .action
         movementVectors.removeAll()
         stopTimer()
@@ -74,6 +83,7 @@ extension EventTapManager {
     func exitActionMode() {
         actionController.deactivate()
         mode = .inactive
+        interactionSession.cleanup(reason: .normalCompletion)
 
         // VIM mode: respect exit target setting
         if let vimController, settings.vimModeEnabled {
@@ -89,6 +99,7 @@ extension EventTapManager {
     // MARK: - Scroll Mode
 
     func enterScrollMode() {
+        prepareForModeEntry()
         mode = .scroll
         movementVectors.removeAll()
         scrollVectors.removeAll()
@@ -104,6 +115,7 @@ extension EventTapManager {
         mouseController.stopScrolling()
         scrollController.deactivate()
         mode = .inactive
+        interactionSession.cleanup(reason: .normalCompletion)
 
         // VIM mode: respect exit target setting
         if let vimController, settings.vimModeEnabled {
@@ -114,5 +126,36 @@ extension EventTapManager {
                 vimController.enterInsert()
             }
         }
+    }
+
+    func cancelActiveInteraction(reason: InteractionSession.CleanupReason) {
+        deactivateCurrentMode()
+        movementVectors.removeAll()
+        scrollVectors.removeAll()
+        pendingG = false
+        stopTimer()
+        mouseController.stopScrolling()
+        interactionSession.cleanup(reason: reason)
+    }
+
+    private func prepareForModeEntry() {
+        cancelActiveInteraction(reason: .incompatibleModeChange)
+    }
+
+    private func deactivateCurrentMode() {
+        switch mode {
+        case .hint:
+            hintController.deactivate()
+        case .grid:
+            gridController.deactivate()
+        case .action:
+            actionController.deactivate()
+        case .scroll:
+            scrollController.deactivate()
+        case .command,
+             .inactive:
+            break
+        }
+        mode = .inactive
     }
 }

@@ -19,15 +19,4 @@ protocol GridModeDelegate: AnyObject {
 
     /// Called when grid mode is cancelled (ESC pressed)
     func gridModeDidCancel()
-
-    // MARK: - Drag Operations
-
-    /// Called when drag should start (mouseDown at current position)
-    func gridModeDidStartDrag()
-
-    /// Called when drag should complete (move to point, then mouseUp)
-    func gridModeDidCompleteDrag(at point: CGPoint)
-
-    /// Called when drag is cancelled (mouseUp at current position)
-    func gridModeDidCancelDrag()
 }

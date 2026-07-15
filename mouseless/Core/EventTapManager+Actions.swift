@@ -45,7 +45,7 @@ extension EventTapManager {
             mouseController.click(modifiers: [])
         case .rightClick: mouseController.rightClick(modifiers: [])
         case .doubleClick: mouseController.doubleClick(modifiers: [])
-        case .dragToggle: mouseController.toggleDrag(modifiers: [])
+        case .dragToggle: handleDragCommand(modifiers: [])
         case .hintMode:
             guard settings.hintModeEnabled else {
                 return
@@ -146,7 +146,7 @@ extension EventTapManager {
 
         // Execute movement - no callback here to avoid 60x/sec UI updates
         if dx != 0 || dy != 0 {
-            mouseController.move(vector: CGVector(dx: dx, dy: dy), speedMultiplier: 1.0)
+            movePointer(vector: CGVector(dx: dx, dy: dy), speedMultiplier: 1.0)
         }
 
         if sx != 0 || sy != 0 {
@@ -177,7 +177,7 @@ extension EventTapManager {
         case .scrollRight:
             mouseController.scroll(vector: CGVector(dx: 1, dy: 0))
         case .dragToggle:
-            mouseController.toggleDrag(modifiers: [])
+            handleDragCommand(modifiers: [])
         case .hintMode:
             guard settings.hintModeEnabled else {
                 return
@@ -214,4 +214,33 @@ extension EventTapManager {
     }
 
     // MARK: - Hint Mode
+
+    func movePointer(to point: CGPoint) {
+        if interactionSession.isDragging {
+            interactionSession.updateDrag(to: point)
+            mouseController.invalidatePositionCache()
+        } else {
+            mouseController.moveTo(point)
+        }
+    }
+
+    func movePointer(vector: CGVector, speedMultiplier: CGFloat) {
+        guard interactionSession.isDragging else {
+            mouseController.move(vector: vector, speedMultiplier: speedMultiplier)
+            return
+        }
+        let speed = CGFloat(settings.cursorSpeed) * speedMultiplier
+        let current = mouseController.currentPosition
+        movePointer(to: CGPoint(x: current.x + vector.dx * speed, y: current.y + vector.dy * speed))
+    }
+
+    func handleDragCommand(modifiers: CGEventFlags) {
+        let point = mouseController.currentPosition
+        if interactionSession.isDragging {
+            interactionSession.endDrag(at: point, modifiers: modifiers)
+            mouseController.invalidatePositionCache()
+        } else {
+            interactionSession.beginDrag(at: point, modifiers: modifiers)
+        }
+    }
 }

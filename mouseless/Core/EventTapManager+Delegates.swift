@@ -6,10 +6,17 @@ import CoreGraphics
 /// Delegate conformance for EventTapManager
 extension EventTapManager: HintModeDelegate {
     func hintModeDidMoveCursor(to point: CGPoint) {
-        mouseController.moveTo(point)
+        movePointer(to: point)
     }
 
     func hintModeDidSelectElement(at point: CGPoint) {
+        if interactionSession.isDragging {
+            movePointer(to: point)
+            interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)
+            mouseController.invalidatePositionCache()
+            exitHintMode()
+            return
+        }
         mouseController.moveTo(point)
 
         // Try config first (Space = 0x31)
@@ -33,28 +40,7 @@ extension EventTapManager: HintModeDelegate {
     }
 
     func hintModeDidCancel() {
-        exitHintMode()
-    }
-
-    // MARK: - Hint Mode Drag Operations
-
-    func hintModeDidStartDrag() {
-        logInfo(.hintMode, "Starting drag")
-        mouseController.toggleDrag(modifiers: [])
-    }
-
-    func hintModeDidCompleteDrag(at point: CGPoint) {
-        logInfo(.hintMode, "Completing drag")
-        mouseController.moveTo(point)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
-            mouseController.toggleDrag(modifiers: []) // Release drag
-            exitHintMode()
-        }
-    }
-
-    func hintModeDidCancelDrag() {
-        logInfo(.hintMode, "Cancelling drag")
-        mouseController.toggleDrag(modifiers: []) // Release drag
+        exitHintMode(reason: .cancellation)
     }
 }
 
@@ -63,10 +49,17 @@ extension EventTapManager: HintModeDelegate {
 /// Grid Mode Delegate Conformance
 extension EventTapManager: GridModeDelegate {
     func gridModeDidMoveCursor(to point: CGPoint) {
-        mouseController.moveTo(point)
+        movePointer(to: point)
     }
 
     func gridModeDidSelectPosition(_ point: CGPoint, action: GridClickAction) {
+        if interactionSession.isDragging {
+            movePointer(to: point)
+            interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)
+            mouseController.invalidatePositionCache()
+            exitGridMode()
+            return
+        }
         mouseController.moveTo(point)
 
         // Try config first (Space = 0x31)
@@ -125,28 +118,7 @@ extension EventTapManager: GridModeDelegate {
     }
 
     func gridModeDidCancel() {
-        exitGridMode()
-    }
-
-    // MARK: - Grid Mode Drag Operations
-
-    func gridModeDidStartDrag() {
-        logInfo(.gridMode, "Starting drag")
-        mouseController.toggleDrag(modifiers: [])
-    }
-
-    func gridModeDidCompleteDrag(at point: CGPoint) {
-        logInfo(.gridMode, "Completing drag")
-        mouseController.moveTo(point)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
-            mouseController.toggleDrag(modifiers: []) // Release drag
-            exitGridMode()
-        }
-    }
-
-    func gridModeDidCancelDrag() {
-        logInfo(.gridMode, "Cancelling drag")
-        mouseController.toggleDrag(modifiers: []) // Release drag
+        exitGridMode(reason: .cancellation)
     }
 }
 

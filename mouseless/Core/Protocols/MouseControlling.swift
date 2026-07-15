@@ -14,7 +14,6 @@ protocol MouseControlling: AnyObject {
     func click(modifiers: CGEventFlags)
     func rightClick(modifiers: CGEventFlags)
     func doubleClick(modifiers: CGEventFlags)
-    func toggleDrag(modifiers: CGEventFlags)
     func scroll(vector: CGVector)
     func scrollAt(vector: CGVector, location: CGPoint)
     func scrollBurstAt(dy: Int32, location: CGPoint)

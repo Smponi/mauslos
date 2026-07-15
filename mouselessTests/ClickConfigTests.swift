@@ -10,6 +10,7 @@ import XCTest
 
 // MARK: - ClickConfigTests
 
+@MainActor
 final class ClickConfigTests: XCTestCase {
     // MARK: - Data Model Tests
 

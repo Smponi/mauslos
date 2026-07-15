@@ -59,17 +59,7 @@ class MouseController: MouseControlling {
         _cachedPosition = clamped
         _positionCacheValid = true
 
-        if isDragging {
-            let event = CGEvent(
-                mouseEventSource: nil,
-                mouseType: .leftMouseDragged,
-                mouseCursorPosition: clamped,
-                mouseButton: .left
-            )
-            event?.post(tap: .cghidEventTap)
-        } else {
-            CGWarpMouseCursorPosition(clamped)
-        }
+        CGWarpMouseCursorPosition(clamped)
 
         invalidationItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
@@ -129,19 +119,8 @@ class MouseController: MouseControlling {
         ev4?.post(tap: .cghidEventTap)
     }
 
-    func toggleDrag(modifiers: CGEventFlags = []) {
-        if isDragging {
-            postMouseEvent(type: .leftMouseUp, at: currentPosition, modifiers: modifiers)
-            isDragging = false
-        } else {
-            isDragging = true
-            postMouseEvent(type: .leftMouseDown, at: currentPosition, modifiers: modifiers)
-        }
-    }
-
     // MARK: - Private
 
-    private var isDragging = false
     private var scrollStartTime: CFTimeInterval = 0
     private var isScrolling = false
     private var intendedPosition: CGPoint?
