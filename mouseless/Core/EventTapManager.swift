@@ -31,14 +31,13 @@ class EventTapManager {
         onUnexpectedStop: (() -> Void)? = nil
     ) {
         let settings = UserSettings.shared
-        let vimController = settings.vimModeEnabled ? VIMModeController(settings: settings) : nil
 
         self.init(
             mouseController: MouseController.shared,
             settings: settings,
             hintController: HintModeController(),
             gridController: GridModeController(),
-            vimController: vimController,
+            makeVIMController: { VIMModeController(settings: settings) },
             actionController: ActionModeController(),
             onActionExecuted: onActionExecuted,
             onUnexpectedStop: onUnexpectedStop
@@ -52,6 +51,7 @@ class EventTapManager {
         hintController: HintModeControlling,
         gridController: GridModeControlling,
         vimController: VIMModeControlling? = nil,
+        makeVIMController: (@MainActor () -> any VIMModeControlling)? = nil,
         actionController: ActionModeControlling,
         scrollController: ScrollModeControlling? = nil,
         dragEventPoster: (any DragEventPosting)? = nil,
@@ -63,6 +63,7 @@ class EventTapManager {
         self.hintController = hintController
         self.gridController = gridController
         self.vimController = vimController
+        self.makeVIMController = makeVIMController
         self.actionController = actionController
         self.scrollController = scrollController ?? ScrollModeController()
         interactionSession = InteractionSession(eventPoster: dragEventPoster ?? SystemDragEventPoster())
@@ -127,6 +128,9 @@ class EventTapManager {
     let hintController: HintModeControlling
     let gridController: GridModeControlling
     var vimController: VIMModeControlling?
+    let makeVIMController: (@MainActor () -> any VIMModeControlling)?
+    var isVIMControllerActive = false
+    var drainingVIMControllers: [any VIMModeControlling] = []
     let actionController: ActionModeControlling
     let scrollController: ScrollModeControlling
     let interactionSession: InteractionSession
@@ -145,7 +149,6 @@ class EventTapManager {
         guard !isRunning else {
             return true
         }
-        vimController?.activate()
         let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) |
             (1 << CGEventType.flagsChanged.rawValue)
         eventTap = CGEvent.tapCreate(
@@ -186,6 +189,7 @@ class EventTapManager {
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
+        synchronizeVIMController()
         return true
     }
 
@@ -215,6 +219,7 @@ class EventTapManager {
         actionController.shutdown()
         scrollController.shutdown()
         vimController?.deactivate()
+        isVIMControllerActive = false
         mode = .inactive
         movementVectors.removeAll()
         scrollVectors.removeAll()
@@ -242,6 +247,11 @@ class EventTapManager {
         await actionController.drain()
         await scrollController.drain()
         await vimController?.drain()
+        let retiredVIMControllers = drainingVIMControllers
+        drainingVIMControllers = []
+        for controller in retiredVIMControllers {
+            await controller.drain()
+        }
     }
 
     func eventTapDidInvalidate() {
@@ -259,6 +269,15 @@ extension EventTapManager: MouselessInputControlling {
 
     func cancelActiveInteractionForSleep() {
         cancelActiveInteraction(reason: .systemSleep)
+    }
+
+    func settingsDidChange() async {
+        synchronizeVIMController()
+        let retiredVIMControllers = drainingVIMControllers
+        drainingVIMControllers = []
+        for controller in retiredVIMControllers {
+            await controller.drain()
+        }
     }
 }
 

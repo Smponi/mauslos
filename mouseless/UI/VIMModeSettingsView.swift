@@ -14,7 +14,7 @@ struct VIMModeSettingsView: View {
                     get: { settings.vimModeConfig.enabled },
                     set: {
                         settings.updateVIMEnabled($0)
-                        SettingsNotification.postVIMIndicatorChanged()
+                        SettingsNotification.postVIMSettingsChanged()
                     }
                 ))
                 .accessibilityLabel("Enable VIM Mode")
@@ -107,7 +107,7 @@ struct VIMModeSettingsView: View {
                         get: { settings.vimModeConfig.indicatorEnabled },
                         set: {
                             settings.updateVIMIndicatorEnabled($0)
-                            SettingsNotification.postVIMIndicatorChanged()
+                            SettingsNotification.postVIMSettingsChanged()
                         }
                     ))
                     .accessibilityLabel("Show VIM Mode Indicator")
@@ -117,7 +117,7 @@ struct VIMModeSettingsView: View {
                             get: { settings.vimModeConfig.indicatorPosition },
                             set: {
                                 settings.updateVIMIndicatorPosition($0)
-                                SettingsNotification.postVIMIndicatorChanged()
+                                SettingsNotification.postVIMSettingsChanged()
                             }
                         )) {
                             ForEach(VIMIndicatorPosition.allCases) { pos in

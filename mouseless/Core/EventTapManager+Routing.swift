@@ -53,13 +53,23 @@ extension EventTapManager {
     }
 
     func synchronizeVIMController() {
-        if settings.vimModeEnabled && vimController == nil {
-            vimController = VIMModeController(settings: settings)
-            vimController?.delegate = self
-            vimController?.activate()
-        } else if !settings.vimModeEnabled && vimController != nil {
-            vimController?.deactivate()
+        guard settings.vimModeEnabled else {
+            if let vimController, isVIMControllerActive {
+                vimController.deactivate()
+                drainingVIMControllers.append(vimController)
+            }
             vimController = nil
+            isVIMControllerActive = false
+            return
+        }
+
+        if vimController == nil, let makeVIMController {
+            vimController = makeVIMController()
+            vimController?.delegate = self
+        }
+        if isRunning, !isVIMControllerActive, let vimController {
+            vimController.activate()
+            isVIMControllerActive = true
         }
     }
 

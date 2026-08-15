@@ -8,7 +8,7 @@ import Foundation
 extension Notification.Name {
     // Settings changes
     static let debugOverlaySettingChanged = Notification.Name("debugOverlaySettingChanged")
-    static let vimIndicatorSettingChanged = Notification.Name("vimIndicatorSettingChanged")
+    static let vimSettingsChanged = Notification.Name("vimSettingsChanged")
 
     // VIM mode state
     static let vimModeStateChanged = Notification.Name("vimModeStateChanged")
@@ -18,8 +18,8 @@ extension Notification.Name {
 // MARK: - SettingsNotification
 
 enum SettingsNotification {
-    static func postVIMIndicatorChanged() {
-        NotificationCenter.default.post(name: .vimIndicatorSettingChanged, object: nil)
+    static func postVIMSettingsChanged() {
+        NotificationCenter.default.post(name: .vimSettingsChanged, object: nil)
     }
 
     static func postDebugOverlayChanged() {

@@ -64,10 +64,12 @@ protocol MouselessInputControlling: AnyObject {
     func start() -> Bool
     func quiesce(reason: MouselessRuntimeStopReason) -> MouselessInputQuiesceResult
     func drain() async
+    func settingsDidChange() async
     func cancelActiveInteractionForSleep()
 }
 
 extension MouselessInputControlling {
+    func settingsDidChange() async {}
     func cancelActiveInteractionForSleep() {}
 }
 
@@ -240,6 +242,14 @@ final class MouselessRuntime {
         guard state == .running else {
             return
         }
+        presentation.refresh()
+    }
+
+    func settingsDidChange() async {
+        guard state == .running else {
+            return
+        }
+        await input?.settingsDidChange()
         presentation.refresh()
     }
 

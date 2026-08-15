@@ -10,12 +10,45 @@ import CoreGraphics
 import Foundation
 import SwiftUI
 
+// MARK: - VIMModeConfigStoring
+
+protocol VIMModeConfigStoring: AnyObject {
+    func load() -> Data?
+    func save(_ data: Data)
+}
+
+// MARK: - UserDefaultsVIMModeConfigStore
+
+final class UserDefaultsVIMModeConfigStore: VIMModeConfigStoring {
+    // MARK: - Lifecycle
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    // MARK: - Internal
+
+    func load() -> Data? {
+        defaults.data(forKey: key)
+    }
+
+    func save(_ data: Data) {
+        defaults.set(data, forKey: key)
+    }
+
+    // MARK: - Private
+
+    private let defaults: UserDefaults
+    private let key = "vimModeConfigData"
+}
+
 // MARK: - UserSettings
 
 class UserSettings: ObservableObject, SettingsProviding {
     // MARK: - Lifecycle
 
-    init() {
+    init(vimModeConfigStore: any VIMModeConfigStoring = UserDefaultsVIMModeConfigStore()) {
+        self.vimModeConfigStore = vimModeConfigStore
         loadActivationModifiers()
         loadMapping()
         loadModeClickConfig()
@@ -189,7 +222,7 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     func saveVIMModeConfig() {
         if let encoded = try? JSONEncoder().encode(vimModeConfig) {
-            vimModeConfigData = encoded
+            vimModeConfigStore.save(encoded)
         }
     }
 
@@ -259,7 +292,7 @@ class UserSettings: ObservableObject, SettingsProviding {
     @AppStorage("modeClickConfigData") private var modeClickConfigData = Data()
 
     /// VIM Mode Settings
-    @AppStorage("vimModeConfigData") private var vimModeConfigData = Data()
+    private let vimModeConfigStore: any VIMModeConfigStoring
 
     private func saveMapping() {
         if let encoded = try? JSONEncoder().encode(keyMapping) {
@@ -309,7 +342,8 @@ class UserSettings: ObservableObject, SettingsProviding {
     }
 
     private func loadVIMModeConfig() {
-        if let decoded = try? JSONDecoder().decode(VIMModeConfig.self, from: vimModeConfigData) {
+        if let data = vimModeConfigStore.load(),
+           let decoded = try? JSONDecoder().decode(VIMModeConfig.self, from: data) {
             vimModeConfig = decoded
         } else {
             vimModeConfig = .default

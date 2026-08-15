@@ -291,12 +291,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // VIM indicator toggle
         let vimObserver = NotificationCenter.default.addObserver(
-            forName: .vimIndicatorSettingChanged,
+            forName: .vimSettingsChanged,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.runtime?.refreshPresentation()
+                await self?.runtime?.settingsDidChange()
             }
         }
         settingsObservers.append(vimObserver)
