@@ -30,7 +30,7 @@ final class SystemWorkspaceActivationObserver: WorkspaceActivationObserving {
                 pid: application.processIdentifier,
                 bundleIdentifier: application.bundleIdentifier
             )
-            Task { @MainActor in
+            MainActor.assumeIsolated {
                 onActivation(snapshot)
             }
         }
