@@ -1,3 +1,4 @@
+import Darwin
 import Dispatch
 import Foundation
 
@@ -20,6 +21,7 @@ nonisolated struct ActionSearchMetrics: Equatable, Sendable {
     let retainedMatchCount: Int
     let materializedMatchCount: Int
     let rankingComparisonCount: Int
+    let mainThreadIndexPreparationCount: Int
     let mainThreadEvaluationCount: Int
 }
 
@@ -75,7 +77,8 @@ actor ActionSearchWorker {
         }
         indexMetrics = IndexMetrics(
             fieldCount: normalizedFieldCount,
-            characterCount: normalizedCharacterCount
+            characterCount: normalizedCharacterCount,
+            mainThreadPreparationCount: Self.isMainThread ? items.count : 0
         )
         self.dataGeneration = dataGeneration
         latestQueryGeneration = 0
@@ -110,7 +113,7 @@ actor ActionSearchWorker {
                 }
             }
             evaluatedCandidateCount += 1
-            if Thread.isMainThread {
+            if Self.isMainThread {
                 mainThreadEvaluationCount += 1
             }
             guard let candidate = rankedCandidate(for: indexedItem, query: query) else {
@@ -161,10 +164,11 @@ actor ActionSearchWorker {
     }
 
     private struct IndexMetrics {
-        static let empty = IndexMetrics(fieldCount: 0, characterCount: 0)
+        static let empty = IndexMetrics(fieldCount: 0, characterCount: 0, mainThreadPreparationCount: 0)
 
         let fieldCount: Int
         let characterCount: Int
+        let mainThreadPreparationCount: Int
     }
 
     private struct TopMatches {
@@ -253,6 +257,10 @@ actor ActionSearchWorker {
         }
     }
 
+    private static var isMainThread: Bool {
+        pthread_main_np() != 0
+    }
+
     private let resultLimit = 100
     private let cancellationStride = 32
     private var indexedItems: [IndexedItem] = []
@@ -299,10 +307,13 @@ actor ActionSearchWorker {
     }
 
     private func rankedCandidate(for item: IndexedItem, query: [Character]) -> RankedCandidate? {
-        let titleScore = fuzzyScore(query: query, target: item.title).map(\.score)
-        let descriptionScore = item.description.isEmpty ? nil : fuzzyScore(query: query, target: item.description)?
-            .score
-        let breadcrumbScore = item.breadcrumb.isEmpty ? nil : fuzzyScore(query: query, target: item.breadcrumb)?.score
+        let titleScore = fuzzyScore(query: query, target: item.title, collectIndices: false).map(\.score)
+        let descriptionScore = item.description.isEmpty
+            ? nil
+            : fuzzyScore(query: query, target: item.description, collectIndices: false)?.score
+        let breadcrumbScore = item.breadcrumb.isEmpty
+            ? nil
+            : fuzzyScore(query: query, target: item.breadcrumb, collectIndices: false)?.score
 
         var bestScore = 0
         var field: MatchedField?
@@ -328,10 +339,10 @@ actor ActionSearchWorker {
 
     private func materialize(_ candidate: RankedCandidate, query: [Character]) -> FuzzyMatch {
         let titleIndices = candidate.field == .title
-            ? fuzzyScore(query: query, target: candidate.indexedItem.title)?.indices ?? []
+            ? fuzzyScore(query: query, target: candidate.indexedItem.title, collectIndices: true)?.indices ?? []
             : []
         let descriptionIndices = candidate.field == .description
-            ? fuzzyScore(query: query, target: candidate.indexedItem.description)?.indices ?? []
+            ? fuzzyScore(query: query, target: candidate.indexedItem.description, collectIndices: true)?.indices ?? []
             : []
         return FuzzyMatch(
             item: candidate.indexedItem.item,
@@ -341,11 +352,22 @@ actor ActionSearchWorker {
         )
     }
 
-    private func fuzzyScore(query: [Character], target: [Character]) -> (score: Int, indices: [Int])? {
+    private func fuzzyScore(
+        query: [Character],
+        target: [Character],
+        collectIndices: Bool
+    )
+        -> (score: Int, indices: [Int])? {
         var score = 0
         var matchedIndices: [Int] = []
+        if collectIndices {
+            matchedIndices.reserveCapacity(query.count)
+        }
         var queryIndex = 0
         var previousMatchIndex: Int?
+        var firstMatchIndex: Int?
+        var lastMatchIndex: Int?
+        var matchCount = 0
 
         for targetIndex in target.indices {
             guard queryIndex < query.count else {
@@ -354,7 +376,12 @@ actor ActionSearchWorker {
             guard query[queryIndex] == target[targetIndex] else {
                 continue
             }
-            matchedIndices.append(targetIndex)
+            if collectIndices {
+                matchedIndices.append(targetIndex)
+            }
+            firstMatchIndex = firstMatchIndex ?? targetIndex
+            lastMatchIndex = targetIndex
+            matchCount += 1
             if let previousMatchIndex, targetIndex == previousMatchIndex + 1 {
                 score += 15
             }
@@ -371,10 +398,10 @@ actor ActionSearchWorker {
         guard queryIndex == query.count else {
             return nil
         }
-        if matchedIndices.count > 1,
-           let first = matchedIndices.first,
-           let last = matchedIndices.last {
-            score -= last - first - (matchedIndices.count - 1)
+        if matchCount > 1,
+           let firstMatchIndex,
+           let lastMatchIndex {
+            score -= lastMatchIndex - firstMatchIndex - (matchCount - 1)
         }
         score += max(0, 30 - target.count)
         return (score, matchedIndices)
@@ -402,6 +429,7 @@ actor ActionSearchWorker {
             retainedMatchCount: retained,
             materializedMatchCount: materialized,
             rankingComparisonCount: comparisons,
+            mainThreadIndexPreparationCount: indexMetrics.mainThreadPreparationCount,
             mainThreadEvaluationCount: mainThreadEvaluations
         )
     }
