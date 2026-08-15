@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mouseless — Native Performance &amp; UI Audit</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f3f1ec;
+      --paper: #fffdf8;
+      --ink: #1c1b18;
+      --muted: #68645c;
+      --line: #d9d3c8;
+      --blue: #245ea8;
+      --green: #22744a;
+      --amber: #a45409;
+      --red: #a72c2c;
+      --soft-blue: #eaf2fc;
+      --soft-green: #e7f5ed;
+      --soft-amber: #fff1dc;
+      --soft-red: #fdeaea;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    main { width: min(1180px, calc(100% - 40px)); margin: 32px auto 80px; }
+    header { display: grid; grid-template-columns: 1.7fr .8fr; gap: 24px; align-items: end; border-bottom: 3px solid var(--ink); padding: 28px 0 24px; }
+    h1 { margin: 0; font-size: clamp(2.2rem, 6vw, 5rem); line-height: .95; letter-spacing: -.055em; max-width: 850px; }
+    h2 { font-size: 1.55rem; margin: 44px 0 14px; letter-spacing: -.02em; }
+    h3 { font-size: 1.08rem; margin: 0 0 6px; }
+    p { margin: 0 0 10px; }
+    .eyebrow { color: var(--blue); font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .meta { color: var(--muted); font-size: .9rem; }
+    .scope { margin-top: 20px; padding: 14px 16px; border-left: 5px solid var(--amber); background: var(--soft-amber); }
+    .lede { font-size: 1.18rem; max-width: 900px; margin-top: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 15px; padding: 18px; box-shadow: 0 10px 28px rgba(40,35,28,.055); }
+    .metric { grid-column: span 3; min-height: 128px; }
+    .metric strong { display: block; margin-top: 10px; font-size: 2.35rem; letter-spacing: -.05em; }
+    .implemented { border-top: 5px solid var(--green); }
+    .v1 { border-top: 5px solid var(--blue); }
+    .v2 { border-top: 5px solid var(--red); }
+    .total { border-top: 5px solid var(--ink); }
+    .next { margin-top: 16px; border: 2px solid var(--blue); background: var(--soft-blue); }
+    .next strong { color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; background: var(--paper); }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+    .status { white-space: nowrap; font-weight: 700; }
+    .done { color: var(--green); }
+    .open-v1 { color: var(--blue); }
+    .open-v2 { color: var(--red); }
+    .finding { grid-column: span 4; }
+    .finding .id { font: 800 .78rem ui-monospace, "SFMono-Regular", monospace; color: var(--muted); }
+    .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 12px 0 8px; }
+    .bar > span { display: block; height: 100%; background: var(--green); }
+    .risk { background: var(--soft-red); border-color: #e8b7b7; }
+    .compact td { padding-top: 7px; padding-bottom: 7px; }
+    .gate-pass { color: var(--green); font-weight: 800; }
+    .gate-blocked { color: var(--amber); font-weight: 800; }
+    code { font-family: ui-monospace, "SFMono-Regular", monospace; font-size: .88em; }
+    footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: .86rem; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#161717; --paper:#202222; --ink:#f1eee7; --muted:#aaa69d; --line:#3a3c3c; --soft-blue:#172a40; --soft-green:#163326; --soft-amber:#3b2916; --soft-red:#3d2020; }
+      .card { box-shadow: none; }
+    }
+    @media (max-width: 760px) {
+      main { width: min(100% - 24px, 1180px); margin-top: 12px; }
+      header { grid-template-columns: 1fr; gap: 12px; }
+      .metric, .finding { grid-column: span 12; }
+      h1 { font-size: clamp(2.4rem, 15vw, 4.4rem); }
+      th, td { padding: 8px; }
+    }
+    @media print { body { background: white; } main { width: 100%; margin: 0; } .card { box-shadow: none; break-inside: avoid; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="eyebrow">Mouseless · 15. August 2026</div>
+      <h1>Native Core Audit</h1>
+    </div>
+    <div class="meta">Performance · Energie · Runtime · Accessibility · macOS UI<br>Aktueller <code>master</code> mit AX-01, ENE-02, ENE-01</div>
+  </header>
+
+  <div class="scope"><strong>Scope:</strong> ausschließlich die native macOS-App. Die Landingpage ist verworfen und nicht bewertet; frühere WEB-Befunde und Bundle-Messungen wurden vollständig aus Counts, Prioritäten und Empfehlungen entfernt.</div>
+  <p class="lede">Hint, Grid, Action, Scroll und die stabile Runtime bilden V1. VIM bleibt als klar gewarntes, standardmäßig deaktiviertes V2-Experiment im Code. Die drei größten Idle-/Materialisierungsbefunde sind umgesetzt.</p>
+
+  <h2>Bestand nach Status</h2>
+  <section class="grid">
+    <article class="card metric v1"><span class="eyebrow">Open · V1</span><strong>39</strong><span class="meta">0 P0 · 4 P1 · 18 P2 · 17 P3</span></article>
+    <article class="card metric v2"><span class="eyebrow">Open · VIM/V2</span><strong>3</strong><span class="meta">COR-01 · EVT-01 · UI-11</span></article>
+    <article class="card metric implemented"><span class="eyebrow">Implemented</span><strong>3</strong><span class="meta">AX-01 · ENE-02 · ENE-01</span></article>
+    <article class="card metric total"><span class="eyebrow">Native tracked</span><strong>45</strong><span class="meta">42 offen · 3 umgesetzt</span></article>
+  </section>
+
+  <div class="table-wrap" style="margin-top:14px">
+    <table>
+      <thead><tr><th>Priorität</th><th class="num">Open · V1</th><th class="num">Open · VIM/V2</th><th class="num">Implemented</th><th class="num">Gesamt</th></tr></thead>
+      <tbody>
+        <tr><td>P0 · kritisch</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">1</td></tr>
+        <tr><td>P1 · hoch</td><td class="num">4</td><td class="num">0</td><td class="num">3</td><td class="num">7</td></tr>
+        <tr><td>P2 · mittel</td><td class="num">18</td><td class="num">1</td><td class="num">0</td><td class="num">19</td></tr>
+        <tr><td>P3 · klein</td><td class="num">17</td><td class="num">1</td><td class="num">0</td><td class="num">18</td></tr>
+        <tr><td><strong>Gesamt</strong></td><td class="num"><strong>39</strong></td><td class="num"><strong>3</strong></td><td class="num"><strong>3</strong></td><td class="num"><strong>45</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <article class="card next"><span class="eyebrow">Top next core step</span><h2 style="margin:8px 0">CON-01 · GridLayoutCache isolieren</h2><p><strong>Warum zuerst:</strong> direkter V1-Grid-Korrektheits- und Concurrency-Risk. Unsynchronisierten Dictionary-Zugriff entfernen, atomaren Get-or-insert-Owner einführen, Key auf <code>(screenSize, columns, rows)</code> vervollständigen und Race-/Key-Regressions hinzufügen.</p></article>
+
+  <h2>Umgesetzte P1-Pfade</h2>
+  <section class="grid">
+    <article class="card finding implemented"><div class="id">AX-01 · Implemented</div><h3>Operation-spezifische Attributprofile</h3><p>Ein Batch pro Node bleibt; Profile fordern nur operation-relevante Werte an. Cache-Key: Node + Plan.</p><div class="bar"><span style="width:94.7%" aria-hidden="true">&nbsp;</span></div><span class="meta">Focus: 19 → 1 Attribute (−94,7 %)</span><p class="meta" style="margin-top:9px">Hint/Action 12 · experimentell 14 · Menü 11 · Scroll 14 · Resolution 5</p></article>
+    <article class="card finding implemented"><div class="id">ENE-02 · Implemented</div><h3>Event-driven Secure Focus</h3><p>PID-/Generation-Guard, AXObserver, fail-closed Cache, coalesced reads, bounded recovery und Drain.</p><div class="bar"><span style="width:98.3%" aria-hidden="true">&nbsp;</span></div><span class="meta">Stabil: ≥120 Poll-Reads/min → 1 initial + ≤2 Recovery/min</span><p class="meta" style="margin-top:9px"><code>192d3612</code> · <code>3fbe61fd</code> · <code>f389a243</code></p></article>
+    <article class="card finding implemented"><div class="id">ENE-01 · Implemented</div><h3>Deterministischer Runtime-Lifecycle</h3><p>Transaktionaler Start; Quiesce vor erstem await; vollständiger Drain vor <code>disabled</code>; single-flight teardown.</p><div class="bar"><span style="width:100%" aria-hidden="true">&nbsp;</span></div><span class="meta">Event Tap · Modes · AX/cache · Timer · Overlays · Drag</span><p class="meta" style="margin-top:9px"><code>7ad33d7f</code> · <code>e534329e</code> · <code>b7629e99</code></p></article>
+  </section>
+
+  <h2>VIM: bewusst außerhalb V1</h2>
+  <article class="card risk"><div class="eyebrow" style="color:var(--red)">Experimental · Not production-ready · planned for V2</div><h3 style="margin-top:8px">Default off, explizites Opt-in, keine Idle-Ressourcen</h3><p>Ein vorhandenes gespeichertes Opt-in bleibt erhalten. Disabled erstellt weder Focus-/Recovery-Tasks noch Workspace-/Wake-Observer. Opt-in besitzt genau einen Resource-Satz; Disable stoppt und drainiert ihn. Settings warnen vor unerwartetem Verhalten und duplizierten Aktionen.</p><p><strong>COR-01 bleibt offen.</strong> Delegate plus Return-Effect können Aktionen doppelt ausführen. Das ist zwingend vor V2-Produktfreigabe zu beheben, aber nicht der nächste V1-Core-Schritt.</p></article>
+  <div class="table-wrap" style="margin-top:14px">
+    <table><thead><tr><th>ID</th><th>Prio</th><th>Status</th><th>Freigabebedingung</th></tr></thead><tbody>
+      <tr><td><code>COR-01</code></td><td>P0</td><td class="status open-v2">Open · VIM/V2</td><td>Ein Effektkanal; exakte Effect-count-Tests.</td></tr>
+      <tr><td><code>EVT-01</code></td><td>P2</td><td class="status open-v2">Open · VIM/V2</td><td>Reines Snapshot-Routing ohne Settings-Reconciliation im Tap.</td></tr>
+      <tr><td><code>UI-11</code></td><td>P3</td><td class="status open-v2">Open · VIM/V2</td><td>Sauberer missing-screen-Pfad; Multi-monitor-QA.</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>Open · V1 — P1/P2</h2>
+  <div class="table-wrap">
+    <table class="compact"><thead><tr><th>ID</th><th>Prio</th><th>Status</th><th>Kurzbefund</th></tr></thead><tbody>
+      <tr><td><code>CON-01</code></td><td>P1</td><td class="status open-v1">Open · V1</td><td>Grid cache Data Race + unvollständiger Key.</td></tr>
+      <tr><td><code>AX-02</code></td><td>P1</td><td class="status open-v1">Open · V1</td><td>Menüscan ohne gemeinsames Node-/Depth-/Result-Budget.</td></tr>
+      <tr><td><code>UI-01</code></td><td>P1</td><td class="status open-v1">Open · V1</td><td>Scanfehler können Loading-Zustände hängen lassen.</td></tr>
+      <tr><td><code>ARC-01</code></td><td>P1</td><td class="status open-v1">Open · V1</td><td>Gesamtprojekt kompiliert weiterhin in Swift 5.</td></tr>
+      <tr><td><code>AX-03</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Target-Resolution-Pfadlänge/Budgets noch offen.</td></tr>
+      <tr><td><code>ENE-03</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Notification-lastige Cache-Invalidierung.</td></tr>
+      <tr><td><code>ENE-04</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Überlappende Scroll-Validierungen.</td></tr>
+      <tr><td><code>MOV-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Position-cache Cancel/Reschedule im 60-Hz-Pfad.</td></tr>
+      <tr><td><code>MOV-02</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Globale Settings-Zugriffe im Bewegungspfad.</td></tr>
+      <tr><td><code>MOV-03</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Fester 16-ms-Timer; Display-/Energie-Trade-off ungemessen.</td></tr>
+      <tr><td><code>LAT-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Feste 50-ms-Delays im Click-/Drag-Pfad.</td></tr>
+      <tr><td><code>WIN-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Overlay-Fenster über gesamte Desktop-Union.</td></tr>
+      <tr><td><code>WIN-02</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Window-/Hosting-Neuaufbau pro Mode-Zyklus.</td></tr>
+      <tr><td><code>CPU-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Fuzzy Matching/Vollsortierung auf MainActor.</td></tr>
+      <tr><td><code>UI-02</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Debug-Overlay default sichtbar.</td></tr>
+      <tr><td><code>UI-03</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Action-Suche ohne native Textfeld-/IME-Semantik.</td></tr>
+      <tr><td><code>UI-04</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Animations-Toggle/Systempräferenzen unvollständig.</td></tr>
+      <tr><td><code>UI-05</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Action Rows als Gestenflächen statt Controls.</td></tr>
+      <tr><td><code>UI-06</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Starres, nicht resizables Settings-Fenster.</td></tr>
+      <tr><td><code>UI-07</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Undiagnostische Fehler-/Leerzustände.</td></tr>
+      <tr><td><code>UI-08</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Farbe/Glas teils ohne Accessibility-Alternative.</td></tr>
+      <tr><td><code>BLD-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Lokale Codesigning-Friktion; unsigned Diagnosepfad.</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>Open · V1 — P3</h2>
+  <div class="table-wrap">
+    <table class="compact"><thead><tr><th>IDs</th><th>Status</th><th>Cluster</th></tr></thead><tbody>
+      <tr><td><code>CPU-02 · CPU-03 · CPU-04 · CPU-05 · CPU-06 · CPU-07</code></td><td class="status open-v1">Open · V1</td><td>Deduplizierung, View-Allokationen, Type-Erasure, Highlight-/Hint-/Keypath-Arbeit.</td></tr>
+      <tr><td><code>AX-04 · GEO-01 · ENE-05 · EVT-02</code></td><td class="status open-v1">Open · V1</td><td>Lifetime-, Geometrie-, Task-handle- und Statuspfad-Mikrokosten.</td></tr>
+      <tr><td><code>UI-09 · UI-10 · UI-12 · UI-13</code></td><td class="status open-v1">Open · V1</td><td>Copy, Permission-Flow, Lokalisierung, Lesbarkeit.</td></tr>
+      <tr><td><code>BLD-02 · HYG-01 · HYG-02</code></td><td class="status open-v1">Open · V1</td><td>Buildskript-Robustheit, Template-Code, Profiling-Artefakt.</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>Quality gates</h2>
+  <div class="table-wrap"><table><thead><tr><th>Gate</th><th>Ergebnis</th><th>Anmerkung</th></tr></thead><tbody>
+    <tr><td><code>swiftlint lint --strict</code></td><td class="gate-pass">Bestanden</td><td>Voller nativer Source-/Test-Scope.</td></tr>
+    <tr><td><code>swiftformat . --lint</code></td><td class="gate-pass">Bestanden</td><td>Keine Formatabweichungen.</td></tr>
+    <tr><td>macOS Build/Test, normal signiert</td><td class="gate-blocked">Umgebungsblock</td><td>Volltest: <code>libXCTestSwiftSupport.dylib: errSecInternalComponent</code>; separater Build nach mehr als vier Minuten in Xcodes Package-Loading beendet.</td></tr>
+    <tr><td>macOS Build, Signing deaktiviert</td><td class="gate-pass">Bestanden</td><td>Frisches DerivedData, <code>CODE_SIGNING_ALLOWED=NO</code>.</td></tr>
+    <tr><td>Vollständige macOS Tests, Signing deaktiviert</td><td class="gate-pass">Bestanden</td><td>155 bestanden, 1 expliziter Real-Workload-Test ohne PID übersprungen, 0 fehlgeschlagen; Default, Migration, Resource-Quiescence, Re-enable und Warncopy enthalten.</td></tr>
+    <tr><td>HTML Struktur/Responsive-Regeln</td><td class="gate-pass">Bestanden</td><td>Standalone, keine externen Ressourcen, 45 konsistente IDs; Parser-, Tabellen- und schmale-Breite-Regeln statisch geprüft.</td></tr>
+    <tr><td>HTML Desktop-/Narrow-Render</td><td class="gate-blocked">Umgebungsblock</td><td>Der In-App-Browser verweigerte die lokale <code>file://</code>-URL. Kein visueller Renderbefund wird behauptet.</td></tr>
+    <tr><td>Landing Build/UI</td><td>Nicht bewertet</td><td>Verworfen; außerhalb Scope.</td></tr>
+  </tbody></table></div>
+
+  <footer><strong>Messgrenze:</strong> Die Attribut- und Idle-Read-Reduktionen sind als operationale Counts belegt. CPU%, Energy Impact, AX p50/p95, WindowServer-Flächenkosten und 120-Hz-Frame-Pacing benötigen weiterhin Instruments. Top next core step: <strong>CON-01</strong>.</footer>
+</main>
+</body>
+</html>
