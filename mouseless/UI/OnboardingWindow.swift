@@ -63,13 +63,11 @@ struct OnboardingView: View {
     @State private var hasAccess = AccessibilityManager.checkAccess()
     @State private var checkMessage: String?
 
-    private var contentSection: some View {
-        Group {
-            if hasAccess {
-                grantedSection
-            } else {
-                permissionSection
-            }
+    @ViewBuilder private var contentSection: some View {
+        if hasAccess {
+            grantedSection
+        } else {
+            permissionSection
         }
     }
 
