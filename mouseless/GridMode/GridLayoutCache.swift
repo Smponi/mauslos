@@ -29,13 +29,25 @@ struct GridLayoutCacheKey: Hashable {
     let rows: Int
 }
 
+// MARK: - GridLayoutCacheMetrics
+
+/// Count-only cache evidence for deterministic tests and diagnostics.
+struct GridLayoutCacheMetrics: Equatable {
+    let hits: Int
+    let misses: Int
+    let builds: Int
+    let invalidations: Int
+    let entryCount: Int
+}
+
 // MARK: - GridLayoutCache
 
-/// Cached grid layout data - computed once per screen resolution
+/// MainActor-owned, atomic cache of immutable Grid layouts.
+@MainActor
 final class GridLayoutCache {
     // MARK: - Lifecycle
 
-    private init() {
+    init() {
         // Pre-compute all labels at init (keyboard layout doesn't change)
         columnLabels = (0..<10).map { GridKeyMapping.columnCharacter($0) }
         cellLabels = (0..<30).map { GridKeyMapping.cellCharacter($0) }
@@ -49,35 +61,52 @@ final class GridLayoutCache {
     let columnLabels: [String]
     let cellLabels: [String]
 
-    /// Get or compute cached layout for screen size
-    func layout(for screenSize: CGSize, columns: Int = 10, rows: Int = 30) -> CachedGridLayout {
-        // Check cache first
-        if let cached = cachedLayouts[screenSize] {
+    var metrics: GridLayoutCacheMetrics {
+        GridLayoutCacheMetrics(
+            hits: hitCount,
+            misses: missCount,
+            builds: buildCount,
+            invalidations: invalidationCount,
+            entryCount: cachedLayouts.count
+        )
+    }
+
+    /// Atomically get or insert the immutable layout for a complete key.
+    func layout(for key: GridLayoutCacheKey) -> CachedGridLayout {
+        if let cached = cachedLayouts[key] {
+            hitCount += 1
             return cached
         }
 
-        // Compute on background queue
-        let layout = CachedGridLayout(screenSize: screenSize, columns: columns, rows: rows)
-
-        cacheQueue.async { [weak self] in
-            self?.cachedLayouts[screenSize] = layout
-        }
+        missCount += 1
+        let layout = CachedGridLayout(screenSize: key.screenSize, columns: key.columns, rows: key.rows)
+        buildCount += 1
+        cachedLayouts[key] = layout
 
         return layout
     }
 
-    /// Invalidate cache (e.g., when resolution changes)
-    func invalidateCache() {
-        cacheQueue.async { [weak self] in
-            self?.cachedLayouts.removeAll()
+    /// Validate dimensions, then atomically get or insert the corresponding layout.
+    func layout(for screenSize: CGSize, columns: Int = 10, rows: Int = 30) -> CachedGridLayout? {
+        guard let key = GridLayoutCacheKey(screenSize: screenSize, columns: columns, rows: rows) else {
+            return nil
         }
+        return layout(for: key)
+    }
+
+    /// Deterministically invalidate every cached layout.
+    func invalidateCache() {
+        cachedLayouts.removeAll()
+        invalidationCount += 1
     }
 
     // MARK: - Private
 
-    // Cached layout per screen size
-    private var cachedLayouts: [CGSize: CachedGridLayout] = [:]
-    private let cacheQueue = DispatchQueue(label: "com.mouseless.gridcache", qos: .userInitiated)
+    private var cachedLayouts: [GridLayoutCacheKey: CachedGridLayout] = [:]
+    private var hitCount = 0
+    private var missCount = 0
+    private var buildCount = 0
+    private var invalidationCount = 0
 }
 
 // MARK: - CachedGridLayout
