@@ -55,9 +55,12 @@ Durchsatzgewinn. Eine Änderung braucht reale Instruments-Traces.
 `SystemAccessibilityTransport` kapselt die System-API. `SystemAXNode` hält ein retained
 `Unmanaged<AXUIElement>`, ist absichtlich nicht Sendable und verlässt den Actor nie.
 
-`AXUIElementCopyMultipleAttributeValues` liefert pro besuchtem Node einen internen Snapshot mit Rollen, Geometrie,
-Children/VisibleChildren, Labels, Identifiern, Fokus-/Enabled-State, DOM-Klassen, Scrollbars und Shortcut-Daten.
-Action-Namen werden nur bei Bedarf gelesen und im Scan-State gecacht.
+`AXUIElementCopyMultipleAttributeValues` liefert pro besuchtem Node weiterhin genau einen Batch-Snapshot, dessen
+`AXAttributePlan` aber nur die für die aktuelle Operation nötigen Werte anfordert. Traversal wird mit Hint-, Action-,
+optional experimentellen oder Scroll-Feldern komponiert; Menu, Focus und Target-Resolution besitzen eigene Pläne.
+Die Batch-Größe sinkt damit von fix 19 auf 1–14 Attribute. Der Snapshot-Cache ist nach Node und Plan indiziert;
+Action-Namen werden weiterhin nur bei Bedarf gelesen und separat im Scan-State gecacht. Exakte Matrix:
+[Accessibility attribute profiles](docs/accessibility-attribute-profiles.md).
 
 ### Traversal
 
@@ -134,7 +137,7 @@ Klick-/Drag-Punkte kommen aus dem frisch validierten Frame.
 
 `AccessibilityScanInstrumentation` erzeugt Points-of-Interest für Scan-Dauer, erstes brauchbares Resultat,
 Cancellation und Stale-Discard. Logger-Felder enthalten nur Dauer und Counts: visited nodes, AX calls, batch calls,
-results.
+requested attributes, results.
 
 Keine Labels, getippten Zeichen, Menüpfade, Identifier oder Koordinaten loggen.
 

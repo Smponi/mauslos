@@ -98,9 +98,11 @@ native, Electron, and Xcode workloads that show independent service capacity.
 
 ## Traversal and batching
 
-One batch attribute request gathers the fields needed for role filtering, geometry, children, labels, identifiers,
-focusability, DOM classes, scroll bars, and menu shortcuts. Missing fields receive safe defaults in an internal node
-snapshot.
+One batch attribute request per visited node gathers only the fields required by that operation. `AXAttributePlan`
+composes a shared traversal base with Hint, Action, optional experimental, or Scroll semantics; Menu, Focus, and
+target-resolution operations use dedicated plans. Batches contain 1–14 attributes instead of the former fixed 19.
+Missing fields receive safe defaults in an internal node snapshot, and the snapshot cache is keyed by node plus plan.
+See [Accessibility attribute profiles](accessibility-attribute-profiles.md) for the exact matrix and reductions.
 
 Traversal rules:
 
@@ -179,6 +181,7 @@ Count-only `os.Logger` fields:
 - total duration and first-useful-result duration in nanoseconds;
 - visited nodes;
 - total AX transport calls and batch calls;
+- requested AX attributes across batch calls;
 - result count.
 
 No label, title, typed character, menu breadcrumb, identifier, bundle payload, or coordinate is logged. PID and
@@ -223,7 +226,8 @@ Use a release-like build and Instruments “Points of Interest” plus Time Prof
 3. repeat at least 20 times for Finder/native-simple, a representative Electron app, and Xcode with a real project;
 4. inspect `Accessibility Scan`, `First Useful Result`, cancellation, and stale-discard signposts;
 5. verify no AX stack is present on the main thread or event-tap callback;
-6. report median/p95, visited nodes, AX/batch calls, result counts, target-app state, hardware, and OS build.
+6. report median/p95, visited nodes, AX/batch calls, requested attributes, result counts, target-app state, hardware,
+   and OS build.
 
 Provisional review budgets—not measured success claims:
 

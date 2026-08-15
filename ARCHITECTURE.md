@@ -132,7 +132,8 @@ role/identifier/frame, and only then performs the action or returns a current fr
 - `AXVisibleChildren` is preferred whenever non-empty; no arbitrary first-50 child prefix exists.
 - A frameless container is traversed. Only the container itself is ineligible as a positioned target.
 - Cycles are rejected through an actor-confined visited set.
-- Batch attribute reads populate an internal node snapshot; actions are cached per node during a scan.
+- Operation-specific batch attribute plans populate internal node snapshots; the cache key is node plus plan and
+  actions are cached separately per node during a scan.
 - Web-area depth treats Chromium wrapper groups specially; native containers count normally.
 - Results are deduplicated, clipped to the captured display snapshot, bounded by scope, then assigned hints.
 
@@ -183,6 +184,7 @@ mouseless/
 Production uses `AccessibilityRuntime.shared`. Tests inject:
 
 - `AccessibilityTransport` for synchronous AX behavior;
+- `AXAttributePlan` for deterministic scope-/operation-specific materialization at that transport seam;
 - `AccessibilityScanClock` for monotonic time;
 - `AccessibilityAccessing` for async scans, focus reads, and actions;
 - `WorkspaceApplicationProviding` for a single frontmost-app snapshot;

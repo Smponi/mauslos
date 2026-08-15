@@ -23,7 +23,8 @@ Any future design must preserve those ownership and event-tap guarantees.
 ### 1. Tune traversal from traces
 
 Lowest-risk option. Correlate p95 with visited nodes, roles, batch-call counts, and first-useful-result. Potential
-changes include role-specific depth, viewport-aware child selection, or scope-specific attribute profiles.
+changes include role-specific depth, viewport-aware child selection, or further profile specialization supported by
+measured consumption evidence. Scope-/operation-specific attribute profiles are already the baseline.
 
 Acceptance criteria:
 
@@ -99,7 +100,7 @@ For every experiment, record:
 - hardware and macOS build;
 - cold/warm cache state;
 - 20+ sample p50/p95 for total and first useful result;
-- visited nodes, AX calls, batch calls, result count;
+- visited nodes, AX calls, batch calls, requested attributes, result count;
 - target-app and Mouseless main-thread effects;
 - cancellation/app-switch behavior;
 - semantic regressions in hint generation, dedupe, coordinates, actions, and scroll selection.

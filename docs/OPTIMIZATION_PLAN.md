@@ -16,7 +16,7 @@ provisional review targets, not measured achievements.
 | Latest-request-wins | Complete | PID + generation + cancellation commit gate |
 | Common Hint/Action/Scroll transport | Complete | one scoped scanner and runtime |
 | Batch attribute reads | Complete | one multiple-attribute request per visited node |
-| Scope-/operation-specific AX attributes | Designed | exact matrix and invariants documented; implementation pending |
+| Scope-/operation-specific AX attributes | Complete | 1–14 attributes per batch instead of fixed 19; exact matrix/tests |
 | Visible/frameless traversal fixes | Complete | regression tests beyond child 50 and through frameless groups |
 | Event-tap AX isolation | Complete | cached secure-focus state; zero-read event-path regression |
 | Privacy-aware signposts and metrics | Complete | duration, first useful, nodes, calls, batches, results, stale/cancel |
@@ -52,12 +52,15 @@ freezes PID, bundle identifier, screen frames, scan scope, limits, generation, a
 
 ### Batching
 
-`SystemAccessibilityTransport.snapshot(of:)` requests role, subrole, geometry, hidden state, children,
-`AXVisibleChildren`, presentation fields, identifier, enabled/focusable state, DOM classes, scroll bars, and menu
-shortcut fields together. Action names are queried only when candidate logic needs them and cached for that node.
+`SystemAccessibilityTransport.snapshot(of:using:)` accepts a semantic `AXAttributePlan`. Scan plans compose the
+seven-attribute traversal base with only Hint, Action, optional experimental, or Scroll fields. Menu discovery,
+Focus, and the two target-resolution paths use dedicated plans. The exact matrix is documented in
+[Accessibility attribute profiles](accessibility-attribute-profiles.md). Action names are still queried only when
+candidate logic needs them and cached for that node.
 
-Batching reduces API crossings; the metrics count total calls and batch calls separately. Do not infer a fixed
-per-call IPC cost without Instruments data.
+Batching reduces API crossings; specialization reduces values requested and materialized within each batch. Metrics
+count total calls, batch calls, and requested attributes separately. Do not infer a fixed per-call or per-attribute
+IPC cost without Instruments data.
 
 ### Traversal bounds
 
@@ -108,7 +111,7 @@ Before claiming or tuning a regression:
 1. reproduce using the opt-in explicit-PID workload harness;
 2. record Points of Interest and Time Profiler traces;
 3. verify no AX stack on the main thread or event-tap callback;
-4. compare p50/p95 plus visited nodes, AX calls, batch calls, and results;
+4. compare p50/p95 plus visited nodes, AX calls, batch calls, requested attributes, and results;
 5. inspect target-app state—open menus, large trees, and Electron accessibility warm-up matter;
 6. keep the workload real; do not optimize a synthetic tree at the expense of Finder, Electron, or Xcode.
 
