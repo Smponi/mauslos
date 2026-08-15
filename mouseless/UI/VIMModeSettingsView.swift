@@ -2,6 +2,54 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - VIMExperimentalPolicy
+
+enum VIMExperimentalPolicy {
+    static let badge = "Experimental"
+    static let title = "Not production-ready"
+    static let warning =
+        "VIM Mode can cause unexpected behavior, including duplicated actions. A production-ready redesign is " +
+        "planned for V2."
+    static let optInLabel = "Enable Experimental VIM Mode"
+    static let optInHint =
+        "Starts experimental VIM focus monitoring and keyboard routing. Disable it to stop those resources."
+}
+
+// MARK: - VIMExperimentalWarningView
+
+private struct VIMExperimentalWarningView: View {
+    var body: some View {
+        GroupBox {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.title2)
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(VIMExperimentalPolicy.badge.uppercased())
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.orange)
+
+                    Text(VIMExperimentalPolicy.title)
+                        .font(.headline)
+
+                    Text(VIMExperimentalPolicy.warning)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(4)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "\(VIMExperimentalPolicy.badge). \(VIMExperimentalPolicy.title). " +
+                VIMExperimentalPolicy.warning
+        )
+        .accessibilityHint("Review this warning before opting in.")
+    }
+}
+
 // MARK: - VIMModeSettingsView
 
 struct VIMModeSettingsView: View {
@@ -10,25 +58,31 @@ struct VIMModeSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Enable VIM Mode", isOn: Binding(
+                VIMExperimentalWarningView()
+            }
+
+            Section {
+                Toggle(VIMExperimentalPolicy.optInLabel, isOn: Binding(
                     get: { settings.vimModeConfig.enabled },
                     set: {
                         settings.updateVIMEnabled($0)
                         SettingsNotification.postVIMSettingsChanged()
                     }
                 ))
-                .accessibilityLabel("Enable VIM Mode")
+                .accessibilityLabel(VIMExperimentalPolicy.optInLabel)
+                .accessibilityHint(VIMExperimentalPolicy.optInHint)
 
                 Text(
-                    "When enabled, use Option+Esc to toggle between Insert and Normal mode. In Normal mode, use h/j/k/l to move without holding the modifier key."
+                    "Opt in only if you accept the warning above. When enabled, Option+Esc switches between Insert " +
+                        "and Normal mode; h/j/k/l move the pointer in Normal mode."
                 )
                 .font(.caption)
                 .foregroundColor(.secondary)
             } header: {
-                Text("VIM Mode")
+                Text("Experimental VIM Mode")
             }
 
-            if settings.vimModeConfig.enabled {
+            Group {
                 Section {
                     Picker("After Hint/Grid", selection: Binding(
                         get: { settings.vimModeConfig.exitModeTarget },
@@ -141,6 +195,7 @@ struct VIMModeSettingsView: View {
                     Text("Auto-Insert Apps")
                 }
             }
+            .disabled(!settings.vimModeConfig.enabled)
         }
         .formStyle(.grouped)
     }
