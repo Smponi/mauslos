@@ -1,6 +1,8 @@
 @testable import mouseless
 import XCTest
 
+// MARK: - MouselessRuntimeTests
+
 @MainActor
 final class MouselessRuntimeTests: XCTestCase {
     func testStartAndStopOwnTheCompleteResourceLifecycle() async {
@@ -112,11 +114,34 @@ final class MouselessRuntimeTests: XCTestCase {
         await stopTask.value
         XCTAssertEqual(runtime.state, .disabled)
     }
+
+    func testFailedDragReleaseRetainsOwnerAndRetryReachesDisabled() async {
+        let input = RecordingRuntimeInput()
+        input.quiesceResults = [.interactionReleaseFailed, .quiesced]
+        let cache = RecordingRuntimeCache()
+        let presentation = RecordingRuntimePresentation()
+        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        _ = await runtime.start()
+
+        let firstResult = await runtime.stop(reason: .appDisabled)
+
+        XCTAssertEqual(firstResult, .failed(.interactionReleaseFailed))
+        XCTAssertEqual(runtime.state, .failed(.interactionReleaseFailed))
+
+        let retryResult = await runtime.stop(reason: .appDisabled)
+
+        XCTAssertEqual(retryResult, .stopped)
+        XCTAssertEqual(runtime.state, .disabled)
+        XCTAssertEqual(input.quiesceReasons, [.appDisabled, .appDisabled])
+    }
 }
+
+// MARK: - RecordingRuntimeInput
 
 @MainActor
 private final class RecordingRuntimeInput: MouselessInputControlling {
     var startResult = true
+    var quiesceResults: [MouselessInputQuiesceResult] = []
     private(set) var startCount = 0
     private(set) var quiesceReasons: [MouselessRuntimeStopReason] = []
     private(set) var drainCount = 0
@@ -126,8 +151,9 @@ private final class RecordingRuntimeInput: MouselessInputControlling {
         return startResult
     }
 
-    func quiesce(reason: MouselessRuntimeStopReason) {
+    func quiesce(reason: MouselessRuntimeStopReason) -> MouselessInputQuiesceResult {
         quiesceReasons.append(reason)
+        return quiesceResults.isEmpty ? .quiesced : quiesceResults.removeFirst()
     }
 
     func drain() async {
@@ -135,8 +161,12 @@ private final class RecordingRuntimeInput: MouselessInputControlling {
     }
 }
 
+// MARK: - RecordingRuntimeCache
+
 @MainActor
 private final class RecordingRuntimeCache: RuntimeCacheControlling {
+    // MARK: - Internal
+
     private(set) var startCount = 0
     private(set) var quiesceCount = 0
     private(set) var drainCount = 0
@@ -178,10 +208,14 @@ private final class RecordingRuntimeCache: RuntimeCacheControlling {
         drainContinuation = nil
     }
 
+    // MARK: - Private
+
     private var drainStarted = false
     private var drainContinuation: CheckedContinuation<Void, Never>?
     private var drainWaiters: [CheckedContinuation<Void, Never>] = []
 }
+
+// MARK: - RecordingRuntimePresentation
 
 @MainActor
 private final class RecordingRuntimePresentation: RuntimePresenting {

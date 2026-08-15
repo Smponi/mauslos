@@ -1,22 +1,78 @@
 import Cocoa
 
+// MARK: - WorkspaceActivationObserving
+
+@MainActor
+protocol WorkspaceActivationObserving: AnyObject {
+    func start(onActivation: @escaping @MainActor (RunningApplicationSnapshot) -> Void)
+    func stop()
+}
+
+// MARK: - SystemWorkspaceActivationObserver
+
+@MainActor
+final class SystemWorkspaceActivationObserver: WorkspaceActivationObserving {
+    // MARK: - Internal
+
+    func start(onActivation: @escaping @MainActor (RunningApplicationSnapshot) -> Void) {
+        stop()
+        token = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { notification in
+            guard let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
+                as? NSRunningApplication
+            else {
+                return
+            }
+            let snapshot = RunningApplicationSnapshot(
+                pid: application.processIdentifier,
+                bundleIdentifier: application.bundleIdentifier
+            )
+            Task { @MainActor in
+                onActivation(snapshot)
+            }
+        }
+    }
+
+    func stop() {
+        if let token {
+            NSWorkspace.shared.notificationCenter.removeObserver(token)
+            self.token = nil
+        }
+    }
+
+    // MARK: - Private
+
+    private var token: NSObjectProtocol?
+}
+
+// MARK: - HintCacheManager
+
 /// PID-bound value cache. A generation guard owns scan lifecycle; a late result
 /// can never replace the cache for a newer frontmost application.
 @MainActor
 final class HintCacheManager {
     // MARK: - Lifecycle
 
-    private init(
+    init(
         access: (any AccessibilityAccessing)? = nil,
-        workspace: (any WorkspaceApplicationProviding)? = nil
+        workspace: (any WorkspaceApplicationProviding)? = nil,
+        activationObserver: (any WorkspaceActivationObserving)? = nil,
+        uiWatcher: UIChangeWatcher? = nil
     ) {
         self.access = access ?? AccessibilityRuntime.shared.access
         self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
+        self.activationObserver = activationObserver ?? SystemWorkspaceActivationObserver()
+        self.uiWatcher = uiWatcher ?? UIChangeWatcher()
     }
 
     // MARK: - Internal
 
     static let shared = HintCacheManager()
+
+    private(set) var isWatching = false
 
     func getCachedElements(for pid: pid_t) -> [HintableElement] {
         guard let cache = cachedResult,
@@ -38,12 +94,9 @@ final class HintCacheManager {
             return
         }
         isWatching = true
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self,
-            selector: #selector(appDidActivate),
-            name: NSWorkspace.didActivateApplicationNotification,
-            object: nil
-        )
+        activationObserver.start { [weak self] application in
+            self?.appDidActivate(application)
+        }
 
         if let application = workspace.frontmostApplication() {
             currentApplication = application
@@ -54,12 +107,25 @@ final class HintCacheManager {
     }
 
     func stopWatching() {
-        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        guard isWatching else {
+            return
+        }
+        isWatching = false
+        activationObserver.stop()
+        activationTask?.cancel()
         uiWatcher.stopWatching()
         scanCoordinator.cancel()
-        isWatching = false
         currentApplication = nil
         cachedResult = nil
+    }
+
+    func drain() async {
+        if let activationTask {
+            await activationTask.value
+        }
+        activationTask = nil
+        await scanCoordinator.drain()
+        await uiWatcher.drain()
     }
 
     func invalidateCache() {
@@ -77,33 +143,30 @@ final class HintCacheManager {
 
     private let access: any AccessibilityAccessing
     private let workspace: any WorkspaceApplicationProviding
+    private let activationObserver: any WorkspaceActivationObserving
     private let scanCoordinator = LatestScanCoordinator()
-    private let uiWatcher = UIChangeWatcher()
+    private let uiWatcher: UIChangeWatcher
     private let cacheValiditySeconds: TimeInterval = 30
     private var cachedResult: CachedScanResult?
     private var currentApplication: RunningApplicationSnapshot?
-    private var isWatching = false
+    private var activationTask: Task<Void, Never>?
 
-    @objc
-    private func appDidActivate(_ notification: Notification) {
-        guard let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-        else {
+    private func appDidActivate(_ snapshot: RunningApplicationSnapshot) {
+        guard isWatching else {
             return
         }
-        let snapshot = RunningApplicationSnapshot(
-            pid: application.processIdentifier,
-            bundleIdentifier: application.bundleIdentifier
-        )
         currentApplication = snapshot
         cachedResult = nil
         startUIWatching(snapshot)
 
-        Task { @MainActor [weak self] in
+        activationTask?.cancel()
+        activationTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled, self?.currentApplication?.pid == snapshot.pid else {
+            guard !Task.isCancelled, self?.isWatching == true, self?.currentApplication?.pid == snapshot.pid else {
                 return
             }
             self?.triggerBackgroundScan(application: snapshot)
+            self?.activationTask = nil
         }
     }
 
@@ -118,6 +181,9 @@ final class HintCacheManager {
     }
 
     private func handleUIChange() {
+        guard isWatching else {
+            return
+        }
         invalidateCache()
         if let currentApplication {
             triggerBackgroundScan(application: currentApplication)
@@ -125,6 +191,9 @@ final class HintCacheManager {
     }
 
     private func triggerBackgroundScan(application: RunningApplicationSnapshot) {
+        guard isWatching else {
+            return
+        }
         let makeRequest: LatestScanCoordinator.MakeRequest = { generation in
             ScanRequestFactory.make(
                 application: application,
@@ -138,7 +207,7 @@ final class HintCacheManager {
             makeRequest: makeRequest,
             scan: access.scan
         ) { [weak self] snapshot in
-            guard let self, currentApplication?.pid == snapshot.pid else {
+            guard let self, isWatching, currentApplication?.pid == snapshot.pid else {
                 return
             }
             let elements = snapshot.targets.compactMap(HintableElement.init(target:))
@@ -149,5 +218,17 @@ final class HintCacheManager {
             )
             logDebug(.hintMode, "Pre-scan complete: \(elements.count) elements")
         }
+    }
+}
+
+// MARK: RuntimeCacheControlling
+
+extension HintCacheManager: RuntimeCacheControlling {
+    func start() async throws {
+        startWatching()
+    }
+
+    func quiesce() {
+        stopWatching()
     }
 }

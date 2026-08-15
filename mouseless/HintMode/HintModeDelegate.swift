@@ -161,6 +161,9 @@ class HintModeController: HintModeControlling {
         logInfo(.hintMode, "Deactivating")
         scanCoordinator.cancel()
         selectionTask?.cancel()
+        if let selectionTask {
+            drainingSelectionTasks.append(selectionTask)
+        }
         selectionTask = nil
         removeAppSwitchObserver()
 
@@ -170,6 +173,15 @@ class HintModeController: HintModeControlling {
             DispatchQueue.main.sync {
                 performDeactivation()
             }
+        }
+    }
+
+    func drain() async {
+        await scanCoordinator.drain()
+        let pending = drainingSelectionTasks
+        drainingSelectionTasks = []
+        for task in pending {
+            await task.value
         }
     }
 
@@ -184,6 +196,7 @@ class HintModeController: HintModeControlling {
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
     private var selectionTask: Task<Void, Never>?
+    private var drainingSelectionTasks: [Task<Void, Never>] = []
     private var appSwitchObserver: NSObjectProtocol?
 
     private func select(_ element: HintableElement) {
@@ -202,6 +215,7 @@ class HintModeController: HintModeControlling {
             guard !Task.isCancelled else {
                 return
             }
+            selectionTask = nil
             guard case let .valid(frame) = result else {
                 delegate?.hintModeDidCancel()
                 return

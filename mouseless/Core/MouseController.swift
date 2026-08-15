@@ -28,6 +28,8 @@ class MouseController: MouseControlling {
 
     /// Invalidate position cache when external cursor movement may have occurred
     func invalidatePositionCache() {
+        invalidationItem?.cancel()
+        invalidationItem = nil
         _positionCacheValid = false
         intendedPosition = nil
     }

@@ -5,6 +5,9 @@ import CoreGraphics
 
 extension EventTapManager {
     func handleEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        guard isRunning else {
+            return Unmanaged.passUnretained(event)
+        }
         guard !reenableTapIfNeeded(type: type) else {
             return Unmanaged.passUnretained(event)
         }

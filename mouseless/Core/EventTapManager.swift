@@ -13,7 +13,10 @@ class EventTapManager {
     }
 
     /// Production initializer with default dependencies
-    convenience init(onActionExecuted: ((String, UInt16) -> Void)? = nil) {
+    convenience init(
+        onActionExecuted: ((String, UInt16) -> Void)? = nil,
+        onUnexpectedStop: (() -> Void)? = nil
+    ) {
         let settings = UserSettings.shared
         let vimController = settings.vimModeEnabled ? VIMModeController(settings: settings) : nil
 
@@ -24,7 +27,8 @@ class EventTapManager {
             gridController: GridModeController(),
             vimController: vimController,
             actionController: ActionModeController(),
-            onActionExecuted: onActionExecuted
+            onActionExecuted: onActionExecuted,
+            onUnexpectedStop: onUnexpectedStop
         )
     }
 
@@ -38,7 +42,8 @@ class EventTapManager {
         actionController: ActionModeControlling,
         scrollController: ScrollModeControlling? = nil,
         dragEventPoster: (any DragEventPosting)? = nil,
-        onActionExecuted: ((String, UInt16) -> Void)? = nil
+        onActionExecuted: ((String, UInt16) -> Void)? = nil,
+        onUnexpectedStop: (() -> Void)? = nil
     ) {
         self.mouseController = mouseController
         self.settings = settings
@@ -49,11 +54,11 @@ class EventTapManager {
         self.scrollController = scrollController ?? ScrollModeController()
         interactionSession = InteractionSession(eventPoster: dragEventPoster ?? SystemDragEventPoster())
         self.onActionExecuted = onActionExecuted
+        self.onUnexpectedStop = onUnexpectedStop
 
         self.hintController.delegate = self
         self.gridController.delegate = self
         self.vimController?.delegate = self
-        self.vimController?.activate()
         self.actionController.delegate = self
         self.scrollController.delegate = self
     }
@@ -115,9 +120,16 @@ class EventTapManager {
     var runLoopSource: CFRunLoopSource?
 
     let onActionExecuted: ((String, UInt16) -> Void)?
+    let onUnexpectedStop: (() -> Void)?
+    var pendingEffectTask: Task<Void, Never>?
+    var drainingEffectTasks: [Task<Void, Never>] = []
 
     @discardableResult
     func start() -> Bool {
+        guard !isRunning else {
+            return true
+        }
+        vimController?.activate()
         let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) |
             (1 << CGEventType.flagsChanged.rawValue)
         eventTap = CGEvent.tapCreate(
@@ -142,7 +154,7 @@ class EventTapManager {
                 .eventTap,
                 "CGEvent tap creation failed — check Accessibility + Input Monitoring in System Settings"
             )
-            cancelActiveInteraction(reason: .eventTapFailure)
+            quiesce(reason: InteractionSession.CleanupReason.eventTapFailure)
             return false
         }
         CFMachPortSetInvalidationCallBack(tap) { _, info in
@@ -159,7 +171,11 @@ class EventTapManager {
     }
 
     func stop(reason: InteractionSession.CleanupReason = .appDisabled) {
-        cancelActiveInteraction(reason: reason)
+        quiesce(reason: reason)
+    }
+
+    @discardableResult
+    func quiesce(reason: InteractionSession.CleanupReason) -> MouselessInputQuiesceResult {
         if let tap = eventTap {
             CFMachPortSetInvalidationCallBack(tap, nil)
             CGEvent.tapEnable(tap: tap, enable: false)
@@ -170,13 +186,76 @@ class EventTapManager {
         eventTap = nil
         runLoopSource = nil
         isRunning = false
+        pendingEffectTask?.cancel()
+        if let pendingEffectTask {
+            drainingEffectTasks.append(pendingEffectTask)
+            self.pendingEffectTask = nil
+        }
+        hintController.deactivate()
+        gridController.deactivate()
+        actionController.shutdown()
+        scrollController.shutdown()
+        vimController?.deactivate()
+        mode = .inactive
+        movementVectors.removeAll()
+        scrollVectors.removeAll()
+        pendingG = false
         stopTimer()
+        mouseController.stopScrolling()
+        mouseController.invalidatePositionCache()
+        switch interactionSession.cleanup(reason: reason) {
+        case .inactive,
+             .released:
+            return .quiesced
+        case .releaseFailed:
+            return .interactionReleaseFailed
+        }
+    }
+
+    func drain() async {
+        let effects = drainingEffectTasks
+        drainingEffectTasks = []
+        for task in effects {
+            await task.value
+        }
+        await hintController.drain()
+        await gridController.drain()
+        await actionController.drain()
+        await scrollController.drain()
+        await vimController?.drain()
     }
 
     func eventTapDidInvalidate() {
-        cancelActiveInteraction(reason: .eventTapFailure)
-        eventTap = nil
-        runLoopSource = nil
-        isRunning = false
+        _ = quiesce(reason: InteractionSession.CleanupReason.eventTapFailure)
+        onUnexpectedStop?()
+    }
+}
+
+// MARK: MouselessInputControlling
+
+extension EventTapManager: MouselessInputControlling {
+    func quiesce(reason: MouselessRuntimeStopReason) -> MouselessInputQuiesceResult {
+        quiesce(reason: reason.interactionCleanupReason)
+    }
+
+    func cancelActiveInteractionForSleep() {
+        cancelActiveInteraction(reason: .systemSleep)
+    }
+}
+
+extension MouselessRuntimeStopReason {
+    fileprivate var interactionCleanupReason: InteractionSession.CleanupReason {
+        switch self {
+        case .appDisabled:
+            .appDisabled
+        case .accessibilityPermissionRevoked:
+            .accessibilityPermissionRevoked
+        case .eventTapFailure:
+            .eventTapFailure
+        case .appTermination:
+            .appTermination
+        case .ownerDeinitialized:
+            .ownerDeinitialized
+        }
     }
 }

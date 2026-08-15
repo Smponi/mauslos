@@ -51,9 +51,25 @@ final class InteractionSessionTests: XCTestCase {
         session.beginDrag(at: point, modifiers: .maskControl)
         XCTAssertTrue(session.endDrag(at: point, modifiers: .maskControl))
         XCTAssertFalse(session.endDrag(at: point, modifiers: .maskControl))
-        XCTAssertFalse(session.cleanup(reason: .appDisabled))
+        XCTAssertEqual(session.cleanup(reason: .appDisabled), .inactive)
 
         XCTAssertEqual(poster.events.map(\.phase), [.down, .up])
+    }
+
+    func testFailedCleanupRetainsDragUntilExactlyOneSuccessfulRelease() {
+        let poster = RecordingDragEventPoster(results: [true, false, true])
+        let session = InteractionSession(eventPoster: poster)
+        let point = CGPoint(x: 50, y: 60)
+
+        XCTAssertTrue(session.beginDrag(at: point, modifiers: .maskCommand))
+        XCTAssertEqual(session.cleanup(reason: .appDisabled), .releaseFailed)
+        XCTAssertTrue(session.isDragging)
+        XCTAssertEqual(session.cleanup(reason: .appDisabled), .released)
+        XCTAssertFalse(session.isDragging)
+        XCTAssertEqual(session.cleanup(reason: .appDisabled), .inactive)
+
+        XCTAssertEqual(poster.events.map(\.phase), [.down, .up])
+        XCTAssertEqual(poster.attempts.map(\.phase), [.down, .up, .up])
     }
 }
 
@@ -61,10 +77,27 @@ final class InteractionSessionTests: XCTestCase {
 
 @MainActor
 private final class RecordingDragEventPoster: DragEventPosting {
+    // MARK: - Lifecycle
+
+    init(results: [Bool] = []) {
+        self.results = results
+    }
+
+    // MARK: - Internal
+
     private(set) var events: [DragMouseEvent] = []
+    private(set) var attempts: [DragMouseEvent] = []
 
     func post(_ event: DragMouseEvent) -> Bool {
-        events.append(event)
-        return true
+        attempts.append(event)
+        let result = results.isEmpty ? true : results.removeFirst()
+        if result {
+            events.append(event)
+        }
+        return result
     }
+
+    // MARK: - Private
+
+    private var results: [Bool]
 }

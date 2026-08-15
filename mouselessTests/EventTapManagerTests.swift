@@ -79,8 +79,41 @@ final class EventTapManagerTests: XCTestCase {
         fixture.manager.enterHintMode(inDragMode: true)
 
         fixture.manager.stop(reason: .appDisabled)
+        fixture.manager.stop(reason: .appDisabled)
 
         assertCancelledDrag(fixture)
+    }
+
+    func testConstructionDoesNotStartVIMObservers() {
+        let fixture = makeFixture()
+
+        XCTAssertEqual(fixture.vim.activateCallCount, 0)
+    }
+
+    func testQuiesceStopsEveryOwnedModeAndTransientInputResource() async {
+        let fixture = makeFixture()
+        fixture.manager.isRunning = true
+        fixture.manager.movementVectors[1] = CGVector(dx: 1, dy: 0)
+        fixture.manager.scrollVectors[2] = CGVector(dx: 0, dy: 1)
+        fixture.manager.pendingG = true
+        fixture.manager.startTimerIfNeeded()
+        fixture.manager.gridModeDidClick(action: .leftClick)
+
+        fixture.manager.stop(reason: .appDisabled)
+        await fixture.manager.drain()
+
+        XCTAssertFalse(fixture.manager.isRunning)
+        XCTAssertNil(fixture.manager.displayTimer)
+        XCTAssertTrue(fixture.manager.movementVectors.isEmpty)
+        XCTAssertTrue(fixture.manager.scrollVectors.isEmpty)
+        XCTAssertFalse(fixture.manager.pendingG)
+        XCTAssertEqual(fixture.hint.deactivateCallCount, 1)
+        XCTAssertEqual(fixture.grid.deactivateCallCount, 1)
+        XCTAssertEqual(fixture.action.deactivateCallCount, 1)
+        XCTAssertEqual(fixture.scroll.deactivateCallCount, 1)
+        XCTAssertEqual(fixture.vim.deactivateCallCount, 1)
+        XCTAssertEqual(fixture.mouse.stopScrollingCallCount, 1)
+        XCTAssertEqual(fixture.mouse.clickCallCount, 0)
     }
 
     func testEventTapInvalidationDuringDragEndsSession() {
@@ -148,16 +181,31 @@ final class EventTapManagerTests: XCTestCase {
         settings.dragModeModifierFlags = [.maskCommand, .maskShift]
         let hint = MockHintController()
         let grid = MockGridController()
+        let vim = MockVIMModeController()
+        let action = TestActionModeController()
+        let scroll = TestScrollModeController()
         let poster = EventTapRecordingDragEventPoster()
         let manager = EventTapManager(
             mouseController: mouse,
             settings: settings,
             hintController: hint,
             gridController: grid,
-            actionController: TestActionModeController(),
+            vimController: vim,
+            actionController: action,
+            scrollController: scroll,
             dragEventPoster: poster
         )
-        return DragFixture(manager: manager, settings: settings, hint: hint, poster: poster)
+        return DragFixture(
+            manager: manager,
+            settings: settings,
+            mouse: mouse,
+            hint: hint,
+            grid: grid,
+            vim: vim,
+            action: action,
+            scroll: scroll,
+            poster: poster
+        )
     }
 
     private func assertCompletedDrag(
@@ -201,7 +249,12 @@ final class EventTapManagerTests: XCTestCase {
 private struct DragFixture {
     let manager: EventTapManager
     let settings: MockSettings
+    let mouse: MockMouseController
     let hint: MockHintController
+    let grid: MockGridController
+    let vim: MockVIMModeController
+    let action: TestActionModeController
+    let scroll: TestScrollModeController
     let poster: EventTapRecordingDragEventPoster
 }
 
@@ -223,12 +276,14 @@ private final class EventTapRecordingDragEventPoster: DragEventPosting {
 private final class TestActionModeController: ActionModeControlling {
     weak var delegate: ActionModeDelegate?
     private(set) var isActive = false
+    private(set) var deactivateCallCount = 0
 
     func activate() {
         isActive = true
     }
 
     func deactivate() {
+        deactivateCallCount += 1
         isActive = false
     }
 
@@ -246,5 +301,32 @@ private final class TestActionModeController: ActionModeControlling {
 
     func clearQuery() {
         // No-op test adapter.
+    }
+}
+
+// MARK: - TestScrollModeController
+
+@MainActor
+private final class TestScrollModeController: ScrollModeControlling {
+    weak var delegate: ScrollModeDelegate?
+    private(set) var isActive = false
+    private(set) var deactivateCallCount = 0
+    var scrollTargetPoint: CGPoint?
+
+    func activate() {
+        isActive = true
+    }
+
+    func deactivate() {
+        deactivateCallCount += 1
+        isActive = false
+    }
+
+    func handleChar(_: Character) -> Bool {
+        false
+    }
+
+    func handleBackspace() -> Bool {
+        false
     }
 }

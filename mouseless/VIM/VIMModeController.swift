@@ -62,6 +62,10 @@ final class VIMModeController: VIMModeControlling {
         }
     }
 
+    func drain() async {
+        await secureFocusMonitor.drain()
+    }
+
     // MARK: - State Changes
 
     func enterNormal() {

@@ -10,12 +10,22 @@ protocol ScrollModeControlling: AnyObject {
 
     func activate()
     func deactivate()
+    func shutdown()
+    func drain() async
 
     /// Feed a hint character. Returns true if consumed.
     func handleChar(_ char: Character) -> Bool
 
     /// Handle backspace in hint selection. Returns true if consumed.
     func handleBackspace() -> Bool
+}
+
+extension ScrollModeControlling {
+    func shutdown() {
+        deactivate()
+    }
+
+    func drain() async {}
 }
 
 // MARK: - ScrollModeDelegate
@@ -66,7 +76,7 @@ final class ScrollModeController: ScrollModeControlling {
     func activate() {
         logInfo(.scrollMode, "Activating scroll mode")
 
-        deactivateUI()
+        deactivateUI(animated: settings.animationsEnabled)
         teardownObservers()
 
         isActive = true
@@ -104,10 +114,37 @@ final class ScrollModeController: ScrollModeControlling {
         scanCoordinator.cancel()
         selectionTask?.cancel()
         selectionTask = nil
-        deactivateUI()
+        deactivateUI(animated: settings.animationsEnabled)
         teardownObservers()
         isActive = false
         state = .idle
+    }
+
+    func shutdown() {
+        validationTask?.cancel()
+        if let validationTask {
+            drainingTasks.append(validationTask)
+        }
+        validationTask = nil
+        scanCoordinator.cancel()
+        selectionTask?.cancel()
+        if let selectionTask {
+            drainingTasks.append(selectionTask)
+        }
+        selectionTask = nil
+        teardownObservers()
+        deactivateUI(animated: false)
+        isActive = false
+        state = .idle
+    }
+
+    func drain() async {
+        await scanCoordinator.drain()
+        let pending = drainingTasks
+        drainingTasks = []
+        for task in pending {
+            await task.value
+        }
     }
 
     func handleChar(_ char: Character) -> Bool {
@@ -170,6 +207,8 @@ final class ScrollModeController: ScrollModeControlling {
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
     private var selectionTask: Task<Void, Never>?
+    private var validationTask: Task<Void, Never>?
+    private var drainingTasks: [Task<Void, Never>] = []
 
     // Observers
     private var appSwitchObserver: NSObjectProtocol?
@@ -258,13 +297,14 @@ final class ScrollModeController: ScrollModeControlling {
             return
         }
 
-        Task {
+        validationTask?.cancel()
+        validationTask = Task { [weak self, access] in
             let result = await access.perform(TargetOperationRequest(
                 target: target,
                 operation: .validate,
                 deadline: ContinuousClock().now.advanced(by: .seconds(1))
             ))
-            guard isActive, case let .scrolling(_, _, currentTarget) = state,
+            guard !Task.isCancelled, let self, isActive, case let .scrolling(_, _, currentTarget) = state,
                   currentTarget.id == target.id
             else {
                 return
@@ -310,10 +350,10 @@ final class ScrollModeController: ScrollModeControlling {
         validationTimer = nil
     }
 
-    private func deactivateUI() {
+    private func deactivateUI(animated: Bool) {
         overlayWindow?.dismiss()
         overlayWindow = nil
-        highlightOverlay?.dismiss(animated: settings.animationsEnabled)
+        highlightOverlay?.dismiss(animated: animated)
         highlightOverlay = nil
         matcher = nil
         elements = []

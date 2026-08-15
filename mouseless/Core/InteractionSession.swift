@@ -94,6 +94,12 @@ final class InteractionSession {
         case ownerDeinitialized
     }
 
+    enum CleanupResult: Equatable {
+        case inactive
+        case released
+        case releaseFailed
+    }
+
     private(set) var isDragging = false
 
     /// Starts a drag if inactive. Returns whether a new down event was posted.
@@ -144,12 +150,12 @@ final class InteractionSession {
 
     /// Idempotently releases an active drag at its last known point before discarding ownership state.
     @discardableResult
-    func cleanup(reason: CleanupReason) -> Bool {
+    func cleanup(reason: CleanupReason) -> CleanupResult {
         guard let state else {
-            return false
+            return .inactive
         }
         logInfo(.mouse, "Releasing active drag during lifecycle cleanup: \(reason.rawValue)")
-        return endDrag(at: state.point, modifiers: state.modifiers)
+        return endDrag(at: state.point, modifiers: state.modifiers) ? .released : .releaseFailed
     }
 
     // MARK: - Private

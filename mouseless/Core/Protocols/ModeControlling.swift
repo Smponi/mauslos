@@ -14,6 +14,7 @@ protocol HintModeControlling: AnyObject {
     var isActive: Bool { get }
     func activate()
     func deactivate()
+    func drain() async
     func handleChar(_ char: Character) -> Bool
     func handleBackspace() -> Bool
     func handleActionKey() -> Bool
@@ -27,6 +28,15 @@ protocol GridModeControlling: AnyObject {
     var allowsMovement: Bool { get }
     func activate()
     func deactivate()
+    func drain() async
     func handleKeyCode(_ keyCode: UInt16, modifiers: CGEventFlags) -> Bool
     func handleBackspace() -> Bool
+}
+
+extension GridModeControlling {
+    func drain() async {}
+}
+
+extension HintModeControlling {
+    func drain() async {}
 }

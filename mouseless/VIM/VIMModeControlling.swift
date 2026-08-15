@@ -20,6 +20,9 @@ protocol VIMModeControlling: AnyObject {
     /// Deactivate VIM mode controller
     func deactivate()
 
+    /// Wait for focus observation and AX work cancelled by deactivate().
+    func drain() async
+
     /// Enter Normal mode
     func enterNormal()
 
@@ -66,4 +69,8 @@ protocol VIMModeDelegate: AnyObject {
 
 extension VIMModeDelegate {
     func vimModeDidUpdateLeaderSequence(_: [UInt16]) {}
+}
+
+extension VIMModeControlling {
+    func drain() async {}
 }

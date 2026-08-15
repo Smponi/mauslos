@@ -9,6 +9,8 @@ protocol ActionModeControlling: AnyObject {
 
     func activate()
     func deactivate()
+    func shutdown()
+    func drain() async
 
     /// Handle raw key events (Escape, Enter, arrows)
     /// Returns true if event was consumed
@@ -22,6 +24,14 @@ protocol ActionModeControlling: AnyObject {
 
     /// Clear entire query (Cmd+A behavior)
     func clearQuery()
+}
+
+extension ActionModeControlling {
+    func shutdown() {
+        deactivate()
+    }
+
+    func drain() async {}
 }
 
 // MARK: - ActionModeDelegate
@@ -126,6 +136,27 @@ final class ActionModeController: ActionModeControlling {
         lastSelectedHintCode = nil
     }
 
+    func drain() async {
+        await scanCoordinator.drain()
+        let pending = drainingTasks
+        drainingTasks = []
+        for task in pending {
+            await task.value
+        }
+    }
+
+    func shutdown() {
+        if let debounceTask {
+            drainingTasks.append(debounceTask)
+        }
+        if let effectTask {
+            drainingTasks.append(effectTask)
+        }
+        effectTask?.cancel()
+        effectTask = nil
+        deactivate()
+    }
+
     // MARK: - Query Handling
 
     func updateQuery(_ newQuery: String) {
@@ -189,7 +220,7 @@ final class ActionModeController: ActionModeControlling {
 
         deactivate()
 
-        Task {
+        effectTask = Task {
             _ = await access.perform(TargetOperationRequest(
                 target: item.target,
                 operation: .press,
@@ -210,7 +241,7 @@ final class ActionModeController: ActionModeControlling {
 
         deactivate()
 
-        Task {
+        effectTask = Task {
             _ = await access.perform(TargetOperationRequest(
                 target: item.target,
                 operation: .showMenu,
@@ -264,6 +295,8 @@ final class ActionModeController: ActionModeControlling {
     private let scanCoordinator = LatestScanCoordinator()
     private let matcher = FuzzyMatcher()
     private var debounceTask: Task<Void, Never>?
+    private var effectTask: Task<Void, Never>?
+    private var drainingTasks: [Task<Void, Never>] = []
     private var appSwitchObserver: NSObjectProtocol?
     private var hintElements: [HintableElement] = []
     /// Pre-computed lowercased hint codes — avoids per-frame lowercased() calls

@@ -21,17 +21,22 @@ final class LatestScanCoordinator {
         generation &+= 1
         let expectedGeneration = generation
         currentPID = pid
-        task?.cancel()
+        cancelCurrentTask()
         let request = makeRequest(expectedGeneration)
 
         guard request.pid == pid, request.generation == expectedGeneration else {
             logError(.accessibility, "Rejected mismatched accessibility scan request")
-            let rejectedTask = Task<Void, Never> {}
-            task = rejectedTask
-            return rejectedTask
+            return Task<Void, Never> {}
         }
 
+        let taskID = UUID()
         let newTask = Task { [weak self] in
+            defer {
+                self?.tasks[taskID] = nil
+                if self?.currentTaskID == taskID {
+                    self?.currentTaskID = nil
+                }
+            }
             do {
                 let snapshot = try await scan(request)
                 guard !Task.isCancelled,
@@ -46,29 +51,35 @@ final class LatestScanCoordinator {
                     return
                 }
                 commit(snapshot)
-                task = nil
             } catch {
                 if !Task.isCancelled {
                     logDebug(.accessibility, "Accessibility scan ended without a commit")
                 }
-                if let self, generation == expectedGeneration {
-                    task = nil
-                }
             }
         }
-        task = newTask
+        tasks[taskID] = newTask
+        currentTaskID = taskID
         return newTask
     }
 
     func cancel() {
-        let hadPendingTask = task != nil
+        let hadPendingTask = currentTaskID != nil
         generation &+= 1
         currentPID = nil
-        task?.cancel()
-        task = nil
+        cancelCurrentTask()
         if hadPendingTask {
             AccessibilityScanInstrumentation.cancellationRequested()
             logDebug(.accessibility, "Cancelled pending accessibility scan commit")
+        }
+    }
+
+    /// Joins every scan which was running when lifecycle quiesce requested cancellation.
+    func drain() async {
+        while !tasks.isEmpty {
+            let pending = Array(tasks.values)
+            for task in pending {
+                await task.value
+            }
         }
     }
 
@@ -76,5 +87,14 @@ final class LatestScanCoordinator {
 
     private var generation: UInt64 = 0
     private var currentPID: pid_t?
-    private var task: Task<Void, Never>?
+    private var currentTaskID: UUID?
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+
+    private func cancelCurrentTask() {
+        guard let currentTaskID else {
+            return
+        }
+        tasks[currentTaskID]?.cancel()
+        self.currentTaskID = nil
+    }
 }

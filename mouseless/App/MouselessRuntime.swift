@@ -1,13 +1,22 @@
 import Foundation
 
-// MARK: - Runtime state
+// MARK: - MouselessRuntimeState
 
 enum MouselessRuntimeState: Equatable {
     case disabled
     case starting
     case running
     case stopping
+    case failed(MouselessRuntimeFailure)
 }
+
+// MARK: - MouselessRuntimeFailure
+
+enum MouselessRuntimeFailure: Equatable {
+    case interactionReleaseFailed
+}
+
+// MARK: - MouselessRuntimeStartFailure
 
 enum MouselessRuntimeStartFailure: Equatable {
     case cacheUnavailable
@@ -15,11 +24,15 @@ enum MouselessRuntimeStartFailure: Equatable {
     case transitionCancelled
 }
 
+// MARK: - MouselessRuntimeStartResult
+
 enum MouselessRuntimeStartResult: Equatable {
     case started
     case alreadyRunning
     case failed(MouselessRuntimeStartFailure)
 }
+
+// MARK: - MouselessRuntimeStopReason
 
 enum MouselessRuntimeStopReason: Equatable {
     case appDisabled
@@ -29,14 +42,36 @@ enum MouselessRuntimeStopReason: Equatable {
     case ownerDeinitialized
 }
 
-// MARK: - Internal lifecycle seams
+// MARK: - MouselessInputQuiesceResult
+
+enum MouselessInputQuiesceResult: Equatable {
+    case quiesced
+    case interactionReleaseFailed
+}
+
+// MARK: - MouselessRuntimeStopResult
+
+enum MouselessRuntimeStopResult: Equatable {
+    case stopped
+    case alreadyDisabled
+    case failed(MouselessRuntimeFailure)
+}
+
+// MARK: - MouselessInputControlling
 
 @MainActor
 protocol MouselessInputControlling: AnyObject {
     func start() -> Bool
-    func quiesce(reason: MouselessRuntimeStopReason)
+    func quiesce(reason: MouselessRuntimeStopReason) -> MouselessInputQuiesceResult
     func drain() async
+    func cancelActiveInteractionForSleep()
 }
+
+extension MouselessInputControlling {
+    func cancelActiveInteractionForSleep() {}
+}
+
+// MARK: - RuntimeCacheControlling
 
 @MainActor
 protocol RuntimeCacheControlling: AnyObject {
@@ -45,10 +80,19 @@ protocol RuntimeCacheControlling: AnyObject {
     func drain() async
 }
 
+// MARK: - RuntimePresenting
+
 @MainActor
 protocol RuntimePresenting: AnyObject {
     func show()
     func hide()
+    func refresh()
+    func logAction(_ action: String, keyCode: UInt16)
+}
+
+extension RuntimePresenting {
+    func refresh() {}
+    func logAction(_: String, keyCode _: UInt16) {}
 }
 
 // MARK: - MouselessRuntime
@@ -70,14 +114,24 @@ final class MouselessRuntime {
 
     // MARK: - Internal
 
-    private(set) var state: MouselessRuntimeState = .disabled
+    var onStateChange: ((MouselessRuntimeState) -> Void)?
+
+    private(set) var state: MouselessRuntimeState = .disabled {
+        didSet {
+            guard state != oldValue else {
+                return
+            }
+            onStateChange?(state)
+        }
+    }
 
     func start() async -> MouselessRuntimeStartResult {
         switch state {
         case .running:
             return .alreadyRunning
         case .starting,
-             .stopping:
+             .stopping,
+             .failed:
             return .failed(.transitionCancelled)
         case .disabled:
             break
@@ -114,9 +168,10 @@ final class MouselessRuntime {
         return .started
     }
 
-    func stop(reason: MouselessRuntimeStopReason) async {
+    @discardableResult
+    func stop(reason: MouselessRuntimeStopReason) async -> MouselessRuntimeStopResult {
         guard state != .disabled else {
-            return
+            return .alreadyDisabled
         }
 
         state = .stopping
@@ -124,7 +179,7 @@ final class MouselessRuntime {
         let expectedGeneration = generation
         let currentInput = input
 
-        currentInput?.quiesce(reason: reason)
+        let inputResult = currentInput?.quiesce(reason: reason) ?? .quiesced
         cache.quiesce()
         presentation.hide()
 
@@ -132,10 +187,15 @@ final class MouselessRuntime {
         await cache.drain()
 
         guard generation == expectedGeneration, state == .stopping else {
-            return
+            return .failed(.interactionReleaseFailed)
+        }
+        guard inputResult == .quiesced else {
+            state = .failed(.interactionReleaseFailed)
+            return .failed(.interactionReleaseFailed)
         }
         input = nil
         state = .disabled
+        return .stopped
     }
 
     func quiesceForTermination() {
@@ -144,9 +204,27 @@ final class MouselessRuntime {
         }
         state = .stopping
         generation &+= 1
-        input?.quiesce(reason: .appTermination)
+        _ = input?.quiesce(reason: .appTermination)
         cache.quiesce()
         presentation.hide()
+    }
+
+    func handleSystemSleep() {
+        input?.cancelActiveInteractionForSleep()
+    }
+
+    func refreshPresentation() {
+        guard state == .running else {
+            return
+        }
+        presentation.refresh()
+    }
+
+    func logAction(_ action: String, keyCode: UInt16) {
+        guard state == .running else {
+            return
+        }
+        presentation.logAction(action, keyCode: keyCode)
     }
 
     // MARK: - Private
@@ -165,14 +243,15 @@ final class MouselessRuntime {
         candidate: any MouselessInputControlling,
         generation expectedGeneration: UInt64,
         failure _: MouselessRuntimeStartFailure
-    ) async {
+    )
+        async {
         guard generation == expectedGeneration else {
             return
         }
         state = .stopping
         generation &+= 1
         let rollbackGeneration = generation
-        candidate.quiesce(reason: .eventTapFailure)
+        let inputResult = candidate.quiesce(reason: .eventTapFailure)
         cache.quiesce()
         presentation.hide()
         await candidate.drain()
@@ -180,7 +259,11 @@ final class MouselessRuntime {
         guard generation == rollbackGeneration else {
             return
         }
-        input = nil
-        state = .disabled
+        if inputResult == .quiesced {
+            input = nil
+            state = .disabled
+        } else {
+            state = .failed(.interactionReleaseFailed)
+        }
     }
 }

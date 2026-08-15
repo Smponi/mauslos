@@ -16,6 +16,7 @@ final class UIChangeWatcher {
 
     func watch(pid: pid_t, onChange: @escaping ChangeCallback) {
         stopWatching()
+        isWatching = true
         generation &+= 1
         let expectedGeneration = generation
         let observationToken = token
@@ -44,16 +45,32 @@ final class UIChangeWatcher {
     }
 
     func stopWatching() {
+        guard isWatching else {
+            return
+        }
+        isWatching = false
         generation &+= 1
         let stopGeneration = generation
         let observationToken = token
         currentPID = nil
         onChange = nil
         debounceTask?.cancel()
+        retainForDrain(debounceTask)
         debounceTask = nil
+        retainForDrain(observationTask)
         observationTask?.cancel()
         observationTask = Task { [observer] in
             await observer.stop(token: observationToken, generation: stopGeneration)
+        }
+    }
+
+    func drain() async {
+        retainForDrain(observationTask)
+        observationTask = nil
+        let pending = drainingTasks
+        drainingTasks = []
+        for task in pending {
+            await task.value
         }
     }
 
@@ -65,7 +82,15 @@ final class UIChangeWatcher {
     private var onChange: ChangeCallback?
     private var debounceTask: Task<Void, Never>?
     private var observationTask: Task<Void, Never>?
+    private var drainingTasks: [Task<Void, Never>] = []
     private var generation: UInt64 = 0
+    private var isWatching = false
+
+    private func retainForDrain(_ task: Task<Void, Never>?) {
+        if let task {
+            drainingTasks.append(task)
+        }
+    }
 
     private func handleUIChange() {
         debounceTask?.cancel()

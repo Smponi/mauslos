@@ -158,6 +158,16 @@ final class SecureFocusMonitor {
         }
     }
 
+    func drain() async {
+        retainForDrain(stopTask)
+        stopTask = nil
+        let pending = drainingTasks
+        drainingTasks = []
+        for task in pending {
+            await task.value
+        }
+    }
+
     func prepareForInterception() -> Bool {
         guard !stateStore.mustBlock(now: clock.now()) else {
             recoverIfNeeded()
@@ -216,6 +226,7 @@ final class SecureFocusMonitor {
     private var watchdogTask: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     private var stopTask: Task<Void, Never>?
+    private var drainingTasks: [Task<Void, Never>] = []
 }
 
 // MARK: - SecureFocusMonitor + Observation Lifecycle
@@ -462,6 +473,11 @@ extension SecureFocusMonitor {
     }
 
     private func cancelTasks() {
+        retainForDrain(registrationTask)
+        retainForDrain(focusReadTask)
+        retainForDrain(watchdogTask)
+        retainForDrain(retryTask)
+        retainForDrain(stopTask)
         registrationTask?.cancel()
         focusReadTask?.cancel()
         watchdogTask?.cancel()
@@ -474,5 +490,11 @@ extension SecureFocusMonitor {
         watchdogTask = nil
         retryTask = nil
         stopTask = nil
+    }
+
+    private func retainForDrain(_ task: Task<Void, Never>?) {
+        if let task {
+            drainingTasks.append(task)
+        }
     }
 }

@@ -21,7 +21,7 @@ extension EventTapManager: HintModeDelegate {
 
         // Try config first (Space = 0x31)
         if let clickConfig = settings.modeClickConfig.hintMode[0x31] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+            scheduleDelayedEffect { [self] in
                 mouseController.performClick(
                     button: clickConfig.mouseButton,
                     clickType: clickConfig.clickType,
@@ -33,9 +33,9 @@ extension EventTapManager: HintModeDelegate {
         }
 
         // Legacy fallback
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            self.mouseController.click(modifiers: [])
-            self.exitHintMode()
+        scheduleDelayedEffect { [self] in
+            mouseController.click(modifiers: [])
+            exitHintMode()
         }
     }
 
@@ -64,7 +64,7 @@ extension EventTapManager: GridModeDelegate {
 
         // Try config first (Space = 0x31)
         if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+            scheduleDelayedEffect { [self] in
                 mouseController.performClick(
                     button: clickConfig.mouseButton,
                     clickType: clickConfig.clickType,
@@ -76,7 +76,7 @@ extension EventTapManager: GridModeDelegate {
         }
 
         // Legacy fallback
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+        scheduleDelayedEffect { [self] in
             switch action {
             case .leftClick:
                 mouseController.click(modifiers: [])
@@ -92,7 +92,7 @@ extension EventTapManager: GridModeDelegate {
 
         // Try config first (Space = 0x31)
         if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+            scheduleDelayedEffect { [self] in
                 mouseController.performClick(
                     button: clickConfig.mouseButton,
                     clickType: clickConfig.clickType,
@@ -104,7 +104,7 @@ extension EventTapManager: GridModeDelegate {
         }
 
         // Legacy fallback
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+        scheduleDelayedEffect { [self] in
             switch action {
             case .leftClick:
                 logDebug(.mouse, "Click: left")
@@ -126,14 +126,14 @@ extension EventTapManager: GridModeDelegate {
 
 extension EventTapManager: VIMModeDelegate {
     func vimModeDidChangeState(_ newState: VIMState) {
-        // Notify UI about state change (for indicator update)
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(
-                name: .vimModeStateChanged,
-                object: nil,
-                userInfo: ["state": newState]
-            )
+        guard isRunning else {
+            return
         }
+        NotificationCenter.default.post(
+            name: .vimModeStateChanged,
+            object: nil,
+            userInfo: ["state": newState]
+        )
     }
 
     func vimModeDidRequestHintMode() {
@@ -153,12 +153,30 @@ extension EventTapManager: VIMModeDelegate {
     }
 
     func vimModeDidUpdateLeaderSequence(_ keys: [UInt16]) {
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(
-                name: .vimLeaderSequenceUpdated,
-                object: nil,
-                userInfo: ["keys": keys]
-            )
+        guard isRunning else {
+            return
+        }
+        NotificationCenter.default.post(
+            name: .vimLeaderSequenceUpdated,
+            object: nil,
+            userInfo: ["keys": keys]
+        )
+    }
+}
+
+extension EventTapManager {
+    func scheduleDelayedEffect(_ effect: @escaping @MainActor () -> Void) {
+        pendingEffectTask?.cancel()
+        if let pendingEffectTask {
+            drainingEffectTasks.append(pendingEffectTask)
+        }
+        pendingEffectTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(50))
+            guard !Task.isCancelled, self?.isRunning == true else {
+                return
+            }
+            effect()
+            self?.pendingEffectTask = nil
         }
     }
 }

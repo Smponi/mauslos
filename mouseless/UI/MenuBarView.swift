@@ -10,7 +10,9 @@ import SwiftUI
 // MARK: - MenuBarView
 
 struct MenuBarView: View {
-    let isEnabled: Bool
+    // MARK: - Internal
+
+    let runtimeState: MouselessRuntimeState
     let onToggle: () -> Void
     let onQuit: () -> Void
 
@@ -27,7 +29,7 @@ struct MenuBarView: View {
                 VStack(alignment: .leading) {
                     Text("Mouseless")
                         .font(.headline)
-                    Text(isEnabled ? "Active" : "Disabled")
+                    Text(statusLabel)
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -35,7 +37,7 @@ struct MenuBarView: View {
                 Spacer()
 
                 Circle()
-                    .fill(isEnabled ? Color.green : Color.red)
+                    .fill(runtimeState == .running ? Color.green : Color.red)
                     .frame(width: 8, height: 8)
             }
 
@@ -70,9 +72,10 @@ struct MenuBarView: View {
             Divider()
 
             HStack {
-                Button(isEnabled ? "Disable" : "Enable") {
+                Button(toggleLabel) {
                     onToggle()
                 }
+                .disabled(runtimeState == .starting || runtimeState == .stopping)
 
                 Spacer()
                 Button("Settings") {
@@ -89,6 +92,36 @@ struct MenuBarView: View {
             .foregroundColor(.accentColor)
         }
         .padding()
+    }
+
+    // MARK: - Private
+
+    private var statusLabel: String {
+        switch runtimeState {
+        case .disabled:
+            "Disabled"
+        case .starting:
+            "Enabling…"
+        case .running:
+            "Active"
+        case .stopping:
+            "Disabling…"
+        case .failed:
+            "Cleanup failed"
+        }
+    }
+
+    private var toggleLabel: String {
+        switch runtimeState {
+        case .running:
+            "Disable"
+        case .failed:
+            "Retry Disable"
+        case .disabled,
+             .starting,
+             .stopping:
+            "Enable"
+        }
     }
 }
 

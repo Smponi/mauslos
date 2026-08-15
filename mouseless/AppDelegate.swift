@@ -1,11 +1,12 @@
 import Cocoa
 import SwiftUI
 
+@MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Lifecycle
 
     deinit {
-        eventTapManager?.stop(reason: .ownerDeinitialized)
+        transitionTask?.cancel()
         settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
         if let axObserver {
             DistributedNotificationCenter.default().removeObserver(axObserver)
@@ -34,9 +35,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Defer all UI creation to next run loop to avoid layout recursion
         DispatchQueue.main.async { [self] in
-            statusOverlay = StatusOverlay()
+            setupRuntime()
             if trusted {
-                startEventTap()
+                startRuntime()
             }
         }
     }
@@ -47,16 +48,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_: Notification) {
-        eventTapManager?.stop(reason: .appTermination)
+        runtime?.quiesceForTermination()
     }
 
     // MARK: - Private
 
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
-    private var eventTapManager: EventTapManager?
-    private var statusOverlay: StatusOverlay?
-    private var vimIndicator: VIMIndicatorWindow?
+    private var runtime: MouselessRuntime?
+    private var transitionTask: Task<Void, Never>?
+    private var transitionGeneration: UInt64 = 0
     private var settingsObservers: [NSObjectProtocol] = []
     private var axObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
@@ -95,7 +96,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func updatePopoverContent() {
         popover?.contentViewController = NSHostingController(
             rootView: MenuBarView(
-                isEnabled: eventTapManager?.isRunning ?? false,
+                runtimeState: runtime?.state ?? .disabled,
                 onToggle: { [weak self] in self?.toggleMouseless() },
                 onQuit: { NSApp.terminate(nil) }
             )
@@ -103,36 +104,76 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func toggleMouseless() {
-        if eventTapManager?.isRunning == true {
-            eventTapManager?.stop(reason: .appDisabled)
-            statusOverlay?.hide()
-            vimIndicator?.hide()
-        } else {
-            startEventTap()
+        guard transitionTask == nil, let runtime else {
+            return
         }
-        updatePopoverContent()
+        transitionGeneration &+= 1
+        let expectedGeneration = transitionGeneration
+        transitionTask = Task { @MainActor [weak self] in
+            defer {
+                self?.finishTransition(generation: expectedGeneration)
+            }
+            if runtime.state == .running {
+                await runtime.stop(reason: .appDisabled)
+            } else if case .failed = runtime.state {
+                await runtime.stop(reason: .appDisabled)
+            } else if runtime.state == .disabled {
+                let result = await runtime.start()
+                if case .failed(.eventTapUnavailable) = result {
+                    self?.showPermissionAlert()
+                }
+            }
+        }
     }
 
-    private func startEventTap() {
-        let manager = EventTapManager { [weak self] action, keyCode in
-            guard UserSettings.shared.showDebugOverlay else {
-                return
+    private func setupRuntime() {
+        let runtime = MouselessRuntime(
+            makeInput: { [weak self] in
+                EventTapManager(
+                    onActionExecuted: { [weak self] action, keyCode in
+                        self?.runtime?.logAction(action, keyCode: keyCode)
+                    },
+                    onUnexpectedStop: { [weak self] in
+                        self?.stopAfterUnexpectedTapFailure()
+                    }
+                )
+            },
+            cache: HintCacheManager.shared,
+            presentation: MouselessRuntimePresentation()
+        )
+        runtime.onStateChange = { [weak self] _ in
+            self?.updatePopoverContent()
+        }
+        self.runtime = runtime
+    }
+
+    private func startRuntime() {
+        guard transitionTask == nil, let runtime else {
+            return
+        }
+        transitionGeneration &+= 1
+        let expectedGeneration = transitionGeneration
+        transitionTask = Task { @MainActor [weak self] in
+            defer {
+                self?.finishTransition(generation: expectedGeneration)
             }
-            self?.statusOverlay?.logAction(action, keyCode: keyCode)
+            let result = await runtime.start()
+            if case .failed(.eventTapUnavailable) = result {
+                self?.showPermissionAlert()
+            }
         }
-        eventTapManager = manager
-        if UserSettings.shared.showDebugOverlay {
-            statusOverlay?.setActive(true)
+    }
+
+    private func stopAfterUnexpectedTapFailure() {
+        guard let runtime else {
+            return
         }
-
-        // Setup VIM mode indicator if enabled
-        setupVIMIndicator()
-
-        // Start hint pre-caching for faster hint mode
-        HintCacheManager.shared.startWatching()
-
-        if !manager.start() {
-            showPermissionAlert()
+        transitionTask?.cancel()
+        transitionGeneration &+= 1
+        let expectedGeneration = transitionGeneration
+        transitionTask = Task { @MainActor [weak self] in
+            await runtime.stop(reason: .eventTapFailure)
+            self?.finishTransition(generation: expectedGeneration)
         }
     }
 
@@ -163,17 +204,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func setupVIMIndicator() {
-        let settings = UserSettings.shared
-        if settings.vimModeEnabled && settings.vimModeConfig.indicatorEnabled {
-            vimIndicator = VIMIndicatorWindow()
-            vimIndicator?.show()
-        } else {
-            vimIndicator?.hide()
-            vimIndicator = nil
-        }
-    }
-
     private func showOnboarding() {
         // Defer window creation to avoid layout recursion during app launch
         DispatchQueue.main.async {
@@ -192,19 +222,41 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             if !isTrusted {
                 logWarn(.accessibility, "Accessibility permission revoked — stopping event tap")
-                eventTapManager?.stop(reason: .accessibilityPermissionRevoked)
-                let alert = NSAlert()
-                alert.messageText = "Mouseless Paused"
-                alert.informativeText = "Accessibility permission was revoked. Re-grant it in System Settings, then relaunch Mouseless."
-                alert.addButton(withTitle: "Open Accessibility Settings")
-                alert.addButton(withTitle: "Cancel")
-                alert.alertStyle = .warning
-                NSApp.activate(ignoringOtherApps: true)
-                if alert.runModal() == .alertFirstButtonReturn {
-                    AccessibilityManager.openAccessibilitySettings()
-                }
+                pauseForAccessibilityRevocation()
             }
         }
+    }
+
+    private func pauseForAccessibilityRevocation() {
+        transitionTask?.cancel()
+        transitionGeneration &+= 1
+        let expectedGeneration = transitionGeneration
+        transitionTask = Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            await runtime?.stop(reason: .accessibilityPermissionRevoked)
+            finishTransition(generation: expectedGeneration)
+
+            let alert = NSAlert()
+            alert.messageText = "Mouseless Paused"
+            alert.informativeText =
+                "Accessibility permission was revoked. Re-grant it in System Settings, then relaunch Mouseless."
+            alert.addButton(withTitle: "Open Accessibility Settings")
+            alert.addButton(withTitle: "Cancel")
+            alert.alertStyle = .warning
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn {
+                AccessibilityManager.openAccessibilitySettings()
+            }
+        }
+    }
+
+    private func finishTransition(generation expectedGeneration: UInt64) {
+        guard transitionGeneration == expectedGeneration else {
+            return
+        }
+        transitionTask = nil
     }
 
     private func setupSleepObserver() {
@@ -213,7 +265,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.eventTapManager?.cancelActiveInteraction(reason: .systemSleep)
+            Task { @MainActor [weak self] in
+                self?.runtime?.handleSystemSleep()
+            }
         }
     }
 
@@ -226,13 +280,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, eventTapManager?.isRunning == true else {
-                return
-            }
-            if UserSettings.shared.showDebugOverlay {
-                statusOverlay?.setActive(true)
-            } else {
-                statusOverlay?.hide()
+            Task { @MainActor [weak self] in
+                self?.runtime?.refreshPresentation()
             }
         }
         settingsObservers.append(overlayObserver)
@@ -243,10 +292,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, eventTapManager?.isRunning == true else {
-                return
+            Task { @MainActor [weak self] in
+                self?.runtime?.refreshPresentation()
             }
-            setupVIMIndicator()
         }
         settingsObservers.append(vimObserver)
     }
