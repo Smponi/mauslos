@@ -83,6 +83,26 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.state, .running)
     }
 
+    func testSettingsChangesReachOnlyTheRunningInputResourceSet() async {
+        let input = RecordingRuntimeInput()
+        let runtime = MouselessRuntime(
+            makeInput: { input },
+            cache: RecordingRuntimeCache(),
+            presentation: RecordingRuntimePresentation()
+        )
+
+        await runtime.settingsDidChange()
+        XCTAssertEqual(input.settingsChangeCount, 0)
+
+        _ = await runtime.start()
+        await runtime.settingsDidChange()
+        XCTAssertEqual(input.settingsChangeCount, 1)
+
+        _ = await runtime.stop(reason: .appDisabled)
+        await runtime.settingsDidChange()
+        XCTAssertEqual(input.settingsChangeCount, 1)
+    }
+
     func testEventTapStartFailureRollsBackEveryAcquiredResource() async {
         let input = RecordingRuntimeInput()
         input.startResult = false
@@ -212,6 +232,7 @@ private final class RecordingRuntimeInput: MouselessInputControlling {
     private(set) var startCount = 0
     private(set) var quiesceReasons: [MouselessRuntimeStopReason] = []
     private(set) var drainCount = 0
+    private(set) var settingsChangeCount = 0
 
     func start() -> Bool {
         startCount += 1
@@ -225,6 +246,10 @@ private final class RecordingRuntimeInput: MouselessInputControlling {
 
     func drain() async {
         drainCount += 1
+    }
+
+    func settingsDidChange() async {
+        settingsChangeCount += 1
     }
 }
 

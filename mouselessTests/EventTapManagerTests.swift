@@ -90,6 +90,72 @@ final class EventTapManagerTests: XCTestCase {
         XCTAssertEqual(fixture.vim.activateCallCount, 0)
     }
 
+    func testDisabledVIMPreferenceCreatesNoBackgroundResources() async {
+        let settings = MockSettings()
+        settings.vimModeConfig.enabled = false
+        var controllers: [MockVIMModeController] = []
+        let manager = EventTapManager(
+            mouseController: MockMouseController(),
+            settings: settings,
+            hintController: MockHintController(),
+            gridController: MockGridController(),
+            makeVIMController: {
+                let controller = MockVIMModeController()
+                controllers.append(controller)
+                return controller
+            },
+            actionController: TestActionModeController(),
+            scrollController: TestScrollModeController()
+        )
+        manager.isRunning = true
+
+        await manager.settingsDidChange()
+
+        XCTAssertTrue(controllers.isEmpty)
+        XCTAssertNil(manager.vimController)
+    }
+
+    func testVIMOptInOwnsExactlyOneResourceSetAndDisableDrainsIt() async {
+        let settings = MockSettings()
+        settings.vimModeConfig.enabled = false
+        var controllers: [MockVIMModeController] = []
+        let manager = EventTapManager(
+            mouseController: MockMouseController(),
+            settings: settings,
+            hintController: MockHintController(),
+            gridController: MockGridController(),
+            makeVIMController: {
+                let controller = MockVIMModeController()
+                controllers.append(controller)
+                return controller
+            },
+            actionController: TestActionModeController(),
+            scrollController: TestScrollModeController()
+        )
+        manager.isRunning = true
+
+        settings.vimModeConfig.enabled = true
+        await manager.settingsDidChange()
+        await manager.settingsDidChange()
+
+        XCTAssertEqual(controllers.count, 1)
+        XCTAssertEqual(controllers[0].activateCallCount, 1)
+        XCTAssertEqual(controllers[0].deactivateCallCount, 0)
+
+        settings.vimModeConfig.enabled = false
+        await manager.settingsDidChange()
+
+        XCTAssertEqual(controllers[0].deactivateCallCount, 1)
+        XCTAssertEqual(controllers[0].drainCallCount, 1)
+        XCTAssertNil(manager.vimController)
+
+        settings.vimModeConfig.enabled = true
+        await manager.settingsDidChange()
+
+        XCTAssertEqual(controllers.count, 2)
+        XCTAssertEqual(controllers[1].activateCallCount, 1)
+    }
+
     func testInvalidationRelayReturnsToMainActorBeforeTeardown() async {
         let callback = expectation(description: "unexpected stop callback")
         let fixture = makeFixture {

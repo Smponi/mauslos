@@ -304,6 +304,7 @@ final class MockVIMModeController: VIMModeControlling {
     var handleKeyEventCalledWith: [(keyCode: UInt16, flags: CGEventFlags, isKeyDown: Bool)] = []
     var appDidActivateCallCount = 0
     var appDidActivateCalledWith: [String] = []
+    var drainCallCount = 0
 
     // Configurable return values
     var handleKeyEventReturnValue: VIMEventResult = .passThrough
@@ -320,6 +321,10 @@ final class MockVIMModeController: VIMModeControlling {
 
     func deactivate() {
         deactivateCallCount += 1
+    }
+
+    func drain() async {
+        drainCallCount += 1
     }
 
     func enterNormal() {
@@ -363,5 +368,6 @@ final class MockVIMModeController: VIMModeControlling {
         handleKeyEventCalledWith = []
         appDidActivateCallCount = 0
         appDidActivateCalledWith = []
+        drainCallCount = 0
     }
 }
