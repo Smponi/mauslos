@@ -67,7 +67,7 @@ actor ActionSearchWorker {
             let breadcrumb = item.breadcrumb.isEmpty ? [] : Array(item.breadcrumbText.lowercased())
             normalizedFieldCount += 1 + (description.isEmpty ? 0 : 1) + (breadcrumb.isEmpty ? 0 : 1)
             normalizedCharacterCount += title.count + description.count + breadcrumb.count
-            return IndexedItem(
+            return ActionSearchIndexedItem(
                 item: item,
                 sourceIndex: index,
                 title: title,
@@ -91,13 +91,50 @@ actor ActionSearchWorker {
             return nil
         }
         latestQueryGeneration = request.queryGeneration
+        let signpostID = ActionSearchInstrumentation.begin(candidateCount: indexedItems.count)
+        let response = await performSearch(request)
+        if let response {
+            ActionSearchInstrumentation.complete(response.metrics, signpostID: signpostID)
+        } else {
+            ActionSearchInstrumentation.discarded(
+                signpostID: signpostID,
+                cancelled: Task.isCancelled
+            )
+        }
+        return response
+    }
 
+    // MARK: - Private
+
+    private struct IndexMetrics {
+        static let empty = IndexMetrics(fieldCount: 0, characterCount: 0, mainThreadPreparationCount: 0)
+
+        let fieldCount: Int
+        let characterCount: Int
+        let mainThreadPreparationCount: Int
+    }
+
+    private static var isMainThread: Bool {
+        pthread_main_np() != 0
+    }
+
+    private let resultLimit = 100
+    private let cancellationStride = 32
+    private var indexedItems: [ActionSearchIndexedItem] = []
+    private var indexMetrics = IndexMetrics.empty
+    private var dataGeneration: UInt64 = 0
+    private var latestQueryGeneration: UInt64 = 0
+
+    private func performSearch(_ request: ActionSearchRequest) async -> ActionSearchResponse? {
         if request.query.isEmpty {
             return emptyQueryResponse(request)
         }
+        return await matchedQueryResponse(request)
+    }
 
+    private func matchedQueryResponse(_ request: ActionSearchRequest) async -> ActionSearchResponse? {
         let query = Array(request.query.lowercased())
-        var ranking = TopMatches(limit: resultLimit)
+        var ranking = ActionSearchTopMatches(limit: resultLimit)
         var evaluatedCandidateCount = 0
         var matchedCandidateCount = 0
         var mainThreadEvaluationCount = 0
@@ -141,140 +178,8 @@ actor ActionSearchWorker {
         )
     }
 
-    // MARK: - Private
-
-    private enum MatchedField {
-        case title
-        case description
-        case breadcrumb
-    }
-
-    private struct IndexedItem {
-        let item: ActionItem
-        let sourceIndex: Int
-        let title: [Character]
-        let description: [Character]
-        let breadcrumb: [Character]
-    }
-
-    private struct RankedCandidate {
-        let indexedItem: IndexedItem
-        let score: Int
-        let field: MatchedField
-    }
-
-    private struct IndexMetrics {
-        static let empty = IndexMetrics(fieldCount: 0, characterCount: 0, mainThreadPreparationCount: 0)
-
-        let fieldCount: Int
-        let characterCount: Int
-        let mainThreadPreparationCount: Int
-    }
-
-    private struct TopMatches {
-        // MARK: - Lifecycle
-
-        init(limit: Int) {
-            self.limit = limit
-        }
-
-        // MARK: - Internal
-
-        private(set) var comparisonCount = 0
-
-        var count: Int {
-            heap.count
-        }
-
-        mutating func insert(_ candidate: RankedCandidate) {
-            guard limit > 0 else {
-                return
-            }
-            guard heap.count == limit else {
-                heap.append(candidate)
-                siftUp(from: heap.count - 1)
-                return
-            }
-            guard isBetter(candidate, than: heap[0]) else {
-                return
-            }
-            heap[0] = candidate
-            siftDown(from: 0)
-        }
-
-        mutating func sorted() -> [RankedCandidate] {
-            heap.sorted { lhs, rhs in
-                comparisonCount += 1
-                return ActionSearchWorker.isBetter(lhs, than: rhs)
-            }
-        }
-
-        // MARK: - Private
-
-        private let limit: Int
-        private var heap: [RankedCandidate] = []
-
-        private mutating func siftUp(from startIndex: Int) {
-            var child = startIndex
-            while child > 0 {
-                let parent = (child - 1) / 2
-                guard isWorse(heap[child], than: heap[parent]) else {
-                    return
-                }
-                heap.swapAt(child, parent)
-                child = parent
-            }
-        }
-
-        private mutating func siftDown(from startIndex: Int) {
-            var parent = startIndex
-            while true {
-                let left = parent * 2 + 1
-                guard left < heap.count else {
-                    return
-                }
-                let right = left + 1
-                var worst = left
-                if right < heap.count, isWorse(heap[right], than: heap[left]) {
-                    worst = right
-                }
-                guard isWorse(heap[worst], than: heap[parent]) else {
-                    return
-                }
-                heap.swapAt(parent, worst)
-                parent = worst
-            }
-        }
-
-        private mutating func isBetter(_ lhs: RankedCandidate, than rhs: RankedCandidate) -> Bool {
-            comparisonCount += 1
-            return ActionSearchWorker.isBetter(lhs, than: rhs)
-        }
-
-        private mutating func isWorse(_ lhs: RankedCandidate, than rhs: RankedCandidate) -> Bool {
-            comparisonCount += 1
-            return ActionSearchWorker.isBetter(rhs, than: lhs)
-        }
-    }
-
-    private static var isMainThread: Bool {
-        pthread_main_np() != 0
-    }
-
-    private let resultLimit = 100
-    private let cancellationStride = 32
-    private var indexedItems: [IndexedItem] = []
-    private var indexMetrics = IndexMetrics.empty
-    private var dataGeneration: UInt64 = 0
-    private var latestQueryGeneration: UInt64 = 0
-
-    private static func isBetter(_ lhs: RankedCandidate, than rhs: RankedCandidate) -> Bool {
-        lhs.score > rhs.score ||
-            (lhs.score == rhs.score && lhs.indexedItem.sourceIndex < rhs.indexedItem.sourceIndex)
-    }
-
     private func emptyQueryResponse(_ request: ActionSearchRequest) -> ActionSearchResponse {
-        var ordered: [IndexedItem] = []
+        var ordered: [ActionSearchIndexedItem] = []
         ordered.reserveCapacity(min(resultLimit, indexedItems.count))
         appendItems(source: .menu, to: &ordered)
         appendItems(source: .hint, to: &ordered)
@@ -300,13 +205,17 @@ actor ActionSearchWorker {
         )
     }
 
-    private func appendItems(source: ActionSource, to ordered: inout [IndexedItem]) {
+    private func appendItems(source: ActionSource, to ordered: inout [ActionSearchIndexedItem]) {
         for item in indexedItems where item.item.source == source && ordered.count < resultLimit {
             ordered.append(item)
         }
     }
 
-    private func rankedCandidate(for item: IndexedItem, query: [Character]) -> RankedCandidate? {
+    private func rankedCandidate(
+        for item: ActionSearchIndexedItem,
+        query: [Character]
+    )
+        -> ActionSearchRankedCandidate? {
         let titleScore = fuzzyScore(query: query, target: item.title, collectIndices: false).map(\.score)
         let descriptionScore = item.description.isEmpty
             ? nil
@@ -316,7 +225,7 @@ actor ActionSearchWorker {
             : fuzzyScore(query: query, target: item.breadcrumb, collectIndices: false)?.score
 
         var bestScore = 0
-        var field: MatchedField?
+        var field: ActionSearchMatchedField?
         if let titleScore {
             bestScore = titleScore
             field = .title
@@ -334,10 +243,10 @@ actor ActionSearchWorker {
         else {
             return nil
         }
-        return RankedCandidate(indexedItem: item, score: bestScore, field: field)
+        return ActionSearchRankedCandidate(indexedItem: item, score: bestScore, field: field)
     }
 
-    private func materialize(_ candidate: RankedCandidate, query: [Character]) -> FuzzyMatch {
+    private func materialize(_ candidate: ActionSearchRankedCandidate, query: [Character]) -> FuzzyMatch {
         let titleIndices = candidate.field == .title
             ? fuzzyScore(query: query, target: candidate.indexedItem.title, collectIndices: true)?.indices ?? []
             : []

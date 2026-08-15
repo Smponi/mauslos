@@ -68,10 +68,18 @@ final class LatestActionSearchCoordinator {
     }
 
     func updateQuery(_ query: String, commit: @escaping Commit) {
+        stageQuery(query, commit: commit)
+        startPendingQuery()
+    }
+
+    func stageQuery(_ query: String, commit: @escaping Commit) {
         queryGeneration &+= 1
         pendingQuery = query
         pendingCommit = commit
         cancelSearchTask()
+    }
+
+    func startPendingQuery() {
         startPendingSearch()
     }
 
@@ -104,12 +112,15 @@ final class LatestActionSearchCoordinator {
     private var pendingCommit: Commit?
     private var preparationTaskID: UUID?
     private var searchTaskID: UUID?
+    private var lastStartedDataGeneration: UInt64?
+    private var lastStartedQueryGeneration: UInt64?
     private var tasks: [UUID: Task<Void, Never>] = [:]
 
     private func startPendingSearch() {
         guard indexIsReady,
               let pendingQuery,
-              let pendingCommit
+              let pendingCommit,
+              lastStartedDataGeneration != dataGeneration || lastStartedQueryGeneration != queryGeneration
         else {
             return
         }
@@ -121,6 +132,8 @@ final class LatestActionSearchCoordinator {
         let expectedDataGeneration = dataGeneration
         let expectedQueryGeneration = queryGeneration
         let taskID = UUID()
+        lastStartedDataGeneration = expectedDataGeneration
+        lastStartedQueryGeneration = expectedQueryGeneration
         metrics.startedQueries += 1
         let task = Task { [weak self, search] in
             let response = await search(request)

@@ -50,14 +50,22 @@ final class ActionModeController: ActionModeControlling {
     init(
         settings: SettingsProviding = UserSettings.shared,
         access: (any AccessibilityAccessing)? = nil,
-        workspace: (any WorkspaceApplicationProviding)? = nil
+        workspace: (any WorkspaceApplicationProviding)? = nil,
+        searchCoordinator: LatestActionSearchCoordinator? = nil,
+        queryDebounce: @escaping QueryDebounce = {
+            try await Task.sleep(for: .milliseconds(30))
+        }
     ) {
         self.settings = settings
         self.access = access ?? AccessibilityRuntime.shared.access
         self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
+        self.searchCoordinator = searchCoordinator ?? LatestActionSearchCoordinator()
+        self.queryDebounce = queryDebounce
     }
 
     // MARK: - Internal
+
+    typealias QueryDebounce = @Sendable () async throws -> Void
 
     weak var delegate: ActionModeDelegate?
     private(set) var isActive = false
@@ -118,6 +126,7 @@ final class ActionModeController: ActionModeControlling {
         }
         isActive = false
         scanCoordinator.cancel()
+        searchCoordinator.cancel()
 
         removeAppSwitchObserver()
 
@@ -137,6 +146,9 @@ final class ActionModeController: ActionModeControlling {
 
     func drain() async {
         await scanCoordinator.drain()
+        if let debounceTask {
+            await debounceTask.value
+        }
         while !drainingTasks.isEmpty {
             let pending = drainingTasks
             drainingTasks = []
@@ -144,6 +156,7 @@ final class ActionModeController: ActionModeControlling {
                 await task.value
             }
         }
+        await searchCoordinator.drain()
         while !effectTasks.isEmpty {
             let effects = Array(effectTasks.values)
             for task in effects {
@@ -165,14 +178,19 @@ final class ActionModeController: ActionModeControlling {
 
         // Debounce for performance
         cancelDebounceTask()
-        debounceTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(30))
+        searchCoordinator.stageQuery(newQuery) { [weak self] response in
+            self?.commitSearch(response)
+        }
+        debounceTask = Task { @MainActor [queryDebounce, searchCoordinator] in
+            do {
+                try await queryDebounce()
+            } catch {
+                return
+            }
             guard !Task.isCancelled else {
                 return
             }
-            self.filteredItems = self.matcher.match(query: newQuery)
-            self.selectedIndex = 0
-            self.updateHintHighlight()
+            searchCoordinator.startPendingQuery()
         }
     }
 
@@ -294,7 +312,8 @@ final class ActionModeController: ActionModeControlling {
     private let workspace: any WorkspaceApplicationProviding
     private let settings: SettingsProviding
     private let scanCoordinator = LatestScanCoordinator()
-    private let matcher = FuzzyMatcher()
+    private let searchCoordinator: LatestActionSearchCoordinator
+    private let queryDebounce: QueryDebounce
     private var debounceTask: Task<Void, Never>?
     private var effectTasks: [UUID: Task<Void, Never>] = [:]
     private var drainingTasks: [Task<Void, Never>] = []
@@ -322,7 +341,11 @@ final class ActionModeController: ActionModeControlling {
         }
         effectTasks[taskID] = task
     }
+}
 
+// MARK: - ActionModeController + Search Presentation
+
+extension ActionModeController {
     private func commit(_ snapshot: ScanSnapshot) {
         guard isActive else {
             return
@@ -331,9 +354,9 @@ final class ActionModeController: ActionModeControlling {
         items = result.items
         hintElements = result.hintElements
         hintLowerCodes = result.hintElements.map { $0.hint.lowercased() }
-        matcher.setItems(result.items)
-        filteredItems = matcher.match(query: "")
-        isLoading = false
+        searchCoordinator.replaceItems(result.items, query: query) { [weak self] response in
+            self?.commitSearch(response)
+        }
 
         if settings.actionModeShowHintLabels && !hintElements.isEmpty {
             hintOverlayWindow = HintOverlayWindow()
@@ -343,6 +366,16 @@ final class ActionModeController: ActionModeControlling {
             )
             updateHintHighlight()
         }
+    }
+
+    private func commitSearch(_ response: ActionSearchResponse) {
+        guard isActive else {
+            return
+        }
+        filteredItems = response.matches
+        selectedIndex = 0
+        isLoading = false
+        updateHintHighlight()
     }
 
     /// Update hint overlay to highlight currently selected hint

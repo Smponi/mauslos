@@ -149,6 +149,37 @@ final class ActionSearchPipelineTests: XCTestCase {
         XCTAssertTrue(commits.isEmpty)
     }
 
+    @MainActor
+    func testActionControllerCommitsInitialAndFilteredResultsThroughSearchPipeline() async {
+        let coordinator = LatestActionSearchCoordinator()
+        let controller = ActionModeController(
+            settings: UserSettings.shared,
+            access: ActionSearchSnapshotAccess(),
+            workspace: ActionSearchApplicationProvider(),
+            searchCoordinator: coordinator
+        ) {}
+        defer { controller.deactivate() }
+
+        controller.activate()
+        await controller.drain()
+
+        XCTAssertFalse(controller.isLoading)
+        XCTAssertEqual(
+            controller.filteredItems.map(\.item.target.identity.accessibilityIdentifier),
+            ["menu-zulu", "hint-alpha"]
+        )
+
+        controller.updateQuery("zulu")
+        await controller.drain()
+
+        XCTAssertEqual(
+            controller.filteredItems.map(\.item.target.identity.accessibilityIdentifier),
+            ["menu-zulu"]
+        )
+        XCTAssertEqual(controller.selectedIndex, 0)
+        XCTAssertEqual(coordinator.metrics.committedResponses, 2)
+    }
+
     // MARK: - Private
 
     private func makeItem(
@@ -245,4 +276,88 @@ private actor ControlledActionSearchSource {
 
     private var pending: [String: CheckedContinuation<ActionSearchResponse?, Never>] = [:]
     private var waiters: [String: [CheckedContinuation<Void, Never>]] = [:]
+}
+
+// MARK: - ActionSearchSnapshotAccess
+
+private actor ActionSearchSnapshotAccess: AccessibilityAccessing {
+    // MARK: - Internal
+
+    func scan(_ request: ScanRequest) -> ScanSnapshot {
+        ScanSnapshot(
+            pid: request.pid,
+            generation: request.generation,
+            targets: [
+                makeTarget(
+                    identity: "hint-alpha",
+                    kind: .clickable,
+                    hint: "a",
+                    label: "Alpha Button"
+                ),
+                makeTarget(
+                    identity: "menu-zulu",
+                    kind: .menuItem,
+                    hint: "",
+                    label: "Zulu Menu"
+                ),
+            ],
+            metrics: ScanMetrics(
+                totalDurationNanoseconds: 0,
+                firstUsefulResultNanoseconds: nil,
+                visitedNodes: 2,
+                axCalls: 0,
+                axBatchCalls: 0,
+                axRequestedAttributes: 0,
+                resultCount: 2,
+                mainThreadAXCalls: 0
+            )
+        )
+    }
+
+    func perform(_: TargetOperationRequest) -> TargetOperationResult {
+        .performed
+    }
+
+    func focusedRole(for _: pid_t) -> String? {
+        nil
+    }
+
+    // MARK: - Private
+
+    private func makeTarget(
+        identity: String,
+        kind: AccessibilityTargetKind,
+        hint: String,
+        label: String
+    )
+        -> TargetSnapshot {
+        TargetSnapshot(
+            id: UUID(),
+            identity: TargetIdentity(
+                pid: 7,
+                role: kind == .menuItem ? "AXMenuItem" : "AXButton",
+                subrole: "",
+                accessibilityIdentifier: identity,
+                expectedFrame: .zero,
+                menuPath: kind == .menuItem ? [label] : []
+            ),
+            kind: kind,
+            frame: kind == .menuItem ? nil : .zero,
+            hint: hint,
+            label: label,
+            role: kind == .menuItem ? "AXMenuItem" : "AXButton",
+            breadcrumb: kind == .menuItem ? [label] : [],
+            shortcut: nil,
+            isTextElement: false
+        )
+    }
+}
+
+// MARK: - ActionSearchApplicationProvider
+
+@MainActor
+private struct ActionSearchApplicationProvider: WorkspaceApplicationProviding {
+    func frontmostApplication() -> RunningApplicationSnapshot? {
+        RunningApplicationSnapshot(pid: 7, bundleIdentifier: "test.actions")
+    }
 }
