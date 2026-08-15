@@ -10,6 +10,25 @@ import CoreGraphics
 import Foundation
 import SwiftUI
 
+// MARK: - GridLayoutCacheKey
+
+/// Complete identity of one immutable Grid layout.
+struct GridLayoutCacheKey: Hashable {
+    // MARK: - Lifecycle
+
+    init?(screenSize: CGSize, columns: Int, rows: Int) {
+        self.screenSize = screenSize
+        self.columns = columns
+        self.rows = rows
+    }
+
+    // MARK: - Internal
+
+    let screenSize: CGSize
+    let columns: Int
+    let rows: Int
+}
+
 // MARK: - GridLayoutCache
 
 /// Cached grid layout data - computed once per screen resolution
