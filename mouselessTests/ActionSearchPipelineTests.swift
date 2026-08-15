@@ -106,6 +106,49 @@ final class ActionSearchPipelineTests: XCTestCase {
         XCTAssertEqual(empty?.metrics.candidateCount, 0)
     }
 
+    @MainActor
+    func testNewQueryOvertakesRunningQueryAndOnlyLatestCommits() async {
+        let source = ControlledActionSearchSource()
+        let coordinator = LatestActionSearchCoordinator(
+            prepare: { _, _ in },
+            search: { await source.response(for: $0) }
+        )
+        var commits: [String] = []
+        let commit: LatestActionSearchCoordinator.Commit = { response in
+            MainActor.preconditionIsolated()
+            commits.append(response.request.query)
+        }
+
+        coordinator.replaceItems([], query: "old", commit: commit)
+        await source.waitUntilRequested(query: "old")
+        coordinator.updateQuery("new", commit: commit)
+        await source.waitUntilRequested(query: "new")
+
+        await source.complete(query: "new", response: makeResponse(query: "new", generation: 2))
+        await source.complete(query: "old", response: makeResponse(query: "old", generation: 1))
+        await coordinator.drain()
+
+        XCTAssertEqual(commits, ["new"])
+    }
+
+    @MainActor
+    func testCancellationPreventsNonCooperativeStaleCommit() async {
+        let source = ControlledActionSearchSource()
+        let coordinator = LatestActionSearchCoordinator(
+            prepare: { _, _ in },
+            search: { await source.response(for: $0) }
+        )
+        var commits: [String] = []
+
+        coordinator.replaceItems([], query: "old") { commits.append($0.request.query) }
+        await source.waitUntilRequested(query: "old")
+        coordinator.cancel()
+        await source.complete(query: "old", response: makeResponse(query: "old", generation: 1))
+        await coordinator.drain()
+
+        XCTAssertTrue(commits.isEmpty)
+    }
+
     // MARK: - Private
 
     private func makeItem(
@@ -151,4 +194,55 @@ final class ActionSearchPipelineTests: XCTestCase {
     private func request(generation: UInt64, query: String) -> ActionSearchRequest {
         ActionSearchRequest(dataGeneration: 1, queryGeneration: generation, query: query)
     }
+
+    private func makeResponse(query: String, generation: UInt64) -> ActionSearchResponse {
+        ActionSearchResponse(
+            request: request(generation: generation, query: query),
+            matches: [],
+            metrics: ActionSearchMetrics(
+                candidateCount: 0,
+                normalizedFieldCount: 0,
+                normalizedCharacterCount: 0,
+                evaluatedCandidateCount: 0,
+                matchedCandidateCount: 0,
+                retainedMatchCount: 0,
+                materializedMatchCount: 0,
+                rankingComparisonCount: 0,
+                mainThreadIndexPreparationCount: 0,
+                mainThreadEvaluationCount: 0
+            )
+        )
+    }
+}
+
+// MARK: - ControlledActionSearchSource
+
+private actor ControlledActionSearchSource {
+    // MARK: - Internal
+
+    func response(for request: ActionSearchRequest) async -> ActionSearchResponse? {
+        await withCheckedContinuation { continuation in
+            pending[request.query] = continuation
+            let ready = waiters.removeValue(forKey: request.query) ?? []
+            ready.forEach { $0.resume() }
+        }
+    }
+
+    func waitUntilRequested(query: String) async {
+        guard pending[query] == nil else {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            waiters[query, default: []].append(continuation)
+        }
+    }
+
+    func complete(query: String, response: ActionSearchResponse) {
+        pending.removeValue(forKey: query)?.resume(returning: response)
+    }
+
+    // MARK: - Private
+
+    private var pending: [String: CheckedContinuation<ActionSearchResponse?, Never>] = [:]
+    private var waiters: [String: [CheckedContinuation<Void, Never>]] = [:]
 }
