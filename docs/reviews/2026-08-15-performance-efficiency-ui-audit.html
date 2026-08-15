@@ -54,6 +54,7 @@
     .open-v1 { color: var(--blue); }
     .open-v2 { color: var(--red); }
     .finding { grid-column: span 3; }
+    .finding.search { grid-column: span 12; }
     .finding .id { font: 800 .78rem ui-monospace, "SFMono-Regular", monospace; color: var(--muted); }
     .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 12px 0 8px; }
     .bar > span { display: block; height: 100%; background: var(--green); }
@@ -84,18 +85,18 @@
       <div class="eyebrow">Mouseless · 15. August 2026</div>
       <h1>Native Core Audit</h1>
     </div>
-    <div class="meta">Performance · Energie · Runtime · Accessibility · macOS UI<br>Aktueller <code>master</code> mit AX-01, ENE-02, ENE-01, CON-01</div>
+    <div class="meta">Performance · Energie · Runtime · Accessibility · macOS UI<br>Aktueller <code>master</code> mit AX-01, ENE-02, ENE-01, CON-01, CPU-01</div>
   </header>
 
   <div class="scope"><strong>Scope:</strong> ausschließlich die native macOS-App. Die Landingpage ist verworfen und nicht bewertet; frühere WEB-Befunde und Bundle-Messungen wurden vollständig aus Counts, Prioritäten und Empfehlungen entfernt.</div>
-  <p class="lede">Hint, Grid, Action, Scroll und die stabile Runtime bilden V1. VIM bleibt als klar gewarntes, standardmäßig deaktiviertes V2-Experiment im Code. Vier priorisierte P1-Pfade sind umgesetzt.</p>
+  <p class="lede">Hint, Grid, Action, Scroll und die stabile Runtime bilden V1. VIM bleibt als klar gewarntes, standardmäßig deaktiviertes V2-Experiment im Code. Fünf priorisierte Pfade sind umgesetzt.</p>
 
   <h2>Bestand nach Status</h2>
   <section class="grid">
-    <article class="card metric v1"><span class="eyebrow">Open · V1</span><strong>38</strong><span class="meta">0 P0 · 3 P1 · 18 P2 · 17 P3</span></article>
+    <article class="card metric v1"><span class="eyebrow">Open · V1</span><strong>37</strong><span class="meta">0 P0 · 3 P1 · 17 P2 · 17 P3</span></article>
     <article class="card metric v2"><span class="eyebrow">Open · VIM/V2</span><strong>3</strong><span class="meta">COR-01 · EVT-01 · UI-11</span></article>
-    <article class="card metric implemented"><span class="eyebrow">Implemented</span><strong>4</strong><span class="meta">AX-01 · ENE-02 · ENE-01 · CON-01</span></article>
-    <article class="card metric total"><span class="eyebrow">Native tracked</span><strong>45</strong><span class="meta">41 offen · 4 umgesetzt</span></article>
+    <article class="card metric implemented"><span class="eyebrow">Implemented</span><strong>5</strong><span class="meta">AX-01 · ENE-02 · ENE-01 · CON-01 · CPU-01</span></article>
+    <article class="card metric total"><span class="eyebrow">Native tracked</span><strong>45</strong><span class="meta">40 offen · 5 umgesetzt</span></article>
   </section>
 
   <div class="table-wrap" style="margin-top:14px">
@@ -104,17 +105,18 @@
       <tbody>
         <tr><td>P0 · kritisch</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">1</td></tr>
         <tr><td>P1 · hoch</td><td class="num">3</td><td class="num">0</td><td class="num">4</td><td class="num">7</td></tr>
-        <tr><td>P2 · mittel</td><td class="num">18</td><td class="num">1</td><td class="num">0</td><td class="num">19</td></tr>
+        <tr><td>P2 · mittel</td><td class="num">17</td><td class="num">1</td><td class="num">1</td><td class="num">19</td></tr>
         <tr><td>P3 · klein</td><td class="num">17</td><td class="num">1</td><td class="num">0</td><td class="num">18</td></tr>
-        <tr><td><strong>Gesamt</strong></td><td class="num"><strong>38</strong></td><td class="num"><strong>3</strong></td><td class="num"><strong>4</strong></td><td class="num"><strong>45</strong></td></tr>
+        <tr><td><strong>Gesamt</strong></td><td class="num"><strong>37</strong></td><td class="num"><strong>3</strong></td><td class="num"><strong>5</strong></td><td class="num"><strong>45</strong></td></tr>
       </tbody>
     </table>
   </div>
 
   <article class="card next"><span class="eyebrow">Top next core step</span><h2 style="margin:8px 0">AX-02 · Menüarbeit hart budgetieren</h2><p><strong>Warum zuerst:</strong> nächster offener P1-Core-Befund. Ein gemeinsames Node-/Depth-/Result-/Cycle-Budget soll adversariale Menüstrukturen deterministisch begrenzen.</p></article>
 
-  <h2>Vier umgesetzte P1-Pfade</h2>
+  <h2>Fünf umgesetzte Pfade</h2>
   <section class="grid">
+    <article class="card finding implemented search"><div class="id">CPU-01 · P2 · Implemented</div><h3>Confined Action-Suche mit Latest-query-wins</h3><p>MainActor nur für Value-Snapshot, Daten-/Query-/Task-Guard und UI-Commit. Ein injizierter serieller Worker übernimmt Vor-Normalisierung, Matching, bounded Top-k und stabile Sortierung; neue Query-Identität invalidiert alte Arbeit bereits vor dem 30-ms-Debounce.</p><div class="bar"><span style="width:100%" aria-hidden="true">&nbsp;</span></div><span class="meta">Bis 300 Bewertungen · höchstens 100 Highlight-Materialisierungen/finale Sortiereinträge · 0 Worker-Evaluationen auf Main Thread</span><p class="meta" style="margin-top:9px">Score/Feldpräferenz unverändert · source-order Tie-break · count-only Signposts · 7 deterministische Tests · Metal wegen kleinem verzweigtem Transfer-Workload verworfen</p></article>
     <article class="card finding implemented"><div class="id">CON-01 · Implemented</div><h3>Atomarer Grid-Layout-Cache</h3><p>MainActor-Owner, vollständiger typisierter Key, synchrones Get-or-insert/Invalidate und validierte 1...10 × 1...30-Domäne.</p><div class="bar"><span style="width:100%" aria-hidden="true">&nbsp;</span></div><span class="meta">1 Build pro vollem Key und Cache-Generation</span><p class="meta" style="margin-top:9px"><code>bca36238</code> · <code>bf6dfb6c</code> · <code>46bc277f</code> · <code>6da74f08</code> · <code>4dcfdb5f</code></p></article>
     <article class="card finding implemented"><div class="id">AX-01 · Implemented</div><h3>Operation-spezifische Attributprofile</h3><p>Ein Batch pro Node bleibt; Profile fordern nur operation-relevante Werte an. Cache-Key: Node + Plan.</p><div class="bar"><span style="width:94.7%" aria-hidden="true">&nbsp;</span></div><span class="meta">Focus: 19 → 1 Attribute (−94,7 %)</span><p class="meta" style="margin-top:9px">Hint/Action 12 · experimentell 14 · Menü 11 · Scroll 14 · Resolution 5</p></article>
     <article class="card finding implemented"><div class="id">ENE-02 · Implemented</div><h3>Event-driven Secure Focus</h3><p>PID-/Generation-Guard, AXObserver, fail-closed Cache, coalesced reads, bounded recovery und Drain.</p><div class="bar"><span style="width:98.3%" aria-hidden="true">&nbsp;</span></div><span class="meta">Stabil: ≥120 Poll-Reads/min → 1 initial + ≤2 Recovery/min</span><p class="meta" style="margin-top:9px"><code>192d3612</code> · <code>3fbe61fd</code> · <code>f389a243</code></p></article>
@@ -146,7 +148,6 @@
       <tr><td><code>LAT-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Feste 50-ms-Delays im Click-/Drag-Pfad.</td></tr>
       <tr><td><code>WIN-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Overlay-Fenster über gesamte Desktop-Union.</td></tr>
       <tr><td><code>WIN-02</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Window-/Hosting-Neuaufbau pro Mode-Zyklus.</td></tr>
-      <tr><td><code>CPU-01</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Fuzzy Matching/Vollsortierung auf MainActor.</td></tr>
       <tr><td><code>UI-02</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Debug-Overlay default sichtbar.</td></tr>
       <tr><td><code>UI-03</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Action-Suche ohne native Textfeld-/IME-Semantik.</td></tr>
       <tr><td><code>UI-04</code></td><td>P2</td><td class="status open-v1">Open · V1</td><td>Animations-Toggle/Systempräferenzen unvollständig.</td></tr>
@@ -172,15 +173,15 @@
   <div class="table-wrap"><table><thead><tr><th>Gate</th><th>Ergebnis</th><th>Anmerkung</th></tr></thead><tbody>
     <tr><td><code>swiftlint lint --strict</code></td><td class="gate-pass">Bestanden</td><td>Voller nativer Source-/Test-Scope.</td></tr>
     <tr><td><code>swiftformat . --lint</code></td><td class="gate-pass">Bestanden</td><td>Keine Formatabweichungen.</td></tr>
-    <tr><td>macOS Build/Test, normal signiert</td><td class="gate-blocked">Umgebungsblock</td><td>Build: <code>mouseless.debug.dylib: errSecInternalComponent</code>; Test: <code>libXCTestBundleInject.dylib: errSecInternalComponent</code>. Beide scheitern ausschließlich im lokalen Codesign-Schritt.</td></tr>
-    <tr><td>macOS Build, Signing deaktiviert</td><td class="gate-pass">Bestanden</td><td>Frisches DerivedData; einziger Unterschied <code>CODE_SIGNING_ALLOWED=NO</code>.</td></tr>
-    <tr><td>Vollständige macOS Tests, Signing deaktiviert</td><td class="gate-pass">Bestanden</td><td>166 bestanden, 1 expliziter Real-Workload-Test ohne PID übersprungen, 0 fehlgeschlagen; 11 neue Cache-/Key-/Concurrency-/Invalidation-/Geometrie-Regressionen plus bestehende Grid-Controller-Tests enthalten.</td></tr>
+    <tr><td>macOS Build/Test, normal signiert</td><td class="gate-blocked">Umgebungsblock</td><td>Build reproduzierbar bei <code>CodeSign mouseless.debug.dylib</code> mit <code>errSecInternalComponent</code>. Der separate Testversuch erreichte signierte XCTest-Frameworks, materialisierte danach über 150 Sekunden keinen Test-Worker und wurde ohne Testausführung abgebrochen. Compiler/Linker waren erfolgreich.</td></tr>
+    <tr><td>macOS Build, Signing deaktiviert</td><td class="gate-pass">Bestanden</td><td>Frisches DerivedData; gegenüber dem signierten Befehl ausschließlich <code>CODE_SIGNING_ALLOWED=NO</code>.</td></tr>
+    <tr><td>Vollständige macOS Tests, Signing deaktiviert</td><td class="gate-pass">Bestanden</td><td>Frisches DerivedData, ausschließlich <code>CODE_SIGNING_ALLOWED=NO</code>: 173 bestanden, 1 expliziter Real-Workload-Test ohne PID übersprungen, 0 fehlgeschlagen. Enthält 7 neue deterministische Action-Suchtests und bestehende Controller-/Overlay-Drain-Regressionen.</td></tr>
     <tr><td>HTML Struktur/Responsive-Regeln</td><td class="gate-pass">Bestanden</td><td>Standalone, keine externen Ressourcen, 45 konsistente IDs; Parser-, Tabellen- und schmale-Breite-Regeln statisch geprüft.</td></tr>
-    <tr><td>HTML Desktop-/Narrow-Render</td><td class="gate-blocked">Umgebungsblock</td><td>Der In-App-Browser verweigerte die lokale <code>file://</code>-URL. Kein visueller Renderbefund wird behauptet.</td></tr>
+    <tr><td>HTML Desktop-/Narrow-Render</td><td>Nicht durchgeführt</td><td>Struktur und Responsive-Regeln wurden statisch geprüft; kein visueller Renderbefund wird behauptet.</td></tr>
     <tr><td>Landing Build/UI</td><td>Nicht bewertet</td><td>Verworfen; außerhalb Scope.</td></tr>
   </tbody></table></div>
 
-  <footer><strong>Messgrenze:</strong> Attribut-, Idle-Read- und Grid-Build-Reduktionen sind als operationale Counts belegt. CPU%, Energy Impact, AX p50/p95, WindowServer-Flächenkosten und 120-Hz-Frame-Pacing benötigen weiterhin Instruments. Top next core step: <strong>AX-02</strong>.</footer>
+  <footer><strong>Messgrenze:</strong> Attribut-, Idle-Read-, Grid-Build- und Action-Suchreduktionen sind als operationale Counts belegt. CPU%, Energy Impact, Such-/AX-p50/p95, WindowServer-Flächenkosten und 120-Hz-Frame-Pacing benötigen weiterhin Instruments. Top next core step: <strong>AX-02</strong>.</footer>
 </main>
 </body>
 </html>

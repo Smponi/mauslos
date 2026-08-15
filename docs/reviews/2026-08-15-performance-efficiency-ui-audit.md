@@ -12,9 +12,10 @@ Build und Tests
 
 ## Kurzurteil
 
-AX-01, ENE-02, ENE-01 und CON-01 sind umgesetzt: operation-spezifische AX-Attributprofile, event-driven Secure-Focus,
-ein deterministischer Runtime-Lifecycle und ein MainActor-isolierter Grid-Layout-Cache reduzieren Materialisierung,
-Idle-Reads, Arbeit nach Disable und Grid-Race-/Key-Risiken. Der V1-Core ist Hint, Grid, Action, Scroll und die Runtime.
+AX-01, ENE-02, ENE-01, CON-01 und CPU-01 sind umgesetzt: operation-spezifische AX-Attributprofile, event-driven
+Secure-Focus, ein deterministischer Runtime-Lifecycle, ein MainActor-isolierter Grid-Layout-Cache und eine confined
+Action-Suchpipeline reduzieren Materialisierung, Idle-Reads, Arbeit nach Disable, Grid-Race-/Key-Risiken und
+MainActor-Arbeit. Der V1-Core ist Hint, Grid, Action, Scroll und die Runtime.
 
 VIM ist ein experimentelles, standardmäßig deaktiviertes Opt-in. COR-01 bleibt ein bekanntes VIM/V2-Risiko und ist
 vor V2-Produktionsfreigabe zwingend zu beheben; es bestimmt nicht die V1-Core-Reihenfolge. Der wichtigste nächste
@@ -26,12 +27,12 @@ V1-Core-Befund ist **AX-02**: Menüarbeit durch ein gemeinsames Node-/Depth-/Res
 |---|---:|---:|---:|---:|
 | **P0 · kritisch** | 0 | 1 | 0 | 1 |
 | **P1 · hoch** | 3 | 0 | 4 | 7 |
-| **P2 · mittel** | 18 | 1 | 0 | 19 |
+| **P2 · mittel** | 17 | 1 | 1 | 19 |
 | **P3 · klein** | 17 | 1 | 0 | 18 |
-| **Gesamt** | **38** | **3** | **4** | **45** |
+| **Gesamt** | **37** | **3** | **5** | **45** |
 
-Damit sind **41 native Befunde offen**: 38 im V1-Scope und 3 im experimentellen VIM/V2-Scope. Vier P1-Befunde
-sind umgesetzt. Diese Zahlen enthalten keine Landingpage-Befunde und keine Web-Bundle-Messung.
+Damit sind **40 native Befunde offen**: 37 im V1-Scope und 3 im experimentellen VIM/V2-Scope. Vier P1- und ein
+P2-Befund sind umgesetzt. Diese Zahlen enthalten keine Landingpage-Befunde und keine Web-Bundle-Messung.
 
 ## 2. Priorisierte nächste Schritte
 
@@ -49,7 +50,31 @@ sind umgesetzt. Diese Zahlen enthalten keine Landingpage-Befunde und keine Web-B
 **Nicht in dieser Reihenfolge:** COR-01. Es bleibt P0 für die spätere VIM-Produktfreigabe, aber VIM ist für neue
 Installationen aus, klar gewarnt und kein V1-Core-Modus.
 
-## 3. Umgesetzte P1-Befunde
+## 3. Umgesetzte Befunde
+
+### CPU-01 · P2 · Implemented — confined Action-Suche mit Latest-query-wins
+
+`LatestActionSearchCoordinator` besitzt auf dem MainActor Daten-/Query-Generationen, Cancellation, Task-Identität und
+das einzige UI-Commit-Gate. Ein injizierter `ActionSearchWorker` besitzt den vor-normalisierten, immutable Index auf
+einem eigenen seriellen Executor; Normalisierung, Matching, Ranking und Highlight-Materialisierung verlassen damit den
+MainActor. Query-Identität wird vor dem 30-ms-Debounce weitergeschaltet. Selbst nicht kooperativ abbrechende alte Arbeit
+kann wegen Daten-/Query-/Task-Guard keinen UI-State überschreiben.
+
+Score, Feldpräferenz und visueller Output bleiben erhalten; gleiche Scores brechen stabil nach ursprünglicher
+Kandidatenposition. Leere Queries bleiben menu-first und innerhalb beider Gruppen stabil. Am Produktionslimit werden
+bis zu 300 Kandidaten bewertet, aber höchstens 100 Treffer erhalten Highlight-Arrays und gelangen in die finale
+Sortierung. Vorher wurden alle Treffer materialisiert und vollständig sortiert. Count-only Signposts messen pro Query
+Kandidaten, Bewertungen, Matches, retained/materialized Top-k und Ranking-Vergleiche ohne Query- oder Elementinhalt.
+
+Metal ist für diesen konkreten Workload verworfen: höchstens 300 kurze, variable Unicode-Werte, verzweigte
+datenabhängige Vergleiche und stabile CPU-seitige Ordnung. Buffer-Encoding, Dispatch, Rücktransfer und
+Highlight-Rekonstruktion würden feste Kosten und komplexere Cancellation hinzufügen; Instruments-Daten zu wesentlich
+größeren oder dauerhaften Batches wären die Bedingung für eine Neubewertung.
+
+**Evidenz:** `394b019e` (Owner-/Query-/Commit-/GPU-Design), `e515c3eb` und `d63b9ceb` (Ranking, Work-Bounds,
+Executor-Isolation), `575b0490` (Worker/Top-k), `94a8d50e` (Latest-query-wins), `1f55f61b` (Controller/Signposts/
+Regression), `b52e6936` (Architekturdokumentation), [`action-search-pipeline.md`](../action-search-pipeline.md).
+Sieben neue deterministische Tests verwenden kontrollierte Continuations statt Sleeps.
 
 ### CON-01 · P1 · Implemented — atomarer Grid-Layout-Cache
 
@@ -144,7 +169,6 @@ es. COR-01 selbst bleibt unverändert.
 | **LAT-01** | Open · V1 | Mehrere feste 50-ms-Verzögerungen liegen im Click-/Drag-Pfad. |
 | **WIN-01** | Open · V1 | Hint-/Scroll-Overlay spannt ein Fenster über die Desktop-Union. |
 | **WIN-02** | Open · V1 | Hint-/Action-Window-/Hosting-Strukturen werden pro Mode-Zyklus neu aufgebaut. |
-| **CPU-01** | Open · V1 | Fuzzy Matching und Vollsortierung laufen auf MainActor. |
 | **UI-02** | Open · V1 | Debug-Overlay ist standardmäßig sichtbar. |
 | **UI-03** | Open · V1 | Action-Suche sieht wie ein Textfeld aus, besitzt aber keine native Textfeld-/IME-/VoiceOver-Semantik. |
 | **UI-04** | Open · V1 | Animations-Toggle deckt nicht alle Animationen/Systempräferenzen ab. |
@@ -191,20 +215,22 @@ umgangen.
 |---|---|---|
 | `swiftlint lint --strict` | **Bestanden** | Voller nativer Source-/Test-Scope, keine Warnungen. |
 | `swiftformat . --lint` | **Bestanden** | Keine Formatabweichungen. |
-| macOS Build/Test, normal signiert | **Umgebungsblock** | Build: `mouseless.debug.dylib: errSecInternalComponent`; Test: `libXCTestBundleInject.dylib: errSecInternalComponent`. Beide scheitern ausschließlich im lokalen Codesign-Schritt. |
-| macOS Build, Signing deaktiviert | **Bestanden** | Frisches DerivedData, einziger Unterschied `CODE_SIGNING_ALLOWED=NO`. |
-| vollständige macOS Tests, Signing deaktiviert | **Bestanden** | 166 bestanden, 1 expliziter Real-Workload-Test ohne PID übersprungen, 0 fehlgeschlagen; 11 neue Cache-/Key-/Concurrency-/Invalidation-/Geometrie-Regressionen plus bestehende Grid-Controller-Tests enthalten. |
+| macOS Build/Test, normal signiert | **Umgebungsblock** | Build reproduzierbar bei `CodeSign mouseless.debug.dylib` mit `errSecInternalComponent`. Der separate Testversuch erreichte die signierten XCTest-Frameworks, materialisierte danach über 150 Sekunden keinen Test-Worker und wurde ohne Testausführung abgebrochen. Compiler/Linker waren erfolgreich. |
+| macOS Build, Signing deaktiviert | **Bestanden** | Frisches DerivedData; gegenüber dem signierten Befehl ausschließlich `CODE_SIGNING_ALLOWED=NO`. |
+| vollständige macOS Tests, Signing deaktiviert | **Bestanden** | Frisches DerivedData, ausschließlich `CODE_SIGNING_ALLOWED=NO`: 173 bestanden, 1 expliziter Real-Workload-Test ohne PID übersprungen, 0 fehlgeschlagen. Enthält 7 neue deterministische Action-Suchtests und bestehende Controller-/Overlay-Drain-Regressionen. |
 | HTML Struktur/Responsive-Regeln | **Bestanden** | Standalone, keine externen Ressourcen, 45 konsistente IDs; Parser-, Tabellen- und schmale-Breite-Regeln statisch geprüft. |
-| HTML Desktop-/Narrow-Render | **Umgebungsblock** | Der In-App-Browser verweigerte die lokale `file://`-URL. Kein visueller Renderbefund wird behauptet. |
+| HTML Desktop-/Narrow-Render | **Nicht durchgeführt** | Struktur und Responsive-Regeln wurden statisch geprüft; kein visueller Renderbefund wird behauptet. |
 | Landing Build/UI | **Nicht bewertet** | Verworfen; außerhalb dieses Audits. |
 
-Statisch belegte Reduktionen sind oben ausdrücklich als Counts angegeben. CPU%, Energy Impact, AX-p50/p95,
+Statisch belegte Reduktionen sind oben ausdrücklich als Counts angegeben. CPU%, Energy Impact, Such-p50/p95,
+AX-p50/p95,
 WindowServer-Flächenkosten und 120-Hz-Frame-Pacing benötigen weiterhin reale Instruments-Traces. Keine solche
 Messhypothese wird als erzielter Runtime-Gewinn ausgegeben.
 
 ## 8. Abschluss
 
-Die vier umgesetzten P1-Pfade schließen die priorisierten Idle-, Materialisierungs-, Lifecycle- und Grid-Cache-Risiken.
+Die fünf umgesetzten Pfade schließen priorisierte Idle-, Materialisierungs-, Lifecycle-, Grid-Cache- und
+Action-Suchrisiken.
 V1-Priorisierung kann sich jetzt auf bounded work konzentrieren. **Top next core step: AX-02.** VIM bleibt sichtbar im Code,
 aber organisatorisch und technisch getrennt: default off, explizit gewarnt, ressourcenfrei wenn disabled und mit
 COR-01 als zwingendem V2-Gate.
