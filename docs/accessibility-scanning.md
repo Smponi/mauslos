@@ -3,6 +3,9 @@
 > read_when: changing AX traversal, target resolution, cache invalidation, scan cancellation, performance metrics, or
 > Hint/Action/Scroll scan behavior
 
+Attribute selection and the per-operation matrix are specified in
+[Accessibility attribute profiles](accessibility-attribute-profiles.md).
+
 This document is the contract for Mouseless's Accessibility subsystem. The implementation favors explicit ownership
 and real-workload observability over speculative parallelism.
 

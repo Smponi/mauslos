@@ -16,6 +16,7 @@ provisional review targets, not measured achievements.
 | Latest-request-wins | Complete | PID + generation + cancellation commit gate |
 | Common Hint/Action/Scroll transport | Complete | one scoped scanner and runtime |
 | Batch attribute reads | Complete | one multiple-attribute request per visited node |
+| Scope-/operation-specific AX attributes | Designed | exact matrix and invariants documented; implementation pending |
 | Visible/frameless traversal fixes | Complete | regression tests beyond child 50 and through frameless groups |
 | Event-tap AX isolation | Complete | cached secure-focus state; zero-read event-path regression |
 | Privacy-aware signposts and metrics | Complete | duration, first useful, nodes, calls, batches, results, stale/cancel |
