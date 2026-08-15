@@ -12,9 +12,17 @@ nonisolated protocol AccessibilityChangeObserving: Sendable {
         kind: AccessibilityObservationKind,
         onChange: @escaping @Sendable () -> Void
     )
-        async
+        async -> AccessibilityObservationStatus
 
     func stop(token: UUID, generation: UInt64) async
+}
+
+// MARK: - AccessibilityObservationStatus
+
+nonisolated enum AccessibilityObservationStatus: Equatable, Sendable {
+    case active
+    case unavailable
+    case superseded
 }
 
 // MARK: - AccessibilityObservationKind
@@ -76,9 +84,10 @@ actor SystemAccessibilityObserver: AccessibilityChangeObserving {
         generation: UInt64,
         kind: AccessibilityObservationKind,
         onChange: @escaping @Sendable () -> Void
-    ) {
+    )
+        -> AccessibilityObservationStatus {
         guard generation >= latestGenerations[token, default: 0] else {
-            return
+            return .superseded
         }
         latestGenerations[token] = generation
         stopCurrentObservation(token: token)
@@ -87,7 +96,7 @@ actor SystemAccessibilityObserver: AccessibilityChangeObserving {
         guard AXObserverCreate(pid, accessibilityObserverCallback, &observerValue) == .success,
               let observerValue
         else {
-            return
+            return .unavailable
         }
 
         let context = Unmanaged.passRetained(AccessibilityObservationContext(onChange: onChange))
@@ -100,13 +109,14 @@ actor SystemAccessibilityObserver: AccessibilityChangeObserving {
         }
         guard registrationCount > 0 else {
             context.release()
-            return
+            return .unavailable
         }
 
         let source = AXObserverGetRunLoopSource(observerValue)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
         CFRunLoopWakeUp(CFRunLoopGetMain())
         observations[token] = Observation(observer: observerValue, source: source, context: context)
+        return .active
     }
 
     func stop(token: UUID, generation: UInt64) {

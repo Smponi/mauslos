@@ -129,7 +129,7 @@ private actor ControlledScrollAccess: AccessibilityAccessing {
         }
     }
 
-    func focusedRole() -> String? {
+    func focusedRole(for _: pid_t) -> String? {
         nil
     }
 

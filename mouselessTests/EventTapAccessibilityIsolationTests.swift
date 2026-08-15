@@ -16,6 +16,25 @@ final class EventTapAccessibilityIsolationTests: XCTestCase {
         let readCount = await access.focusReadCount()
         XCTAssertEqual(readCount, 0)
     }
+
+    @MainActor
+    func testUnknownFocusDoesNotConsumeEnterNormalShortcut() async {
+        let access = FocusAccessFixture()
+        let controller = VIMModeController(settings: UserSettings.shared, access: access)
+
+        let result = controller.handleKeyEvent(
+            keyCode: 0x35,
+            flags: .maskAlternate,
+            isKeyDown: true
+        )
+
+        guard case .passThrough = result else {
+            return XCTFail("Unknown focus must pass the activation shortcut through")
+        }
+        XCTAssertEqual(controller.state, .insert)
+        let readCount = await access.focusReadCount()
+        XCTAssertEqual(readCount, 0)
+    }
 }
 
 // MARK: - FocusAccessFixture
@@ -45,7 +64,7 @@ private actor FocusAccessFixture: AccessibilityAccessing {
         .unsupported
     }
 
-    func focusedRole() -> String? {
+    func focusedRole(for _: pid_t) -> String? {
         reads += 1
         return nil
     }

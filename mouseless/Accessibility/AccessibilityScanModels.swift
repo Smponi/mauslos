@@ -153,7 +153,7 @@ nonisolated protocol AccessibilityTargetPerforming: Sendable {
 // MARK: - AccessibilityFocusReading
 
 nonisolated protocol AccessibilityFocusReading: Sendable {
-    func focusedRole() async -> String?
+    func focusedRole(for pid: pid_t) async -> String?
 }
 
 // MARK: - AccessibilityAccessing

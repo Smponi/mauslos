@@ -131,7 +131,7 @@ final class AccessibilityAttributeSelectionTests: XCTestCase {
             clock: ContinuousScanClock()
         )
 
-        let role = await scanner.focusedRole()
+        let role = await scanner.focusedRole(for: 42)
 
         XCTAssertEqual(role, "AXTextField")
         XCTAssertEqual(recorder.recordedPlans, [.focus])

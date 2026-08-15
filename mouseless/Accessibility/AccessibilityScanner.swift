@@ -170,10 +170,13 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
 
     // MARK: - AccessibilityFocusReading
 
-    func focusedRole() -> String? {
+    func focusedRole(for pid: pid_t) -> String? {
         guard !Task.isCancelled,
-              let focused = transport.focusedElement(of: transport.systemWide())
+              let focused = transport.focusedElement(of: transport.application(pid: pid))
         else {
+            return nil
+        }
+        guard !Task.isCancelled else {
             return nil
         }
         return transport.snapshot(of: focused, using: .focus)?.role

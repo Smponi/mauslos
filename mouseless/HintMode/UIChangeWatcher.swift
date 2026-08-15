@@ -23,7 +23,7 @@ final class UIChangeWatcher {
         self.onChange = onChange
 
         observationTask = Task { [weak self, observer] in
-            await observer.watch(
+            _ = await observer.watch(
                 token: observationToken,
                 pid: pid,
                 generation: expectedGeneration,

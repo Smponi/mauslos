@@ -35,7 +35,7 @@ protocol VIMModeControlling: AnyObject {
     /// Notify that an app became active (for auto-insert detection)
     func appDidActivate(bundleID: String)
 
-    /// Check if currently in a password field (for auto-insert)
+    /// Check whether secure-focus trust requires Insert mode
     func checkSecureFieldFocus() -> Bool
 }
 
