@@ -90,6 +90,22 @@ final class EventTapManagerTests: XCTestCase {
         XCTAssertEqual(fixture.vim.activateCallCount, 0)
     }
 
+    func testInvalidationRelayReturnsToMainActorBeforeTeardown() async {
+        let callback = expectation(description: "unexpected stop callback")
+        let fixture = makeFixture {
+            MainActor.preconditionIsolated()
+            callback.fulfill()
+        }
+        let relay = fixture.manager.invalidationRelay
+
+        await Task.detached {
+            relay.receiveInvalidation()
+        }.value
+        await fulfillment(of: [callback], timeout: 1)
+
+        XCTAssertFalse(fixture.manager.isRunning)
+    }
+
     func testQuiesceStopsEveryOwnedModeAndTransientInputResource() async {
         let fixture = makeFixture()
         fixture.manager.isRunning = true
@@ -174,7 +190,7 @@ final class EventTapManagerTests: XCTestCase {
 
     // MARK: - Private
 
-    private func makeFixture() -> DragFixture {
+    private func makeFixture(onUnexpectedStop: (() -> Void)? = nil) -> DragFixture {
         let mouse = MockMouseController()
         mouse.currentPosition = CGPoint(x: 240, y: 180)
         let settings = MockSettings()
@@ -193,7 +209,8 @@ final class EventTapManagerTests: XCTestCase {
             vimController: vim,
             actionController: action,
             scrollController: scroll,
-            dragEventPoster: poster
+            dragEventPoster: poster,
+            onUnexpectedStop: onUnexpectedStop
         )
         return DragFixture(
             manager: manager,

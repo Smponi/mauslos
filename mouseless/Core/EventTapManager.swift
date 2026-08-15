@@ -1,6 +1,19 @@
 import Cocoa
 import CoreGraphics
 
+// MARK: - EventTapInvalidationRelay
+
+/// Keeps the C invalidation callback Sendable and moves AppKit/controller teardown onto MainActor.
+nonisolated final class EventTapInvalidationRelay: @unchecked Sendable {
+    @MainActor weak var manager: EventTapManager?
+
+    func receiveInvalidation() {
+        Task { @MainActor [weak self] in
+            self?.manager?.eventTapDidInvalidate()
+        }
+    }
+}
+
 // MARK: - EventTapManager
 
 class EventTapManager {
@@ -8,7 +21,7 @@ class EventTapManager {
 
     deinit {
         _ = MainActor.assumeIsolated {
-            interactionSession.cleanup(reason: .ownerDeinitialized)
+            quiesce(reason: InteractionSession.CleanupReason.ownerDeinitialized)
         }
     }
 
@@ -55,12 +68,14 @@ class EventTapManager {
         interactionSession = InteractionSession(eventPoster: dragEventPoster ?? SystemDragEventPoster())
         self.onActionExecuted = onActionExecuted
         self.onUnexpectedStop = onUnexpectedStop
+        invalidationRelay = EventTapInvalidationRelay()
 
         self.hintController.delegate = self
         self.gridController.delegate = self
         self.vimController?.delegate = self
         self.actionController.delegate = self
         self.scrollController.delegate = self
+        invalidationRelay.manager = self
     }
 
     // MARK: - Internal
@@ -115,6 +130,7 @@ class EventTapManager {
     let actionController: ActionModeControlling
     let scrollController: ScrollModeControlling
     let interactionSession: InteractionSession
+    let invalidationRelay: EventTapInvalidationRelay
 
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
@@ -141,12 +157,15 @@ class EventTapManager {
                 guard let refcon else {
                     return Unmanaged.passUnretained(event)
                 }
-                return Unmanaged<EventTapManager>.fromOpaque(refcon).takeUnretainedValue().handleEvent(
-                    type: type,
-                    event: event
-                )
+                let relay = Unmanaged<EventTapInvalidationRelay>.fromOpaque(refcon).takeUnretainedValue()
+                return MainActor.assumeIsolated {
+                    guard let manager = relay.manager else {
+                        return Unmanaged.passUnretained(event)
+                    }
+                    return manager.handleEvent(type: type, event: event)
+                }
             },
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
+            userInfo: Unmanaged.passUnretained(invalidationRelay).toOpaque()
         )
 
         guard let tap = eventTap else {
@@ -161,7 +180,7 @@ class EventTapManager {
             guard let info else {
                 return
             }
-            Unmanaged<EventTapManager>.fromOpaque(info).takeUnretainedValue().eventTapDidInvalidate()
+            Unmanaged<EventTapInvalidationRelay>.fromOpaque(info).takeUnretainedValue().receiveInvalidation()
         }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)

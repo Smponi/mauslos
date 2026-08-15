@@ -38,6 +38,12 @@ final class MouselessRuntimeTests: XCTestCase {
         let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
         let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        cache.onDrainStart = {
+            XCTAssertEqual(runtime.state, .stopping)
+            XCTAssertEqual(input.quiesceReasons, [.appDisabled])
+            XCTAssertEqual(cache.quiesceCount, 1)
+            XCTAssertEqual(presentation.hideCount, 1)
+        }
         _ = await runtime.start()
 
         await runtime.stop(reason: .appDisabled)
@@ -111,7 +117,7 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(presentation.hideCount, 1)
 
         cache.resumeDrain()
-        await stopTask.value
+        _ = await stopTask.value
         XCTAssertEqual(runtime.state, .disabled)
     }
 
@@ -133,6 +139,67 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(retryResult, .stopped)
         XCTAssertEqual(runtime.state, .disabled)
         XCTAssertEqual(input.quiesceReasons, [.appDisabled, .appDisabled])
+    }
+
+    func testOverlappingStopsJoinOneDrainBeforePublishingDisabled() async {
+        let input = RecordingRuntimeInput()
+        let cache = RecordingRuntimeCache()
+        cache.suspendDrain = true
+        let presentation = RecordingRuntimePresentation()
+        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        _ = await runtime.start()
+
+        let firstStop = Task { await runtime.stop(reason: .appDisabled) }
+        await cache.waitUntilDrainStarted()
+        let secondStop = Task { await runtime.stop(reason: .eventTapFailure) }
+        await Task.yield()
+
+        XCTAssertEqual(runtime.state, .stopping)
+        XCTAssertEqual(input.quiesceReasons, [.appDisabled])
+        XCTAssertEqual(cache.drainCount, 1)
+
+        cache.resumeDrain()
+        let firstResult = await firstStop.value
+        let secondResult = await secondStop.value
+
+        XCTAssertEqual(firstResult, .stopped)
+        XCTAssertEqual(secondResult, .stopped)
+        XCTAssertEqual(runtime.state, .disabled)
+        XCTAssertEqual(input.drainCount, 1)
+        XCTAssertEqual(cache.drainCount, 1)
+    }
+
+    func testOwnerDeinitQuiesceUsesTheCompleteSynchronousPath() async {
+        let input = RecordingRuntimeInput()
+        let cache = RecordingRuntimeCache()
+        let presentation = RecordingRuntimePresentation()
+        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        _ = await runtime.start()
+
+        runtime.quiesceForOwnerDeinitialization()
+
+        XCTAssertEqual(runtime.state, .stopping)
+        XCTAssertEqual(input.quiesceReasons, [.ownerDeinitialized])
+        XCTAssertEqual(cache.quiesceCount, 1)
+        XCTAssertEqual(presentation.hideCount, 1)
+    }
+
+    func testRuntimeDeinitQuiescesEveryOwnedResource() async {
+        let input = RecordingRuntimeInput()
+        let cache = RecordingRuntimeCache()
+        let presentation = RecordingRuntimePresentation()
+        var runtime: MouselessRuntime? = MouselessRuntime(
+            makeInput: { input },
+            cache: cache,
+            presentation: presentation
+        )
+        _ = await runtime?.start()
+
+        runtime = nil
+
+        XCTAssertEqual(input.quiesceReasons, [.ownerDeinitialized])
+        XCTAssertEqual(cache.quiesceCount, 1)
+        XCTAssertEqual(presentation.hideCount, 1)
     }
 }
 
@@ -171,6 +238,7 @@ private final class RecordingRuntimeCache: RuntimeCacheControlling {
     private(set) var quiesceCount = 0
     private(set) var drainCount = 0
     var suspendDrain = false
+    var onDrainStart: (() -> Void)?
 
     func start() async throws {
         startCount += 1
@@ -182,6 +250,7 @@ private final class RecordingRuntimeCache: RuntimeCacheControlling {
 
     func drain() async {
         drainCount += 1
+        onDrainStart?()
         drainStarted = true
         drainWaiters.forEach { $0.resume() }
         drainWaiters = []

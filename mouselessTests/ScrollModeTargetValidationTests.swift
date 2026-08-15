@@ -29,6 +29,39 @@ final class ScrollModeTargetValidationTests: XCTestCase {
         XCTAssertFalse(delegate.didSelectTarget)
         controller.deactivate()
     }
+
+    @MainActor
+    func testDeactivateRetainsNonCooperativeValidationUntilDrainCompletes() async {
+        let access = ControlledScrollAccess()
+        let controller = ScrollModeController(
+            settings: UserSettings.shared,
+            access: access,
+            workspace: FixedWorkspaceApplicationProvider(pid: 77)
+        )
+        let drainState = ScrollDrainState()
+
+        controller.activate()
+        await access.waitUntilValidationRequested()
+        controller.deactivate()
+
+        let drainTask = Task { @MainActor in
+            await controller.drain()
+            drainState.didFinish = true
+        }
+        await Task.yield()
+
+        XCTAssertFalse(drainState.didFinish)
+        await access.completeValidation(with: .staleTarget)
+        await drainTask.value
+        XCTAssertTrue(drainState.didFinish)
+    }
+}
+
+// MARK: - ScrollDrainState
+
+@MainActor
+private final class ScrollDrainState {
+    var didFinish = false
 }
 
 // MARK: - FixedWorkspaceApplicationProvider

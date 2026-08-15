@@ -112,8 +112,7 @@ final class ScrollModeController: ScrollModeControlling {
     func deactivate() {
         logInfo(.scrollMode, "Deactivating scroll mode")
         scanCoordinator.cancel()
-        selectionTask?.cancel()
-        selectionTask = nil
+        cancelModeTasks()
         deactivateUI(animated: settings.animationsEnabled)
         teardownObservers()
         isActive = false
@@ -121,17 +120,8 @@ final class ScrollModeController: ScrollModeControlling {
     }
 
     func shutdown() {
-        validationTask?.cancel()
-        if let validationTask {
-            drainingTasks.append(validationTask)
-        }
-        validationTask = nil
         scanCoordinator.cancel()
-        selectionTask?.cancel()
-        if let selectionTask {
-            drainingTasks.append(selectionTask)
-        }
-        selectionTask = nil
+        cancelModeTasks()
         teardownObservers()
         deactivateUI(animated: false)
         isActive = false
@@ -140,10 +130,11 @@ final class ScrollModeController: ScrollModeControlling {
 
     func drain() async {
         await scanCoordinator.drain()
-        let pending = drainingTasks
-        drainingTasks = []
-        for task in pending {
-            await task.value
+        while !selectionTasks.isEmpty || !validationTasks.isEmpty {
+            let pending = Array(selectionTasks.values) + Array(validationTasks.values)
+            for task in pending {
+                await task.value
+            }
         }
     }
 
@@ -206,9 +197,10 @@ final class ScrollModeController: ScrollModeControlling {
     private var highlightOverlay: ScrollHighlightOverlay?
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
-    private var selectionTask: Task<Void, Never>?
-    private var validationTask: Task<Void, Never>?
-    private var drainingTasks: [Task<Void, Never>] = []
+    private var currentSelectionTaskID: UUID?
+    private var selectionTasks: [UUID: Task<Void, Never>] = [:]
+    private var currentValidationTaskID: UUID?
+    private var validationTasks: [UUID: Task<Void, Never>] = [:]
 
     // Observers
     private var appSwitchObserver: NSObjectProtocol?
@@ -247,24 +239,32 @@ final class ScrollModeController: ScrollModeControlling {
         overlayWindow?.dismiss()
         overlayWindow = nil
         matcher = nil
-        selectionTask?.cancel()
+        cancelCurrentSelectionTask()
         state = .validating(element.target)
 
-        selectionTask = Task { [weak self, access] in
+        let taskID = UUID()
+        let task = Task { [weak self, access] in
             let result = await access.perform(TargetOperationRequest(
                 target: element.target,
                 operation: .validate,
                 deadline: ContinuousClock().now.advanced(by: .seconds(1))
             ))
+            guard let self else {
+                return
+            }
+            defer {
+                selectionTasks[taskID] = nil
+                if currentSelectionTaskID == taskID {
+                    currentSelectionTaskID = nil
+                }
+            }
             guard !Task.isCancelled,
-                  let self,
                   isActive,
                   case let .validating(currentTarget) = state,
                   currentTarget.id == element.target.id
             else {
                 return
             }
-            selectionTask = nil
             guard case let .valid(frame) = result else {
                 logInfo(.scrollMode, "Scroll target no longer valid")
                 delegate?.scrollModeDidCancel()
@@ -278,6 +278,8 @@ final class ScrollModeController: ScrollModeControlling {
             startValidationTimer()
             delegate?.scrollModeDidSelectTarget()
         }
+        selectionTasks[taskID] = task
+        currentSelectionTaskID = taskID
     }
 
     // MARK: - Target Validation
@@ -297,14 +299,24 @@ final class ScrollModeController: ScrollModeControlling {
             return
         }
 
-        validationTask?.cancel()
-        validationTask = Task { [weak self, access] in
+        cancelCurrentValidationTask()
+        let taskID = UUID()
+        let task = Task { [weak self, access] in
             let result = await access.perform(TargetOperationRequest(
                 target: target,
                 operation: .validate,
                 deadline: ContinuousClock().now.advanced(by: .seconds(1))
             ))
-            guard !Task.isCancelled, let self, isActive, case let .scrolling(_, _, currentTarget) = state,
+            guard let self else {
+                return
+            }
+            defer {
+                validationTasks[taskID] = nil
+                if currentValidationTaskID == taskID {
+                    currentValidationTaskID = nil
+                }
+            }
+            guard !Task.isCancelled, isActive, case let .scrolling(_, _, currentTarget) = state,
                   currentTarget.id == target.id
             else {
                 return
@@ -321,6 +333,8 @@ final class ScrollModeController: ScrollModeControlling {
                 delegate?.scrollModeDidCancel()
             }
         }
+        validationTasks[taskID] = task
+        currentValidationTaskID = taskID
     }
 
     // MARK: - App Switch Observer
@@ -348,6 +362,29 @@ final class ScrollModeController: ScrollModeControlling {
         }
         validationTimer?.cancel()
         validationTimer = nil
+    }
+
+    private func cancelModeTasks() {
+        selectionTasks.values.forEach { $0.cancel() }
+        validationTasks.values.forEach { $0.cancel() }
+        currentSelectionTaskID = nil
+        currentValidationTaskID = nil
+    }
+
+    private func cancelCurrentSelectionTask() {
+        guard let currentSelectionTaskID else {
+            return
+        }
+        selectionTasks[currentSelectionTaskID]?.cancel()
+        self.currentSelectionTaskID = nil
+    }
+
+    private func cancelCurrentValidationTask() {
+        guard let currentValidationTaskID else {
+            return
+        }
+        validationTasks[currentValidationTaskID]?.cancel()
+        self.currentValidationTaskID = nil
     }
 
     private func deactivateUI(animated: Bool) {

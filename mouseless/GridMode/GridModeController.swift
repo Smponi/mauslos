@@ -58,7 +58,7 @@ class GridModeController: GridModeControlling {
     }
 
     func deactivate() {
-        overlayWindow.dismiss()
+        overlayWindow?.dismiss()
         config = nil
         state = .selectingColumn
         selectedColumn = nil
@@ -129,8 +129,8 @@ class GridModeController: GridModeControlling {
 
     private let settings: SettingsProviding
 
-    /// Reusable overlay window (created once, shown/hidden)
-    private lazy var overlayWindow = GridOverlayWindow()
+    /// Reusable overlay window, created only after Grid mode activates.
+    private var overlayWindow: GridOverlayWindow?
 
     private var config: GridConfiguration?
 
@@ -217,10 +217,13 @@ class GridModeController: GridModeControlling {
     // MARK: - Overlay Update
 
     private func updateOverlay() {
+        if overlayWindow == nil {
+            overlayWindow = GridOverlayWindow()
+        }
         guard let cfg = config else {
             return
         }
-        overlayWindow.showGrid(
+        overlayWindow?.showGrid(
             config: cfg,
             state: state,
             selectedColumn: selectedColumn,

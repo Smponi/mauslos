@@ -113,6 +113,8 @@ final class HintCacheManager {
         isWatching = false
         activationObserver.stop()
         activationTask?.cancel()
+        retainActivationForDrain(activationTask)
+        activationTask = nil
         uiWatcher.stopWatching()
         scanCoordinator.cancel()
         currentApplication = nil
@@ -120,10 +122,13 @@ final class HintCacheManager {
     }
 
     func drain() async {
-        if let activationTask {
-            await activationTask.value
-        }
+        retainActivationForDrain(activationTask)
         activationTask = nil
+        let activationTasks = drainingActivationTasks
+        drainingActivationTasks = []
+        for task in activationTasks {
+            await task.value
+        }
         await scanCoordinator.drain()
         await uiWatcher.drain()
     }
@@ -150,6 +155,7 @@ final class HintCacheManager {
     private var cachedResult: CachedScanResult?
     private var currentApplication: RunningApplicationSnapshot?
     private var activationTask: Task<Void, Never>?
+    private var drainingActivationTasks: [Task<Void, Never>] = []
 
     private func appDidActivate(_ snapshot: RunningApplicationSnapshot) {
         guard isWatching else {
@@ -160,6 +166,7 @@ final class HintCacheManager {
         startUIWatching(snapshot)
 
         activationTask?.cancel()
+        retainActivationForDrain(activationTask)
         activationTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled, self?.isWatching == true, self?.currentApplication?.pid == snapshot.pid else {
@@ -177,6 +184,12 @@ final class HintCacheManager {
         }
         uiWatcher.watch(pid: application.pid) { [weak self] in
             self?.handleUIChange()
+        }
+    }
+
+    private func retainActivationForDrain(_ task: Task<Void, Never>?) {
+        if let task {
+            drainingActivationTasks.append(task)
         }
     }
 

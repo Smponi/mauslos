@@ -13,8 +13,8 @@ The external interface stays small:
 
 ```swift
 @MainActor
-protocol MouselessRuntimeControlling: AnyObject {
-    var state: MouselessRuntimeState { get }
+final class MouselessRuntime {
+    private(set) var state: MouselessRuntimeState
     func start() async -> MouselessRuntimeStartResult
     func stop(reason: MouselessRuntimeStopReason) async -> MouselessRuntimeStopResult
     func quiesceForTermination()
@@ -25,6 +25,10 @@ protocol MouselessRuntimeControlling: AnyObject {
 tasks have drained and all observer removals have completed. `quiesceForTermination()` performs the synchronous,
 security-critical phase only because `applicationWillTerminate` cannot wait for asynchronous work without blocking the
 MainActor.
+
+Runtime destruction has the same synchronous fail-closed fallback as termination. It seals input, cancels producers,
+releases an active drag, removes synchronous observers, and hides presentation; normal disable remains the only path that
+also promises a complete asynchronous drain.
 
 ## Ownership tree
 
@@ -67,6 +71,8 @@ disabled -- start --> starting -- all required resources acquired --> running
 - Only `running` means enabled.
 - `starting`, `stopping`, unknown, and failed-start paths never expose a running event tap as enabled UI state.
 - Repeated `start` while running and repeated `stop` while disabled are no-ops.
+- Concurrent stop requests join one single-flight teardown. No caller can observe `disabled` before the first drain
+  finishes, and resources are quiesced only once.
 - Runtime generation changes before teardown. Late callbacks from an earlier generation cannot commit state, show UI,
   post a delayed click, restart a timer, or begin new AX work.
 - A new start cannot acquire resources until a previous stop has drained.
@@ -103,7 +109,8 @@ Stop has two phases behind one async interface.
 4. clear movement/scroll vectors and pending `gg`, cancel the display timer, stop scrolling, and cancel transient mouse
    position work;
 5. deactivate every mode controller, not only the mode enum's current value; cancel scan/selection/validation/execution
-   tasks, timers, app-switch observers, and dismiss overlays without teardown animation;
+   tasks, timers, app-switch observers, and dismiss overlays without teardown animation; superseded Action and Scroll
+   AX operations remain in per-controller task registries until drain joins them;
 6. deactivate VIM; cancel its leader timer, workspace/wake observers, secure-focus registration/read/retry/watchdog work,
    and invalidate trusted focus state;
 7. invoke `InteractionSession.cleanup(reason:)` exactly once after new input and mode work is impossible;
@@ -118,6 +125,10 @@ AX call already executing cannot be preempted; cancellation stops at its next bo
 commit capability immediately. `stop` returns and publishes `disabled` only after the joins complete. Consequently no
 later AX reads, cache scans, observer callbacks, mode commits, or UI resurrection can originate from the stopped
 generation.
+
+Cache activation delays and structural-observer registration/stop tasks are retained when replaced, rather than losing
+their handles. The event-tap C invalidation callback targets a Sendable relay and schedules controller/UI teardown back
+onto MainActor; it never calls MainActor state directly from an unspecified callback executor.
 
 ## Drag safety
 

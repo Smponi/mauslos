@@ -1,7 +1,6 @@
 import Cocoa
 
-/// Presentation root owned by MouselessRuntime. Windows remain reusable across enable cycles,
-/// avoiding duplicate notification observers while keeping disabled UI fully hidden.
+/// Presentation root owned by MouselessRuntime. Disabled presentation owns no VIM notification observers.
 @MainActor
 final class MouselessRuntimePresentation: RuntimePresenting {
     // MARK: - Internal
@@ -15,6 +14,7 @@ final class MouselessRuntimePresentation: RuntimePresenting {
         isRunning = false
         statusOverlay.hide()
         vimIndicator?.hide()
+        vimIndicator = nil
     }
 
     func refresh() {

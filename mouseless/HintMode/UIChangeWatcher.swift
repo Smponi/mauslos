@@ -23,6 +23,7 @@ final class UIChangeWatcher {
         currentPID = pid
         self.onChange = onChange
 
+        retainForDrain(observationTask)
         observationTask = Task { [weak self, observer] in
             _ = await observer.watch(
                 token: observationToken,
@@ -67,10 +68,12 @@ final class UIChangeWatcher {
     func drain() async {
         retainForDrain(observationTask)
         observationTask = nil
-        let pending = drainingTasks
-        drainingTasks = []
-        for task in pending {
-            await task.value
+        while !drainingTasks.isEmpty {
+            let pending = drainingTasks
+            drainingTasks = []
+            for task in pending {
+                await task.value
+            }
         }
     }
 
@@ -94,6 +97,7 @@ final class UIChangeWatcher {
 
     private func handleUIChange() {
         debounceTask?.cancel()
+        retainForDrain(debounceTask)
         debounceTask = Task { @MainActor [weak self] in
             do {
                 try await Task.sleep(for: .milliseconds(500))

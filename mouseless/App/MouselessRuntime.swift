@@ -112,6 +112,12 @@ final class MouselessRuntime {
         self.presentation = presentation
     }
 
+    deinit {
+        MainActor.assumeIsolated {
+            quiesceForOwnerDeinitialization()
+        }
+    }
+
     // MARK: - Internal
 
     var onStateChange: ((MouselessRuntimeState) -> Void)?
@@ -170,6 +176,9 @@ final class MouselessRuntime {
 
     @discardableResult
     func stop(reason: MouselessRuntimeStopReason) async -> MouselessRuntimeStopResult {
+        if let stopTask {
+            return await stopTask.task.value
+        }
         guard state != .disabled else {
             return .alreadyDisabled
         }
@@ -178,33 +187,47 @@ final class MouselessRuntime {
         generation &+= 1
         let expectedGeneration = generation
         let currentInput = input
-
         let inputResult = currentInput?.quiesce(reason: reason) ?? .quiesced
         cache.quiesce()
         presentation.hide()
 
-        await currentInput?.drain()
-        await cache.drain()
-
-        guard generation == expectedGeneration, state == .stopping else {
-            return .failed(.interactionReleaseFailed)
+        let stopID = UUID()
+        let task = Task { @MainActor [weak self, currentInput] in
+            guard let self else {
+                return MouselessRuntimeStopResult.alreadyDisabled
+            }
+            return await drainAndFinishStop(
+                currentInput: currentInput,
+                inputResult: inputResult,
+                generation: expectedGeneration
+            )
         }
-        guard inputResult == .quiesced else {
-            state = .failed(.interactionReleaseFailed)
-            return .failed(.interactionReleaseFailed)
+        stopTask = (stopID, task)
+        let result = await task.value
+        if stopTask?.id == stopID {
+            stopTask = nil
         }
-        input = nil
-        state = .disabled
-        return .stopped
+        return result
     }
 
     func quiesceForTermination() {
-        guard state != .disabled else {
+        guard state != .disabled, state != .stopping else {
             return
         }
         state = .stopping
         generation &+= 1
         _ = input?.quiesce(reason: .appTermination)
+        cache.quiesce()
+        presentation.hide()
+    }
+
+    func quiesceForOwnerDeinitialization() {
+        guard state != .disabled, state != .stopping else {
+            return
+        }
+        state = .stopping
+        generation &+= 1
+        _ = input?.quiesce(reason: .ownerDeinitialized)
         cache.quiesce()
         presentation.hide()
     }
@@ -233,7 +256,29 @@ final class MouselessRuntime {
     private let cache: any RuntimeCacheControlling
     private let presentation: any RuntimePresenting
     private var input: (any MouselessInputControlling)?
+    private var stopTask: (id: UUID, task: Task<MouselessRuntimeStopResult, Never>)?
     private var generation: UInt64 = 0
+
+    private func drainAndFinishStop(
+        currentInput: (any MouselessInputControlling)?,
+        inputResult: MouselessInputQuiesceResult,
+        generation expectedGeneration: UInt64
+    )
+        async -> MouselessRuntimeStopResult {
+        await currentInput?.drain()
+        await cache.drain()
+
+        guard generation == expectedGeneration, state == .stopping else {
+            return .failed(.interactionReleaseFailed)
+        }
+        guard inputResult == .quiesced else {
+            state = .failed(.interactionReleaseFailed)
+            return .failed(.interactionReleaseFailed)
+        }
+        input = nil
+        state = .disabled
+        return .stopped
+    }
 
     private func isStarting(generation expectedGeneration: UInt64) -> Bool {
         generation == expectedGeneration && state == .starting

@@ -57,12 +57,19 @@ class ScrollHighlightOverlay: NSWindow {
             return
         }
 
+        teardownTask?.cancel()
+        teardownTask = nil
+
         if animated {
             // Trigger fade-out via SwiftUI state
             highlightState?.isVisible = false
 
             // Tear down after animation completes
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            teardownTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else {
+                    return
+                }
                 self?.teardown()
             }
         } else {
@@ -74,8 +81,11 @@ class ScrollHighlightOverlay: NSWindow {
 
     private var highlightState: HighlightState?
     private var isShowing = false
+    private var teardownTask: Task<Void, Never>?
 
     private func teardown() {
+        teardownTask?.cancel()
+        teardownTask = nil
         isShowing = false
         alphaValue = 0
         contentView = NSView()

@@ -6,6 +6,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Lifecycle
 
     deinit {
+        MainActor.assumeIsolated {
+            runtime?.quiesceForOwnerDeinitialization()
+        }
         transitionTask?.cancel()
         settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
         if let axObserver {

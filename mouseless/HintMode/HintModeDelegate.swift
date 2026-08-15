@@ -160,11 +160,8 @@ class HintModeController: HintModeControlling {
     func deactivate() {
         logInfo(.hintMode, "Deactivating")
         scanCoordinator.cancel()
-        selectionTask?.cancel()
-        if let selectionTask {
-            drainingSelectionTasks.append(selectionTask)
-        }
-        selectionTask = nil
+        selectionTasks.values.forEach { $0.cancel() }
+        currentSelectionTaskID = nil
         removeAppSwitchObserver()
 
         if Thread.isMainThread {
@@ -178,10 +175,11 @@ class HintModeController: HintModeControlling {
 
     func drain() async {
         await scanCoordinator.drain()
-        let pending = drainingSelectionTasks
-        drainingSelectionTasks = []
-        for task in pending {
-            await task.value
+        while !selectionTasks.isEmpty {
+            let pending = Array(selectionTasks.values)
+            for task in pending {
+                await task.value
+            }
         }
     }
 
@@ -195,27 +193,36 @@ class HintModeController: HintModeControlling {
     private var overlayWindow: HintOverlayWindow?
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
-    private var selectionTask: Task<Void, Never>?
-    private var drainingSelectionTasks: [Task<Void, Never>] = []
+    private var currentSelectionTaskID: UUID?
+    private var selectionTasks: [UUID: Task<Void, Never>] = [:]
     private var appSwitchObserver: NSObjectProtocol?
 
     private func select(_ element: HintableElement) {
         scanCoordinator.cancel()
         performDeactivation()
 
-        selectionTask = Task { [weak self] in
-            guard let self else {
-                return
-            }
+        if let currentSelectionTaskID {
+            selectionTasks[currentSelectionTaskID]?.cancel()
+        }
+        let taskID = UUID()
+        let task = Task { [weak self, access] in
             let result = await access.perform(TargetOperationRequest(
                 target: element.target,
                 operation: .validate,
                 deadline: ContinuousClock().now.advanced(by: .seconds(1))
             ))
+            guard let self else {
+                return
+            }
+            defer {
+                selectionTasks[taskID] = nil
+                if currentSelectionTaskID == taskID {
+                    currentSelectionTaskID = nil
+                }
+            }
             guard !Task.isCancelled else {
                 return
             }
-            selectionTask = nil
             guard case let .valid(frame) = result else {
                 delegate?.hintModeDidCancel()
                 return
@@ -224,6 +231,8 @@ class HintModeController: HintModeControlling {
             let point = CGPoint(x: frame.midX, y: frame.midY)
             delegate?.hintModeDidSelectElement(at: point)
         }
+        selectionTasks[taskID] = task
+        currentSelectionTaskID = taskID
     }
 
     private func showElements(_ scannedElements: [HintableElement]) {
@@ -249,7 +258,7 @@ class HintModeController: HintModeControlling {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self, isActive || selectionTask != nil else {
+            guard let self, isActive || !selectionTasks.isEmpty else {
                 return
             }
             cancel()

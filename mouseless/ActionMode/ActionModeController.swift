@@ -112,13 +112,12 @@ final class ActionModeController: ActionModeControlling {
     }
 
     func deactivate() {
+        cancelDebounceTask()
         guard isActive else {
             return
         }
         isActive = false
         scanCoordinator.cancel()
-        debounceTask?.cancel()
-        debounceTask = nil
 
         removeAppSwitchObserver()
 
@@ -138,22 +137,24 @@ final class ActionModeController: ActionModeControlling {
 
     func drain() async {
         await scanCoordinator.drain()
-        let pending = drainingTasks
-        drainingTasks = []
-        for task in pending {
-            await task.value
+        while !drainingTasks.isEmpty {
+            let pending = drainingTasks
+            drainingTasks = []
+            for task in pending {
+                await task.value
+            }
+        }
+        while !effectTasks.isEmpty {
+            let effects = Array(effectTasks.values)
+            for task in effects {
+                await task.value
+            }
         }
     }
 
     func shutdown() {
-        if let debounceTask {
-            drainingTasks.append(debounceTask)
-        }
-        if let effectTask {
-            drainingTasks.append(effectTask)
-        }
-        effectTask?.cancel()
-        effectTask = nil
+        cancelDebounceTask()
+        effectTasks.values.forEach { $0.cancel() }
         deactivate()
     }
 
@@ -163,7 +164,7 @@ final class ActionModeController: ActionModeControlling {
         query = newQuery
 
         // Debounce for performance
-        debounceTask?.cancel()
+        cancelDebounceTask()
         debounceTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(30))
             guard !Task.isCancelled else {
@@ -220,7 +221,7 @@ final class ActionModeController: ActionModeControlling {
 
         deactivate()
 
-        effectTask = Task {
+        startEffect { [access] in
             _ = await access.perform(TargetOperationRequest(
                 target: item.target,
                 operation: .press,
@@ -241,7 +242,7 @@ final class ActionModeController: ActionModeControlling {
 
         deactivate()
 
-        effectTask = Task {
+        startEffect { [access] in
             _ = await access.perform(TargetOperationRequest(
                 target: item.target,
                 operation: .showMenu,
@@ -295,7 +296,7 @@ final class ActionModeController: ActionModeControlling {
     private let scanCoordinator = LatestScanCoordinator()
     private let matcher = FuzzyMatcher()
     private var debounceTask: Task<Void, Never>?
-    private var effectTask: Task<Void, Never>?
+    private var effectTasks: [UUID: Task<Void, Never>] = [:]
     private var drainingTasks: [Task<Void, Never>] = []
     private var appSwitchObserver: NSObjectProtocol?
     private var hintElements: [HintableElement] = []
@@ -312,6 +313,15 @@ final class ActionModeController: ActionModeControlling {
     private let upArrowKeyCode: UInt16 = 0x7E
     private let downArrowKeyCode: UInt16 = 0x7D
     private let tabKeyCode: UInt16 = 0x30
+
+    private func startEffect(_ operation: @escaping @MainActor () async -> Void) {
+        let taskID = UUID()
+        let task = Task { [weak self] in
+            await operation()
+            self?.effectTasks[taskID] = nil
+        }
+        effectTasks[taskID] = task
+    }
 
     private func commit(_ snapshot: ScanSnapshot) {
         guard isActive else {
@@ -407,5 +417,17 @@ final class ActionModeController: ActionModeControlling {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
             appSwitchObserver = nil
         }
+    }
+}
+
+// MARK: - ActionModeController + Lifecycle Tasks
+
+extension ActionModeController {
+    private func cancelDebounceTask() {
+        debounceTask?.cancel()
+        if let debounceTask {
+            drainingTasks.append(debounceTask)
+        }
+        debounceTask = nil
     }
 }
