@@ -86,11 +86,24 @@ final class AXAttributePlanRecorder: Sendable {
         state.withLock { $0.mainThreadAXCalls }
     }
 
+    var applicationPIDs: [pid_t] {
+        state.withLock { $0.applicationPIDs }
+    }
+
     func recordAXCall(plan: AXAttributePlan? = nil) {
         state.withLock { state in
             if let plan {
                 state.plans.append(plan)
             }
+            if Thread.isMainThread {
+                state.mainThreadAXCalls += 1
+            }
+        }
+    }
+
+    func recordApplication(pid: pid_t) {
+        state.withLock { state in
+            state.applicationPIDs.append(pid)
             if Thread.isMainThread {
                 state.mainThreadAXCalls += 1
             }
@@ -105,6 +118,7 @@ final class AXAttributePlanRecorder: Sendable {
 
     private struct State {
         var plans: [AXAttributePlan] = []
+        var applicationPIDs: [pid_t] = []
         var mainThreadAXCalls = 0
     }
 
@@ -144,8 +158,8 @@ struct FixtureAXTransport: AccessibilityTransport {
     var focusedNode: FixtureAXNode?
     var planRecorder: AXAttributePlanRecorder?
 
-    func application(pid _: pid_t) -> FixtureAXNode {
-        planRecorder?.recordAXCall()
+    func application(pid: pid_t) -> FixtureAXNode {
+        planRecorder?.recordApplication(pid: pid)
         return root
     }
 
