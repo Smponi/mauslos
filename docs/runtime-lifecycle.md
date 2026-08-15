@@ -1,0 +1,154 @@
+# Runtime lifecycle
+
+> `read_when`: changing app enable/disable, event-tap ownership, mode teardown, Accessibility observation, background
+> scans, movement/scroll timers, overlays, drag cleanup, startup failure handling, sleep, or termination.
+
+## Decision
+
+`MouselessRuntime` is the sole application-runtime lifecycle module. `AppDelegate` owns only application-wide triggers
+and asks the runtime to start, stop, or synchronously quiesce for process termination. It does not coordinate the event
+tap, cache, modes, observers, timers, overlays, or drag state separately.
+
+The external interface stays small:
+
+```swift
+@MainActor
+protocol MouselessRuntimeControlling: AnyObject {
+    var state: MouselessRuntimeState { get }
+    func start() async -> MouselessRuntimeStartResult
+    func stop(reason: MouselessRuntimeStopReason) async
+    func quiesceForTermination()
+}
+```
+
+`start()` and `stop(reason:)` are idempotent target-state operations. A successful return from `stop` means all owned
+tasks have drained and all observer removals have completed. `quiesceForTermination()` performs the synchronous,
+security-critical phase only because `applicationWillTerminate` cannot wait for asynchronous work without blocking the
+MainActor.
+
+## Ownership tree
+
+```text
+AppDelegate
+  -> MouselessRuntime
+       -> input session (EventTapManager)
+            -> CGEvent tap + run-loop source
+            -> Hint/Grid/Action/Scroll mode controllers and overlays
+            -> mode scan, selection, validation, execution, and delayed-effect tasks
+            -> movement/scroll vectors, display timer, pending gg state
+            -> VIM controller, leader timer, workspace/wake observers, SecureFocusMonitor
+            -> InteractionSession (sole synthesized drag owner)
+            -> transient MouseController movement/scroll state
+       -> HintCacheManager
+            -> workspace activation observer and delayed activation work
+            -> LatestScanCoordinator
+            -> UIChangeWatcher debounce and structural AX observation
+       -> runtime presentation
+            -> debug status overlay
+            -> VIM indicator
+```
+
+`AppDelegate` continues to own the menu/popover, application-wide Accessibility permission observation, and application
+termination trigger. Those resources exist whether Mouseless is enabled or disabled and therefore do not belong to a
+running session.
+
+## State machine
+
+```text
+disabled -- start --> starting -- all required resources acquired --> running
+   ^                    |
+   |                    +-- any failure --> rollback/quiesce/drain --> disabled + failure result
+   |
+   +------ stop complete <-- stopping <-- stop -- running
+```
+
+- Only `running` means enabled.
+- `starting`, `stopping`, unknown, and failed-start paths never expose a running event tap as enabled UI state.
+- Repeated `start` while running and repeated `stop` while disabled are no-ops.
+- Runtime generation changes before teardown. Late callbacks from an earlier generation cannot commit state, show UI,
+  post a delayed click, restart a timer, or begin new AX work.
+- A new start cannot acquire resources until a previous stop has drained.
+
+## Transactional start
+
+Construction is side-effect free. Start acquires resources in this order:
+
+1. enter `starting` with a new generation;
+2. create one input session and attach delegates, without activating VIM or other observers in initializers;
+3. start the cache workspace/UI observation and initial latest-wins scan;
+4. start input internals fail-closed, then install and enable the event tap as the final input capability;
+5. show runtime presentation;
+6. publish `running`.
+
+Any failure disables/removes the event tap first, invalidates the generation, cancels acquired resources in reverse
+ownership order, drains their tasks and AX observer removals, hides presentation, discards the failed input session,
+and returns a failure while leaving runtime state `disabled`. Partial state is never reported as running.
+
+Secure-focus observer registration failure is not a runtime-start failure: ENE-02 deliberately remains fail-closed and
+uses bounded recovery. Event-tap creation failure is fatal because input interception was not acquired.
+
+## Deterministic stop
+
+Stop has two phases behind one async interface.
+
+### 1. Quiesce before the first suspension
+
+1. publish `stopping` and invalidate the runtime generation;
+2. disable the event tap, clear its invalidation callback, and remove its run-loop source;
+3. invalidate all delayed callbacks and cancel delayed click/action work;
+4. clear movement/scroll vectors and pending `gg`, cancel the display timer, stop scrolling, and cancel transient mouse
+   position work;
+5. deactivate every mode controller, not only the mode enum's current value; cancel scan/selection/validation/execution
+   tasks, timers, app-switch observers, and dismiss overlays without teardown animation;
+6. deactivate VIM; cancel its leader timer, workspace/wake observers, secure-focus registration/read/retry/watchdog work,
+   and invalidate trusted focus state;
+7. invoke `InteractionSession.cleanup(reason:)` exactly once after new input and mode work is impossible;
+8. synchronously remove the cache workspace observer, invalidate its PID/cache/generation, cancel activation/debounce/scan
+   tasks, and request structural observer removal;
+9. hide runtime presentation.
+
+### 2. Drain
+
+Join every task handle captured by quiesce, including cooperative scan cancellation and AX observer teardown. A synchronous
+AX call already executing cannot be preempted; cancellation stops at its next boundary, while generation guards remove
+commit capability immediately. `stop` returns and publishes `disabled` only after the joins complete. Consequently no
+later AX reads, cache scans, observer callbacks, mode commits, or UI resurrection can originate from the stopped
+generation.
+
+## Drag safety
+
+`InteractionSession` remains the only drag state owner. Stop disables the tap and cancels producers before asking the
+session for one cleanup `leftMouseUp` at the last successfully posted point and owned modifiers. A successful release
+clears state, so repeated stop, rollback, invalidation, deinit, or termination paths cannot post a second up event.
+
+If event creation fails, the session retains ownership for a later cleanup retry. The input session must not be
+discarded while it still owns an unreleased drag; the tap nevertheless remains disabled. No AppDelegate or runtime
+presentation code posts mouse events.
+
+## MainActor and Accessibility concurrency
+
+- Runtime state transitions, mode state, AppKit observers/windows, event-tap source ownership, and drag ownership are
+  MainActor-confined.
+- Event-tap callbacks perform no Accessibility calls and read only current value state.
+- Scan, focus, target-resolution, and AX observer setup/teardown continue through `AccessibilityRuntime`'s one custom
+  serial executor. No new queue, `Task.detached`, or live AX handle crosses the seam.
+- Cancellation is immediate at the commit seam; drain awaits the actor-confined operation so successful disable has a
+  stronger no-background-work postcondition.
+
+## Verification contract
+
+Deterministic adapters at the runtime seam record resource acquisition, quiesce, drain, and presentation. Controller
+tests cover owned timers/tasks/observers and the real generation guards. Required regressions prove:
+
+1. cache workspace/UI observation and pending scans stop and drain;
+2. input timers, modes, validation, delayed work, and VIM focus observation stop and drain;
+3. repeated stop is idempotent;
+4. stop followed by start owns exactly one resource set;
+5. a partial start failure rolls back to disabled;
+6. app/mode callbacks from a stopped generation cannot commit or show UI;
+7. active drag cleanup posts exactly one up;
+8. counters show no post-disable AX read or cache-scan trigger;
+9. normal enable and mode operation remains available.
+
+Observability reports lifecycle transitions plus resource/task/observer counts only. It makes no synthetic CPU or energy
+claim.
