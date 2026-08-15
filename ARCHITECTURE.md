@@ -58,6 +58,23 @@ flowchart TD
 Grid mode is geometric and does not use Accessibility. Hint, Action, Scroll, cache refreshes, secure-focus reads, and
 AX observation share the same Accessibility runtime instead of owning divergent AX transports.
 
+## Grid cache concurrency boundary
+
+`GridLayoutCache` is a synchronous `@MainActor` deep module because every production call site is in the AppKit/SwiftUI
+Grid presentation path. Its validated `GridLayoutCacheKey` contains the exact screen size in points, columns, and rows.
+The valid V1 domain is a finite positive size, 1...10 columns backed by Grid keys/colors, and 1...30 rows backed by Grid
+labels.
+
+Get-or-insert and whole-cache invalidation are linearizable in MainActor execution order. A miss builds and inserts one
+immutable layout before returning; a hit performs one dictionary lookup; invalidation clears synchronously. There is no
+Dispatch queue, delayed write, suspension, lock, or unchecked Sendable escape. Concurrent caller tasks serialize at
+the owner, so the same key cannot build twice within one cache generation.
+
+`GridOverlayWindow` receives the cache through its initializer, compares the complete key before recreating its hosting
+view, and passes immutable layout values into SwiftUI. Exact point sizes are not normalized: different point geometry
+gets a different key, while a backing-scale-only change reuses values that are identical in AppKit coordinates. Full
+contract and measurement limits: [Grid layout cache](docs/grid-layout-cache.md).
+
 ## Interaction lifecycle
 
 `InteractionSession` owns the drag state machine on the MainActor. Hint and Grid publish selection/cancellation intent;
@@ -211,6 +228,9 @@ Production uses `AccessibilityRuntime.shared`. Tests inject:
 - `WorkspaceApplicationProviding` for a single frontmost-app snapshot;
 - existing mouse, settings, and mode protocols.
 
+Grid presentation separately injects `GridLayoutCache` into `GridOverlayWindow`; tests instantiate isolated cache
+owners and verify behavior through atomic layout/invalidation operations plus count-only metrics.
+
 The transport is internal. Mode code depends only on the small value-oriented async interface.
 
 ## Swift concurrency status
@@ -223,6 +243,7 @@ some test conformances. That migration is separate; do not infer whole-project S
 ## References
 
 - [Accessibility scanning and measurement](docs/accessibility-scanning.md)
+- [Grid layout cache](docs/grid-layout-cache.md)
 - [Quartz Event Services](https://developer.apple.com/documentation/coregraphics/quartz-event-services)
 - [AXUIElement](https://developer.apple.com/documentation/applicationservices/axuielement)
 - [Swift SerialExecutor](https://developer.apple.com/documentation/swift/serialexecutor)

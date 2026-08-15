@@ -3,7 +3,7 @@
 //  mouseless
 //
 //  Pre-computed grid layout data for energy-efficient rendering.
-//  Caches labels and positions per screen resolution.
+//  Caches labels and positions per validated geometry key.
 //
 
 import CoreGraphics
@@ -115,7 +115,7 @@ final class GridLayoutCache {
 
 // MARK: - CachedGridLayout
 
-/// Pre-computed layout for a specific screen size
+/// Pre-computed layout for one validated screen-size and dimension key.
 struct CachedGridLayout {
     // MARK: - Lifecycle
 

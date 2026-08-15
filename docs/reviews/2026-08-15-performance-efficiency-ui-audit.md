@@ -12,45 +12,59 @@ Build und Tests
 
 ## Kurzurteil
 
-AX-01, ENE-02 und ENE-01 sind auf `master` umgesetzt: operation-spezifische AX-Attributprofile, event-driven
-Secure-Focus und ein deterministischer Runtime-Lifecycle reduzieren Materialisierung, Idle-Reads und Arbeit nach
-Disable. Der V1-Core ist Hint, Grid, Action, Scroll und die Runtime.
+AX-01, ENE-02, ENE-01 und CON-01 sind umgesetzt: operation-spezifische AX-Attributprofile, event-driven Secure-Focus,
+ein deterministischer Runtime-Lifecycle und ein MainActor-isolierter Grid-Layout-Cache reduzieren Materialisierung,
+Idle-Reads, Arbeit nach Disable und Grid-Race-/Key-Risiken. Der V1-Core ist Hint, Grid, Action, Scroll und die Runtime.
 
 VIM ist ein experimentelles, standardmäßig deaktiviertes Opt-in. COR-01 bleibt ein bekanntes VIM/V2-Risiko und ist
 vor V2-Produktionsfreigabe zwingend zu beheben; es bestimmt nicht die V1-Core-Reihenfolge. Der wichtigste nächste
-V1-Core-Befund ist **CON-01**: den unsynchronisierten `GridLayoutCache` durch einen isolierten, atomaren Get-or-insert-
-Owner mit vollständigem Key ersetzen.
+V1-Core-Befund ist **AX-02**: Menüarbeit durch ein gemeinsames Node-/Depth-/Result-/Cycle-Budget hart begrenzen.
 
 ## 1. Neu berechnete Bestandszahlen
 
 | Priorität | Open · V1 | Open · VIM/V2 | Implemented | Native gesamt |
 |---|---:|---:|---:|---:|
 | **P0 · kritisch** | 0 | 1 | 0 | 1 |
-| **P1 · hoch** | 4 | 0 | 3 | 7 |
+| **P1 · hoch** | 3 | 0 | 4 | 7 |
 | **P2 · mittel** | 18 | 1 | 0 | 19 |
 | **P3 · klein** | 17 | 1 | 0 | 18 |
-| **Gesamt** | **39** | **3** | **3** | **45** |
+| **Gesamt** | **38** | **3** | **4** | **45** |
 
-Damit sind **42 native Befunde offen**: 39 im V1-Scope und 3 im experimentellen VIM/V2-Scope. Drei P1-Befunde
+Damit sind **41 native Befunde offen**: 38 im V1-Scope und 3 im experimentellen VIM/V2-Scope. Vier P1-Befunde
 sind umgesetzt. Diese Zahlen enthalten keine Landingpage-Befunde und keine Web-Bundle-Messung.
 
 ## 2. Priorisierte nächste Schritte
 
-1. **CON-01 · P1 · Open · V1 — Grid-Cache isolieren.** Data Race entfernen, atomaren Get-or-insert-Pfad einführen,
-   Key auf `(screenSize, columns, rows)` vervollständigen, Concurrency-/Key-Regressions ergänzen.
-2. **AX-02 · P1 · Open · V1 — Menüarbeit hart budgetieren.** Nodes, Tiefe, Resultate und besuchte Identitäten über
+1. **AX-02 · P1 · Open · V1 — Menüarbeit hart budgetieren.** Nodes, Tiefe, Resultate und besuchte Identitäten über
    ein gemeinsames Budget begrenzen.
-3. **UI-01 · P1 · Open · V1 — Scanfehler typisieren.** `success/cancelled/deadline/failure` bis zu den Mode-Zuständen
+2. **UI-01 · P1 · Open · V1 — Scanfehler typisieren.** `success/cancelled/deadline/failure` bis zu den Mode-Zuständen
    transportieren; Loading garantiert beenden.
-4. **ARC-01 · P1 · Open · V1 — Swift-6-Migration planen.** Bestehende Isolation-Schulden schrittweise schließen;
+3. **ARC-01 · P1 · Open · V1 — Swift-6-Migration planen.** Bestehende Isolation-Schulden schrittweise schließen;
    Dokumentation nicht als Vollprojekt-Swift-6-Versprechen formulieren.
-5. **AX-03 · P2 · Open · V1 — Target-Auflösung verschlanken.** Operation-spezifische Pläne sind vorhanden; Anzahl
+4. **AX-03 · P2 · Open · V1 — Target-Auflösung verschlanken.** Operation-spezifische Pläne sind vorhanden; Anzahl
    der Resolution-Schritte und deren Budgets als Nächstes messen/reduzieren.
+5. **ENE-03 · P2 · Open · V1 — Cache-Refresh-Arbeit begrenzen.** Notification-lastige Apps messen und unnötige
+   Invalidation-/Refresh-Kaskaden coalescen.
 
 **Nicht in dieser Reihenfolge:** COR-01. Es bleibt P0 für die spätere VIM-Produktfreigabe, aber VIM ist für neue
 Installationen aus, klar gewarnt und kein V1-Core-Modus.
 
 ## 3. Umgesetzte P1-Befunde
+
+### CON-01 · P1 · Implemented — atomarer Grid-Layout-Cache
+
+`GridLayoutCache` besitzt Dictionary, Metrics, Get-or-insert und Invalidation explizit auf dem MainActor. Der
+`GridLayoutCacheKey` enthält die exakte Punktgröße, Spalten und Zeilen und akzeptiert nur finite positive Größen sowie
+die durch zehn Spaltenfarben/-keys und dreißig Zeilenlabels belegte Domäne. Ein Miss baut und inseriert synchron vor
+der Rückgabe; ein Hit ist ein Dictionary-Lookup; Invalidation leert vor der Rückgabe. Der frühere Queue-Block,
+unsynchronisierte Read/Write-Zugriff und verspätete Write sind entfernt. `GridOverlayWindow` erhält den Owner injiziert
+und vergleicht den vollständigen Key; SwiftUI bekommt nur immutable Layout-Werte.
+
+**Evidenz:** `bca36238` (Owner-/Key-/Ordering-Design), `bf6dfb6c` und `46bc277f` (RED-Tracer/typed Key),
+`6da74f08` (atomarer Owner), `4dcfdb5f` (Domäne, Overlay-Seam und 11 Cache-Regressionen),
+[`grid-layout-cache.md`](../grid-layout-cache.md). Belegte Work-Reduktion: pro vollem Key genau ein Build je
+Cache-Generation statt potenziell mehrerer Builds vor asynchronen Inserts; keine CPU-/Energiebehauptung ohne
+Instruments.
 
 ### AX-01 · P1 · Implemented — operation-spezifische AX-Attributprofile
 
@@ -113,7 +127,6 @@ es. COR-01 selbst bleibt unverändert.
 
 | ID | Status | Kurzbefund | Nächster Beleg/Fix |
 |---|---|---|---|
-| **CON-01** | Open · V1 | `GridLayoutCache` liest/schreibt ein Dictionary über verschiedene Queues; Key ignoriert Spalten/Zeilen. | Isolierter atomarer Owner; vollständiger Key; Race-/Key-Tests. |
 | **AX-02** | Open · V1 | Menüscan besitzt Checkpoints/Deadline, aber kein gemeinsames Node-/Depth-/Result-/Cycle-Budget. | Budgetmodul und adversariale Menüfixtures. |
 | **UI-01** | Open · V1 | Scanfehler erreichen Mode-State nicht zuverlässig; „Scanning…“ kann stehen bleiben. | Typisiertes Completion-Ergebnis, Retry/Cancel, terminaler Loading-State. |
 | **ARC-01** | Open · V1 | Projekt kompiliert weiterhin in Swift 5; vollständige Swift-6-Isolation ist nicht aktiv. | Inkrementelle Migration mit Concurrency-Gates. |
@@ -178,9 +191,9 @@ umgangen.
 |---|---|---|
 | `swiftlint lint --strict` | **Bestanden** | Voller nativer Source-/Test-Scope, keine Warnungen. |
 | `swiftformat . --lint` | **Bestanden** | Keine Formatabweichungen. |
-| macOS Build/Test, normal signiert | **Umgebungsblock** | Volltest endet beim Signieren mit `libXCTestSwiftSupport.dylib: errSecInternalComponent`; ein separater Build blieb in Xcodes Package-Loading stehen und wurde nach mehr als vier Minuten beendet. |
-| macOS Build, Signing deaktiviert | **Bestanden** | Frisches DerivedData, `CODE_SIGNING_ALLOWED=NO`. |
-| vollständige macOS Tests, Signing deaktiviert | **Bestanden** | 155 bestanden, 1 expliziter Real-Workload-Test ohne PID übersprungen, 0 fehlgeschlagen; Default/Migration/VIM-Resource-/Runtime-/Copy-Regressionen enthalten. |
+| macOS Build/Test, normal signiert | **Umgebungsblock** | Build: `mouseless.debug.dylib: errSecInternalComponent`; Test: `libXCTestBundleInject.dylib: errSecInternalComponent`. Beide scheitern ausschließlich im lokalen Codesign-Schritt. |
+| macOS Build, Signing deaktiviert | **Bestanden** | Frisches DerivedData, einziger Unterschied `CODE_SIGNING_ALLOWED=NO`. |
+| vollständige macOS Tests, Signing deaktiviert | **Bestanden** | 166 bestanden, 1 expliziter Real-Workload-Test ohne PID übersprungen, 0 fehlgeschlagen; 11 neue Cache-/Key-/Concurrency-/Invalidation-/Geometrie-Regressionen plus bestehende Grid-Controller-Tests enthalten. |
 | HTML Struktur/Responsive-Regeln | **Bestanden** | Standalone, keine externen Ressourcen, 45 konsistente IDs; Parser-, Tabellen- und schmale-Breite-Regeln statisch geprüft. |
 | HTML Desktop-/Narrow-Render | **Umgebungsblock** | Der In-App-Browser verweigerte die lokale `file://`-URL. Kein visueller Renderbefund wird behauptet. |
 | Landing Build/UI | **Nicht bewertet** | Verworfen; außerhalb dieses Audits. |
@@ -191,7 +204,7 @@ Messhypothese wird als erzielter Runtime-Gewinn ausgegeben.
 
 ## 8. Abschluss
 
-Die drei zuvor dominanten Idle-/Materialisierungsprobleme sind geschlossen. V1-Priorisierung kann sich jetzt auf
-native Core-Korrektheit und bounded work konzentrieren. **Top next core step: CON-01.** VIM bleibt sichtbar im Code,
+Die vier umgesetzten P1-Pfade schließen die priorisierten Idle-, Materialisierungs-, Lifecycle- und Grid-Cache-Risiken.
+V1-Priorisierung kann sich jetzt auf bounded work konzentrieren. **Top next core step: AX-02.** VIM bleibt sichtbar im Code,
 aber organisatorisch und technisch getrennt: default off, explizit gewarnt, ressourcenfrei wenn disabled und mit
 COR-01 als zwingendem V2-Gate.
