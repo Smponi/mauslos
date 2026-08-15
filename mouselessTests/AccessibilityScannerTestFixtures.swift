@@ -1,5 +1,6 @@
 import CoreGraphics
 import Dispatch
+import Foundation
 @testable import mouseless
 import Synchronization
 
@@ -78,20 +79,36 @@ final class AXAttributePlanRecorder: Sendable {
     // MARK: - Internal
 
     var recordedPlans: [AXAttributePlan] {
-        plans.withLock { $0 }
+        state.withLock { $0.plans }
     }
 
-    func record(_ plan: AXAttributePlan) {
-        plans.withLock { $0.append(plan) }
+    var mainThreadAXCalls: Int {
+        state.withLock { $0.mainThreadAXCalls }
+    }
+
+    func recordAXCall(plan: AXAttributePlan? = nil) {
+        state.withLock { state in
+            if let plan {
+                state.plans.append(plan)
+            }
+            if Thread.isMainThread {
+                state.mainThreadAXCalls += 1
+            }
+        }
     }
 
     func reset() {
-        plans.withLock { $0.removeAll() }
+        state.withLock { $0 = State() }
     }
 
     // MARK: - Private
 
-    private let plans = Mutex<[AXAttributePlan]>([])
+    private struct State {
+        var plans: [AXAttributePlan] = []
+        var mainThreadAXCalls = 0
+    }
+
+    private let state = Mutex(State())
 }
 
 // MARK: - FixtureAXTransport
@@ -128,27 +145,32 @@ struct FixtureAXTransport: AccessibilityTransport {
     var planRecorder: AXAttributePlanRecorder?
 
     func application(pid _: pid_t) -> FixtureAXNode {
-        root
+        planRecorder?.recordAXCall()
+        return root
     }
 
     func systemWide() -> FixtureAXNode {
-        root
+        planRecorder?.recordAXCall()
+        return root
     }
 
     func focusedElement(of _: FixtureAXNode) -> FixtureAXNode? {
-        focusedNode
+        planRecorder?.recordAXCall()
+        return focusedNode
     }
 
     func enableBrowserAccessibility(for _: FixtureAXNode) -> Int {
-        0
+        planRecorder?.recordAXCall()
+        return 0
     }
 
     func windows(of _: FixtureAXNode) -> [FixtureAXNode] {
-        []
+        planRecorder?.recordAXCall()
+        return []
     }
 
     func snapshot(of node: FixtureAXNode, using plan: AXAttributePlan) -> AXNodeSnapshot<FixtureAXNode>? {
-        planRecorder?.record(plan)
+        planRecorder?.recordAXCall(plan: plan)
         if node.id == blockedNodeID {
             blockingGate?.block()
         }
@@ -156,22 +178,27 @@ struct FixtureAXTransport: AccessibilityTransport {
     }
 
     func actions(of node: FixtureAXNode) -> Set<String> {
-        node.snapshot.actions
+        planRecorder?.recordAXCall()
+        return node.snapshot.actions
     }
 
     func menuBar(of _: FixtureAXNode) -> FixtureAXNode? {
-        menuNode
+        planRecorder?.recordAXCall()
+        return menuNode
     }
 
     func element(at _: CGPoint, in _: FixtureAXNode) -> FixtureAXNode? {
-        hitNode
+        planRecorder?.recordAXCall()
+        return hitNode
     }
 
     func parent(of _: FixtureAXNode) -> FixtureAXNode? {
-        nil
+        planRecorder?.recordAXCall()
+        return nil
     }
 
     func perform(_: TargetOperation, on _: FixtureAXNode) -> Bool {
-        true
+        planRecorder?.recordAXCall()
+        return true
     }
 }

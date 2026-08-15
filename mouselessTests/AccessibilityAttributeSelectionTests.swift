@@ -135,6 +135,7 @@ final class AccessibilityAttributeSelectionTests: XCTestCase {
 
         XCTAssertEqual(role, "AXTextField")
         XCTAssertEqual(recorder.recordedPlans, [.focus])
+        XCTAssertEqual(recorder.mainThreadAXCalls, 0)
     }
 
     @MainActor
@@ -161,6 +162,7 @@ final class AccessibilityAttributeSelectionTests: XCTestCase {
 
         XCTAssertEqual(result, .valid(frame: button.snapshot.frame ?? .zero))
         XCTAssertEqual(recorder.recordedPlans, [.screenTargetResolution])
+        XCTAssertEqual(recorder.mainThreadAXCalls, 0)
     }
 
     @MainActor
@@ -195,6 +197,7 @@ final class AccessibilityAttributeSelectionTests: XCTestCase {
 
         XCTAssertEqual(result, .performed)
         XCTAssertEqual(recorder.recordedPlans, Array(repeating: .menuTargetResolution, count: 4))
+        XCTAssertEqual(recorder.mainThreadAXCalls, 0)
     }
 
     // MARK: - Private
