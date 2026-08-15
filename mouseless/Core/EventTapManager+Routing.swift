@@ -52,7 +52,7 @@ extension EventTapManager {
         return true
     }
 
-    func synchronizeVIMController() {
+    func synchronizeVIMController(allowActivation: Bool = true) {
         guard settings.vimModeEnabled else {
             if let vimController, isVIMControllerActive {
                 vimController.deactivate()
@@ -67,7 +67,7 @@ extension EventTapManager {
             vimController = makeVIMController()
             vimController?.delegate = self
         }
-        if isRunning, !isVIMControllerActive, let vimController {
+        if allowActivation, isRunning || eventTap != nil, !isVIMControllerActive, let vimController {
             vimController.activate()
             isVIMControllerActive = true
         }

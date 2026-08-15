@@ -149,6 +149,7 @@ class EventTapManager {
         guard !isRunning else {
             return true
         }
+        synchronizeVIMController(allowActivation: false)
         let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) |
             (1 << CGEventType.flagsChanged.rawValue)
         eventTap = CGEvent.tapCreate(
@@ -187,9 +188,9 @@ class EventTapManager {
         }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
+        synchronizeVIMController()
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
-        synchronizeVIMController()
         return true
     }
 
