@@ -12,7 +12,10 @@ Mouseless is a native macOS event interceptor and input synthesizer. Its three s
 
 ```mermaid
 flowchart TD
-    Keys["Keyboard input"] --> Tap["EventTapManager"]
+    Runtime["MouselessRuntime<br/>transactional start + quiesce/drain"] --> Tap["EventTapManager"]
+    Runtime --> Cache
+    Runtime --> Presentation["Debug + VIM presentation"]
+    Keys["Keyboard input"] --> Tap
     Tap --> VIM["VIMModeController<br/>cached secure-focus state only"]
     Tap --> Hint["HintModeController"]
     Tap --> Action["ActionModeController"]
@@ -56,6 +59,11 @@ and cleanup are idempotent, and state survives a failed up-event creation so a l
 App disable, event-tap failure/invalidation, Accessibility revocation, sleep, termination, incompatible mode entry, and
 owner deinitialization all converge on the same cleanup path. Full contract and trigger matrix:
 [Interaction session lifecycle](docs/interaction-lifecycle.md).
+
+`MouselessRuntime` is the enabled-resource owner above input, cache, and presentation. It activates the event tap last,
+quiesces all producers before awaiting AX-backed work, and publishes disabled only after observer/task drain. A failed
+drag release remains a non-running failed state with retry ownership. Full contract:
+[Runtime lifecycle](docs/runtime-lifecycle.md).
 
 ## Accessibility concurrency boundary
 

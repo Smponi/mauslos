@@ -16,7 +16,7 @@ The external interface stays small:
 protocol MouselessRuntimeControlling: AnyObject {
     var state: MouselessRuntimeState { get }
     func start() async -> MouselessRuntimeStartResult
-    func stop(reason: MouselessRuntimeStopReason) async
+    func stop(reason: MouselessRuntimeStopReason) async -> MouselessRuntimeStopResult
     func quiesceForTermination()
 }
 ```
@@ -56,10 +56,12 @@ running session.
 
 ```text
 disabled -- start --> starting -- all required resources acquired --> running
-   ^                    |
-   |                    +-- any failure --> rollback/quiesce/drain --> disabled + failure result
-   |
-   +------ stop complete <-- stopping <-- stop -- running
+   ^                    |                                         |
+   |                    +-- start failure --> rollback ------------+
+   |                                                              |
+   +------ stop complete <-- stopping <-- stop --------------------+
+                              |
+                              +-- drag-up failure --> failed -- retry stop --> disabled
 ```
 
 - Only `running` means enabled.
@@ -68,6 +70,8 @@ disabled -- start --> starting -- all required resources acquired --> running
 - Runtime generation changes before teardown. Late callbacks from an earlier generation cannot commit state, show UI,
   post a delayed click, restart a timer, or begin new AX work.
 - A new start cannot acquire resources until a previous stop has drained.
+- `failed(.interactionReleaseFailed)` is non-running: the tap and all producers are stopped, presentation is hidden,
+  and the input owner is retained solely so a later stop can retry the mouse-up.
 
 ## Transactional start
 
@@ -119,11 +123,13 @@ generation.
 
 `InteractionSession` remains the only drag state owner. Stop disables the tap and cancels producers before asking the
 session for one cleanup `leftMouseUp` at the last successfully posted point and owned modifiers. A successful release
-clears state, so repeated stop, rollback, invalidation, deinit, or termination paths cannot post a second up event.
+clears state, so repeated stop, rollback, invalidation, deinit, or termination paths cannot post a second successful up
+event.
 
 If event creation fails, the session retains ownership for a later cleanup retry. The input session must not be
-discarded while it still owns an unreleased drag; the tap nevertheless remains disabled. No AppDelegate or runtime
-presentation code posts mouse events.
+discarded while it still owns an unreleased drag; the runtime publishes `failed(.interactionReleaseFailed)` and the tap
+nevertheless remains disabled. A retrying stop attempts the release again. No AppDelegate or runtime presentation code
+posts mouse events.
 
 ## MainActor and Accessibility concurrency
 

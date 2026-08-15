@@ -46,17 +46,18 @@ synthetic move; it releases at the last successfully posted point.
 | Hint/Grid selection | delegate selection intent | `dragged(target)`, then exactly one `up(target)` |
 | Escape or mode cancellation | mode exit/cancel delegate | exactly one `up(lastKnownPoint)` |
 | Incompatible mode entry | `prepareForModeEntry()` | prior mode deactivated, then exactly one `up` |
-| Mouseless disabled | `EventTapManager.stop(.appDisabled)` | mode/timers stopped, then exactly one `up` |
+| Mouseless disabled | `MouselessRuntime.stop(.appDisabled)` | tap/modes/timers stopped, then exactly one successful `up` |
 | Event-tap creation failure | `start()` failure | interaction cancelled and released |
 | Event-tap timeout/user disable | `reenableTapIfNeeded` | interaction released before tap re-enable |
-| Event-tap invalidation | Mach-port invalidation callback | interaction released; runtime marked stopped |
-| Accessibility revoked | AppDelegate AX observer | `stop(.accessibilityPermissionRevoked)` |
+| Event-tap invalidation | Mach-port invalidation callback | input quiesced; runtime performs full cache/UI drain |
+| Accessibility revoked | AppDelegate AX observer | runtime stop completes before paused UI is shown |
 | System sleep | workspace `willSleep` observer | interaction released; tap may resume after wake |
-| Application termination | `applicationWillTerminate` | `stop(.appTermination)` before process exit |
-| Owner deinitialization | EventTapManager/AppDelegate fallback | idempotent final cleanup retry |
+| Application termination | `applicationWillTerminate` | synchronous runtime quiesce before process exit |
+| Owner deinitialization | EventTapManager fallback | idempotent final cleanup retry |
 
-All terminal paths converge on `cancelActiveInteraction(reason:)`; repeated paths cannot add another up after successful
-release.
+Runtime terminal paths first disable the event tap and stop all producers, then converge on `InteractionSession.cleanup`.
+If an up cannot be created, runtime remains failed/non-running and retains the session for a retry; repeated paths cannot
+add another up after successful release.
 
 ## Verification
 

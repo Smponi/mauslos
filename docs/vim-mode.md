@@ -108,5 +108,5 @@ Default apps: Terminal, iTerm2, VS Code, VS Code Insiders, Neovim, MacVim.
 
 - Position: `VIMIndicatorPosition` — top/bottom × left/center/right.
 - Monitor: `VIMIndicatorMonitor` — primary, cursor, or focused window.
-- Toggled by `AppDelegate.setupVIMIndicator()` when the setting changes.
+- Owned by runtime presentation and refreshed only while `MouselessRuntime` is running.
 - State updates via `NotificationCenter.vimModeStateChanged` notification.
