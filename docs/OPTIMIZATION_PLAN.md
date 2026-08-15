@@ -18,7 +18,7 @@ provisional review targets, not measured achievements.
 | Batch attribute reads | Complete | one multiple-attribute request per visited node |
 | Scope-/operation-specific AX attributes | Complete | 1–14 attributes per batch instead of fixed 19; exact matrix/tests |
 | Visible/frameless traversal fixes | Complete | regression tests beyond child 50 and through frameless groups |
-| Event-tap AX isolation | Complete | cached secure-focus state; zero-read event-path regression |
+| Event-driven secure focus | Complete | no 500 ms polling; PID/generation guards; fail-closed recovery tests |
 | Privacy-aware signposts and metrics | Complete | duration, first useful, nodes, calls, batches, results, stale/cancel |
 | Native/Electron/Xcode p95 validation | Pending | opt-in harness exists; repeatable real-app dataset still required |
 | Whole-project Swift 6 migration | Pending | scanner seam clean; pre-existing Core/test debt remains |
@@ -79,6 +79,15 @@ IPC cost without Instruments data.
 `HintCacheManager` stores PID-bound value projections for up to 30 seconds. Structural/focus/window/menu AX
 notifications invalidate through a 500 ms debounce. A cache hit can render immediately while a refresh starts, but
 target actions are still re-resolved.
+
+### Secure focus
+
+`SecureFocusMonitor` owns the observer, PID/generation identity, focused-role refresh, coalescing, trust deadline, and
+retry policy behind a synchronous value-only decision. Stable Insert performs no periodic role reads. Stable active
+Normal/Pending replaces the former 500-ms loop with a 30-second fail-closed watchdog, bounding lost-notification
+recovery to at most two health reads per minute. Observer events refresh immediately; registration failures back off
+to a one-minute cap. The current AX-01 path requests only the Role attribute. See
+[Secure focus monitoring](secure-focus-monitoring.md).
 
 ### Electron
 

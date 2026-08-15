@@ -37,6 +37,8 @@ Rejected shapes:
    not move across the transport seam.
 9. Metrics count both batch calls and requested attributes. Counts contain no labels, identifiers, paths, or
    coordinates.
+10. Focus reads bind the application PID before resolving its focused element; one app-switch generation cannot read
+    or authorize another application's focus.
 
 ## Attribute matrix
 
@@ -64,7 +66,8 @@ require the workload protocol in [Accessibility scanning](accessibility-scanning
 
 ## Ownership and verification
 
-`AccessibilityScanner` owns purpose selection. `AXAttributePlan` owns the matrix. `SystemAccessibilityTransport`
+`AccessibilityScanner` owns purpose selection and resolves Focus from an explicit application PID.
+`AXAttributePlan` owns the matrix. `SystemAccessibilityTransport`
 owns batch execution and name-to-value decoding. Tests cross the transport seam to assert the exact ordered
 attribute names selected for Hint, Action, Menu, Scroll, Focus, and both target-resolution paths. Existing scanner
 tests continue to prove value-only snapshots, executor confinement, cancellation, deadline handling, and

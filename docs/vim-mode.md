@@ -1,8 +1,9 @@
 # VIM Mode
 
-**Read when:** modifying VIM state machine, adding leader sequences, debugging key routing, or working on indicator UI.
+**Read when:** modifying VIM state, secure-focus interception, leader sequences, key routing, or indicator UI.
 
-Key files: `VIM/VIMModeController.swift` (428 LOC), `VIM/VIMTypes.swift`, `VIM/VIMIndicatorWindow.swift`.
+Key files: `VIM/VIMModeController.swift`, `VIM/SecureFocusMonitor.swift`, `VIM/VIMTypes.swift`,
+`VIM/VIMIndicatorWindow.swift`.
 
 ---
 
@@ -78,9 +79,16 @@ VIM is checked *before* classic mode handling in `handleEvent`:
 
 1. Lazy creation: `VIMModeController` is created/destroyed as `vimModeEnabled` toggles.
 2. Skip VIM: if current mode is `.hint`, `.grid`, `.action`, or `.scroll` — those handlers take over.
-3. Secure field: `vimController.checkSecureFieldFocus()` forces `.insert` when a password field is focused.
+3. Secure focus: `vimController.checkSecureFieldFocus()` forces `.insert` whenever focus is secure, unknown, expired,
+   failed, registering, recovering, stopped, cancelled, or stale.
 4. VIM Insert mode falls through to classic mode handling (modifier-triggered commands still work).
 5. VIM Normal/Pending blocks all events except what VIM explicitly handles.
+
+`SecureFocusMonitor` owns observation and recovery. It registers the current PID before the initial role read, updates
+from focus notifications, rejects stale PID/generation results, and performs no periodic reads in stable Insert. A
+30-second trust deadline while Normal/Pending detects lost notifications; expiry blocks first, then rebuilds the
+observer. If Option+Esc arrives before a trustworthy non-secure result exists, the shortcut passes through unchanged.
+Detailed invariants and counters: [Secure focus monitoring](secure-focus-monitoring.md).
 
 ---
 

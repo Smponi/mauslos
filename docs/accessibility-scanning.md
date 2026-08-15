@@ -35,7 +35,7 @@ protocol AccessibilityScanning: Sendable {
 
 `AccessibilityAccessing` adds two related operations through the same confinement boundary:
 
-- `focusedRole()` for asynchronously refreshed VIM secure-field state;
+- `focusedRole(for:)` for an explicitly PID-bound VIM secure-focus refresh;
 - `perform(_:)` for just-in-time target validation and action.
 
 There is no mode-specific transport API. Scope belongs to immutable configuration:
@@ -159,9 +159,12 @@ to coexist.
 
 ## Event-tap protection
 
-`VIMModeController.checkSecureFieldFocus()` only reads MainActor cache fields. Refreshes use observer notifications
-plus a 500 ms asynchronous fallback on the shared scanner actor. Cache entries expire after one second; unknown or
-expired focus fails safe as secure, keeping VIM in Insert mode.
+`VIMModeController.checkSecureFieldFocus()` only reads lock-backed value state. `SecureFocusMonitor` registers a
+PID-bound observer before its initial one-attribute Focus read, invalidates synchronously in the callback, and
+coalesces notification bursts. Insert has no periodic fallback. Normal/Pending uses a 30-second trust deadline: expiry
+blocks synchronously before the observer is rebuilt and one recovery read is issued. Unknown, expired, failed,
+registering, recovering, stopped, cancelled, and stale state all keep VIM in Insert mode. Registration failures retry
+with exponential delays capped at one minute. See [Secure focus monitoring](secure-focus-monitoring.md).
 
 Regression test `EventTapAccessibilityIsolationTests` calls the event-path check 1,000 times and verifies that the
 injected Accessibility access receives zero focus reads.
@@ -201,7 +204,7 @@ xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALL
 
 The suite proves executor confinement, PID/generation binding, latest-wins, cancellation, value-only results, visible
 children beyond index 50, frameless traversal, target re-resolution, hint generation/dedupe, multi-monitor
-coordinates, and common Hint/Action/Scroll behavior.
+coordinates, common Hint/Action/Scroll behavior, and fail-closed event-driven secure-focus recovery.
 
 ## Real-workload harness
 
