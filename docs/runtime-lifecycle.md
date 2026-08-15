@@ -1,7 +1,8 @@
 # Runtime lifecycle
 
-> `read_when`: changing app enable/disable, event-tap ownership, mode teardown, Accessibility observation, background
-> scans, movement/scroll timers, overlays, drag cleanup, startup failure handling, sleep, or termination.
+> `read_when`: changing app enable/disable, live settings propagation, experimental VIM opt-in, event-tap ownership,
+> mode teardown, Accessibility observation, background scans, movement/scroll timers, overlays, drag cleanup, startup
+> failure handling, sleep, or termination.
 
 ## Decision
 
@@ -17,6 +18,7 @@ final class MouselessRuntime {
     private(set) var state: MouselessRuntimeState
     func start() async -> MouselessRuntimeStartResult
     func stop(reason: MouselessRuntimeStopReason) async -> MouselessRuntimeStopResult
+    func settingsDidChange() async
     func quiesceForTermination()
 }
 ```
@@ -40,7 +42,7 @@ AppDelegate
             -> Hint/Grid/Action/Scroll mode controllers and overlays
             -> mode scan, selection, validation, execution, and delayed-effect tasks
             -> movement/scroll vectors, display timer, pending gg state
-            -> VIM controller, leader timer, workspace/wake observers, SecureFocusMonitor
+            -> VIM controller, leader timer, workspace/wake observers, SecureFocusMonitor (explicit opt-in only)
             -> InteractionSession (sole synthesized drag owner)
             -> transient MouseController movement/scroll state
        -> HintCacheManager
@@ -90,12 +92,28 @@ Construction is side-effect free. Start acquires resources in this order:
 5. show runtime presentation;
 6. publish `running`.
 
+VIM is not part of required startup acquisition. Its controller factory stays dormant when the preference is off, so
+fresh/default settings start no VIM focus observer, recovery task, workspace/wake observer, or leader timer.
+
 Any failure disables/removes the event tap first, invalidates the generation, cancels acquired resources in reverse
 ownership order, drains their tasks and AX observer removals, hides presentation, discards the failed input session,
 and returns a failure while leaving runtime state `disabled`. Partial state is never reported as running.
 
 Secure-focus observer registration failure is not a runtime-start failure: ENE-02 deliberately remains fail-closed and
 uses bounded recovery. Event-tap creation failure is fatal because input interception was not acquired.
+
+## Live experimental-VIM preference changes
+
+`AppDelegate` converts the VIM settings notification into `MouselessRuntime.settingsDidChange()`. The runtime forwards
+it only while running. `EventTapManager` then reconciles desired state with owned state:
+
+- off + absent: no-op;
+- on + absent: build and activate one controller;
+- on + active: no-op;
+- off + active: deactivate, detach, then await its drain.
+
+Presentation refresh follows input reconciliation. This ordering prevents an indicator from presenting a VIM state
+whose focus/workspace resource graph has not reached the requested state.
 
 ## Deterministic stop
 
@@ -166,6 +184,8 @@ tests cover owned timers/tasks/observers and the real generation guards. Require
 7. active drag cleanup posts exactly one up;
 8. counters show no post-disable AX read or cache-scan trigger;
 9. normal enable and mode operation remains available.
+10. fresh/default VIM remains resource-free, stored opt-in survives loading, and opt-in/disable/re-enable owns one
+    resource set per enabled generation.
 
 Observability reports lifecycle transitions plus resource/task/observer counts only. It makes no synthetic CPU or energy
 claim.

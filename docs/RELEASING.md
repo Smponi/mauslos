@@ -153,7 +153,8 @@ Prefer the automated workflow when possible. It attaches Sparkle signature outpu
 - [ ] Download the released artifact on a clean machine (or VM).
 - [ ] Grant Accessibility + Input Monitoring permissions.
 - [ ] Verify hint mode, grid mode, action mode, scroll mode all activate.
-- [ ] Verify VIM mode state transitions.
+- [ ] On a clean profile, verify experimental VIM defaults off and its warning/toggle clearly state V2 risk.
+- [ ] Opt in manually, verify VIM state transitions, then disable and confirm focus/workspace resources quiesce.
 - [ ] Verify Hint and Grid drag complete/cancel in native and Electron apps without a stuck mouse button.
 - [ ] Verify an active drag releases on disable, sleep/wake, Accessibility revoke, and quit.
 - [ ] Verify Sparkle update check finds the new version from the previous release.

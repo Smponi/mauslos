@@ -1,12 +1,20 @@
 # Architecture Overview
 
-Read when: changing mode routing, Accessibility scanning, overlays, settings, permissions, or concurrency boundaries.
+Read when: changing V1 mode routing, experimental VIM policy, Accessibility scanning, overlays, settings, permissions,
+or concurrency boundaries.
 
 Mouseless is a native macOS event interceptor and input synthesizer. Its three system boundaries are:
 
 1. global keyboard input through `CGEventTap`;
 2. mouse synthesis through `CGEvent`;
 3. third-party UI analysis through `AXUIElement`.
+
+## Product boundary
+
+V1 core comprises Hint, Grid, Action, Scroll, and `MouselessRuntime`. VIM remains code-complete enough for continued
+experimentation but is not a V1 production capability: fresh settings default it off, Settings presents an explicit
+experimental warning, and a stored opt-in remains opt-in. COR-01 (duplicate VIM effects) is intentionally not repaired
+in the V1-core stream; it is a mandatory V2 release gate.
 
 ## Runtime flow
 
@@ -16,7 +24,7 @@ flowchart TD
     Runtime --> Cache
     Runtime --> Presentation["Debug + VIM presentation"]
     Keys["Keyboard input"] --> Tap
-    Tap --> VIM["VIMModeController<br/>cached secure-focus state only"]
+    Tap -. explicit experimental opt-in .-> VIM["VIMModeController<br/>default off; cached secure-focus state only"]
     Tap --> Hint["HintModeController"]
     Tap --> Action["ActionModeController"]
     Tap --> Scroll["ScrollModeController"]
@@ -64,6 +72,11 @@ owner deinitialization all converge on the same cleanup path. Full contract and 
 quiesces all producers before awaiting AX-backed work, and publishes disabled only after observer/task drain. A failed
 drag release remains a non-running failed state with retry ownership. Full contract:
 [Runtime lifecycle](docs/runtime-lifecycle.md).
+
+VIM has a second gate inside the running input session. The controller factory is lazy. With the preference off, no VIM
+controller, focus monitor, recovery task, workspace observer, wake observer, or leader timer exists. A live opt-in
+creates and activates one set; disable synchronously removes observers/cancels work and asynchronously drains the retired
+controller through the runtime settings-change path.
 
 ## Accessibility concurrency boundary
 
@@ -147,7 +160,7 @@ role/identifier/frame, and only then performs the action or returns a current fr
 
 ## Event-tap invariant
 
-The event callback performs zero AX calls. VIM secure-field detection is refreshed asynchronously on the shared
+The event callback performs zero AX calls. When experimental VIM is explicitly enabled, secure-field detection is refreshed asynchronously on the shared
 Accessibility executor and exposed as a one-second MainActor cache. Missing or expired state fails safe to Insert
 mode. The AX observer callback only schedules a value-free notification; it does not inspect the callback element.
 
@@ -182,7 +195,7 @@ mouseless/
 ├── ActionMode/               # Value mapper, controller, fuzzy matcher, overlay
 ├── ScrollMode/               # Common scanner consumer, selection/highlight UI
 ├── GridMode/                 # Geometry-only grid state and overlay
-├── VIM/                      # VIM state, cached focus state, indicator
+├── VIM/                      # Experimental V2 state, cached focus state, indicator; default off
 ├── UI/                       # Settings and onboarding views
 └── Resources/                # Assets and Info.plist
 ```

@@ -1,6 +1,7 @@
 # Mouseless for macOS
 
-Mouseless is a native macOS menu bar app for keyboard-driven cursor control, hint-based targeting, grid navigation, action search, targeted scrolling, and optional VIM-style modal control.
+Mouseless is a native macOS menu bar app for keyboard-driven cursor control. The V1 core is Hint, Grid, Action,
+Scroll, and the stable runtime that owns them.
 
 Status: pre-1.0, active development.
 
@@ -12,7 +13,7 @@ Status: pre-1.0, active development.
 - Grid Mode for two-step spatial targeting with keyboard-only cursor placement
 - Action Mode for searchable on-screen actions plus optional menu bar actions
 - Scroll Mode for choosing a scrollable area, then driving it with keyboard commands
-- Optional VIM mode with insert/normal/pending states, leader sequences, and mode indicator
+- Experimental VIM preview, disabled by default and planned for a production-ready V2 redesign
 - Configurable activation shortcut with 1-3 modifier keys
 - Configurable keybindings, click mappings, hint characters, and per-mode settings
 - Launch at login, structured logging, debug overlay, and menu bar controls
@@ -25,13 +26,13 @@ Status: pre-1.0, active development.
 - Grid Mode for two-step spatial targeting
 - Action Mode for searchable on-screen actions plus optional menu bar actions
 - Scroll Mode for picking a scrollable area, then driving it with keyboard commands
-- Optional VIM mode with insert/normal/pending states and on-screen indicator
+- Experimental, opt-in VIM preview with insert/normal/pending states and on-screen indicator
 - Launch at login, structured logging, configurable keybindings, and settings UI
 
 ## Platform
 
 - macOS 26+
-- Swift 6
+- Swift 5 language mode; Accessibility concurrency is structured for incremental Swift 6 migration
 - AppKit + SwiftUI
 - Menu bar app (`LSUIElement = true`)
 
@@ -42,6 +43,8 @@ Status: pre-1.0, active development.
 - Secure Input disables the event tap in password fields and similar secure contexts
 - Electron and web apps are improved, but still rely on heuristics in some cases
 - Performance is good in many apps, but Xcode remains the main stress case
+- VIM Mode is not production-ready. It can cause unexpected or duplicated actions, remains disabled by default, and
+  must be redesigned before V2 production release.
 
 ## Build
 
@@ -94,7 +97,9 @@ Current default classic-mode bindings from `UserSettings`:
 | `V` | Scroll Down |
 | `A` | Action Mode |
 
-Hint Mode, Grid Mode, Scroll Mode, drag mode, and VIM leader sequences are configurable in Settings. VIM defaults are documented in [docs/vim-mode.md](docs/vim-mode.md).
+Hint Mode, Grid Mode, Scroll Mode, and drag mode are V1 features configurable in Settings. VIM settings remain visible
+as an experimental opt-in; new installations default to off, while an existing explicit opt-in is preserved. Policy,
+runtime invariants, and V2 risk: [docs/vim-mode.md](docs/vim-mode.md).
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 # Implementierungsdetails
 
-> read_when: Event-Tap, Accessibility-Scanner, Target-Aktionen, Overlays oder Grid Mode ändern
+> read_when: Event-Tap, Accessibility-Scanner, Target-Aktionen, Overlays, Grid Mode oder experimentellen VIM-Lifecycle ändern
 
 ## 1. Event Tap
 
@@ -126,6 +126,20 @@ enum GridModeState {
 Die Liquid-Glass-UI liegt in `GridOverlayView`.
 Grid publiziert für Center- und Subcell-Aktionen denselben Positions-Intent; `EventTapManager` entscheidet anhand der
 Interaction Session zwischen normalem Click und Drag-Abschluss.
+
+### VIM (experimentell / V2)
+
+VIM gehört nicht zum V1-Core und ist für neue Installationen standardmäßig deaktiviert. `UserSettings` liest und
+schreibt die bestehende `vimModeConfigData`-Präferenz über einen kleinen Persistenz-Seam; ein vorhandenes explizites
+Opt-in bleibt erhalten, ein fehlender oder ungültiger Wert fällt auf `VIMModeConfig.default` mit `enabled == false`.
+
+`EventTapManager` erzeugt `VIMModeController` ausschließlich lazy bei aktivem Opt-in und laufendem Input. Disable
+entfernt Workspace-/Wake-Observer, stoppt `SecureFocusMonitor`, invalidiert Leader-Timer und drainiert die abgelösten
+Tasks über `MouselessRuntime.settingsDidChange()`. Bei deaktiviertem VIM existiert keine VIM-Hintergrundarbeit.
+
+COR-01 (doppelte Aktionen durch Delegate plus Rückgabeeffekt) bleibt bewusst offen. Der deutlich gewarnte Opt-in macht
+ihn zu einem VIM/V2-Risiko, nicht zum nächsten V1-Core-Schritt; vor einer V2-Produktionsfreigabe ist er zwingend zu
+beheben.
 
 ## 4. Koordinaten und Overlays
 

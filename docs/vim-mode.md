@@ -1,9 +1,37 @@
 # VIM Mode
 
-**Read when:** modifying VIM state, secure-focus interception, leader sequences, key routing, or indicator UI.
+**Read when:** modifying VIM product policy/defaults, preference migration, runtime ownership, secure-focus
+interception, leader sequences, key routing, Settings warning, or indicator UI.
 
 Key files: `VIM/VIMModeController.swift`, `VIM/SecureFocusMonitor.swift`, `VIM/VIMTypes.swift`,
 `VIM/VIMIndicatorWindow.swift`.
+
+## Product status and release policy
+
+VIM is an **experimental V2 preview**, not a production-ready V1 feature. It is disabled for a fresh installation.
+Settings names the toggle **Enable Experimental VIM Mode** and warns that the feature can cause unexpected behavior,
+including duplicated actions; a production-ready redesign is planned for V2.
+
+The V1 core is Hint, Grid, Action, Scroll, and the stable runtime. COR-01 remains a known VIM risk: some leader actions
+can travel through both the delegate and returned-effect paths. This task does not repair that behavior. The explicit,
+default-off preview may ship alongside V1, but COR-01 is a mandatory blocker before VIM itself can be declared
+production-ready in V2.
+
+### Default and migration
+
+- No stored `vimModeConfigData`, or an undecodable value: load `VIMModeConfig.default`, where `enabled == false`.
+- Existing decodable configuration with `enabled == true`: preserve that explicit opt-in; never silently reset it.
+- User disables the preview: persist `false`, synchronously quiesce VIM resources, then drain cancelled focus work.
+- User opts in again: create exactly one fresh VIM controller/resource set.
+
+### Runtime invariants
+
+1. Construction is side-effect free; a disabled preference does not create a VIM controller.
+2. Disabled means no secure-focus observer/read/retry/watchdog work, workspace observer, wake observer, or leader timer.
+3. A running input session plus explicit opt-in owns exactly one VIM resource set.
+4. Repeated settings refresh is idempotent. Disable deactivates once and drains the retired controller before the
+   settings-change operation completes.
+5. Runtime stop remains the terminal owner and drains both the current and any retired VIM controller.
 
 ---
 
@@ -77,7 +105,7 @@ Default sequences (configurable in Settings → VIM tab):
 
 VIM is checked *before* classic mode handling in `handleEvent`:
 
-1. Lazy creation: `VIMModeController` is created/destroyed as `vimModeEnabled` toggles.
+1. Lazy creation: only a running input session with explicit opt-in creates and activates `VIMModeController`.
 2. Skip VIM: if current mode is `.hint`, `.grid`, `.action`, or `.scroll` — those handlers take over.
 3. Secure focus: `vimController.checkSecureFieldFocus()` forces `.insert` whenever focus is secure, unknown, expired,
    failed, registering, recovering, stopped, cancelled, or stale.
