@@ -52,15 +52,23 @@ extension AccessibilityScanner {
         }
     }
 
-    func nodeSnapshot(_ node: Node, state: inout ScanState<Node>) -> AXNodeSnapshot<Node>? {
-        if let cached = state.snapshots[node] {
+    func nodeSnapshot(
+        _ node: Node,
+        using plan: AXAttributePlan? = nil,
+        state: inout ScanState<Node>
+    )
+        -> AXNodeSnapshot<Node>? {
+        let plan = plan ?? state.scanPlan
+        let cacheKey = SnapshotCacheKey(node: node, plan: plan)
+        if let cached = state.snapshots[cacheKey] {
             return cached
         }
+        state.axRequestedAttributes += plan.requestedAttributeCount
         let snapshot = axCall(state: &state, isBatch: true) {
-            transport.snapshot(of: node)
+            transport.snapshot(of: node, using: plan)
         }
         if let snapshot {
-            state.snapshots[node] = snapshot
+            state.snapshots[cacheKey] = snapshot
         }
         return snapshot
     }

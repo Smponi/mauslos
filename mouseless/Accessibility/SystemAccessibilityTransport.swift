@@ -71,39 +71,49 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
         nodeArray(attribute: kAXWindowsAttribute as CFString, of: application)
     }
 
-    func snapshot(of node: SystemAXNode) -> AXNodeSnapshot<SystemAXNode>? {
+    func snapshot(of node: SystemAXNode, using plan: AXAttributePlan) -> AXNodeSnapshot<SystemAXNode>? {
         var rawValues: CFArray?
         let error = AXUIElementCopyMultipleAttributeValues(
             node.element,
-            attributeNames as CFArray,
+            plan.attributeNames as CFArray,
             AXCopyMultipleAttributeOptions(rawValue: 0),
             &rawValues
         )
-        guard error == .success, let values = rawValues as? [Any], values.count == attributeNames.count else {
+        guard error == .success, let rawValues = rawValues as? [Any],
+              rawValues.count == plan.requestedAttributeCount
+        else {
             return nil
         }
 
-        let role = string(values[0]) ?? ""
-        let description = string(values[8])
-        let title = string(values[9])
-        let value = string(values[10])
-        let label = firstNonempty(description, title, value)
+        let values = Dictionary(uniqueKeysWithValues: zip(plan.attributes, rawValues))
+        let role = string(value(.role, in: values)) ?? ""
+        let description = string(value(.description, in: values))
+        let title = string(value(.title, in: values))
+        let textValue = string(value(.value, in: values))
+        let label = firstNonempty(description, title, textValue)
         return AXNodeSnapshot(
             role: role,
-            subrole: string(values[1]) ?? "",
-            frame: frame(frame: values[2], position: values[3], size: values[4]),
-            isHidden: bool(values[5], fallback: false),
-            children: nodes(values[6]),
-            visibleChildren: nodes(values[7]),
+            subrole: string(value(.subrole, in: values)) ?? "",
+            frame: frame(
+                frame: value(.frame, in: values),
+                position: value(.position, in: values),
+                size: value(.size, in: values)
+            ),
+            isHidden: bool(value(.hidden, in: values), fallback: false),
+            children: nodes(value(.children, in: values)),
+            visibleChildren: nodes(value(.visibleChildren, in: values)),
             label: label,
-            accessibilityIdentifier: string(values[11]),
+            accessibilityIdentifier: string(value(.identifier, in: values)),
             isTextElement: textRoles.contains(role) || (label?.count ?? 0) >= 2,
-            isEnabled: bool(values[12], fallback: true),
-            isFocusable: bool(values[13], fallback: false),
-            domClasses: values[14] as? [String] ?? [],
-            hasVerticalScrollBar: nodeValue(values[15]) != nil,
-            hasHorizontalScrollBar: nodeValue(values[16]) != nil,
-            shortcut: shortcut(character: string(values[17]), modifiers: int(values[18]))
+            isEnabled: bool(value(.enabled, in: values), fallback: true),
+            isFocusable: bool(value(.focusable, in: values), fallback: false),
+            domClasses: value(.domClassList, in: values) as? [String] ?? [],
+            hasVerticalScrollBar: nodeValue(value(.verticalScrollBar, in: values)) != nil,
+            hasHorizontalScrollBar: nodeValue(value(.horizontalScrollBar, in: values)) != nil,
+            shortcut: shortcut(
+                character: string(value(.menuItemCommandCharacter, in: values)),
+                modifiers: int(value(.menuItemCommandModifiers, in: values))
+            )
         )
     }
 
@@ -157,32 +167,18 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
 
     // MARK: - Private
 
-    private let attributeNames = [
-        "AXRole",
-        "AXSubrole",
-        "AXFrame",
-        "AXPosition",
-        "AXSize",
-        "AXHidden",
-        "AXChildren",
-        "AXVisibleChildren",
-        "AXDescription",
-        "AXTitle",
-        "AXValue",
-        "AXIdentifier",
-        "AXEnabled",
-        "AXFocusable",
-        "AXDOMClassList",
-        "AXVerticalScrollBar",
-        "AXHorizontalScrollBar",
-        "AXMenuItemCmdChar",
-        "AXMenuItemCmdModifiers",
-    ]
-
     private let textRoles: Set = [
         "AXStaticText", "AXLink", "AXButton", "AXMenuItem", "AXOutlineRow",
         "AXTreeItem", "AXListItem", "AXCell",
     ]
+
+    private func value(
+        _ attribute: AXAttributePlan.Attribute,
+        in values: [AXAttributePlan.Attribute: Any]
+    )
+        -> Any {
+        values[attribute] ?? NSNull()
+    }
 
     private func node(attribute: CFString, of node: SystemAXNode) -> SystemAXNode? {
         var rawValue: CFTypeRef?

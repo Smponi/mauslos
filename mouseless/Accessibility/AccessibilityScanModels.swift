@@ -91,6 +91,7 @@ nonisolated struct ScanMetrics: Equatable {
     let visitedNodes: Int
     let axCalls: Int
     let axBatchCalls: Int
+    let axRequestedAttributes: Int
     let resultCount: Int
     let mainThreadAXCalls: Int
 }

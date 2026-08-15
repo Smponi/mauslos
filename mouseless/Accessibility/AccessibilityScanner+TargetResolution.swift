@@ -17,7 +17,7 @@ extension AccessibilityScanner {
         }
 
         for _ in 0..<5 {
-            if let snapshot = transport.snapshot(of: candidate),
+            if let snapshot = transport.snapshot(of: candidate, using: .screenTargetResolution),
                snapshot.role == target.identity.role,
                identifiersMatch(snapshot.accessibilityIdentifier, target.identity.accessibilityIdentifier),
                let frame = snapshot.frame,
@@ -53,7 +53,7 @@ extension AccessibilityScanner {
         depth: Int
     )
         -> Node? {
-        guard depth < 30, let snapshot = transport.snapshot(of: node) else {
+        guard depth < 30, let snapshot = transport.snapshot(of: node, using: .menuTargetResolution) else {
             return nil
         }
         let matchesCurrent = pathIndex < path.count && snapshot.label == path[pathIndex]

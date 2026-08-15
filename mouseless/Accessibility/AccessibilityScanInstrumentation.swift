@@ -22,6 +22,7 @@ nonisolated enum AccessibilityScanInstrumentation {
         logger.info("Scan counts visited=\(metrics.visitedNodes, privacy: .public)")
         logger.info("Scan counts ax_calls=\(metrics.axCalls, privacy: .public)")
         logger.info("Scan counts batch_calls=\(metrics.axBatchCalls, privacy: .public)")
+        logger.info("Scan counts requested_attributes=\(metrics.axRequestedAttributes, privacy: .public)")
         logger.info("Scan output results=\(metrics.resultCount, privacy: .public)")
     }
 

@@ -27,15 +27,22 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
     typealias Node = Transport.Node
 
     struct ScanState<Node: Hashable> {
+        let scanPlan: AXAttributePlan
         var targets: [TargetSnapshot] = []
         var visitedNodes = 0
         var axCalls = 0
         var axBatchCalls = 0
+        var axRequestedAttributes = 0
         var mainThreadAXCalls = 0
         var firstResultAt: ContinuousClock.Instant?
         var traversedNodes: Set<Node> = []
-        var snapshots: [Node: AXNodeSnapshot<Node>] = [:]
+        var snapshots: [SnapshotCacheKey<Node>: AXNodeSnapshot<Node>] = [:]
         var actions: [Node: Set<String>] = [:]
+    }
+
+    struct SnapshotCacheKey<Node: Hashable>: Hashable {
+        let node: Node
+        let plan: AXAttributePlan
     }
 
     struct BrowserProcessIdentity: Hashable {
@@ -100,7 +107,7 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
             }
         }
         let startedAt = clock.now()
-        var state = ScanState<Node>()
+        var state = ScanState<Node>(scanPlan: .scan(request.configuration))
         try checkpoint(request)
 
         let application = axCall(state: &state) {
@@ -119,6 +126,7 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
             visitedNodes: state.visitedNodes,
             axCalls: state.axCalls,
             axBatchCalls: state.axBatchCalls,
+            axRequestedAttributes: state.axRequestedAttributes,
             resultCount: targets.count,
             mainThreadAXCalls: state.mainThreadAXCalls
         )
@@ -168,7 +176,7 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
         else {
             return nil
         }
-        return transport.snapshot(of: focused)?.role
+        return transport.snapshot(of: focused, using: .focus)?.role
     }
 
     func checkpoint(_ request: ScanRequest) throws {

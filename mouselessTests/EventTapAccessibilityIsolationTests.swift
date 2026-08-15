@@ -34,6 +34,7 @@ private actor FocusAccessFixture: AccessibilityAccessing {
                 visitedNodes: 0,
                 axCalls: 0,
                 axBatchCalls: 0,
+                axRequestedAttributes: 0,
                 resultCount: 0,
                 mainThreadAXCalls: 0
             )

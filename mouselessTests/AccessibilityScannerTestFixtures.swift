@@ -72,6 +72,28 @@ final class BlockingAXGate: Sendable {
     private let release = DispatchSemaphore(value: 0)
 }
 
+// MARK: - AXAttributePlanRecorder
+
+final class AXAttributePlanRecorder: Sendable {
+    // MARK: - Internal
+
+    var recordedPlans: [AXAttributePlan] {
+        plans.withLock { $0 }
+    }
+
+    func record(_ plan: AXAttributePlan) {
+        plans.withLock { $0.append(plan) }
+    }
+
+    func reset() {
+        plans.withLock { $0.removeAll() }
+    }
+
+    // MARK: - Private
+
+    private let plans = Mutex<[AXAttributePlan]>([])
+}
+
 // MARK: - FixtureAXTransport
 
 struct FixtureAXTransport: AccessibilityTransport {
@@ -82,13 +104,17 @@ struct FixtureAXTransport: AccessibilityTransport {
         blockedNodeID: Int? = nil,
         blockingGate: BlockingAXGate? = nil,
         hitNode: FixtureAXNode? = nil,
-        menuNode: FixtureAXNode? = nil
+        menuNode: FixtureAXNode? = nil,
+        focusedNode: FixtureAXNode? = nil,
+        planRecorder: AXAttributePlanRecorder? = nil
     ) {
         self.root = root
         self.blockedNodeID = blockedNodeID
         self.blockingGate = blockingGate
         self.hitNode = hitNode
         self.menuNode = menuNode
+        self.focusedNode = focusedNode
+        self.planRecorder = planRecorder
     }
 
     // MARK: - Internal
@@ -98,6 +124,8 @@ struct FixtureAXTransport: AccessibilityTransport {
     var blockingGate: BlockingAXGate?
     var hitNode: FixtureAXNode?
     var menuNode: FixtureAXNode?
+    var focusedNode: FixtureAXNode?
+    var planRecorder: AXAttributePlanRecorder?
 
     func application(pid _: pid_t) -> FixtureAXNode {
         root
@@ -108,7 +136,7 @@ struct FixtureAXTransport: AccessibilityTransport {
     }
 
     func focusedElement(of _: FixtureAXNode) -> FixtureAXNode? {
-        nil
+        focusedNode
     }
 
     func enableBrowserAccessibility(for _: FixtureAXNode) -> Int {
@@ -119,7 +147,8 @@ struct FixtureAXTransport: AccessibilityTransport {
         []
     }
 
-    func snapshot(of node: FixtureAXNode) -> AXNodeSnapshot<FixtureAXNode>? {
+    func snapshot(of node: FixtureAXNode, using plan: AXAttributePlan) -> AXNodeSnapshot<FixtureAXNode>? {
+        planRecorder?.record(plan)
         if node.id == blockedNodeID {
             blockingGate?.block()
         }

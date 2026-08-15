@@ -11,13 +11,13 @@ extension AccessibilityScanner {
     )
         throws {
         try checkpoint(request)
-        guard let snapshot = nodeSnapshot(node, state: &state), !snapshot.isHidden else {
+        guard let snapshot = nodeSnapshot(node, using: .menuDiscovery, state: &state), !snapshot.isHidden else {
             return
         }
 
         for (index, child) in snapshot.children.enumerated() {
             try checkpoint(request)
-            guard let childSnapshot = nodeSnapshot(child, state: &state) else {
+            guard let childSnapshot = nodeSnapshot(child, using: .menuDiscovery, state: &state) else {
                 continue
             }
             let title = childSnapshot.label ?? ""

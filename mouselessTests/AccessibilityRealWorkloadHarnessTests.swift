@@ -48,7 +48,8 @@ final class AccessibilityRealWorkloadHarnessTests: XCTestCase {
             .map { index, metrics in
                 "sample=\(index + 1) duration_ns=\(metrics.totalDurationNanoseconds) " +
                     "first_ns=\(metrics.firstUsefulResultNanoseconds ?? 0) visited=\(metrics.visitedNodes) " +
-                    "ax_calls=\(metrics.axCalls) batch_calls=\(metrics.axBatchCalls) results=\(metrics.resultCount)"
+                    "ax_calls=\(metrics.axCalls) batch_calls=\(metrics.axBatchCalls) " +
+                    "requested_attributes=\(metrics.axRequestedAttributes) results=\(metrics.resultCount)"
             }
             .joined(separator: "\n")
         let attachment = XCTAttachment(string: report)

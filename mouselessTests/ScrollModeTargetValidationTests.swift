@@ -113,6 +113,7 @@ private actor ControlledScrollAccess: AccessibilityAccessing {
                 visitedNodes: 1,
                 axCalls: 1,
                 axBatchCalls: 1,
+                axRequestedAttributes: 0,
                 resultCount: 1,
                 mainThreadAXCalls: 0
             )
