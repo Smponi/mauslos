@@ -17,6 +17,18 @@ struct GridLayoutCacheKey: Hashable {
     // MARK: - Lifecycle
 
     init?(screenSize: CGSize, columns: Int, rows: Int) {
+        let maximumColumns = min(GridKeyMapping.columnKeyCodes.count, GridColors.columnBaseColors.count)
+        let maximumRows = GridKeyMapping.cellKeyCodes.count
+        guard screenSize.width.isFinite,
+              screenSize.height.isFinite,
+              screenSize.width > 0,
+              screenSize.height > 0,
+              (1...maximumColumns).contains(columns),
+              (1...maximumRows).contains(rows)
+        else {
+            return nil
+        }
+
         self.screenSize = screenSize
         self.columns = columns
         self.rows = rows
@@ -79,19 +91,11 @@ final class GridLayoutCache {
         }
 
         missCount += 1
-        let layout = CachedGridLayout(screenSize: key.screenSize, columns: key.columns, rows: key.rows)
+        let layout = CachedGridLayout(key: key)
         buildCount += 1
         cachedLayouts[key] = layout
 
         return layout
-    }
-
-    /// Validate dimensions, then atomically get or insert the corresponding layout.
-    func layout(for screenSize: CGSize, columns: Int = 10, rows: Int = 30) -> CachedGridLayout? {
-        guard let key = GridLayoutCacheKey(screenSize: screenSize, columns: columns, rows: rows) else {
-            return nil
-        }
-        return layout(for: key)
     }
 
     /// Deterministically invalidate every cached layout.
@@ -115,23 +119,23 @@ final class GridLayoutCache {
 struct CachedGridLayout {
     // MARK: - Lifecycle
 
-    init(screenSize: CGSize, columns: Int, rows: Int) {
-        self.screenSize = screenSize
-        self.columns = columns
-        self.rows = rows
-        cellWidth = screenSize.width / CGFloat(columns)
-        cellHeight = screenSize.height / CGFloat(rows)
+    fileprivate init(key: GridLayoutCacheKey) {
+        screenSize = key.screenSize
+        columns = key.columns
+        rows = key.rows
+        cellWidth = key.screenSize.width / CGFloat(key.columns)
+        cellHeight = key.screenSize.height / CGFloat(key.rows)
 
         // Pre-compute column colors
-        columnColors = (0..<columns).map { GridColors.columnBaseColors[$0] }
-        columnTintColors = (0..<columns).map { GridColors.columnTintColor(column: $0) }
+        columnColors = (0..<key.columns).map { GridColors.columnBaseColors[$0] }
+        columnTintColors = (0..<key.columns).map { GridColors.columnTintColor(column: $0) }
 
         // Pre-compute all cell data
         var cellData: [CachedCellData] = []
-        cellData.reserveCapacity(columns * rows)
+        cellData.reserveCapacity(key.columns * key.rows)
 
-        for col in 0..<columns {
-            for row in 0..<rows {
+        for col in 0..<key.columns {
+            for row in 0..<key.rows {
                 let x = CGFloat(col) * cellWidth
                 let y = CGFloat(row) * cellHeight
                 let center = CGPoint(x: x + cellWidth / 2, y: y + cellHeight / 2)

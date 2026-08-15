@@ -301,22 +301,30 @@ struct SubCellLabelsCanvas: View {
 // MARK: - Previews
 
 #Preview("Selecting Column") {
-    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
-    let state = GridOverlayState()
-    state.state = .selectingColumn
+    if let key = GridLayoutCacheKey(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30) {
+        let layout = GridLayoutCache.shared.layout(for: key)
+        let state = makePreviewState(state: .selectingColumn)
 
-    return GridOverlayView(stateObject: state, layout: layout)
-        .frame(width: 960, height: 540)
-        .background(Color.black.opacity(0.3))
+        GridOverlayView(stateObject: state, layout: layout)
+            .frame(width: 960, height: 540)
+            .background(Color.black.opacity(0.3))
+    }
 }
 
 #Preview("Selecting Cell") {
-    let layout = CachedGridLayout(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30)
-    let state = GridOverlayState()
-    state.state = .selectingCell(column: 3)
-    state.selectedColumn = 3
+    if let key = GridLayoutCacheKey(screenSize: CGSize(width: 1920, height: 1080), columns: 10, rows: 30) {
+        let layout = GridLayoutCache.shared.layout(for: key)
+        let state = makePreviewState(state: .selectingCell(column: 3), selectedColumn: 3)
 
-    return GridOverlayView(stateObject: state, layout: layout)
-        .frame(width: 960, height: 540)
-        .background(Color.black.opacity(0.3))
+        GridOverlayView(stateObject: state, layout: layout)
+            .frame(width: 960, height: 540)
+            .background(Color.black.opacity(0.3))
+    }
+}
+
+private func makePreviewState(state: GridModeState, selectedColumn: Int? = nil) -> GridOverlayState {
+    let previewState = GridOverlayState()
+    previewState.state = state
+    previewState.selectedColumn = selectedColumn
+    return previewState
 }

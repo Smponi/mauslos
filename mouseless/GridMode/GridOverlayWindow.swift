@@ -9,10 +9,16 @@
 import Cocoa
 import SwiftUI
 
-class GridOverlayWindow: NSWindow {
+@MainActor
+final class GridOverlayWindow: NSWindow {
     // MARK: - Lifecycle
 
-    init() {
+    convenience init() {
+        self.init(layoutCache: .shared)
+    }
+
+    init(layoutCache: GridLayoutCache) {
+        self.layoutCache = layoutCache
         super.init(
             contentRect: NSScreen.main?.frame ?? .zero,
             styleMask: .borderless,
@@ -38,11 +44,20 @@ class GridOverlayWindow: NSWindow {
     ) {
         let screenFrame = config.screenFrame
         let screenSize = screenFrame.size
+        guard let layoutKey = GridLayoutCacheKey(
+            screenSize: screenSize,
+            columns: config.columns,
+            rows: config.rows
+        )
+        else {
+            logWarn(.gridMode, "Grid configuration is outside the supported layout domain")
+            return
+        }
 
-        // Only recreate layout if screen size changed
-        if currentScreenSize != screenSize {
-            currentScreenSize = screenSize
-            currentLayout = GridLayoutCache.shared.layout(for: screenSize)
+        // Only recreate layout if any geometry input changed.
+        if currentLayoutKey != layoutKey {
+            currentLayoutKey = layoutKey
+            currentLayout = layoutCache.layout(for: layoutKey)
 
             // Recreate hosting view with new layout
             if let layout = currentLayout {
@@ -69,8 +84,9 @@ class GridOverlayWindow: NSWindow {
 
     // MARK: - Private
 
+    private let layoutCache: GridLayoutCache
     private var hostingView: NSHostingView<GridOverlayView>?
     private let stateObject = GridOverlayState()
     private var currentLayout: CachedGridLayout?
-    private var currentScreenSize: CGSize?
+    private var currentLayoutKey: GridLayoutCacheKey?
 }
