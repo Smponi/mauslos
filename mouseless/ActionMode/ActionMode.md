@@ -16,7 +16,9 @@ activate
      -> optional menu hierarchy
   -> ScanSnapshot values
   -> ActionScanner.map
-  -> FuzzyMatcher + hint overlay
+  -> LatestActionSearchCoordinator
+     -> ActionSearchWorker
+  -> MainActor result commit + hint overlay
   -> user selects
   -> just-in-time PID/identity resolution
   -> AXPress or AXShowMenu
@@ -53,13 +55,20 @@ There is no independent menu cache or Action-owned AX transport.
 
 ## Fuzzy matching
 
-`FuzzyMatcher` searches title, description, and breadcrumb. It caches lowercase character arrays when items are
-committed and returns matched character indices for linear highlighting.
+`LatestActionSearchCoordinator` owns data/query generations, cancellation, and the only UI commit gate. It snapshots
+`ActionItem` values on the MainActor, then sends them to one injected `ActionSearchWorker`. The worker owns an immutable,
+pre-normalized index on a custom serial executor and searches title, description, and breadcrumb away from the
+MainActor. New query identity is staged before the debounce, so an older result cannot commit in that window.
+
+Ranking preserves the prior score and field preference, uses source order as a stable tie-break, retains only the best
+100 matches in a bounded heap, and materializes highlight indices only for retained rows. Empty queries preserve the
+existing menu-first stable order.
 
 Per-keystroke protections:
 
 - 30 ms query debounce;
-- 100-result render cap;
+- cancellation checkpoints and latest-query-wins commit validation;
+- 100-result top-k/render cap instead of sorting every match;
 - one persistent observable hint overlay instead of remounting `NSHostingView`;
 - cached lowercase hint codes;
 - linear attributed-string highlighting.
@@ -83,8 +92,11 @@ See [Action Mode performance](../../docs/action-mode-performance.md).
 | File | Responsibility |
 |------|----------------|
 | `ActionModeController.swift` | MainActor lifecycle, query, selection |
+| `LatestActionSearchCoordinator.swift` | generations, cancellation, latest-only UI commit |
+| `ActionSearchWorker.swift` | confined index preparation and matching |
+| `ActionSearchRanking.swift` | pure scoring, bounded top-k, stable ordering |
+| `ActionSearchInstrumentation.swift` | count-only query signposts and metrics |
 | `ActionScanner.swift` | pure `ScanSnapshot` mapper |
 | `ActionItem.swift` | value models |
-| `FuzzyMatcher.swift` | indexed matching |
 | `ActionOverlayWindow.swift` / `ActionOverlayView.swift` | palette UI |
 | `../Accessibility/AccessibilityScanner+Menu.swift` | confined menu traversal |

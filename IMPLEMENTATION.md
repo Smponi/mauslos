@@ -103,7 +103,8 @@ Ein Snapshot ist keine Action-Capability. Unmittelbar vor Klick, Drag, Menüakti
 ### Action
 
 Der gemeinsame `.actions`-Scan enthält klickbare Targets und optional die Menü-Hierarchie. `ActionScanner` ist nur
-ein Value-Mapper. `FuzzyMatcher` indexiert gecachte Character-Arrays; die Aktion wird live aufgelöst.
+ein Value-Mapper. `ActionSearchWorker` indexiert gecachte Character-Arrays auf einem eigenen seriellen Executor;
+`LatestActionSearchCoordinator` committed nur die aktuelle Daten-/Query-Generation. Die Aktion wird live aufgelöst.
 
 ### Scroll
 

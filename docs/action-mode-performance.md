@@ -1,10 +1,11 @@
 # Action Mode Performance Architecture
 
-> read_when: debugging Action Mode lag, modifying FuzzyMatcher/HintOverlay/ActionOverlay, adding new data to ActionItem
+> read_when: debugging Action Mode lag, modifying ActionSearchWorker/HintOverlay/ActionOverlay, adding ActionItem data
 
 Action Mode renders a Spotlight-style overlay + on-screen hint labels simultaneously.
-Every keystroke triggers: fuzzy matching → result list update → hint overlay update.
-Without careful architecture this pipeline becomes O(n²) and causes visible input lag.
+Every accepted query triggers fuzzy matching, result-list update, and hint-overlay update. The production scan is capped
+at 300 candidates and the rendered result is capped at 100. Without careful architecture, matching, allocations, and a
+full result sort can occupy the MainActor during input.
 
 This document describes the performance-critical patterns and why they exist.
 
@@ -16,7 +17,7 @@ Before optimization, a single keystroke triggered:
 
 ```
 Keystroke
-  → FuzzyMatcher.match()
+  → ActionSearchWorker.search()
       → lowercased() on EVERY item title/desc/breadcrumb    ← O(n) × items
       → fuzzyScore() with String.distance() per char         ← O(n²) per item
   → ActionOverlayView rebuild
@@ -26,7 +27,8 @@ Keystroke
       → filter loop with lowercased() per hint element         ← O(n) × hints
 ```
 
-Each issue is tolerable alone. Combined across ~200 items × 5 matches × 60fps target = unusable.
+Each issue is tolerable alone. Combined across the candidate set and repeated keystrokes, these costs can produce
+visible input lag.
 
 ---
 
@@ -82,9 +84,9 @@ Both `HintModeDelegate` and `ActionModeController` use this same pattern.
 
 ---
 
-## Fix 2: FuzzyMatcher — Array-Based Indexing (SEVERE)
+## Fix 2: ActionSearchRanking — Array-Based Indexing (SEVERE)
 
-**File:** `mouseless/ActionMode/FuzzyMatcher.swift`
+**File:** `mouseless/ActionMode/ActionSearchRanking.swift`
 
 ### Before
 ```swift
@@ -146,9 +148,9 @@ Single linear walk: O(n) total regardless of match count. Shared helper eliminat
 
 ---
 
-## Fix 4: FuzzyMatcher — Pre-Computed Lowercased Cache (HIGH)
+## Fix 4: ActionSearchWorker — Pre-Computed Lowercased Index (HIGH)
 
-**File:** `mouseless/ActionMode/FuzzyMatcher.swift`
+**File:** `mouseless/ActionMode/ActionSearchWorker.swift`
 
 ### Before
 ```swift
@@ -206,31 +208,47 @@ Additionally, `selectedHint?.lowercased()` is hoisted out of the `ForEach` in `H
 ## Data Flow (Current)
 
 ```
-setItems()                              match(query:)
-    │                                       │
-    ▼                                       ▼
-┌──────────────────┐                ┌───────────────────┐
-│ CachedItem[]     │                │ queryChars =      │
-│  .titleLower     │◄───────────────│ Array(query       │
-│  .descLower      │  fuzzyScore()  │   .lowercased())  │
-│  .breadcrumbLower│  [Char]→[Char] │                   │
-└──────────────────┘                └───────────────────┘
-        │                                   │
-        │  O(1) array index                 │
-        ▼                                   ▼
-┌──────────────────┐                ┌───────────────────┐
-│ FuzzyMatch[]     │────────────────│ ActionOverlayView │
-│  .matchedIndices │                │  linear highlight │
-│  .score          │                │  O(n) per row     │
-└──────────────────┘                └───────────────────┘
-        │
-        ▼
-┌──────────────────┐
-│ HintOverlayState │  ← state mutation only, no view rebuild
-│  .elements       │
-│  .selectedHint   │
-└──────────────────┘
+MainActor                                      ActionSearchWorker custom serial executor
+    │                                                           │
+    │ replace items + data generation ──────────────────────────▶│ normalize immutable index once
+    │ stage query identity; cancel superseded task               │
+    │ after 30 ms, start current query ─────────────────────────▶│ score all candidates
+    │                                                           │ retain best 100 in bounded heap
+    │                                                           │ materialize retained highlights
+    │◀──────────────── result + data/query identity ─────────────│ stable final sort
+    │ generation/current-task guard
+    │ commit observable rows + hint state
+    ▼
+ActionOverlayView + persistent HintOverlayState
 ```
+
+The coordinator is injected per controller; there is no global singleton. The worker is a clear owner, not a
+`Task.detached` or global-queue escape hatch. Cancellation is cooperative for efficiency, while generation and task
+identity at the MainActor commit gate provide correctness even when old work ignores cancellation and finishes later.
+
+## Fix 6: CPU-01 — Confined Latest-Query-Wins Search (P2)
+
+**Files:** `LatestActionSearchCoordinator.swift`, `ActionSearchWorker.swift`, `ActionSearchRanking.swift`
+
+- MainActor work: copy the value snapshot, stage data/query identity, and commit a validated result.
+- Worker work: normalization, fuzzy scoring, partial selection, highlight-index materialization, and final sort.
+- Stable ordering: score descending, then original candidate position; empty query remains menu-first and stable.
+- Reentrancy: every request carries data and query generations. A newer query cancels the previous task immediately,
+  before debounce. Only the current task with both current generations can commit.
+- Work bound at the production cap: all 300 candidates may be evaluated, but at most 100 matches receive highlight
+  arrays and enter the final sort. Previously, every match was materialized and the complete match set was sorted.
+
+`ActionSearchInstrumentation` emits one interval with counts per query. It records candidate/evaluated/matched/retained/
+materialized counts and ranking comparisons, but never query text, item content, target identity, or per-candidate
+events. Tests inject deterministic workers and controlled continuations; no timing sleeps are required.
+
+### Why not Metal
+
+The bounded workload is at most 300 short, variable-length Unicode values with data-dependent branches and stable
+CPU-side ordering. Encoding buffers, dispatching a GPU kernel, transferring results back, and reconstructing highlight
+indices would add fixed work larger than this small batch while complicating cancellation and determinism. CPU
+confinement plus pre-normalization and top-k removes the MainActor contention without GPU setup/transfer cost. Revisit
+only if Instruments shows materially larger candidate sets or sustained matching throughput, not from API fashion.
 
 ---
 
@@ -241,7 +259,8 @@ These were already in place before the optimization:
 | Mechanism | Location | Purpose |
 |-----------|----------|---------|
 | 30ms debounce | `ActionModeController.updateQuery()` | Prevents matching on every keystroke during fast typing |
-| 100-item cap | `FuzzyMatcher.match()` | Limits rendered rows |
+| Immediate query staging | `LatestActionSearchCoordinator` | Invalidates older work before the debounce expires |
+| 100-item top-k | `ActionSearchRanking` | Bounds materialization and final sorting, not only rendering |
 | Cache check | `updateHintHighlight()` | Skips HintOverlay update when query+selection unchanged |
 | Common scoped scanner | `AccessibilityScanner` + `ActionScanner` mapper | One PID-bound value snapshot for menu and hint targets |
 
@@ -251,6 +270,7 @@ These were already in place before the optimization:
 
 1. **Never create new NSHostingView per update.** Mutate `@Observable` state.
 2. **Never use `String.distance(from:to:)` or `string.index(_:offsetBy:)` in loops.** Convert to `[Character]` first.
-3. **Cache `lowercased()`** at data-entry time (setItems/scan), not per-query.
-4. **Profile with Instruments** (Time Profiler) if adding new per-keystroke work.
-5. **Keep the debounce.** 30ms is the sweet spot — shorter causes wasted work on fast typing, longer adds perceived lag.
+3. **Cache `lowercased()`** at index-preparation time, not per-query.
+4. **Preserve data/query identity and the MainActor commit gate.** Cancellation alone is not a correctness guarantee.
+5. **Keep the top-k bound and stable source-order tie-break.** Do not restore a full match-set sort.
+6. **Profile with Instruments** (Time Profiler + signposts) before changing the debounce or executor boundary.
