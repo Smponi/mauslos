@@ -51,7 +51,7 @@ nonisolated struct ScanRequest {
 
 // MARK: - AccessibilityTargetKind
 
-nonisolated enum AccessibilityTargetKind: Equatable {
+nonisolated enum AccessibilityTargetKind: Equatable, Sendable {
     case clickable
     case menuItem
     case scrollArea
@@ -59,7 +59,7 @@ nonisolated enum AccessibilityTargetKind: Equatable {
 
 // MARK: - TargetIdentity
 
-nonisolated struct TargetIdentity: Equatable {
+nonisolated struct TargetIdentity: Equatable, Sendable {
     let pid: pid_t
     let role: String
     let subrole: String
@@ -70,7 +70,7 @@ nonisolated struct TargetIdentity: Equatable {
 
 // MARK: - TargetSnapshot
 
-nonisolated struct TargetSnapshot: Identifiable, Equatable {
+nonisolated struct TargetSnapshot: Identifiable, Equatable, Sendable {
     let id: UUID
     let identity: TargetIdentity
     let kind: AccessibilityTargetKind

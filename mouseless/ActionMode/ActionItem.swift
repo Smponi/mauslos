@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - ActionSource
 
-nonisolated enum ActionSource: Hashable {
+nonisolated enum ActionSource: Hashable, Sendable {
     case hint
     case menu
 }
@@ -12,7 +12,7 @@ nonisolated enum ActionSource: Hashable {
 
 /// Search/UI projection retaining only the stable value identity needed for
 /// just-in-time target resolution immediately before execution.
-nonisolated struct ActionItem: Identifiable, Equatable {
+nonisolated struct ActionItem: Identifiable, Equatable, Sendable {
     let target: TargetSnapshot
     let title: String
     let description: String?
@@ -34,7 +34,7 @@ nonisolated struct ActionItem: Identifiable, Equatable {
 
 // MARK: - FuzzyMatch
 
-nonisolated struct FuzzyMatch: Identifiable {
+nonisolated struct FuzzyMatch: Identifiable, Sendable {
     let item: ActionItem
     let score: Int
     let matchedIndices: [Int]
