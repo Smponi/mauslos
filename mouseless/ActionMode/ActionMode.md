@@ -39,8 +39,8 @@ It never stores `AXUIElement`. Enter and Shift+Enter call `AccessibilityAccessin
 `.showMenu`. The scanner recreates the target application element for the snapshot PID, resolves and validates the
 target, then performs the action on its serial executor.
 
-App switches deactivate the mode. `LatestScanCoordinator` prevents stale PID/generation results from replacing the
-current item list.
+App switches deactivate the mode. Every activation starts a fresh scan; Action Mode has no result cache.
+`LatestScanCoordinator` prevents stale PID/generation results from replacing the current item list.
 
 ## Menu traversal
 

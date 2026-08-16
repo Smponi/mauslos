@@ -88,7 +88,7 @@ nonisolated struct AXAttributePlan: Hashable {
         case .focus:
             [.role]
         case .screenTargetResolution:
-            [.role, .frame, .position, .size, .identifier]
+            [.role, .subrole, .frame, .position, .size, .description, .title, .value, .identifier]
         case .menuTargetResolution:
             [.role, .children, .description, .title, .value]
         }

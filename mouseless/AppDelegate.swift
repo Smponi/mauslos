@@ -141,7 +141,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 )
             },
-            cache: HintCacheManager.shared,
             presentation: MouselessRuntimePresentation()
         )
         runtime.onStateChange = { [weak self] _ in

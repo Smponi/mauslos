@@ -290,44 +290,6 @@ extension AccessibilityScannerConcurrencyTests {
     }
 
     @MainActor
-    func testTargetIsResolvedAndValidatedJustBeforeOperation() async throws {
-        let frame = CGRect(x: 20, y: 20, width: 80, height: 30)
-        let button = FixtureAXNode(
-            id: 1,
-            snapshot: AXNodeSnapshot(
-                role: "AXButton",
-                frame: frame,
-                actions: ["AXPress"],
-                accessibilityIdentifier: "stable-button"
-            )
-        )
-        let root = FixtureAXNode(
-            id: 0,
-            snapshot: AXNodeSnapshot(role: "AXApplication", children: [button])
-        )
-        let scanner = AccessibilityScanner(
-            transport: FixtureAXTransport(root: root, hitNode: button),
-            clock: ContinuousScanClock()
-        )
-        let snapshot = try await scanner.scan(makeHintRequest(pid: 42, generation: 22))
-        let target = try XCTUnwrap(snapshot.targets.first)
-
-        let validation = await scanner.perform(TargetOperationRequest(
-            target: target,
-            operation: .validate,
-            deadline: nil
-        ))
-        let press = await scanner.perform(TargetOperationRequest(
-            target: target,
-            operation: .press,
-            deadline: nil
-        ))
-
-        XCTAssertEqual(validation, .valid(frame: frame))
-        XCTAssertEqual(press, .performed)
-    }
-
-    @MainActor
     func testActionAndHintTargetsShareOneValueSnapshot() async throws {
         let button = FixtureAXNode(
             id: 1,

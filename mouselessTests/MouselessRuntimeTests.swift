@@ -7,11 +7,9 @@ import XCTest
 final class MouselessRuntimeTests: XCTestCase {
     func testStartAndStopOwnTheCompleteResourceLifecycle() async {
         let input = RecordingRuntimeInput()
-        let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
         let runtime = MouselessRuntime(
             makeInput: { input },
-            cache: cache,
             presentation: presentation
         )
 
@@ -20,7 +18,6 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(startResult, .started)
         XCTAssertEqual(runtime.state, .running)
         XCTAssertEqual(input.startCount, 1)
-        XCTAssertEqual(cache.startCount, 1)
         XCTAssertEqual(presentation.showCount, 1)
 
         await runtime.stop(reason: .appDisabled)
@@ -28,22 +25,13 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.state, .disabled)
         XCTAssertEqual(input.quiesceReasons, [.appDisabled])
         XCTAssertEqual(input.drainCount, 1)
-        XCTAssertEqual(cache.quiesceCount, 1)
-        XCTAssertEqual(cache.drainCount, 1)
         XCTAssertEqual(presentation.hideCount, 1)
     }
 
     func testRepeatedStopIsIdempotent() async {
         let input = RecordingRuntimeInput()
-        let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
-        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
-        cache.onDrainStart = {
-            XCTAssertEqual(runtime.state, .stopping)
-            XCTAssertEqual(input.quiesceReasons, [.appDisabled])
-            XCTAssertEqual(cache.quiesceCount, 1)
-            XCTAssertEqual(presentation.hideCount, 1)
-        }
+        let runtime = MouselessRuntime(makeInput: { input }, presentation: presentation)
         _ = await runtime.start()
 
         await runtime.stop(reason: .appDisabled)
@@ -51,13 +39,10 @@ final class MouselessRuntimeTests: XCTestCase {
 
         XCTAssertEqual(input.quiesceReasons, [.appDisabled])
         XCTAssertEqual(input.drainCount, 1)
-        XCTAssertEqual(cache.quiesceCount, 1)
-        XCTAssertEqual(cache.drainCount, 1)
         XCTAssertEqual(presentation.hideCount, 1)
     }
 
     func testReenableCreatesExactlyOneFreshInputResourceSet() async {
-        let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
         var inputs: [RecordingRuntimeInput] = []
         let runtime = MouselessRuntime(
@@ -66,7 +51,6 @@ final class MouselessRuntimeTests: XCTestCase {
                 inputs.append(input)
                 return input
             },
-            cache: cache,
             presentation: presentation
         )
 
@@ -78,7 +62,6 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(inputs.map(\.startCount), [1, 1])
         XCTAssertEqual(inputs[0].quiesceReasons, [.appDisabled])
         XCTAssertTrue(inputs[1].quiesceReasons.isEmpty)
-        XCTAssertEqual(cache.startCount, 2)
         XCTAssertEqual(presentation.showCount, 2)
         XCTAssertEqual(runtime.state, .running)
     }
@@ -87,7 +70,6 @@ final class MouselessRuntimeTests: XCTestCase {
         let input = RecordingRuntimeInput()
         let runtime = MouselessRuntime(
             makeInput: { input },
-            cache: RecordingRuntimeCache(),
             presentation: RecordingRuntimePresentation()
         )
 
@@ -106,9 +88,8 @@ final class MouselessRuntimeTests: XCTestCase {
     func testEventTapStartFailureRollsBackEveryAcquiredResource() async {
         let input = RecordingRuntimeInput()
         input.startResult = false
-        let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
-        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        let runtime = MouselessRuntime(makeInput: { input }, presentation: presentation)
 
         let result = await runtime.start()
 
@@ -116,27 +97,24 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.state, .disabled)
         XCTAssertEqual(input.quiesceReasons, [.eventTapFailure])
         XCTAssertEqual(input.drainCount, 1)
-        XCTAssertEqual(cache.quiesceCount, 1)
-        XCTAssertEqual(cache.drainCount, 1)
         XCTAssertEqual(presentation.showCount, 0)
         XCTAssertEqual(presentation.hideCount, 1)
     }
 
     func testStopReportsStoppingUntilBackgroundResourcesDrain() async {
         let input = RecordingRuntimeInput()
-        let cache = RecordingRuntimeCache()
-        cache.suspendDrain = true
+        input.suspendDrain = true
         let presentation = RecordingRuntimePresentation()
-        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        let runtime = MouselessRuntime(makeInput: { input }, presentation: presentation)
         _ = await runtime.start()
 
         let stopTask = Task { await runtime.stop(reason: .appDisabled) }
-        await cache.waitUntilDrainStarted()
+        await input.waitUntilDrainStarted()
 
         XCTAssertEqual(runtime.state, .stopping)
         XCTAssertEqual(presentation.hideCount, 1)
 
-        cache.resumeDrain()
+        input.resumeDrain()
         _ = await stopTask.value
         XCTAssertEqual(runtime.state, .disabled)
     }
@@ -144,9 +122,8 @@ final class MouselessRuntimeTests: XCTestCase {
     func testFailedDragReleaseRetainsOwnerAndRetryReachesDisabled() async {
         let input = RecordingRuntimeInput()
         input.quiesceResults = [.interactionReleaseFailed, .quiesced]
-        let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
-        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        let runtime = MouselessRuntime(makeInput: { input }, presentation: presentation)
         _ = await runtime.start()
 
         let firstResult = await runtime.stop(reason: .appDisabled)
@@ -163,22 +140,21 @@ final class MouselessRuntimeTests: XCTestCase {
 
     func testOverlappingStopsJoinOneDrainBeforePublishingDisabled() async {
         let input = RecordingRuntimeInput()
-        let cache = RecordingRuntimeCache()
-        cache.suspendDrain = true
+        input.suspendDrain = true
         let presentation = RecordingRuntimePresentation()
-        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        let runtime = MouselessRuntime(makeInput: { input }, presentation: presentation)
         _ = await runtime.start()
 
         let firstStop = Task { await runtime.stop(reason: .appDisabled) }
-        await cache.waitUntilDrainStarted()
+        await input.waitUntilDrainStarted()
         let secondStop = Task { await runtime.stop(reason: .eventTapFailure) }
         await Task.yield()
 
         XCTAssertEqual(runtime.state, .stopping)
         XCTAssertEqual(input.quiesceReasons, [.appDisabled])
-        XCTAssertEqual(cache.drainCount, 1)
+        XCTAssertEqual(input.drainCount, 1)
 
-        cache.resumeDrain()
+        input.resumeDrain()
         let firstResult = await firstStop.value
         let secondResult = await secondStop.value
 
@@ -186,31 +162,26 @@ final class MouselessRuntimeTests: XCTestCase {
         XCTAssertEqual(secondResult, .stopped)
         XCTAssertEqual(runtime.state, .disabled)
         XCTAssertEqual(input.drainCount, 1)
-        XCTAssertEqual(cache.drainCount, 1)
     }
 
     func testOwnerDeinitQuiesceUsesTheCompleteSynchronousPath() async {
         let input = RecordingRuntimeInput()
-        let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
-        let runtime = MouselessRuntime(makeInput: { input }, cache: cache, presentation: presentation)
+        let runtime = MouselessRuntime(makeInput: { input }, presentation: presentation)
         _ = await runtime.start()
 
         runtime.quiesceForOwnerDeinitialization()
 
         XCTAssertEqual(runtime.state, .stopping)
         XCTAssertEqual(input.quiesceReasons, [.ownerDeinitialized])
-        XCTAssertEqual(cache.quiesceCount, 1)
         XCTAssertEqual(presentation.hideCount, 1)
     }
 
     func testRuntimeDeinitQuiescesEveryOwnedResource() async {
         let input = RecordingRuntimeInput()
-        let cache = RecordingRuntimeCache()
         let presentation = RecordingRuntimePresentation()
         var runtime: MouselessRuntime? = MouselessRuntime(
             makeInput: { input },
-            cache: cache,
             presentation: presentation
         )
         _ = await runtime?.start()
@@ -218,7 +189,6 @@ final class MouselessRuntimeTests: XCTestCase {
         runtime = nil
 
         XCTAssertEqual(input.quiesceReasons, [.ownerDeinitialized])
-        XCTAssertEqual(cache.quiesceCount, 1)
         XCTAssertEqual(presentation.hideCount, 1)
     }
 }
@@ -227,8 +197,11 @@ final class MouselessRuntimeTests: XCTestCase {
 
 @MainActor
 private final class RecordingRuntimeInput: MouselessInputControlling {
+    // MARK: - Internal
+
     var startResult = true
     var quiesceResults: [MouselessInputQuiesceResult] = []
+    var suspendDrain = false
     private(set) var startCount = 0
     private(set) var quiesceReasons: [MouselessRuntimeStopReason] = []
     private(set) var drainCount = 0
@@ -246,36 +219,6 @@ private final class RecordingRuntimeInput: MouselessInputControlling {
 
     func drain() async {
         drainCount += 1
-    }
-
-    func settingsDidChange() async {
-        settingsChangeCount += 1
-    }
-}
-
-// MARK: - RecordingRuntimeCache
-
-@MainActor
-private final class RecordingRuntimeCache: RuntimeCacheControlling {
-    // MARK: - Internal
-
-    private(set) var startCount = 0
-    private(set) var quiesceCount = 0
-    private(set) var drainCount = 0
-    var suspendDrain = false
-    var onDrainStart: (() -> Void)?
-
-    func start() async throws {
-        startCount += 1
-    }
-
-    func quiesce() {
-        quiesceCount += 1
-    }
-
-    func drain() async {
-        drainCount += 1
-        onDrainStart?()
         drainStarted = true
         drainWaiters.forEach { $0.resume() }
         drainWaiters = []
@@ -285,6 +228,10 @@ private final class RecordingRuntimeCache: RuntimeCacheControlling {
         await withCheckedContinuation { continuation in
             drainContinuation = continuation
         }
+    }
+
+    func settingsDidChange() async {
+        settingsChangeCount += 1
     }
 
     func waitUntilDrainStarted() async {

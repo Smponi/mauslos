@@ -98,12 +98,12 @@ For every experiment, record:
 
 - app and representative state;
 - hardware and macOS build;
-- cold/warm cache state;
+- cold/warm target-process state;
 - 20+ sample p50/p95 for total and first useful result;
 - visited nodes, AX calls, batch calls, requested attributes, result count;
 - target-app and Mouseless main-thread effects;
 - cancellation/app-switch behavior;
 - semantic regressions in hint generation, dedupe, coordinates, actions, and scroll selection.
 
-The provisional budgets remain: cached first frame <16 ms, native-simple p95 <200 ms, Electron p95 <400 ms, and
-Xcode p95 <800 ms. They are targets until measured.
+The provisional budgets remain: fresh Hint first frame/native-simple p95 <200 ms, Electron p95 <400 ms, and Xcode
+p95 <800 ms. They are targets until measured.

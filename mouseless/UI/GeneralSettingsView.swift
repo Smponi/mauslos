@@ -97,15 +97,6 @@ struct GeneralSettingsView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
 
-                // Smart Cache Invalidation
-                Toggle("Smart Cache Invalidation", isOn: $settings.uiChangeWatcherEnabled)
-                    .accessibilityLabel("Smart Cache Invalidation")
-                Text(
-                    "Watches for UI changes to refresh hint cache automatically. Disable if you experience high CPU from notification-heavy apps (cache falls back to 30s TTL)."
-                )
-                .font(.caption)
-                .foregroundColor(.secondary)
-
                 // Electron Support
                 Toggle("Enable Electron App Support", isOn: $settings.electronAccessibilityEnabled)
                     .accessibilityLabel("Electron App Support")
