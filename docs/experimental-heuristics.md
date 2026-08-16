@@ -37,11 +37,10 @@ Post-processing:
 These are behavior policies, not evidence that the underlying node is truly clickable. The action path still
 re-resolves and validates PID, identity, and frame immediately before use.
 
-## Cache interaction
+## Freshness
 
-`HintCacheManager` stores only value projections, keyed by PID with a 30-second TTL. Structural/focus/window/menu
-notifications invalidate through `UIChangeWatcher` after 500 ms. A cached target never carries a live
-`AXUIElement` and is not used directly as an action capability.
+Hint and Action Mode scan fresh on every activation. Experimental candidates are never presented from a prior result
+snapshot. Action-time resolution still validates current semantic identity and frame before use.
 
 ## Evaluation
 
@@ -63,5 +62,4 @@ behavior coherent.
 | `Accessibility/AccessibilityScanner+Traversal.swift` | standard and heuristic candidacy, dedupe |
 | `Accessibility/SystemAccessibilityTransport.swift` | batch value extraction |
 | `Accessibility/AccessibilityScanModels.swift` | immutable configuration and target values |
-| `HintMode/HintCacheManager.swift` | PID-bound value cache |
 | `Core/UserSettings.swift` | persisted opt-in setting |

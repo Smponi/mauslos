@@ -18,8 +18,7 @@ extension AccessibilityScanner {
 
         for _ in 0..<5 {
             if let snapshot = transport.snapshot(of: candidate, using: .screenTargetResolution),
-               snapshot.role == target.identity.role,
-               identifiersMatch(snapshot.accessibilityIdentifier, target.identity.accessibilityIdentifier),
+               screenIdentityMatches(snapshot, target: target),
                let frame = snapshot.frame,
                frame.intersects(expectedFrame.insetBy(dx: -8, dy: -8)) {
                 return (candidate, frame)
@@ -76,10 +75,21 @@ extension AccessibilityScanner {
         return nil
     }
 
-    func identifiersMatch(_ current: String?, _ expected: String?) -> Bool {
-        guard let expected else {
-            return true
+    func screenIdentityMatches(_ current: AXNodeSnapshot<Node>, target: TargetSnapshot) -> Bool {
+        guard current.role == target.identity.role,
+              current.subrole == target.identity.subrole
+        else {
+            return false
         }
-        return current == expected
+        if let expectedIdentifier = target.identity.accessibilityIdentifier {
+            return current.accessibilityIdentifier == expectedIdentifier
+        }
+        guard current.accessibilityIdentifier == nil,
+              let expectedLabel = target.label,
+              !expectedLabel.isEmpty
+        else {
+            return false
+        }
+        return current.label == expectedLabel
     }
 }

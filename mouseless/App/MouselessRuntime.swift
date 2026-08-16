@@ -19,7 +19,6 @@ enum MouselessRuntimeFailure: Equatable {
 // MARK: - MouselessRuntimeStartFailure
 
 enum MouselessRuntimeStartFailure: Equatable {
-    case cacheUnavailable
     case eventTapUnavailable
     case transitionCancelled
 }
@@ -73,15 +72,6 @@ extension MouselessInputControlling {
     func cancelActiveInteractionForSleep() {}
 }
 
-// MARK: - RuntimeCacheControlling
-
-@MainActor
-protocol RuntimeCacheControlling: AnyObject {
-    func start() async throws
-    func quiesce()
-    func drain() async
-}
-
 // MARK: - RuntimePresenting
 
 @MainActor
@@ -106,11 +96,9 @@ final class MouselessRuntime {
 
     init(
         makeInput: @escaping @MainActor () -> any MouselessInputControlling,
-        cache: any RuntimeCacheControlling,
         presentation: any RuntimePresenting
     ) {
         self.makeInput = makeInput
-        self.cache = cache
         self.presentation = presentation
     }
 
@@ -151,13 +139,6 @@ final class MouselessRuntime {
         let candidate = makeInput()
         input = candidate
 
-        do {
-            try await cache.start()
-        } catch {
-            await rollback(candidate: candidate, generation: expectedGeneration, failure: .cacheUnavailable)
-            return .failed(.cacheUnavailable)
-        }
-
         guard isStarting(generation: expectedGeneration) else {
             await rollback(candidate: candidate, generation: expectedGeneration, failure: .transitionCancelled)
             return .failed(.transitionCancelled)
@@ -190,7 +171,6 @@ final class MouselessRuntime {
         let expectedGeneration = generation
         let currentInput = input
         let inputResult = currentInput?.quiesce(reason: reason) ?? .quiesced
-        cache.quiesce()
         presentation.hide()
 
         let stopID = UUID()
@@ -219,7 +199,6 @@ final class MouselessRuntime {
         state = .stopping
         generation &+= 1
         _ = input?.quiesce(reason: .appTermination)
-        cache.quiesce()
         presentation.hide()
     }
 
@@ -230,7 +209,6 @@ final class MouselessRuntime {
         state = .stopping
         generation &+= 1
         _ = input?.quiesce(reason: .ownerDeinitialized)
-        cache.quiesce()
         presentation.hide()
     }
 
@@ -263,7 +241,6 @@ final class MouselessRuntime {
     // MARK: - Private
 
     private let makeInput: @MainActor () -> any MouselessInputControlling
-    private let cache: any RuntimeCacheControlling
     private let presentation: any RuntimePresenting
     private var input: (any MouselessInputControlling)?
     private var stopTask: (id: UUID, task: Task<MouselessRuntimeStopResult, Never>)?
@@ -276,7 +253,6 @@ final class MouselessRuntime {
     )
         async -> MouselessRuntimeStopResult {
         await currentInput?.drain()
-        await cache.drain()
 
         guard generation == expectedGeneration, state == .stopping else {
             return .failed(.interactionReleaseFailed)
@@ -307,10 +283,8 @@ final class MouselessRuntime {
         generation &+= 1
         let rollbackGeneration = generation
         let inputResult = candidate.quiesce(reason: .eventTapFailure)
-        cache.quiesce()
         presentation.hide()
         await candidate.drain()
-        await cache.drain()
         guard generation == rollbackGeneration else {
             return
         }

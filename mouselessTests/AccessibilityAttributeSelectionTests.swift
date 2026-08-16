@@ -208,7 +208,8 @@ final class AccessibilityAttributeSelectionTests: XCTestCase {
             snapshot: AXNodeSnapshot(
                 role: "AXButton",
                 frame: CGRect(x: 20, y: 20, width: 80, height: 30),
-                actions: ["AXPress"]
+                actions: ["AXPress"],
+                accessibilityIdentifier: "fixture-button"
             )
         )
     }

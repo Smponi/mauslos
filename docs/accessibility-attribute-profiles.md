@@ -55,14 +55,14 @@ Rejected shapes:
 | Action menu discovery | yes | yes | — | yes | yes | — | yes | yes | yes | — | — | — | yes | 11 |
 | Scroll scan | yes | yes | yes | yes | yes | yes | yes | yes | — | — | — | yes | — | 14 |
 | Focus role | yes | — | — | — | — | — | — | — | — | — | — | — | — | 1 |
-| Screen target resolution | yes | — | yes | — | — | — | — | yes | — | — | — | — | — | 5 |
+| Screen target resolution | yes | yes | yes | — | — | — | yes | yes | — | — | — | — | — | 9 |
 | Menu target resolution | yes | — | — | — | yes | — | yes | — | — | — | — | — | — | 5 |
 
 The former fixed batch requested all 19 attributes for every snapshot. Static per-batch payload reduction is
 therefore exact: standard Hint/Action 7 attributes (36.8%), experimental Hint/Action 5 (26.3%), Menu 8 (42.1%),
-Scroll 5 (26.3%), Focus 18 (94.7%), and either target-resolution path 14 (73.7%). The number of batch IPC calls is
-unchanged; this optimization reduces values requested and materialized within each call. Real latency claims still
-require the workload protocol in [Accessibility scanning](accessibility-scanning.md).
+Scroll 5 (26.3%), Focus 18 (94.7%), Screen target resolution 10 (52.6%), and Menu target resolution 14 (73.7%). The
+number of batch IPC calls is unchanged; this optimization reduces values requested and materialized within each call.
+Real latency claims still require the workload protocol in [Accessibility scanning](accessibility-scanning.md).
 
 ## Ownership and verification
 

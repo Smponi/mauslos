@@ -105,13 +105,6 @@ class HintModeController: HintModeControlling {
             return
         }
 
-        let cachedElements = HintCacheManager.shared.getCachedElements(for: application.pid)
-        if !cachedElements.isEmpty {
-            showElements(cachedElements)
-            HintCacheManager.shared.refresh(application: application)
-            return
-        }
-
         let makeRequest: LatestScanCoordinator.MakeRequest = { generation in
             ScanRequestFactory.make(
                 application: application,

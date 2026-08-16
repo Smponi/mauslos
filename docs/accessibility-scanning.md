@@ -1,6 +1,6 @@
 # Accessibility scanning
 
-> read_when: changing AX traversal, target resolution, cache invalidation, scan cancellation, performance metrics, or
+> read_when: changing AX traversal, target resolution, scan cancellation, performance metrics, or
 > Hint/Action/Scroll scan behavior
 
 Attribute selection and the per-operation matrix are specified in
@@ -17,7 +17,7 @@ Three viable interfaces were evaluated before implementation.
 |---------|-------|----------|----------|--------------|-------------|
 | Per-mode services: `HintScanning`, `ActionScanning`, `ScrollScanning` | Medium; each can be optimized alone | Good within a mode, poor across AX concerns | Low; transports and traversal drift | Each caller invents lifecycle rules | Good locally, weak cross-mode invariants |
 | Streaming `AsyncThrowingStream<TargetSnapshot>` | Deep producer; supports progressive display | Cancellation and partial state spread into every UI | Medium; one stream, many policies | Strong producer cancellation, complicated stale partial commits | Harder deterministic ordering and snapshot assertions |
-| Unified scoped request/complete snapshot plus latest-wins coordinator | Deep AX module, shallow callers | AX ownership, traversal, and metrics colocated | High across Hint, Action, Scroll, cache, focus, and actions | Explicit checkpoints plus commit guard | Pure transport/clock fixtures; deterministic lifecycle tests |
+| Unified scoped request/complete snapshot plus latest-wins coordinator | Deep AX module, shallow callers | AX ownership, traversal, and metrics colocated | High across Hint, Action, Scroll, focus, and actions | Explicit checkpoints plus commit guard | Pure transport/clock fixtures; deterministic lifecycle tests |
 
 The third variant was selected. Streaming could improve time-to-first-frame later, but it would make partial-result
 ownership and app-switch invalidation part of every mode. The current design records first-useful-result latency
@@ -89,7 +89,7 @@ Production creates one serial queue and injects it into both `AccessibilityScann
 
 `SystemAXNode` is a retained, deliberately non-Sendable handle. It exists only inside the scanner actor.
 `SystemAccessibilityTransport` is stateless. No `AXUIElement`, `AXElementRef`, `Unmanaged`, observer, or
-run-loop source appears in a request, result, mode, or cache.
+run-loop source appears in a request, result, or mode.
 
 Serial execution is a correctness decision and the initial performance policy. Accessibility requests are
 synchronous cross-process calls, and target applications commonly serialize relevant UI work. More local workers
@@ -132,7 +132,7 @@ Scroll.
 `cancel()` increments generation, clears PID, cancels the task, and removes its commit capability.
 
 AX APIs cannot cancel a synchronous IPC call already executing. Cancellation is therefore cooperative at the next
-scan boundary. The stronger guarantee is at the state seam: a cancelled or stale task cannot update UI/cache state,
+scan boundary. The stronger guarantee is at the state seam: a cancelled or stale task cannot update UI state,
 even if the system call later returns.
 
 ## Target actions
@@ -141,21 +141,20 @@ Snapshots are observations, not capabilities. Immediately before use:
 
 - create a fresh application element for the snapshot PID;
 - for screen targets, hit-test the expected frame center and walk a bounded parent chain;
-- match role, optional accessibility identifier, and expected frame tolerance;
+- match role and subrole, then either an exact accessibility identifier or—only when both identifiers are absent—an
+  exact, non-empty semantic label;
+- require the freshly read frame to remain within the expected frame tolerance;
 - for menu targets, traverse the recorded menu breadcrumb;
 - validate or perform the requested action on the confined executor.
 
 A mismatch returns `.staleTarget`. Click and drag use the newly validated frame, not a cached coordinate. Scroll
 selection similarly validates before committing its target point.
 
-## Cache and observation
+## Hint freshness
 
-`HintCacheManager` stores only `HintableElement` value projections, keyed by PID with a 30-second TTL.
-`UIChangeWatcher` invalidates after a 500 ms debounce for structural/focus/window/menu notifications.
-
-The observer callback never reads its callback `AXUIElement`; it invokes a Sendable closure. Registration and live
-observer ownership remain on the shared Accessibility executor. Separate tokens allow cache and VIM focus observers
-to coexist.
+Hint Mode has no result cache. Every activation waits for a fresh PID-bound scan before accepting or rendering hints.
+This correctness rule covers scroll and layout changes that AX observers do not report. Action Mode likewise scans
+fresh on every activation.
 
 ## Event-tap protection
 
@@ -218,14 +217,14 @@ MOUSELESS_AX_PERF_PID=<pid> xcodebuild test -scheme mouseless -destination 'plat
 ```
 
 It performs five scans and attaches count-only samples to the test result. It has no CI timing threshold; machine,
-target state, Accessibility permission, cold caches, and app workload materially affect latency.
+target state, Accessibility permission, process warm-up, and app workload materially affect latency.
 
 ## Instruments protocol
 
 Use a release-like build and Instruments “Points of Interest” plus Time Profiler:
 
 1. grant Accessibility and Input Monitoring to the measured app;
-2. record a cold uncached activation, a warm cache activation, cancellation during a scan, and a rapid app switch;
+2. record a cold-process activation, a warm-process activation, cancellation during a scan, and a rapid app switch;
 3. repeat at least 20 times for Finder/native-simple, a representative Electron app, and Xcode with a real project;
 4. inspect `Accessibility Scan`, `First Useful Result`, cancellation, and stale-discard signposts;
 5. verify no AX stack is present on the main thread or event-tap callback;
@@ -236,7 +235,7 @@ Provisional review budgets—not measured success claims:
 
 | Workload | Provisional target |
 |----------|--------------------|
-| Cached first frame | <16 ms |
+| Fresh Hint first frame | <200 ms |
 | Native simple p95 | <200 ms |
 | Electron p95 | <400 ms |
 | Xcode p95 | <800 ms |

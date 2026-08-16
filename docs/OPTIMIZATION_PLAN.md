@@ -1,6 +1,6 @@
 # Accessibility performance plan
 
-> read_when: debugging scan latency, Xcode/native-app lag, changing AX attributes, cache invalidation, or the shared
+> read_when: debugging scan latency, Xcode/native-app lag, changing AX attributes, or the shared
 > Accessibility runtime
 
 Goal: keep input and overlay work responsive while bounding synchronous Accessibility IPC. Latency budgets below are
@@ -12,7 +12,8 @@ provisional review targets, not measured achievements.
 |------------|--------|----------|
 | Dedicated non-MainActor AX executor | Complete | custom serial actor executor; deterministic main-thread regression |
 | PID-bound immutable requests | Complete | explicit app/desktop/config/generation/deadline |
-| Value-only result seam | Complete | no live AX handles in snapshots, modes, or cache |
+| Value-only result seam | Complete | no live AX handles in snapshots or modes |
+| Fresh Hint activation | Complete | no result cache; every activation scans current PID-bound AX state |
 | Latest-request-wins | Complete | PID + generation + cancellation commit gate |
 | Common Hint/Action/Scroll transport | Complete | one scoped scanner and runtime |
 | Batch attribute reads | Complete | one multiple-attribute request per visited node |
@@ -32,7 +33,7 @@ Accessibility reads are synchronous cross-process requests. Optimization has fou
 1. keep every call off latency-sensitive executors;
 2. visit fewer nodes;
 3. request required attributes in batches;
-4. avoid scans whose value state is already usable.
+4. avoid redundant work within each scan without reusing presentation state across activations.
 
 Local subtree fan-out is not assumed to be faster. The target application frequently serializes UI work, so more
 workers may only increase contention and weaken ownership. The production runtime uses one serial, user-initiated
@@ -74,11 +75,10 @@ IPC cost without Instruments data.
 - web wrappers preserve depth only within web content;
 - visited-node identity prevents cycles.
 
-### Cache
+### Hint freshness
 
-`HintCacheManager` stores PID-bound value projections for up to 30 seconds. Structural/focus/window/menu AX
-notifications invalidate through a 500 ms debounce. A cache hit can render immediately while a refresh starts, but
-target actions are still re-resolved.
+Hint Mode intentionally has no result cache. Every activation scans current PID-bound AX state before rendering.
+This trades the former cached-first-frame target for correctness when apps omit scroll or layout notifications.
 
 ### Secure focus
 
@@ -105,7 +105,7 @@ never logged.
 
 | Workload | Target |
 |----------|--------|
-| Cached first frame | <16 ms |
+| Fresh Hint first frame | <200 ms |
 | Native simple p95 | <200 ms |
 | Electron p95 | <400 ms |
 | Xcode p95 | <800 ms |

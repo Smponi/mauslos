@@ -1,14 +1,14 @@
 # Runtime lifecycle
 
 > `read_when`: changing app enable/disable, live settings propagation, experimental VIM opt-in, event-tap ownership,
-> mode teardown, Accessibility observation, background scans, movement/scroll timers, overlays, drag cleanup, startup
+> mode teardown, Accessibility observation, movement/scroll timers, overlays, drag cleanup, startup
 > failure handling, sleep, or termination.
 
 ## Decision
 
 `MouselessRuntime` is the sole application-runtime lifecycle module. `AppDelegate` owns only application-wide triggers
 and asks the runtime to start, stop, or synchronously quiesce for process termination. It does not coordinate the event
-tap, cache, modes, observers, timers, overlays, or drag state separately.
+tap, modes, observers, timers, overlays, or drag state separately.
 
 The external interface stays small:
 
@@ -45,10 +45,6 @@ AppDelegate
             -> VIM controller, leader timer, workspace/wake observers, SecureFocusMonitor (explicit opt-in only)
             -> InteractionSession (sole synthesized drag owner)
             -> transient MouseController movement/scroll state
-       -> HintCacheManager
-            -> workspace activation observer and delayed activation work
-            -> LatestScanCoordinator
-            -> UIChangeWatcher debounce and structural AX observation
        -> runtime presentation
             -> debug status overlay
             -> VIM indicator
@@ -87,10 +83,9 @@ Construction is side-effect free. Start acquires resources in this order:
 
 1. enter `starting` with a new generation;
 2. create one input session and attach delegates, without activating VIM or other observers in initializers;
-3. start the cache workspace/UI observation and initial latest-wins scan;
-4. start input internals fail-closed, then install and enable the event tap as the final input capability;
-5. show runtime presentation;
-6. publish `running`.
+3. start input internals fail-closed, then install and enable the event tap as the final input capability;
+4. show runtime presentation;
+5. publish `running`.
 
 VIM is not part of required startup acquisition. Its controller factory stays dormant when the preference is off, so
 fresh/default settings start no VIM focus observer, recovery task, workspace/wake observer, or leader timer.
@@ -132,21 +127,18 @@ Stop has two phases behind one async interface.
 6. deactivate VIM; cancel its leader timer, workspace/wake observers, secure-focus registration/read/retry/watchdog work,
    and invalidate trusted focus state;
 7. invoke `InteractionSession.cleanup(reason:)` exactly once after new input and mode work is impossible;
-8. synchronously remove the cache workspace observer, invalidate its PID/cache/generation, cancel activation/debounce/scan
-   tasks, and request structural observer removal;
-9. hide runtime presentation.
+8. hide runtime presentation.
 
 ### 2. Drain
 
 Join every task handle captured by quiesce, including cooperative scan cancellation and AX observer teardown. A synchronous
 AX call already executing cannot be preempted; cancellation stops at its next boundary, while generation guards remove
 commit capability immediately. `stop` returns and publishes `disabled` only after the joins complete. Consequently no
-later AX reads, cache scans, observer callbacks, mode commits, or UI resurrection can originate from the stopped
+later AX reads, observer callbacks, mode commits, or UI resurrection can originate from the stopped
 generation.
 
-Cache activation delays and structural-observer registration/stop tasks are retained when replaced, rather than losing
-their handles. The event-tap C invalidation callback targets a Sendable relay and schedules controller/UI teardown back
-onto MainActor; it never calls MainActor state directly from an unspecified callback executor.
+The event-tap C invalidation callback targets a Sendable relay and schedules controller/UI teardown back onto
+MainActor; it never calls MainActor state directly from an unspecified callback executor.
 
 ## Drag safety
 
@@ -175,16 +167,15 @@ posts mouse events.
 Deterministic adapters at the runtime seam record resource acquisition, quiesce, drain, and presentation. Controller
 tests cover owned timers/tasks/observers and the real generation guards. Required regressions prove:
 
-1. cache workspace/UI observation and pending scans stop and drain;
-2. input timers, modes, validation, delayed work, and VIM focus observation stop and drain;
-3. repeated stop is idempotent;
-4. stop followed by start owns exactly one resource set;
-5. a partial start failure rolls back to disabled;
-6. app/mode callbacks from a stopped generation cannot commit or show UI;
-7. active drag cleanup posts exactly one up;
-8. counters show no post-disable AX read or cache-scan trigger;
-9. normal enable and mode operation remains available.
-10. fresh/default VIM remains resource-free, stored opt-in survives loading, and opt-in/disable/re-enable owns one
+1. input timers, modes, validation, delayed work, and VIM focus observation stop and drain;
+2. repeated stop is idempotent;
+3. stop followed by start owns exactly one resource set;
+4. a partial start failure rolls back to disabled;
+5. app/mode callbacks from a stopped generation cannot commit or show UI;
+6. active drag cleanup posts exactly one up;
+7. counters show no post-disable AX read trigger;
+8. normal enable and mode operation remains available;
+9. fresh/default VIM remains resource-free, stored opt-in survives loading, and opt-in/disable/re-enable owns one
     resource set per enabled generation.
 
 Observability reports lifecycle transitions plus resource/task/observer counts only. It makes no synthetic CPU or energy
