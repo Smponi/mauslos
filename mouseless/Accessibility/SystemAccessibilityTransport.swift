@@ -85,7 +85,13 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
             return nil
         }
 
-        let values = Dictionary(uniqueKeysWithValues: zip(plan.attributes, rawValues))
+        return decodeSnapshot(Dictionary(uniqueKeysWithValues: zip(plan.attributes, rawValues)))
+    }
+
+    /// Decode one batch on the scanner executor; also testable without contacting another process.
+    func decodeSnapshot(_ values: [AXAttributePlan.Attribute: Any]) -> AXNodeSnapshot<SystemAXNode> {
+        let visibleChildren = value(.visibleChildren, in: values) as? [AXUIElement]
+        let children = value(.children, in: values) as? [AXUIElement] ?? []
         let role = string(value(.role, in: values)) ?? ""
         let description = string(value(.description, in: values))
         let title = string(value(.title, in: values))
@@ -100,8 +106,9 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
                 size: value(.size, in: values)
             ),
             isHidden: bool(value(.hidden, in: values), fallback: false),
-            children: nodes(value(.children, in: values)),
-            visibleChildren: nodes(value(.visibleChildren, in: values)),
+            children: visibleChildren == nil ? children.map(SystemAXNode.init) : [],
+            visibleChildren: visibleChildren.map { $0.map(SystemAXNode.init) },
+            totalChildCount: children.count,
             label: label,
             accessibilityIdentifier: string(value(.identifier, in: values)),
             isTextElement: textRoles.contains(role) || (label?.count ?? 0) >= 2,
@@ -197,13 +204,6 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
         guard AXUIElementCopyAttributeValue(node.element, attribute, &rawValue) == .success,
               let elements = rawValue as? [AXUIElement]
         else {
-            return []
-        }
-        return elements.map(SystemAXNode.init)
-    }
-
-    private func nodes(_ value: Any) -> [SystemAXNode] {
-        guard let elements = value as? [AXUIElement] else {
             return []
         }
         return elements.map(SystemAXNode.init)

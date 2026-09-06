@@ -173,7 +173,7 @@ extension AccessibilityScanner {
         return (snapshot.role == "AXGroup" || snapshot.role == "AXGenericElement") &&
             (snapshot.frame?.width ?? 0) >= 200 &&
             (snapshot.frame?.height ?? 0) >= 200 &&
-            snapshot.children.count >= 15
+            snapshot.totalChildCount >= 15
     }
 
     func appendScrollFallback(
@@ -233,10 +233,7 @@ extension AccessibilityScanner {
     }
 
     func preferredChildren(of snapshot: AXNodeSnapshot<Node>) -> [Node] {
-        guard !snapshot.visibleChildren.isEmpty else {
-            return snapshot.children
-        }
-        return snapshot.visibleChildren
+        snapshot.visibleChildren ?? snapshot.children
     }
 
     func deduplicate(_ targets: [TargetSnapshot], scope: AccessibilityScanScope) -> [TargetSnapshot] {

@@ -8,7 +8,9 @@ Zum Audit-Zeitpunkt blieb das Produktverhalten unverändert; ergänzt wurden opt
 
 Nachtrag 2026-09-06: Der gemeinsame Hint-/Action-Renderer wurde anschließend optimiert.
 [Implementierung, A/B-Messungen und offene Rendergrenzen](../hint-rendering.md). Die folgenden Codezeilen
-und Befunde beschreiben den ursprünglichen Stand `e792318`; AX- und Timer-Befunde bleiben offen.
+und Befunde beschreiben den ursprünglichen Stand `e792318`.
+Ein weiterer [AX-Nachtrag](../ax-visible-traversal.md) behebt die Verwechslung leerer/fehlender sichtbarer Kinder und
+reduziert ungenutzte Handle-Erzeugung. Die übrigen AX- und Timer-Befunde bleiben offen.
 
 ## Entscheidung
 

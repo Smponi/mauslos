@@ -107,16 +107,21 @@ See [Accessibility attribute profiles](accessibility-attribute-profiles.md) for 
 Traversal rules:
 
 1. checkpoint cancellation and deadline before every node/menu boundary;
-2. enforce depth, result, and cycle bounds;
+2. enforce existing screen depth, result, and cycle bounds (menu bounds and web-wrapper depth remain audit debt);
 3. ignore hidden and explicitly excluded roles;
 4. add a value target if the node matches the scope;
-5. prefer non-empty `AXVisibleChildren` over `AXChildren`;
+5. use `AXVisibleChildren` when available, including an empty array; fall back to `AXChildren` only if unavailable;
 6. traverse frameless containers so positioned descendants remain discoverable;
-7. stop below leaf controls and bound web-wrapper depth separately;
+7. stop below leaf controls; web wrappers currently preserve/reset effective depth, not absolute nesting;
 8. deduplicate and assign hints after traversal.
 
-The former arbitrary first-50 child prefix is gone. Scope result caps remain: 300 targets for Hint/Action and 50 for
-Scroll.
+The former arbitrary first-50 child prefix is gone. Screen result caps remain: 300 targets for Hint/Action and 50 for
+Scroll. Menu discovery currently bypasses those caps and its own cycle/depth limits; see the
+[performance audit](reviews/2026-09-05-performance-audit.md).
+
+The transport creates retained child handles only for the selected list. `totalChildCount` preserves the full
+`AXChildren` count for Scroll heuristics. Menus continue to use all children, including closed commands.
+[Visible traversal implementation, regression coverage and measurements](ax-visible-traversal.md).
 
 ## Latest request wins
 
@@ -245,8 +250,8 @@ Do not mark a budget achieved from unit-test durations or a single harness run.
 ## Remaining debt and risks
 
 - In-flight synchronous AX calls are not preemptible; only subsequent work and commit are cancellable.
-- Frame/role identity can be ambiguous when several controls overlap and lack identifiers; such targets fail stale
-  rather than risk acting on a different element.
+- Frame/role/label matching does not prove persistent target identity. A replacement with identical metadata can
+  currently be accepted; the [audit](reviews/2026-09-05-performance-audit.md) contains a red-capable counterexample.
 - The project remains Swift 5 with default MainActor isolation. A forced Swift 6 complete build currently fails in
   pre-existing `Core/AccessibilityManager.swift` and test conformances; the Accessibility scanner itself compiles
   through complete checking without a new unchecked escape hatch.
