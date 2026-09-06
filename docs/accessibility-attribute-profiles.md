@@ -25,9 +25,11 @@ Rejected shapes:
 ## Invariants
 
 1. Live `AXUIElement` values remain confined to the scanner's custom serial executor.
-2. Plans and snapshots are immutable value descriptions; no plan or result carries a live AX handle.
+2. Plans and public scan results carry no live AX handle. Internal node snapshots retain handles only on the scanner
+   executor for the duration of that scan.
 3. Attribute order is deterministic and centrally owned so batch values decode against the exact requested names.
-4. Missing/unsupported attributes preserve existing safe defaults in `AXNodeSnapshot`.
+4. Missing/unsupported attributes preserve safe defaults in `AXNodeSnapshot`. Visible children retain availability:
+   `nil` means unavailable; an empty array means no visible descendants to traverse.
 5. Scan snapshot caching is keyed by node plus plan. A snapshot materialized for one purpose cannot satisfy a richer
    purpose accidentally.
 6. Scope profiles compose with the traversal base before the single batch call. Profile specialization does not add
@@ -63,6 +65,10 @@ therefore exact: standard Hint/Action 7 attributes (36.8%), experimental Hint/Ac
 Scroll 5 (26.3%), Focus 18 (94.7%), Screen target resolution 10 (52.6%), and Menu target resolution 14 (73.7%). The
 number of batch IPC calls is unchanged; this optimization reduces values requested and materialized within each call.
 Real latency claims still require the workload protocol in [Accessibility scanning](accessibility-scanning.md).
+
+The 2026-09-06 [visible traversal change](ax-visible-traversal.md) keeps this exact attribute matrix and batch
+composition. It retains only the selected child list as node wrappers and preserves the full child count separately.
+An explicit empty visible list now avoids descendant batches; unsupported visibility still falls back to all children.
 
 ## Ownership and verification
 

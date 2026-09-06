@@ -33,7 +33,10 @@ nonisolated struct AXNodeSnapshot<Node: Hashable> {
         frame: CGRect? = nil,
         isHidden: Bool = false,
         children: [Node] = [],
-        visibleChildren: [Node] = [],
+        // nil means unavailable; an empty array authoritatively ends visible traversal.
+        // swiftlint:disable:next discouraged_optional_collection
+        visibleChildren: [Node]? = nil,
+        totalChildCount: Int? = nil,
         actions: Set<String> = [],
         label: String? = nil,
         accessibilityIdentifier: String? = nil,
@@ -51,6 +54,7 @@ nonisolated struct AXNodeSnapshot<Node: Hashable> {
         self.isHidden = isHidden
         self.children = children
         self.visibleChildren = visibleChildren
+        self.totalChildCount = totalChildCount ?? children.count
         self.actions = actions
         self.label = label
         self.accessibilityIdentifier = accessibilityIdentifier
@@ -70,7 +74,10 @@ nonisolated struct AXNodeSnapshot<Node: Hashable> {
     let frame: CGRect?
     let isHidden: Bool
     let children: [Node]
-    let visibleChildren: [Node]
+    // swiftlint:disable:next discouraged_optional_collection
+    let visibleChildren: [Node]?
+    /// Full AXChildren count for scroll heuristics, independent of retained traversal handles.
+    let totalChildCount: Int
     var actions: Set<String>
     let label: String?
     let accessibilityIdentifier: String?
