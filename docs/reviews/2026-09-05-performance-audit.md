@@ -4,7 +4,11 @@
 
 Stand: 2026-09-05, Produktcode `e792318`. Native macOS-App; VIM und Landingpage außerhalb des Audits.
 Bewertung anhand der aufgerufenen Swift-Implementierung. Ältere Architekturtexte dienen nicht als Beleg.
-Produktverhalten unverändert; ergänzt wurden opt-in Messungen und ein reproduzierbarer Identitätsfehler.
+Zum Audit-Zeitpunkt blieb das Produktverhalten unverändert; ergänzt wurden opt-in Messungen und ein reproduzierbarer Identitätsfehler.
+
+Nachtrag 2026-09-06: Der gemeinsame Hint-/Action-Renderer wurde anschließend optimiert.
+[Implementierung, A/B-Messungen und offene Rendergrenzen](../hint-rendering.md). Die folgenden Codezeilen
+und Befunde beschreiben den ursprünglichen Stand `e792318`; AX- und Timer-Befunde bleiben offen.
 
 ## Entscheidung
 
@@ -63,11 +67,13 @@ die macOS-Accessibility-Freigabe des Test-Hosts verfügbar sind.
 Die vorhandene Metrik `firstUsefulResultNanoseconds` endet beim ersten gefundenen Kandidaten. Das UI bekommt trotzdem
 erst den vollständigen Snapshot. Sie misst ausdrücklich **keine Time-to-first-visible-result**.
 
-Instruments wurde zusätzlich am selbst erzeugten sichtbaren Hint-Fenster ausprobiert. Eine kurze Aufnahme erfasste
-26 dem Testprozess zugeordnete Hitches, aber nur 2,52 s am Ende des Laufs. Weitere Aufnahmen lieferten keine nutzbaren
-zielbezogenen Update-Daten bzw. verpassten die Testphase. Systemweite Render-Tabellen enthalten außerdem fremde Frames.
-Damit liegt hier noch **keine robuste GPU-/On-glass-Baseline** vor; die CPU-Werte oben sind der belastbare Vergleich.
-Für Wiederholungen muss die Startdatei erst auf die Darwin-Benachrichtigung von
+Instruments wurde zusätzlich am selbst erzeugten sichtbaren Hint-Fenster gemessen. Frühe Aufnahmen waren
+unvollständig und wurden verworfen. Der spätere, korrekt synchronisierte Baseline-Lauf enthält 121 zielbezogene
+Top-Level-Updates. Deren zugeordnete Renderintervalle: p50 44,81 ms, p95 51,63 ms, Maximum 81,50 ms.
+Systemweite Render-Zeilen wurden über Display und Swap-ID auf diese Updates eingeschränkt.
+Der [Nachtrag](../hint-rendering.md) dokumentiert den Vergleich mit dem neuen Renderer und dessen Grenzen.
+Das sind Instruments-Pipelineintervalle, keine reine GPU-Zeit oder On-glass-Messung.
+Die Startdatei muss erst auf die Darwin-Benachrichtigung von
 `xctrace record --notify-tracing-started <name>` hin erzeugt werden, nicht auf dessen frühe Konsolenmeldung.
 
 ## P1: 120-Hz-Bewegung ist im aktuellen Takt nicht vorgesehen
@@ -301,7 +307,8 @@ Nach Ergänzung der Messungen: vollständiger Build erfolgreich, 175 Tests besta
 Strict SwiftLint: 0 Verstöße in 112 Dateien; SwiftFormat: 0/113 Dateien zu ändern.
 Strict SwiftLint: ursprünglich 0 Verstöße; SwiftFormat ursprünglich 0 Dateien zu ändern.
 Release-Messlauf: 4 Audit-Tests bestanden, sichtbarer Trace-Test ohne explizite Aufnahme übersprungen.
-Identitäts-Gegenprobe: bewusst rot, wie oben beschrieben. Keine Produktoptimierung, kein Commit/Push.
+Identitäts-Gegenprobe: bewusst rot, wie oben beschrieben. Diese Audit-Phase enthielt keine Produktoptimierung.
+Die spätere Renderer-Implementierung und deren Validierung stehen im verlinkten Nachtrag.
 
 Die ersten sandboxed Builds scheiterten am Swift-Macro-Server; außerhalb der Sandbox erfolgreich.
 Release-Tests benötigen zusätzlich `ENABLE_TESTABILITY=YES`; ohne diesen Schalter ist `@testable import` unzulässig.

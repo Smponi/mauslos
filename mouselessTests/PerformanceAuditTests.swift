@@ -113,9 +113,9 @@ final class PerformanceAuditTests: XCTestCase {
             for sample in 0..<21 {
                 let times = autoreleasepool {
                     let start = CACurrentMediaTime()
-                    let state = HintOverlayState()
+                    let state = AuditLegacyHintOverlayState()
                     state.update(elements: elements, presentation: presentation(selected: nil), containerFrame: desktop)
-                    let host = NSHostingView(rootView: HintOverlayView(state: state))
+                    let host = NSHostingView(rootView: AuditLegacyHintOverlayView(state: state))
                     host.frame = desktop
                     host.layoutSubtreeIfNeeded()
                     let mounted = CACurrentMediaTime()
@@ -136,6 +136,52 @@ final class PerformanceAuditTests: XCTestCase {
             }
             report("hints_\(count)_hosting_mount_layout_cpu", samples: mount)
             report("hints_\(count)_hosting_update_layout_cpu", samples: update)
+        }
+    }
+
+    @MainActor
+    func testNativeHintDrawingMeasurements() async throws {
+        try requireAudit()
+        for count in [50, 150, 300] {
+            let elements = makeHints(count: count)
+            var mount: [Double] = []
+            var update: [Double] = []
+            var raster: [Double] = []
+            for sample in 0..<21 {
+                let times = try autoreleasepool {
+                    let start = CACurrentMediaTime()
+                    let view = HintOverlayDrawingView()
+                    view.frame = desktop
+                    view.update(elements: elements, presentation: presentation(selected: nil), containerFrame: desktop)
+                    view.layoutSubtreeIfNeeded()
+                    let mounted = CACurrentMediaTime()
+                    view.update(
+                        elements: elements,
+                        presentation: presentation(selected: elements[0].hint),
+                        containerFrame: desktop
+                    )
+                    view.layoutSubtreeIfNeeded()
+                    let updated = CACurrentMediaTime()
+                    let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                    let rasterStart = CACurrentMediaTime()
+                    view.cacheDisplay(in: view.bounds, to: bitmap)
+                    let rasterEnd = CACurrentMediaTime()
+                    if sample == 1, let directory = ProcessInfo.processInfo.environment["MOUSELESS_AUDIT_IMAGE_DIR"] {
+                        let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                        try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("hints-\(count).png"))
+                    }
+                    return ((mounted - start) * 1000, (updated - mounted) * 1000, (rasterEnd - rasterStart) * 1000)
+                }
+                if sample > 0 {
+                    mount.append(times.0)
+                    update.append(times.1)
+                    raster.append(times.2)
+                }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            report("hints_\(count)_native_prepare_cpu", samples: mount)
+            report("hints_\(count)_native_update_cpu", samples: update)
+            report("hints_\(count)_native_full_bitmap_cpu", samples: raster)
         }
     }
 
