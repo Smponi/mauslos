@@ -15,6 +15,11 @@ protocol HintModeControlling: AnyObject {
     func activate()
     func deactivate()
     func drain() async
+    func startPreparation()
+    func stopPreparation()
+    func pausePreparation()
+    func resumePreparation()
+    func invalidatePreparation()
     func handleChar(_ char: Character) -> Bool
     func handleBackspace() -> Bool
     func handleActionKey() -> Bool
@@ -38,5 +43,10 @@ extension GridModeControlling {
 }
 
 extension HintModeControlling {
+    func startPreparation() {}
+    func stopPreparation() {}
+    func pausePreparation() {}
+    func resumePreparation() {}
+    func invalidatePreparation() {}
     func drain() async {}
 }

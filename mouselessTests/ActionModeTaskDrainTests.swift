@@ -9,18 +9,20 @@ final class ActionModeTaskDrainTests: XCTestCase {
     @MainActor
     func testShutdownDrainsEverySupersededNonCooperativeEffect() async {
         let access = ControlledActionAccess()
+        let search = LatestActionSearchCoordinator()
         let controller = ActionModeController(
             settings: UserSettings.shared,
             access: access,
-            workspace: NoApplicationProvider()
+            workspace: NoApplicationProvider(),
+            searchCoordinator: search
         )
         let drainState = ActionDrainState()
 
-        controller.filteredItems = [makeMatch(pid: 41, title: "First")]
+        await seed(controller, search: search, match: makeMatch(pid: 41, title: "First"))
         controller.executeSelected()
         await access.waitUntilRequestCount(1)
 
-        controller.filteredItems = [makeMatch(pid: 42, title: "Second")]
+        await seed(controller, search: search, match: makeMatch(pid: 42, title: "Second"))
         controller.executeSelectedContextMenu()
         await access.waitUntilRequestCount(2)
         controller.shutdown()
@@ -45,6 +47,30 @@ final class ActionModeTaskDrainTests: XCTestCase {
 
     // MARK: - Private
 
+    @MainActor
+    private func seed(
+        _ controller: ActionModeController,
+        search: LatestActionSearchCoordinator,
+        match: FuzzyMatch
+    )
+        async {
+        controller.activate()
+        controller.commit(ScanSnapshot(
+            pid: match.item.target.identity.pid, generation: 1, targets: [match.item.target],
+            metrics: ScanMetrics(
+                totalDurationNanoseconds: 0,
+                firstUsefulResultNanoseconds: nil,
+                visitedNodes: 0,
+                axCalls: 0,
+                axBatchCalls: 0,
+                axRequestedAttributes: 0,
+                resultCount: 1,
+                mainThreadAXCalls: 0
+            )
+        ))
+        await search.drain()
+    }
+
     private func makeMatch(pid: pid_t, title: String) -> FuzzyMatch {
         let target = TargetSnapshot(
             id: UUID(),
@@ -54,9 +80,9 @@ final class ActionModeTaskDrainTests: XCTestCase {
                 subrole: "",
                 accessibilityIdentifier: title,
                 expectedFrame: .zero,
-                menuPath: []
+                menuPath: [title]
             ),
-            kind: .clickable,
+            kind: .menuItem,
             frame: .zero,
             hint: "a",
             label: title,
@@ -71,7 +97,7 @@ final class ActionModeTaskDrainTests: XCTestCase {
                 title: title,
                 description: nil,
                 breadcrumb: [],
-                source: .hint,
+                source: .menu,
                 frame: .zero,
                 shortcut: nil,
                 displayText: nil,

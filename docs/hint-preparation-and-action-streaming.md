@@ -1,0 +1,90 @@
+# Hint preparation and Action streaming
+
+> read_when: changing Hint activation, speculative AX work, Action result delivery or target execution
+
+## Hint activation
+
+The runtime starts `HintPreparationController` with the event tap. App/window/layout notifications, delivered key
+input, mouse buttons/dragging, scroll, display/Space changes and sleep/wake revoke its current ticket. After 200 ms
+without another invalidation, it observes the frontmost application and discovers candidates on the existing AX serial
+executor. No preparation is retained if observer registration fails. Other active modes pause speculative work.
+There is no periodic full-tree scan. Disable/termination stops monitors, cancels work and drains the executor.
+
+`PreparedHintScan` exposes only an opaque UUID and a value preview. Live AX handles stay inside the scanner. One
+preparation retains its PID, settings, desktop, focused window, window list and candidates, for at most 30 seconds of
+activation eligibility. The preview prepares the native overlay while hidden; it never authorizes a click or becomes
+visible without a refresh. Hiding preserves drawing resources; runtime shutdown closes the window and clears them.
+
+Activation pauses background work and checks the ticket against current PID/settings/desktop/window identity. It
+batch-reads each retained candidate's current geometry, visibility, enabled state and semantic identity, then hit-tests
+its new center against that exact AX node or a bounded parent chain. Fresh snapshots receive new target UUIDs. Any
+mismatch falls back to full discovery. Input or AX changes revoke the activation epoch synchronously, so late scan or
+validation results cannot commit. The native overlay appears only after this fresh pass.
+
+This does not prove completeness when an application silently adds new elements without notifications: retained
+candidates can remain valid while an unreported new candidate is missing until invalidation or the 30-second expiry.
+Occluded or otherwise unresolvable candidates reject the preparation and can make the fallback slower than a cold
+scan. No universal instant-latency guarantee follows from the optimization.
+
+## Target authority and click behavior
+
+The scanner retains exact nodes for at most four scan/refresh sessions; cumulative Action updates share one session.
+A screen operation requires the exact registered snapshot UUID and values, matching current role/subrole, identifier
+and label, a visible/enabled target, expected-frame tolerance, and a hit-test resolving to that same node. Same-label
+replacement handles cannot inherit authority. A provider reusing one AX identity for semantically identical content
+cannot be distinguished beyond the observed attributes. Menu commands still resolve their breadcrumb and use AX actions.
+
+Action UI results now use `.validate` followed by a mouse move and left-click (Enter) or right-click (Shift+Enter) at
+the returned frame center. This matches Hint's screen interaction, including outline rows where AXPress can select a
+row without opening its file. Unsupported or stale validation produces no click; menu failure never retries as a mouse
+click. Hint's former fixed 50 ms move-to-click delay is removed. Both operations remain adjacent on MainActor.
+Xcode's file navigator behavior still needs live integration verification; regression tests use recording mouse adapters.
+
+Every new SystemAXNode configures a 100 ms AX messaging timeout. Cancellation/deadlines are checked between calls and
+again before effects. This is a per-call timeout, not a hard end-to-end latency bound or an automatic retry policy.
+The transport counters measure read/operation calls and attributes, excluding handle-local timeout configuration.
+
+## Action streaming
+
+Action activation opens the search field immediately and starts `scanUpdates`. Traversal publishes its first useful
+target immediately, then cumulative snapshots after 32 additional raw targets or 40 ms when another target arrives.
+The final snapshot marks `isComplete`. A one-slot newest-value stream bounds queued snapshots. No extra AX worker is
+created. The consumer owns cancellation and joins the producer on drain, including non-cooperative in-flight work.
+PID and generation guards apply to every partial snapshot and to failure presentation.
+
+Each batch replaces the search index using the current query. Production query scheduling has no fixed 30 ms delay.
+Already-found matches remain selectable while discovery continues; the footer shows progress. Hint codes and target
+UUIDs remain stable for surviving candidates within a scan. Selection follows target identity across batches. A new
+query immediately revokes the previous match selection; removed targets cannot be executed while replacement search
+runs. Errors stop the loading indicator while preserving already-published results, which still require validation.
+
+## Reproduction and measurements
+
+Run the regular test gate plus the opt-in measurements:
+
+```sh
+TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1 xcodebuild test -scheme mouseless -configuration Release \
+  -enableCodeCoverage NO -destination 'platform=macOS' -parallel-testing-enabled NO \
+  -only-testing:mouselessTests/HintPreparationTests \
+  -only-testing:mouselessTests/HintPreparationLifecycleTests \
+  CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES
+```
+
+2026-09-06, Release arm64, 5,001 fixture nodes / 100 buttons, 30 samples after one warmup. No cross-process AX IPC.
+Raw samples: [metrics](reviews/2026-09-06-hint-preparation-metrics.json). Nearest-rank p95:
+
+| Interval | Median | p95 | Maximum |
+|---|---:|---:|---:|
+| Baseline activation scanner path | 8.58 ms | 9.90 ms | 10.06 ms |
+| Prepared activation scanner path | 0.82 ms | 0.92 ms | 0.94 ms |
+| Current cold activation through AppKit submission | 12.82 ms | 15.25 ms | 19.70 ms |
+| Current prepared activation through AppKit submission | 1.71 ms | 12.93 ms | 14.66 ms |
+
+Activation batches: 5,001 → 100; counted transport calls: 5,003 → 204; requested attributes: 60,012 → 1,100.
+Discovery is moved to idle time, not eliminated. The scanner measurements exclude renderer work. The AppKit comparison
+uses the current controller, a new cold window versus a prepared hidden window, and ends after `orderFrontRegardless`
+submission. It includes controller scheduling, matching and layout, but not compositor presentation or physical pixels.
+The tails explicitly do not establish an 8.33 ms / 120 Hz guarantee. No Xcode/Obsidian or real-IPC latency is claimed.
+
+`HintActivation` signposts expose requested/submitted events and a duration with a prepared-path flag. Existing scan
+and search signposts remain. Logs carry timings/counts only, never query text or UI content.

@@ -4,7 +4,8 @@
 
 Hint and Action share `HintOverlayWindow`. Since 2026-09-06 it owns one layer-backed
 `HintOverlayDrawingView`; the overlay no longer mounts a SwiftUI tree for each target.
-Mode controllers still create a window per activation. No window pool or AX scan cache was introduced.
+Hint Mode retains one hidden window and prepares its drawing resources while idle; Action Mode reuses one hint
+window across scan batches. See [preparation and streaming](hint-preparation-and-action-streaming.md).
 
 ## Rendering and lifecycle
 
@@ -12,7 +13,8 @@ Mode controllers still create a window per activation. No window pool or AX scan
 `HintBadgeDrawing` prepares CoreText lines, rounded paths, colors and optional drag symbols.
 Text layout is outside `draw(_:)`. A bounded dictionary retains at most 1,024 badge variants per window,
 keyed by hint, typed prefix, style and scale. It contains no AX handles or executable targets.
-Effective appearance changes rebuild these resources; dismiss clears input, items and cache and closes the window.
+Effective appearance changes rebuild these resources. Hint deactivation hides the window while preserving resources;
+terminal dismiss clears input, items and cache and closes it.
 
 Selection changes invalidate the old and new badge bounds, including shadows and drag markers.
 Drawing respects AppKit's dirty regions and repaints overlapping items in source order. Reordering or

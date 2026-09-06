@@ -145,7 +145,8 @@ even if the system call later returns.
 Snapshots are observations, not capabilities. Immediately before use:
 
 - create a fresh application element for the snapshot PID;
-- for screen targets, hit-test the expected frame center and walk a bounded parent chain;
+- for screen targets, require the exact registered snapshot and retained AX node, reread its current attributes,
+  then hit-test the current center and require that same node in a bounded parent chain;
 - match role and subrole, then either an exact accessibility identifier or—only when both identifiers are absent—an
   exact, non-empty semantic label;
 - require the freshly read frame to remain within the expected frame tolerance;
@@ -157,9 +158,10 @@ selection similarly validates before committing its target point.
 
 ## Hint freshness
 
-Hint Mode has no result cache. Every activation waits for a fresh PID-bound scan before accepting or rendering hints.
-This correctness rule covers scroll and layout changes that AX observers do not report. Action Mode likewise scans
-fresh on every activation.
+Hint Mode may prepare candidates while idle, then freshly validate each retained node before displaying hints.
+Invalid preparation falls back to discovery. Action Mode discovers on every activation and streams cumulative values
+into search. See [Hint preparation and Action streaming](hint-preparation-and-action-streaming.md) for invalidation,
+retention bounds, exact-node action checks, measurements and the limitation of unreported newly added elements.
 
 ## Event-tap protection
 

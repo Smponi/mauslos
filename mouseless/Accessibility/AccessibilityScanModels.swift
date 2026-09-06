@@ -103,6 +103,7 @@ nonisolated struct ScanSnapshot: Equatable {
     let generation: UInt64
     let targets: [TargetSnapshot]
     let metrics: ScanMetrics
+    var isComplete = true
 }
 
 // MARK: - TargetOperation
@@ -159,4 +160,4 @@ nonisolated protocol AccessibilityFocusReading: Sendable {
 // MARK: - AccessibilityAccessing
 
 nonisolated protocol AccessibilityAccessing: AccessibilityScanning, AccessibilityTargetPerforming,
-    AccessibilityFocusReading {}
+    AccessibilityFocusReading, AccessibilityHintPreparing, AccessibilityScanStreaming {}

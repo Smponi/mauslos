@@ -4,31 +4,55 @@ import Foundation
 extension AccessibilityScanner {
     func resolveScreenTarget(
         _ target: TargetSnapshot,
-        in application: Node
+        in application: Node,
+        deadline: ContinuousClock.Instant?
     )
         -> (node: Node, frame: CGRect?)? {
-        guard let expectedFrame = target.identity.expectedFrame,
-              var candidate = transport.element(
-                  at: CGPoint(x: expectedFrame.midX, y: expectedFrame.midY),
-                  in: application
-              )
+        guard let registered = registeredTargets[target.id], registered.target == target,
+              !Task.isCancelled, !isExpired(deadline),
+              let snapshot = transport.snapshot(of: registered.node, using: .screenTargetResolution),
+              !snapshot.isHidden, snapshot.isEnabled,
+              screenIdentityMatches(snapshot, target: target),
+              let frame = snapshot.frame, let expectedFrame = target.frame,
+              abs(frame.midX - expectedFrame.midX) <= 8, abs(frame.midY - expectedFrame.midY) <= 8,
+              frame.width > 2, frame.height > 2,
+              !Task.isCancelled, !isExpired(deadline),
+              hitMatches(registered.node, frame: frame, application: application, deadline: deadline)
         else {
             return nil
         }
+        return (registered.node, frame)
+    }
 
+    /// Hit testing verifies visibility/occlusion; only the exact registered AX object may authorize an action.
+    func hitMatches(
+        _ node: Node,
+        frame: CGRect,
+        application: Node,
+        deadline: ContinuousClock.Instant?,
+        recordCall: () -> Void = {}
+    )
+        -> Bool {
+        recordCall()
+        guard !Task.isCancelled, !isExpired(deadline),
+              var candidate = transport.element(at: CGPoint(x: frame.midX, y: frame.midY), in: application)
+        else {
+            return false
+        }
         for _ in 0..<5 {
-            if let snapshot = transport.snapshot(of: candidate, using: .screenTargetResolution),
-               screenIdentityMatches(snapshot, target: target),
-               let frame = snapshot.frame,
-               frame.intersects(expectedFrame.insetBy(dx: -8, dy: -8)) {
-                return (candidate, frame)
+            guard !Task.isCancelled, !isExpired(deadline) else {
+                return false
             }
+            if candidate == node {
+                return true
+            }
+            recordCall()
             guard let parent = transport.parent(of: candidate) else {
-                return nil
+                return false
             }
             candidate = parent
         }
-        return nil
+        return false
     }
 
     func resolveMenuTarget(_ target: TargetSnapshot, in application: Node) -> Node? {
@@ -77,7 +101,8 @@ extension AccessibilityScanner {
 
     func screenIdentityMatches(_ current: AXNodeSnapshot<Node>, target: TargetSnapshot) -> Bool {
         guard current.role == target.identity.role,
-              current.subrole == target.identity.subrole
+              current.subrole == target.identity.subrole,
+              current.label == target.label
         else {
             return false
         }

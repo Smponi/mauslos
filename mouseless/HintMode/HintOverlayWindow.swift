@@ -46,7 +46,8 @@ final class HintOverlayWindow: NSWindow {
         targetHint: String? = nil,
         isDragging: Bool = false,
         selectedIsTextElement: Bool = false,
-        hintLabelScale: CGFloat = 1.0
+        hintLabelScale: CGFloat = 1.0,
+        present: Bool = true
     ) {
         let windowFrame = ScreenGeometry.desktopFrame()
         let containerFrame = ScreenGeometry.accessibilityDesktopFrame()
@@ -69,9 +70,13 @@ final class HintOverlayWindow: NSWindow {
             ),
             containerFrame: containerFrame
         )
-        if !isVisible {
+        if present, !isVisible {
             orderFrontRegardless()
         }
+    }
+
+    func hide() {
+        orderOut(nil)
     }
 
     func dismiss() {

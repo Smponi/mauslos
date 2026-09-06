@@ -48,13 +48,14 @@ Sendable change signal.
 A snapshot is not authority to act. Before a click, drag, menu action, or scroll-target commit:
 
 1. create a fresh application AX element for the recorded PID;
-2. resolve by hit-test plus bounded parent walk, or by menu breadcrumb;
+2. require the registered screen snapshot and exact retained node, confirmed by hit-test plus bounded parent walk,
+   or resolve a menu breadcrumb;
 3. validate role, identifier when present, and expected geometry;
 4. perform the action or return the newly validated frame;
 5. fail as stale on mismatch.
 
-This handles both ownership and wrong-app/stale-layout risk. The value cache can remain lightweight without keeping
-foreign-process objects alive.
+This handles both ownership and wrong-app/stale-layout risk. Values never retain handles. Bounded actor-owned target registrations and speculative preparations now retain
+exact nodes; see [preparation and streaming](hint-preparation-and-action-streaming.md) for lifetime and invalidation.
 
 ## Verification
 

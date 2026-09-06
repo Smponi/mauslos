@@ -52,15 +52,15 @@ final class ActionModeController: ActionModeControlling {
         access: (any AccessibilityAccessing)? = nil,
         workspace: (any WorkspaceApplicationProviding)? = nil,
         searchCoordinator: LatestActionSearchCoordinator? = nil,
-        queryDebounce: @escaping QueryDebounce = {
-            try await Task.sleep(for: .milliseconds(30))
-        }
+        queryDebounce: @escaping QueryDebounce = {},
+        mouse: (any MouseControlling)? = nil
     ) {
         self.settings = settings
         self.access = access ?? AccessibilityRuntime.shared.access
         self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
         self.searchCoordinator = searchCoordinator ?? LatestActionSearchCoordinator()
         self.queryDebounce = queryDebounce
+        self.mouse = mouse ?? MouseController.shared
     }
 
     // MARK: - Internal
@@ -76,6 +76,7 @@ final class ActionModeController: ActionModeControlling {
     var filteredItems: [FuzzyMatch] = []
     var selectedIndex = 0
     var isLoading = true
+    var scanMessage: String?
 
     func activate() {
         guard !isActive else {
@@ -83,6 +84,8 @@ final class ActionModeController: ActionModeControlling {
         }
         isActive = true
         isLoading = true
+        scanMessage = nil
+        committedQuery = nil
         query = ""
         selectedIndex = 0
         items = []
@@ -110,13 +113,16 @@ final class ActionModeController: ActionModeControlling {
                 generation: generation
             )
         }
-        scanCoordinator.start(
+        scanCoordinator.startUpdates(
             pid: application.pid,
             makeRequest: makeRequest,
-            scan: access.scan
-        ) { [weak self] snapshot in
-            self?.commit(snapshot)
-        }
+            updates: access.scanUpdates,
+            commit: { [weak self] snapshot in self?.commit(snapshot) },
+            failure: { [weak self] in
+                self?.isLoading = false
+                self?.scanMessage = "Scan stopped. Available actions remain searchable."
+            }
+        )
     }
 
     func deactivate() {
@@ -175,8 +181,12 @@ final class ActionModeController: ActionModeControlling {
 
     func updateQuery(_ newQuery: String) {
         query = newQuery
+        committedQuery = nil
+        filteredItems = []
+        selectedIndex = 0
+        updateHintHighlight()
 
-        // Debounce for performance
+        // Coalesce pending work; the production default adds no fixed delay.
         cancelDebounceTask()
         searchCoordinator.stageQuery(newQuery) { [weak self] response in
             self?.commitSearch(response)
@@ -231,44 +241,11 @@ final class ActionModeController: ActionModeControlling {
     }
 
     func executeSelected() {
-        guard selectedIndex < filteredItems.count else {
-            return
-        }
-        let match = filteredItems[selectedIndex]
-        let item = match.item
-
-        deactivate()
-
-        startEffect { [access] in
-            _ = await access.perform(TargetOperationRequest(
-                target: item.target,
-                operation: .press,
-                deadline: ContinuousClock().now.advanced(by: .seconds(1))
-            ))
-        }
-
-        delegate?.actionModeDidExecute(action: item)
+        executeSelection(contextMenu: false)
     }
 
-    /// Execute right-click (context menu) on selected item
     func executeSelectedContextMenu() {
-        guard selectedIndex < filteredItems.count else {
-            return
-        }
-        let match = filteredItems[selectedIndex]
-        let item = match.item
-
-        deactivate()
-
-        startEffect { [access] in
-            _ = await access.perform(TargetOperationRequest(
-                target: item.target,
-                operation: .showMenu,
-                deadline: ContinuousClock().now.advanced(by: .seconds(1))
-            ))
-        }
-
-        delegate?.actionModeDidExecute(action: item)
+        executeSelection(contextMenu: true)
     }
 
     // MARK: - Key Handling
@@ -306,6 +283,9 @@ final class ActionModeController: ActionModeControlling {
 
     // MARK: - Private
 
+    private var committedQuery: String?
+    private let mouse: any MouseControlling
+
     private var overlayWindow: ActionOverlayWindow?
     private var hintOverlayWindow: HintOverlayWindow? // Shows hints on screen
     private let access: any AccessibilityAccessing
@@ -333,6 +313,36 @@ final class ActionModeController: ActionModeControlling {
     private let downArrowKeyCode: UInt16 = 0x7D
     private let tabKeyCode: UInt16 = 0x30
 
+    private func executeSelection(contextMenu: Bool) {
+        guard isActive, committedQuery == query,
+              filteredItems.indices.contains(selectedIndex),
+              items.contains(where: { $0 == filteredItems[selectedIndex].item })
+        else {
+            return
+        }
+        let item = filteredItems[selectedIndex].item
+        deactivate()
+        startEffect { [access, mouse, workspace] in
+            let operation: TargetOperation = item.source == .hint ? .validate : (contextMenu ? .showMenu : .press)
+            let result = await access.perform(TargetOperationRequest(
+                target: item.target, operation: operation,
+                deadline: ContinuousClock().now.advanced(by: .seconds(1))
+            ))
+            guard !Task.isCancelled, workspace.frontmostApplication()?.pid == item.target.identity.pid else {
+                return
+            }
+            if item.source == .hint, case let .valid(frame) = result {
+                mouse.moveTo(CGPoint(x: frame.midX, y: frame.midY))
+                if contextMenu {
+                    mouse.rightClick(modifiers: [])
+                } else {
+                    mouse.click(modifiers: [])
+                }
+            }
+        }
+        delegate?.actionModeDidExecute(action: item)
+    }
+
     private func startEffect(_ operation: @escaping @MainActor () async -> Void) {
         let taskID = UUID()
         let task = Task { [weak self] in
@@ -346,24 +356,29 @@ final class ActionModeController: ActionModeControlling {
 // MARK: - ActionModeController + Search Presentation
 
 extension ActionModeController {
-    private func commit(_ snapshot: ScanSnapshot) {
+    func commit(_ snapshot: ScanSnapshot) {
         guard isActive else {
             return
         }
+        isLoading = !snapshot.isComplete
         let result = ActionScanner.map(snapshot)
+        let selectedID = filteredItems.indices.contains(selectedIndex) ? filteredItems[selectedIndex].id : nil
         items = result.items
+        let currentIDs = Set(items.map(\.id))
+        filteredItems.removeAll { !currentIDs.contains($0.id) }
+        selectedIndex = filteredItems.firstIndex { $0.id == selectedID } ?? 0
         hintElements = result.hintElements
         hintLowerCodes = result.hintElements.map { $0.hint.lowercased() }
         searchCoordinator.replaceItems(result.items, query: query) { [weak self] response in
             self?.commitSearch(response)
         }
 
-        if settings.actionModeShowHintLabels && !hintElements.isEmpty {
-            hintOverlayWindow = HintOverlayWindow()
-            hintOverlayWindow?.showHints(
-                hintElements,
-                hintLabelScale: CGFloat(settings.hintLabelScale)
-            )
+        if settings.actionModeShowHintLabels {
+            if hintOverlayWindow == nil, !hintElements.isEmpty {
+                hintOverlayWindow = HintOverlayWindow()
+            }
+            lastHintQuery = nil
+            lastSelectedHintCode = nil
             updateHintHighlight()
         }
     }
@@ -372,9 +387,13 @@ extension ActionModeController {
         guard isActive else {
             return
         }
+        guard response.request.query == query else {
+            return
+        }
+        let selectedID = filteredItems.indices.contains(selectedIndex) ? filteredItems[selectedIndex].id : nil
         filteredItems = response.matches
-        selectedIndex = 0
-        isLoading = false
+        selectedIndex = filteredItems.firstIndex { $0.id == selectedID } ?? 0
+        committedQuery = response.request.query
         updateHintHighlight()
     }
 

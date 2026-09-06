@@ -146,6 +146,15 @@ struct FixtureAXTransport: AccessibilityTransport {
         self.menuNode = menuNode
         self.focusedNode = focusedNode
         self.planRecorder = planRecorder
+        var pending = [root]
+        var candidates: [FixtureAXNode] = []
+        while let node = pending.popLast() {
+            if node.snapshot.frame != nil {
+                candidates.append(node)
+            }
+            pending.append(contentsOf: node.snapshot.children)
+        }
+        hitCandidates = candidates
     }
 
     // MARK: - Internal
@@ -183,6 +192,10 @@ struct FixtureAXTransport: AccessibilityTransport {
         return []
     }
 
+    func focusedWindow(of _: FixtureAXNode) -> FixtureAXNode? {
+        root
+    }
+
     func snapshot(of node: FixtureAXNode, using plan: AXAttributePlan) -> AXNodeSnapshot<FixtureAXNode>? {
         planRecorder?.recordAXCall(plan: plan)
         if node.id == blockedNodeID {
@@ -201,9 +214,12 @@ struct FixtureAXTransport: AccessibilityTransport {
         return menuNode
     }
 
-    func element(at _: CGPoint, in _: FixtureAXNode) -> FixtureAXNode? {
+    func element(at point: CGPoint, in _: FixtureAXNode) -> FixtureAXNode? {
         planRecorder?.recordAXCall()
-        return hitNode
+        if let hitNode {
+            return hitNode
+        }
+        return hitCandidates.first { $0.snapshot.frame?.contains(point) == true }
     }
 
     func parent(of _: FixtureAXNode) -> FixtureAXNode? {
@@ -215,4 +231,8 @@ struct FixtureAXTransport: AccessibilityTransport {
         planRecorder?.recordAXCall()
         return true
     }
+
+    // MARK: - Private
+
+    private let hitCandidates: [FixtureAXNode]
 }

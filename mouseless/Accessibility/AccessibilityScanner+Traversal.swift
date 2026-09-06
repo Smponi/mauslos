@@ -28,6 +28,7 @@ extension AccessibilityScanner {
 
         let resultCountBeforeNode = state.targets.count
         appendTargetIfNeeded(node, snapshot: snapshot, request: request, state: &state)
+        publishIfNeeded(request, state: &state)
         guard !stopRecursionRoles.contains(snapshot.role) else {
             return
         }
@@ -48,7 +49,7 @@ extension AccessibilityScanner {
         if request.configuration.scope == .scrollAreas,
            snapshot.role == "AXWebArea",
            state.targets.count == resultCountBeforeNode {
-            appendScrollFallback(snapshot: snapshot, request: request, state: &state)
+            appendScrollFallback(node: node, snapshot: snapshot, request: request, state: &state)
         }
     }
 
@@ -110,8 +111,10 @@ extension AccessibilityScanner {
             state.firstResultAt = clock.now()
             AccessibilityScanInstrumentation.firstUsefulResult()
         }
+        let targetID = UUID()
+        state.targetNodes[targetID] = node
         state.targets.append(TargetSnapshot(
-            id: UUID(),
+            id: targetID,
             identity: TargetIdentity(
                 pid: request.pid,
                 role: snapshot.role,
@@ -177,6 +180,7 @@ extension AccessibilityScanner {
     }
 
     func appendScrollFallback(
+        node: Node,
         snapshot: AXNodeSnapshot<Node>,
         request: ScanRequest,
         state: inout ScanState<Node>
@@ -192,8 +196,10 @@ extension AccessibilityScanner {
             state.firstResultAt = clock.now()
             AccessibilityScanInstrumentation.firstUsefulResult()
         }
+        let targetID = UUID()
+        state.targetNodes[targetID] = node
         state.targets.append(TargetSnapshot(
-            id: UUID(),
+            id: targetID,
             identity: TargetIdentity(
                 pid: request.pid,
                 role: snapshot.role,

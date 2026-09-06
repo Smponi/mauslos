@@ -14,6 +14,7 @@ nonisolated protocol AccessibilityTransport: Sendable {
     @discardableResult
     func enableBrowserAccessibility(for application: Node) -> Int
     func windows(of application: Node) -> [Node]
+    func focusedWindow(of application: Node) -> Node?
     func snapshot(of node: Node, using plan: AXAttributePlan) -> AXNodeSnapshot<Node>?
     func actions(of node: Node) -> Set<String>
     func menuBar(of application: Node) -> Node?

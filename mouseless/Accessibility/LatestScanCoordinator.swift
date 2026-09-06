@@ -8,6 +8,7 @@ final class LatestScanCoordinator {
 
     typealias MakeRequest = @MainActor (UInt64) -> ScanRequest
     typealias Scan = @Sendable (ScanRequest) async throws -> ScanSnapshot
+    typealias Updates = @Sendable (ScanRequest) -> AccessibilityScanStream
     typealias Commit = @MainActor (ScanSnapshot) -> Void
 
     @discardableResult
@@ -15,7 +16,22 @@ final class LatestScanCoordinator {
         pid: pid_t,
         makeRequest: MakeRequest,
         scan: @escaping Scan,
-        commit: @escaping Commit
+        commit: @escaping Commit,
+        failure: (@MainActor () -> Void)? = nil
+    )
+        -> Task<Void, Never> {
+        startUpdates(pid: pid, makeRequest: makeRequest, updates: { request in
+            AccessibilityScanStream { publish in try await publish(scan(request)) }
+        }, commit: commit, failure: failure)
+    }
+
+    @discardableResult
+    func startUpdates(
+        pid: pid_t,
+        makeRequest: MakeRequest,
+        updates: @escaping Updates,
+        commit: @escaping Commit,
+        failure: (@MainActor () -> Void)? = nil
     )
         -> Task<Void, Never> {
         generation &+= 1
@@ -37,25 +53,30 @@ final class LatestScanCoordinator {
                     self?.currentTaskID = nil
                 }
             }
+            let subscription = updates(request)
             do {
-                let snapshot = try await scan(request)
-                guard !Task.isCancelled,
-                      let self,
-                      currentPID == snapshot.pid,
-                      currentPID == pid,
-                      generation == snapshot.generation,
-                      generation == expectedGeneration
-                else {
-                    AccessibilityScanInstrumentation.staleDiscarded()
-                    logDebug(.accessibility, "Discarded stale accessibility scan")
-                    return
+                for try await snapshot in subscription.updates {
+                    guard !Task.isCancelled,
+                          let self,
+                          currentPID == snapshot.pid,
+                          currentPID == pid,
+                          generation == snapshot.generation,
+                          generation == expectedGeneration
+                    else {
+                        AccessibilityScanInstrumentation.staleDiscarded()
+                        logDebug(.accessibility, "Discarded stale accessibility scan")
+                        break
+                    }
+                    commit(snapshot)
                 }
-                commit(snapshot)
             } catch {
-                if !Task.isCancelled {
+                if !Task.isCancelled, let self, generation == expectedGeneration, currentPID == pid {
                     logDebug(.accessibility, "Accessibility scan ended without a commit")
+                    failure?()
                 }
             }
+            subscription.producer.cancel()
+            await subscription.producer.value
         }
         tasks[taskID] = newTask
         currentTaskID = taskID

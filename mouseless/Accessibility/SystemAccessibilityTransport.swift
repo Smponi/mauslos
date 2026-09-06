@@ -10,6 +10,8 @@ nonisolated final class SystemAXNode: Hashable {
 
     init(_ element: AXUIElement) {
         storage = Unmanaged.passRetained(element)
+        // Per-handle timeout: child objects do not inherit their application's timeout.
+        AXUIElementSetMessagingTimeout(element, 0.1)
     }
 
     deinit {
@@ -69,6 +71,10 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
 
     func windows(of application: SystemAXNode) -> [SystemAXNode] {
         nodeArray(attribute: kAXWindowsAttribute as CFString, of: application)
+    }
+
+    func focusedWindow(of application: SystemAXNode) -> SystemAXNode? {
+        node(attribute: kAXFocusedWindowAttribute as CFString, of: application)
     }
 
     func snapshot(of node: SystemAXNode, using plan: AXAttributePlan) -> AXNodeSnapshot<SystemAXNode>? {

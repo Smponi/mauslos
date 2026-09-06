@@ -1,0 +1,232 @@
+import CoreGraphics
+@testable import mouseless
+import XCTest
+
+// MARK: - ActionStreamingTests
+
+final class ActionStreamingTests: XCTestCase {
+    // MARK: - Internal
+
+    @MainActor
+    func testEarlyQueryFindsPartialResultsAndKeepsSelectionAcrossBatches() async throws {
+        let access = StreamingActionAccess()
+        let search = LatestActionSearchCoordinator()
+        let controller = ActionModeController(
+            access: access,
+            workspace: StreamingWorkspace(),
+            searchCoordinator: search
+        )
+        controller.activate()
+        controller.updateQuery("file")
+        let first = actionTarget("File.swift", hint: "aaa")
+        let second = actionTarget("FileTests.swift", hint: "aas")
+        await access.emit([first], complete: false)
+        try await waitUntil { controller.filteredItems.count == 1 }
+        XCTAssertTrue(controller.isLoading)
+        XCTAssertEqual(controller.query, "file")
+        XCTAssertEqual(controller.filteredItems.first?.item.target.id, first.id)
+        await access.emit([second, first], complete: false)
+        try await waitUntil { controller.items.count == 2 }
+        await search.drain()
+        XCTAssertEqual(controller.filteredItems[controller.selectedIndex].item.target.id, first.id)
+        await access.emit([second, first], complete: true)
+        await controller.drain()
+        XCTAssertFalse(controller.isLoading)
+        controller.shutdown()
+    }
+
+    @MainActor
+    func testPartialUIResultUsesValidatedMouseClickBeforeScanCompletes() async throws {
+        for contextMenu in [false, true] {
+            let access = StreamingActionAccess()
+            let mouse = MockMouseController()
+            let controller = ActionModeController(access: access, workspace: StreamingWorkspace(), mouse: mouse)
+            controller.activate()
+            await access.emit([actionTarget("File.swift")], complete: false)
+            try await waitUntil { controller.filteredItems.count == 1 }
+            XCTAssertTrue(controller.isLoading)
+            if contextMenu {
+                controller.executeSelectedContextMenu()
+            } else {
+                controller.executeSelected()
+            }
+            try await waitUntil { mouse.moveToCallCount == 1 }
+            XCTAssertEqual(mouse.moveToCalledWith, [CGPoint(x: 60, y: 35)])
+            XCTAssertEqual(mouse.clickCallCount, contextMenu ? 0 : 1)
+            XCTAssertEqual(mouse.rightClickCallCount, contextMenu ? 1 : 0)
+            let operations = await access.operations
+            XCTAssertEqual(operations, [.validate])
+            await access.finish()
+            await controller.drain()
+        }
+    }
+
+    @MainActor
+    func testEnterCannotExecutePreviousQueryOrRemovedTarget() async throws {
+        let access = StreamingActionAccess()
+        let search = LatestActionSearchCoordinator()
+        let controller = ActionModeController(
+            access: access,
+            workspace: StreamingWorkspace(),
+            searchCoordinator: search
+        )
+        controller.activate()
+        await access.emit([actionTarget("File.swift")], complete: false)
+        try await waitUntil { controller.filteredItems.count == 1 }
+        controller.updateQuery("missing")
+        controller.executeSelected()
+        XCTAssertTrue(controller.isActive)
+        await search.drain()
+        controller.updateQuery("")
+        try await waitUntil { controller.filteredItems.count == 1 }
+        await access.emit([], complete: false)
+        try await waitUntil { controller.items.isEmpty }
+        controller.executeSelected()
+        XCTAssertTrue(controller.isActive)
+        let operations = await access.operations
+        XCTAssertTrue(operations.isEmpty)
+        controller.shutdown()
+        await access.finish()
+        await controller.drain()
+    }
+
+    @MainActor
+    func testStaleValidationNeverClicksAndMenuStillUsesAXPress() async {
+        for menu in [false, true] {
+            let access = StreamingActionAccess(result: .staleTarget)
+            let mouse = MockMouseController()
+            let controller = ActionModeController(access: access, workspace: StreamingWorkspace(), mouse: mouse)
+            controller.activate()
+            await access.emit([actionTarget("Open", menu: menu)], complete: true)
+            await controller.drain()
+            controller.executeSelected()
+            await controller.drain()
+            let operations = await access.operations
+            XCTAssertEqual(operations, [menu ? .press : .validate])
+            XCTAssertEqual(mouse.clickCallCount, 0)
+            XCTAssertEqual(mouse.moveToCallCount, 0)
+        }
+    }
+
+    // MARK: - Private
+
+    @MainActor
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock().now.advanced(by: .seconds(2))
+        while !condition(), ContinuousClock().now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        XCTAssertTrue(condition())
+        if !condition() {
+            throw AccessibilityScanError.deadlineExceeded
+        }
+    }
+
+    private func actionTarget(_ label: String, hint: String = "aaa", menu: Bool = false) -> TargetSnapshot {
+        let frame = CGRect(x: 20, y: 20, width: 80, height: 30)
+        return TargetSnapshot(
+            id: UUID(), identity: TargetIdentity(
+                pid: 42,
+                role: menu ? "AXMenuItem" : "AXOutlineRow",
+                subrole: "",
+                accessibilityIdentifier: label,
+                expectedFrame: menu ? nil : frame,
+                menuPath: menu ? [label] : []
+            ),
+            kind: menu ? .menuItem : .clickable, frame: menu ? nil : frame, hint: menu ? "" : hint,
+            label: label, role: menu ? "AXMenuItem" : "AXOutlineRow", breadcrumb: [], shortcut: nil,
+            isTextElement: false
+        )
+    }
+}
+
+// MARK: - StreamingWorkspace
+
+@MainActor
+private struct StreamingWorkspace: WorkspaceApplicationProviding {
+    func frontmostApplication() -> RunningApplicationSnapshot? {
+        RunningApplicationSnapshot(pid: 42, bundleIdentifier: "test.streaming")
+    }
+}
+
+// MARK: - StreamingActionAccess
+
+private actor StreamingActionAccess: AccessibilityAccessing {
+    // MARK: - Lifecycle
+
+    init(result: TargetOperationResult = .valid(frame: CGRect(x: 20, y: 20, width: 80, height: 30))) {
+        self.result = result
+    }
+
+    // MARK: - Internal
+
+    var operations: [TargetOperation] = []
+
+    nonisolated func scanUpdates(_ request: ScanRequest) -> AccessibilityScanStream {
+        AccessibilityScanStream { publish in await self.run(request, publish: publish) }
+    }
+
+    func scan(_: ScanRequest) throws -> ScanSnapshot {
+        throw AccessibilityScanError.cancelled
+    }
+
+    func focusedRole(for _: pid_t) -> String? {
+        nil
+    }
+
+    func perform(_ request: TargetOperationRequest) -> TargetOperationResult {
+        operations.append(request.operation)
+        return result
+    }
+
+    func emit(_ targets: [TargetSnapshot], complete: Bool) async {
+        if request == nil {
+            await withCheckedContinuation { ready.append($0) }
+        }
+        guard let request else {
+            return
+        }
+        publish?(ScanSnapshot(
+            pid: request.pid,
+            generation: request.generation,
+            targets: targets,
+            metrics: ScanMetrics(
+                totalDurationNanoseconds: 0,
+                firstUsefulResultNanoseconds: 0,
+                visitedNodes: targets.count,
+                axCalls: 0,
+                axBatchCalls: 0,
+                axRequestedAttributes: 0,
+                resultCount: targets.count,
+                mainThreadAXCalls: 0
+            ),
+            isComplete: complete
+        ))
+        if complete {
+            finish()
+        }
+    }
+
+    func finish() {
+        pending?.resume()
+        pending = nil
+    }
+
+    // MARK: - Private
+
+    private let result: TargetOperationResult
+    private var request: ScanRequest?
+    private var publish: (@Sendable (ScanSnapshot) -> Void)?
+    private var pending: CheckedContinuation<Void, Never>?
+    private var ready: [CheckedContinuation<Void, Never>] = []
+
+    private func run(_ request: ScanRequest, publish: @escaping @Sendable (ScanSnapshot) -> Void) async {
+        self.request = request
+        self.publish = publish
+        await withCheckedContinuation { continuation in
+            pending = continuation
+            ready.forEach { $0.resume() }
+            ready = []
+        }
+    }
+}
