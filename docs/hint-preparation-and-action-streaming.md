@@ -38,6 +38,14 @@ Action UI results now use `.validate` followed by a mouse move and left-click (E
 the returned frame center. This matches Hint's screen interaction, including outline rows where AXPress can select a
 row without opening its file. Unsupported or stale validation produces no click; menu failure never retries as a mouse
 click. Hint's former fixed 50 ms move-to-click delay is removed. Both operations remain adjacent on MainActor.
+The Action overlay is a nonactivating `NSPanel` that cannot become key/main; query input continues through the event
+tap. Its hosting view accepts the first mouse click without activating Mouseless. This removes the obsolete TextField
+focus transfer, which could interfere with the target application and the app-switch cancellation observer.
+
+A rendered result's click closure captures its immutable item and query. At execution it resolves the item's current
+index and uses the normal validated selection path. It never carries a positional index across streamed updates.
+Removed/replaced items and clicks from a previous query do nothing. Tests reproduce the former wrong-target dispatch
+when a menu result arrives ahead of an already-rendered UI result, and cover replacement at the same row index.
 Xcode's file navigator behavior still needs live integration verification; regression tests use recording mouse adapters.
 
 Every new SystemAXNode configures a 100 ms AX messaging timeout. Cancellation/deadlines are checked between calls and

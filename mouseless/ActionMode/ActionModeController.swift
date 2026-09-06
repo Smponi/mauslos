@@ -240,6 +240,19 @@ final class ActionModeController: ActionModeControlling {
         updateHintHighlight()
     }
 
+    func selectionAction(for item: ActionItem) -> () -> Void {
+        let renderedQuery = query
+        return { [weak self] in
+            guard let self, query == renderedQuery,
+                  let index = filteredItems.firstIndex(where: { $0.item == item })
+            else {
+                return
+            }
+            selectedIndex = index
+            executeSelected()
+        }
+    }
+
     func executeSelected() {
         executeSelection(contextMenu: false)
     }

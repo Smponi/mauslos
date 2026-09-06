@@ -1,14 +1,12 @@
 import Cocoa
 import SwiftUI
 
-// MARK: - Action Overlay Window
+// MARK: - ActionOverlayWindow
 
-final class ActionOverlayWindow: NSWindow {
+final class ActionOverlayWindow: NSPanel {
     // MARK: - Lifecycle
 
     init(controller: ActionModeController) {
-        self.controller = controller
-
         // Centered overlay, not full screen
         let width: CGFloat = 580
         let height: CGFloat = 420
@@ -23,7 +21,7 @@ final class ActionOverlayWindow: NSWindow {
 
         super.init(
             contentRect: NSRect(origin: origin, size: CGSize(width: width, height: height)),
-            styleMask: .borderless,
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -35,21 +33,22 @@ final class ActionOverlayWindow: NSWindow {
         // Keep depth via the SwiftUI shadow in ActionOverlayView instead.
         hasShadow = false
 
-        // CRITICAL: Must accept mouse events for TextField
+        // Search input comes from the event tap; keep the target application focused.
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = true
         ignoresMouseEvents = false
 
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isReleasedWhenClosed = false
 
-        let hostingView = NSHostingView(rootView: ActionOverlayView(controller: controller))
+        let hostingView = ActionHostingView(rootView: ActionOverlayView(controller: controller))
         contentView = hostingView
     }
 
     // MARK: - Internal
 
-    /// Required for text field focus
     override var canBecomeKey: Bool {
-        true
+        false
     }
 
     override var canBecomeMain: Bool {
@@ -58,7 +57,6 @@ final class ActionOverlayWindow: NSWindow {
 
     func show() {
         orderFrontRegardless()
-        makeKey() // Essential for TextField to receive keyboard input
     }
 
     func dismiss() {
@@ -67,8 +65,13 @@ final class ActionOverlayWindow: NSWindow {
         orderOut(nil)
         close()
     }
+}
 
-    // MARK: - Private
+// MARK: - ActionHostingView
 
-    private weak var controller: ActionModeController?
+private final class ActionHostingView: NSHostingView<ActionOverlayView> {
+    /// A result click must work while Mouseless remains an inactive application.
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool {
+        true
+    }
 }

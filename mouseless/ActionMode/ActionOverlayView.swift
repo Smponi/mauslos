@@ -127,10 +127,7 @@ struct ActionOverlayView: View {
                             isSelected: index == controller.selectedIndex
                         )
                         .id(match.id)
-                        .onTapGesture {
-                            controller.selectedIndex = index
-                            controller.executeSelected()
-                        }
+                        .onTapGesture(perform: controller.selectionAction(for: match.item))
                     }
                 }
                 .padding(.vertical, 6)

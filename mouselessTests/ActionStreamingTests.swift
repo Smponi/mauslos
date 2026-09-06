@@ -108,6 +108,76 @@ final class ActionStreamingTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testRenderedRowClickKeepsItsTargetAfterStreamingReordersResults() async throws {
+        let access = StreamingActionAccess()
+        let controller = ActionModeController(
+            access: access,
+            workspace: StreamingWorkspace(),
+            mouse: MockMouseController()
+        )
+        controller.activate()
+        let file = actionTarget("File.swift")
+        await access.emit([file], complete: false)
+        try await waitUntil { controller.filteredItems.count == 1 }
+        let displayedRow = try XCTUnwrap(controller.filteredItems.first)
+        let click = controller.selectionAction(for: displayedRow.item)
+        await access.emit([actionTarget("Open", menu: true), file], complete: true)
+        await controller.drain()
+        XCTAssertEqual(controller.filteredItems.first?.item.source, .menu)
+        click()
+        await controller.drain()
+        let targets = await access.executedTargetIDs
+        XCTAssertEqual(targets, [file.id])
+    }
+
+    @MainActor
+    func testRenderedRowClickCannotExecuteReplacementAtSameIndex() async throws {
+        let access = StreamingActionAccess()
+        let controller = ActionModeController(
+            access: access,
+            workspace: StreamingWorkspace(),
+            mouse: MockMouseController()
+        )
+        controller.activate()
+        await access.emit([actionTarget("File.swift")], complete: false)
+        try await waitUntil { controller.filteredItems.count == 1 }
+        let displayedRow = try XCTUnwrap(controller.filteredItems.first)
+        let click = controller.selectionAction(for: displayedRow.item)
+        await access.emit([actionTarget("Other.swift")], complete: true)
+        await controller.drain()
+        click()
+        await controller.drain()
+        let operations = await access.operations
+        XCTAssertTrue(operations.isEmpty)
+        XCTAssertTrue(controller.isActive)
+        controller.shutdown()
+    }
+
+    @MainActor
+    func testRenderedRowClickCannotOutliveItsSearchQuery() async throws {
+        let access = StreamingActionAccess()
+        let controller = ActionModeController(
+            access: access,
+            workspace: StreamingWorkspace(),
+            mouse: MockMouseController()
+        )
+        controller.activate()
+        await access.emit([actionTarget("File.swift")], complete: true)
+        await controller.drain()
+        let displayedRow = try XCTUnwrap(controller.filteredItems.first)
+        let click = controller.selectionAction(for: displayedRow.item)
+        controller.updateQuery("file")
+        await controller.drain()
+        XCTAssertEqual(controller.filteredItems.first?.id, displayedRow.id)
+        click()
+        await controller.drain()
+        let operations = await access.operations
+        XCTAssertTrue(operations.isEmpty)
+        XCTAssertTrue(controller.isActive)
+        controller.shutdown()
+    }
+
     // MARK: - Private
 
     @MainActor
@@ -161,6 +231,7 @@ private actor StreamingActionAccess: AccessibilityAccessing {
     // MARK: - Internal
 
     var operations: [TargetOperation] = []
+    var executedTargetIDs: [UUID] = []
 
     nonisolated func scanUpdates(_ request: ScanRequest) -> AccessibilityScanStream {
         AccessibilityScanStream { publish in await self.run(request, publish: publish) }
@@ -176,6 +247,7 @@ private actor StreamingActionAccess: AccessibilityAccessing {
 
     func perform(_ request: TargetOperationRequest) -> TargetOperationResult {
         operations.append(request.operation)
+        executedTargetIDs.append(request.target.id)
         return result
     }
 
