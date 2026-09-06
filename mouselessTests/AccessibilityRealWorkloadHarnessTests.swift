@@ -5,6 +5,8 @@ import XCTest
 /// Opt-in, permission-gated harness for native, Electron, and Xcode workloads.
 /// It records real scan metrics without CI timing thresholds.
 final class AccessibilityRealWorkloadHarnessTests: XCTestCase {
+    // MARK: - Internal
+
     @MainActor
     func testExplicitPIDRealWorkload() async throws {
         guard let rawPID = ProcessInfo.processInfo.environment["MOUSELESS_AX_PERF_PID"],
@@ -21,6 +23,10 @@ final class AccessibilityRealWorkloadHarnessTests: XCTestCase {
             clock: ContinuousScanClock()
         )
         let desktop = DesktopSnapshot(accessibilityFrames: ScreenGeometry.accessibilityScreenFrames())
+        let scope = try XCTUnwrap(
+            requestedScope,
+            "MOUSELESS_AX_PERF_SCOPE must be hints, actions, actions-no-menu, or scroll"
+        )
         var samples: [ScanMetrics] = []
         for generation in 1...5 {
             let request = ScanRequest(
@@ -28,9 +34,9 @@ final class AccessibilityRealWorkloadHarnessTests: XCTestCase {
                 bundleIdentifier: nil,
                 desktop: desktop,
                 configuration: AccessibilityScanConfiguration(
-                    scope: .hints,
-                    maxDepth: 30,
-                    maxResults: 300,
+                    scope: scope,
+                    maxDepth: scope == .scrollAreas ? 25 : 30,
+                    maxResults: scope == .scrollAreas ? 50 : 300,
                     hintCharacters: "asdfghjkl",
                     electronAccessibilityEnabled: true,
                     experimentalHeuristicsEnabled: false
@@ -56,5 +62,17 @@ final class AccessibilityRealWorkloadHarnessTests: XCTestCase {
         attachment.name = "Accessibility real-workload metrics"
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    // MARK: - Private
+
+    private var requestedScope: AccessibilityScanScope? {
+        switch ProcessInfo.processInfo.environment["MOUSELESS_AX_PERF_SCOPE"] ?? "hints" {
+        case "hints": .hints
+        case "actions": .actions(includeMenuBar: true, includeSystemMenu: false)
+        case "actions-no-menu": .actions(includeMenuBar: false, includeSystemMenu: false)
+        case "scroll": .scrollAreas
+        default: nil
+        }
     }
 }
