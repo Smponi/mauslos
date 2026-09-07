@@ -8,6 +8,59 @@ final class ActionStreamingTests: XCTestCase {
     // MARK: - Internal
 
     @MainActor
+    func testNativeReturnAndShiftReturnExecuteSelectedTarget() async throws {
+        for (keyCode, contextMenu) in [(UInt16(36), false), (36, true), (76, false), (76, true)] {
+            let access = StreamingActionAccess()
+            let mouse = MockMouseController()
+            let controller = ActionModeController(access: access, workspace: StreamingWorkspace(), mouse: mouse)
+            controller.activate()
+            defer { controller.shutdown() }
+            await access.emit([actionTarget("File.swift")], complete: true)
+            await controller.drain()
+            let window = try XCTUnwrap(NSApp.keyWindow as? ActionOverlayWindow)
+            let characters = keyCode == 76 ? "\u{3}" : "\r"
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: contextMenu ? .shift : [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: characters,
+                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
+            ))
+            NSApp.postEvent(event, atStart: true)
+            let nextEvent = try XCTUnwrap(NSApp.nextEvent(
+                matching: .keyDown, until: Date(), inMode: .default, dequeue: true
+            ))
+            XCTAssertEqual(NSApp.currentEvent?.modifierFlags.contains(.shift), contextMenu)
+            window.sendEvent(nextEvent)
+            await controller.drain()
+            XCTAssertFalse(controller.isActive)
+            XCTAssertEqual(mouse.clickCallCount, contextMenu ? 0 : 1)
+            XCTAssertEqual(mouse.rightClickCallCount, contextMenu ? 1 : 0)
+        }
+    }
+
+    @MainActor
+    func testNativeNavigationAndEscape() async throws {
+        let access = StreamingActionAccess()
+        let controller = ActionModeController(access: access, workspace: StreamingWorkspace())
+        controller.activate()
+        defer { controller.shutdown() }
+        await access.emit([actionTarget("First"), actionTarget("Second")], complete: true)
+        await controller.drain()
+        let window = try XCTUnwrap(NSApp.keyWindow as? ActionOverlayWindow)
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
+        XCTAssertEqual(controller.selectedIndex, 1)
+        editor.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        XCTAssertEqual(controller.selectedIndex, 0)
+        editor.doCommand(by: #selector(NSResponder.insertBacktab(_:)))
+        XCTAssertEqual(controller.selectedIndex, 1)
+        editor.doCommand(by: #selector(NSResponder.moveUp(_:)))
+        XCTAssertEqual(controller.selectedIndex, 0)
+        editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        XCTAssertFalse(controller.isActive)
+        XCTAssertFalse(window.isVisible)
+    }
+
+    @MainActor
     func testOpeningAndStreamingDoNotHighlightUntilUserSearchesOrNavigates() async throws {
         let previousWindows = Set(NSApplication.shared.windows.map(\.windowNumber))
         let access = StreamingActionAccess()
@@ -36,7 +89,7 @@ final class ActionStreamingTests: XCTestCase {
         controller.updateQuery("Editor")
         await controller.drain()
         XCTAssertTrue(try hasHighlight(), "Search matches should still be highlighted")
-        controller.clearQuery()
+        controller.updateQuery("")
         await controller.drain()
         XCTAssertFalse(try hasHighlight())
         controller.selectNext()

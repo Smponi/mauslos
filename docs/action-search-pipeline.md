@@ -69,8 +69,8 @@ Activation shows the search overlay immediately. Every cumulative scan snapshot 
 latest query. Available matches remain actionable while `isLoading` tracks scan completion; a footer indicates ongoing
 discovery. Selection follows surviving target identity across batches. Query changes revoke old match selection
 immediately, and removed targets cannot execute. Deactivation invalidates identities and cancels producers before
-closing overlays. The nonactivating Action panel leaves target-app focus intact; event-tap routing owns all query
-input. Result click closures retain item/query identity, then resolve the current row at execution.
+closing overlays. The nonactivating Action panel takes keyboard focus without activating Mouseless; AppKit owns native
+query editing and event-tap routing passes keyboard events through. Result click closures retain item/query identity, then resolve the current row at execution.
 `drain()` joins scan producers, scheduled query work, search and action effects.
 See [preparation and streaming](hint-preparation-and-action-streaming.md) for execution and delivery contracts.
 
