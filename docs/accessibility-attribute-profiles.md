@@ -26,7 +26,7 @@ Rejected shapes:
 
 1. Live `AXUIElement` values remain confined to the scanner's custom serial executor.
 2. Plans and public scan results carry no live AX handle. Internal node snapshots retain handles only on the scanner
-   executor for the duration of that scan.
+   executor. Exact screen targets are retained for four sessions; one speculative preparation has 30-second eligibility.
 3. Attribute order is deterministic and centrally owned so batch values decode against the exact requested names.
 4. Missing/unsupported attributes preserve safe defaults in `AXNodeSnapshot`. Visible children retain availability:
    `nil` means unavailable; an empty array means no visible descendants to traverse.
@@ -57,12 +57,12 @@ Rejected shapes:
 | Action menu discovery | yes | yes | — | yes | yes | — | yes | yes | yes | — | — | — | yes | 11 |
 | Scroll scan | yes | yes | yes | yes | yes | yes | yes | yes | — | — | — | yes | — | 14 |
 | Focus role | yes | — | — | — | — | — | — | — | — | — | — | — | — | 1 |
-| Screen target resolution | yes | yes | yes | — | — | — | yes | yes | — | — | — | — | — | 9 |
+| Screen target resolution | yes | yes | yes | yes | — | — | yes | yes | yes | — | — | — | — | 11 |
 | Menu target resolution | yes | — | — | — | yes | — | yes | — | — | — | — | — | — | 5 |
 
 The former fixed batch requested all 19 attributes for every snapshot. Static per-batch payload reduction is
 therefore exact: standard Hint/Action 7 attributes (36.8%), experimental Hint/Action 5 (26.3%), Menu 8 (42.1%),
-Scroll 5 (26.3%), Focus 18 (94.7%), Screen target resolution 10 (52.6%), and Menu target resolution 14 (73.7%). The
+Scroll 5 (26.3%), Focus 18 (94.7%), Screen target resolution 8 (42.1%), and Menu target resolution 14 (73.7%). The
 number of batch IPC calls is unchanged; this optimization reduces values requested and materialized within each call.
 Real latency claims still require the workload protocol in [Accessibility scanning](accessibility-scanning.md).
 

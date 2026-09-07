@@ -151,7 +151,10 @@ class EventTapManager {
         }
         synchronizeVIMController(allowActivation: false)
         let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) |
-            (1 << CGEventType.flagsChanged.rawValue)
+            (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.scrollWheel.rawValue) |
+            (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue) |
+            (1 << CGEventType.leftMouseDragged.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) |
+            (1 << CGEventType.otherMouseDown.rawValue)
         eventTap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
@@ -191,6 +194,7 @@ class EventTapManager {
         synchronizeVIMController()
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
+        hintController.startPreparation()
         return true
     }
 
@@ -215,6 +219,7 @@ class EventTapManager {
             drainingEffectTasks.append(pendingEffectTask)
             self.pendingEffectTask = nil
         }
+        hintController.stopPreparation()
         hintController.deactivate()
         gridController.deactivate()
         actionController.shutdown()
@@ -269,10 +274,12 @@ extension EventTapManager: MouselessInputControlling {
     }
 
     func cancelActiveInteractionForSleep() {
+        hintController.invalidatePreparation()
         cancelActiveInteraction(reason: .systemSleep)
     }
 
     func settingsDidChange() async {
+        hintController.invalidatePreparation()
         synchronizeVIMController()
         let retiredVIMControllers = drainingVIMControllers
         drainingVIMControllers = []

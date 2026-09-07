@@ -19,24 +19,16 @@ extension EventTapManager: HintModeDelegate {
         }
         mouseController.moveTo(point)
 
-        // Try config first (Space = 0x31)
+        // Validation has just completed. Keep move and click adjacent on the MainActor.
         if let clickConfig = settings.modeClickConfig.hintMode[0x31] {
-            scheduleDelayedEffect { [self] in
-                mouseController.performClick(
-                    button: clickConfig.mouseButton,
-                    clickType: clickConfig.clickType,
-                    modifiers: clickConfig.modifierFlags
-                )
-                exitHintMode()
-            }
-            return
-        }
-
-        // Legacy fallback
-        scheduleDelayedEffect { [self] in
+            mouseController.performClick(
+                button: clickConfig.mouseButton, clickType: clickConfig.clickType,
+                modifiers: clickConfig.modifierFlags
+            )
+        } else {
             mouseController.click(modifiers: [])
-            exitHintMode()
         }
+        exitHintMode()
     }
 
     func hintModeDidCancel() {

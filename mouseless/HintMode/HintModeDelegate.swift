@@ -28,11 +28,38 @@ class HintModeController: HintModeControlling {
     init(
         settings: SettingsProviding = UserSettings.shared,
         access: (any AccessibilityAccessing)? = nil,
-        workspace: (any WorkspaceApplicationProviding)? = nil
+        workspace: (any WorkspaceApplicationProviding)? = nil,
+        preparation: HintPreparationController? = nil
     ) {
         self.settings = settings
         self.access = access ?? AccessibilityRuntime.shared.access
         self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
+        self.preparation = preparation ?? (access == nil ? HintPreparationController(
+            access: self.access, workspace: self.workspace, settings: settings,
+            observer: AccessibilityRuntime.shared.observer
+        ) : nil)
+        self.preparation?.onPrepared = { [weak self] snapshot in
+            guard let self, !isActive else {
+                return
+            }
+            if overlayWindow == nil {
+                overlayWindow = HintOverlayWindow()
+            }
+            overlayWindow?.showHints(
+                snapshot.targets.compactMap(HintableElement.init(target:)),
+                hintLabelScale: CGFloat(settings.hintLabelScale), present: false
+            )
+        }
+        self.preparation?.onInvalidated = { [weak self] in
+            guard let self else {
+                return
+            }
+            if isActive || currentSelectionTaskID != nil {
+                cancel()
+            } else {
+                overlayWindow?.hide()
+            }
+        }
     }
 
     // MARK: - Internal
@@ -40,6 +67,31 @@ class HintModeController: HintModeControlling {
     weak var delegate: HintModeDelegate?
 
     private(set) var isActive = false
+
+    private(set) var lastActivationDuration: Duration?
+    var onPresented: (() -> Void)?
+
+    func startPreparation() {
+        preparation?.start()
+    }
+
+    func stopPreparation() {
+        preparation?.stop()
+        overlayWindow?.dismiss()
+        overlayWindow = nil
+    }
+
+    func pausePreparation() {
+        preparation?.pause()
+    }
+
+    func resumePreparation() {
+        preparation?.resume()
+    }
+
+    func invalidatePreparation() {
+        preparation?.invalidate()
+    }
 
     // MARK: - Public Interface
 
@@ -93,9 +145,11 @@ class HintModeController: HintModeControlling {
     func activate() {
         logInfo(.hintMode, "Activating")
 
-        // Clean up any existing overlay first
-        overlayWindow?.dismiss()
-        overlayWindow = nil
+        HintActivationInstrumentation.started()
+        activationStarted = ContinuousClock().now
+        lastActivationDuration = nil
+        overlayWindow?.hide()
+        preparation?.pause()
 
         isActive = true
         setupAppSwitchObserver()
@@ -116,13 +170,20 @@ class HintModeController: HintModeControlling {
         scanCoordinator.start(
             pid: application.pid,
             makeRequest: makeRequest,
-            scan: access.scan
-        ) { [weak self] snapshot in
-            guard let self, isActive else {
-                return
-            }
-            showElements(snapshot.targets.compactMap(HintableElement.init(target:)))
-        }
+            scan: { [access, preparation] request in
+                if let preparation {
+                    return try await preparation.scan(request)
+                }
+                return try await access.scan(request)
+            },
+            commit: { [weak self] snapshot in
+                guard let self, isActive, preparation?.activationIsCurrent ?? true else {
+                    return
+                }
+                showElements(snapshot.targets.compactMap(HintableElement.init(target:)))
+            },
+            failure: { [weak self] in self?.cancel() }
+        )
     }
 
     func handleKey(_ keyCode: UInt16) -> Bool {
@@ -164,10 +225,12 @@ class HintModeController: HintModeControlling {
                 performDeactivation()
             }
         }
+        preparation?.resume()
     }
 
     func drain() async {
         await scanCoordinator.drain()
+        await preparation?.drain()
         while !selectionTasks.isEmpty {
             let pending = Array(selectionTasks.values)
             for task in pending {
@@ -178,6 +241,8 @@ class HintModeController: HintModeControlling {
 
     // MARK: - Private
 
+    private let preparation: HintPreparationController?
+    private var activationStarted: ContinuousClock.Instant?
     private let settings: SettingsProviding
     private let access: any AccessibilityAccessing
     private let workspace: any WorkspaceApplicationProviding
@@ -213,7 +278,7 @@ class HintModeController: HintModeControlling {
                     currentSelectionTaskID = nil
                 }
             }
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled, preparation?.activationIsCurrent ?? true else {
                 return
             }
             guard case let .valid(frame) = result else {
@@ -238,8 +303,18 @@ class HintModeController: HintModeControlling {
         }
 
         matcher = HintMatcher(elements: elements)
-        overlayWindow = HintOverlayWindow()
+        if overlayWindow == nil {
+            overlayWindow = HintOverlayWindow()
+        }
         overlayWindow?.showHints(elements, hintLabelScale: CGFloat(settings.hintLabelScale))
+        if let activationStarted {
+            lastActivationDuration = activationStarted.duration(to: ContinuousClock().now)
+            HintActivationInstrumentation.submitted(
+                duration: lastActivationDuration ?? .zero,
+                prepared: preparation?.lastActivationUsedPreparation ?? false
+            )
+        }
+        onPresented?()
 
         logInfo(.hintMode, "Active: \(elements.count) hints")
     }
@@ -268,12 +343,10 @@ class HintModeController: HintModeControlling {
     private func performDeactivation() {
         if let window = overlayWindow {
             logInfo(.hintMode, "performDeactivation: dismissing window")
-            window.dismiss()
+            window.hide()
         } else {
             logWarn(.hintMode, "performDeactivation: overlayWindow is nil!")
         }
-        overlayWindow = nil
-
         matcher = nil
         elements = []
         isActive = false

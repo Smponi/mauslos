@@ -7,7 +7,7 @@
 
 `ActionModeController` is the only production query caller. A captured Action scan is bounded to 300 targets, the
 overlay renders at most 100 matches, and each candidate contributes a title plus optional description and breadcrumb.
-Input is debounced by 30 ms. The relevant measurement points are therefore:
+Input is coalesced without a fixed delay; cumulative scan batches become searchable before discovery finishes. The relevant measurement points are therefore:
 
 - index preparation: candidates, normalized fields, and normalized characters once per scan snapshot;
 - query work: evaluated candidates, matched candidates, ranking comparisons, and materialized matches;
@@ -65,11 +65,14 @@ commit or a stale overwrite.
 
 ## UI lifecycle
 
-Activation still shows the loading overlay immediately. Scan commit maps value snapshots and captures UI-owned hint
-state on MainActor, then replaces the search index. Loading ends only when the current initial/latest query commits.
-Selection resets to row zero and hint highlighting updates in the same MainActor commit. Deactivation synchronously
-invalidates identities and cancels query work before dismissing overlays. `drain()` joins scan, debounce, search, and
-action-effect tasks.
+Activation shows the search overlay immediately. Every cumulative scan snapshot replaces the search index using the
+latest query. Available matches remain actionable while `isLoading` tracks scan completion; a footer indicates ongoing
+discovery. Selection follows surviving target identity across batches. Query changes revoke old match selection
+immediately, and removed targets cannot execute. Deactivation invalidates identities and cancels producers before
+closing overlays. The nonactivating Action panel leaves target-app focus intact; event-tap routing owns all query
+input. Result click closures retain item/query identity, then resolve the current row at execution.
+`drain()` joins scan producers, scheduled query work, search and action effects.
+See [preparation and streaming](hint-preparation-and-action-streaming.md) for execution and delivery contracts.
 
 ## Observability
 

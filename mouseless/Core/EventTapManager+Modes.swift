@@ -57,6 +57,7 @@ extension EventTapManager {
     func exitGridMode(reason: InteractionSession.CleanupReason = .normalCompletion) {
         gridController.deactivate()
         mode = .inactive
+        hintController.resumePreparation()
         interactionSession.cleanup(reason: reason)
 
         // VIM mode: respect exit target setting
@@ -83,6 +84,7 @@ extension EventTapManager {
     func exitActionMode() {
         actionController.deactivate()
         mode = .inactive
+        hintController.resumePreparation()
         interactionSession.cleanup(reason: .normalCompletion)
 
         // VIM mode: respect exit target setting
@@ -115,6 +117,7 @@ extension EventTapManager {
         mouseController.stopScrolling()
         scrollController.deactivate()
         mode = .inactive
+        hintController.resumePreparation()
         interactionSession.cleanup(reason: .normalCompletion)
 
         // VIM mode: respect exit target setting
@@ -130,6 +133,9 @@ extension EventTapManager {
 
     func cancelActiveInteraction(reason: InteractionSession.CleanupReason) {
         deactivateCurrentMode()
+        if reason != .incompatibleModeChange {
+            hintController.resumePreparation()
+        }
         movementVectors.removeAll()
         scrollVectors.removeAll()
         pendingG = false
@@ -140,6 +146,7 @@ extension EventTapManager {
 
     private func prepareForModeEntry() {
         cancelActiveInteraction(reason: .incompatibleModeChange)
+        hintController.pausePreparation()
     }
 
     private func deactivateCurrentMode() {

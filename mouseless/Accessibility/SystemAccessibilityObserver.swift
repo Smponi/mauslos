@@ -30,6 +30,7 @@ nonisolated enum AccessibilityObservationStatus: Equatable, Sendable {
 nonisolated enum AccessibilityObservationKind {
     case structural
     case focus
+    case hintPreparation
 }
 
 // MARK: - AccessibilityObservationContext
@@ -152,6 +153,15 @@ actor SystemAccessibilityObserver: AccessibilityChangeObserving {
             ]
         case .focus:
             [kAXFocusedUIElementChangedNotification as CFString]
+        case .hintPreparation:
+            [
+                kAXFocusedWindowChangedNotification as CFString, kAXMainWindowChangedNotification as CFString,
+                kAXWindowCreatedNotification as CFString, kAXUIElementDestroyedNotification as CFString,
+                kAXWindowMovedNotification as CFString, kAXWindowResizedNotification as CFString,
+                kAXLayoutChangedNotification as CFString, kAXValueChangedNotification as CFString,
+                kAXSelectedChildrenChangedNotification as CFString, kAXFocusedUIElementChangedNotification as CFString,
+                kAXMenuOpenedNotification as CFString, kAXMenuClosedNotification as CFString,
+            ]
         }
     }
 

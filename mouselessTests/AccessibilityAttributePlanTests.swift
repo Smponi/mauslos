@@ -76,8 +76,8 @@ final class AccessibilityAttributePlanTests: XCTestCase {
         ])
         XCTAssertEqual(AXAttributePlan.focus.attributeNames, ["AXRole"])
         XCTAssertEqual(AXAttributePlan.screenTargetResolution.attributeNames, [
-            "AXRole", "AXSubrole", "AXFrame", "AXPosition", "AXSize", "AXDescription", "AXTitle", "AXValue",
-            "AXIdentifier",
+            "AXRole", "AXSubrole", "AXFrame", "AXPosition", "AXSize", "AXHidden", "AXDescription", "AXTitle", "AXValue",
+            "AXIdentifier", "AXEnabled",
         ])
         XCTAssertEqual(AXAttributePlan.menuTargetResolution.attributeNames, [
             "AXRole", "AXChildren", "AXDescription", "AXTitle", "AXValue",

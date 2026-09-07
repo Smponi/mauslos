@@ -191,6 +191,10 @@ final class MockHintController: HintModeControlling {
     weak var delegate: HintModeDelegate?
     private(set) var isActive = false
 
+    var pausePreparationCallCount = 0
+    var resumePreparationCallCount = 0
+    var invalidatePreparationCallCount = 0
+
     var activateCallCount = 0
     var deactivateCallCount = 0
     var handleCharCallCount = 0
@@ -203,6 +207,18 @@ final class MockHintController: HintModeControlling {
 
     var handleActionKeyCallCount = 0
     var handleActionKeyReturnValue = false
+
+    func pausePreparation() {
+        pausePreparationCallCount += 1
+    }
+
+    func resumePreparation() {
+        resumePreparationCallCount += 1
+    }
+
+    func invalidatePreparation() {
+        invalidatePreparationCallCount += 1
+    }
 
     func activate() {
         activateCallCount += 1

@@ -46,6 +46,10 @@ struct ActionOverlayView: View {
             keyboardHint(key: "⇧↩", label: "Right-click")
             keyboardHint(key: "↑↓", label: "Navigate")
             keyboardHint(key: "esc", label: "Cancel")
+            if controller.isLoading {
+                ProgressView().controlSize(.mini)
+                    .help("More actions are loading")
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -103,7 +107,7 @@ struct ActionOverlayView: View {
     // MARK: - Content Area
 
     @ViewBuilder private var contentArea: some View {
-        if controller.isLoading {
+        if controller.isLoading && controller.filteredItems.isEmpty {
             loadingView
         } else if controller.filteredItems.isEmpty {
             emptyView
@@ -123,10 +127,7 @@ struct ActionOverlayView: View {
                             isSelected: index == controller.selectedIndex
                         )
                         .id(match.id)
-                        .onTapGesture {
-                            controller.selectedIndex = index
-                            controller.executeSelected()
-                        }
+                        .onTapGesture(perform: controller.selectionAction(for: match.item))
                     }
                 }
                 .padding(.vertical, 6)
@@ -162,7 +163,7 @@ struct ActionOverlayView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 28, weight: .light))
                 .foregroundColor(.white.opacity(0.2))
-            Text("No matching actions")
+            Text(controller.scanMessage ?? "No matching actions")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white.opacity(0.4))
         }

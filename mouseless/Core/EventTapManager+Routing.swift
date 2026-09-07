@@ -12,6 +12,12 @@ extension EventTapManager {
             return Unmanaged.passUnretained(event)
         }
 
+        if type == .scrollWheel || type == .leftMouseDown || type == .leftMouseUp ||
+            type == .leftMouseDragged || type == .rightMouseDown || type == .otherMouseDown {
+            hintController.invalidatePreparation()
+            return Unmanaged.passUnretained(event)
+        }
+
         let flags = event.flags
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         synchronizeVIMController()

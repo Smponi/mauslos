@@ -28,7 +28,14 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
 
     struct ScanState<Node: Hashable> {
         let scanPlan: AXAttributePlan
+        var publish: (@Sendable (ScanSnapshot) -> Void)?
+        var startedAt = ContinuousClock().now
+        var lastPublishedAt = ContinuousClock().now
+        var lastPublishedCount = 0
+        var streamHints: [UUID: String] = [:]
+        let registrationSession = UUID()
         var targets: [TargetSnapshot] = []
+        var targetNodes: [UUID: Node] = [:]
         var visitedNodes = 0
         var axCalls = 0
         var axBatchCalls = 0
@@ -54,6 +61,10 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
     let transport: Transport
     let clock: Clock
     var browserAccessibilityAttempts: Set<BrowserProcessIdentity> = []
+    var registeredTargets: [UUID: RegisteredTarget] = [:]
+    var registrationBatches: [UUID] = []
+    var registrationSessions: [UUID: Set<UUID>] = [:]
+    var preparedHints: HintPreparation?
 
     let alwaysClickableRoles: Set = [
         "AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXPopUpButton",
@@ -95,6 +106,10 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
     // MARK: - AccessibilityScanning
 
     func scan(_ request: ScanRequest) throws -> ScanSnapshot {
+        try runScan(request)
+    }
+
+    func runScan(_ request: ScanRequest, publish: (@Sendable (ScanSnapshot) -> Void)? = nil) throws -> ScanSnapshot {
         AccessibilityScanInstrumentation.begin()
         var completedMetrics: ScanMetrics?
         defer {
@@ -107,7 +122,7 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
             }
         }
         let startedAt = clock.now()
-        var state = ScanState<Node>(scanPlan: .scan(request.configuration))
+        var state = ScanState<Node>(scanPlan: .scan(request.configuration), publish: publish, startedAt: startedAt)
         try checkpoint(request)
 
         let application = axCall(state: &state) {
@@ -115,10 +130,11 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
         }
         try scanApplication(application, request: request, state: &state)
 
-        let targets = assignHints(
+        let targets = publish == nil ? assignHints(
             to: deduplicate(state.targets, scope: request.configuration.scope),
             characters: request.configuration.hintCharacters
-        )
+        ) : streamTargets(request, state: &state)
+        retainTargets(targets, nodes: state.targetNodes, session: state.registrationSession)
         let finishedAt = clock.now()
         let metrics = ScanMetrics(
             totalDurationNanoseconds: nanoseconds(from: startedAt, to: finishedAt),
@@ -148,11 +164,11 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
         let application = transport.application(pid: request.target.identity.pid)
         let resolved: (node: Node, frame: CGRect?)? =
             if request.target.identity.menuPath.isEmpty {
-                resolveScreenTarget(request.target, in: application)
+                resolveScreenTarget(request.target, in: application, deadline: request.deadline)
             } else {
                 resolveMenuTarget(request.target, in: application).map { ($0, nil) }
             }
-        guard let resolved else {
+        guard let resolved, !Task.isCancelled, !isExpired(request.deadline) else {
             return .staleTarget
         }
 

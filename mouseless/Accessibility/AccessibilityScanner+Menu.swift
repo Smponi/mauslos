@@ -48,6 +48,7 @@ extension AccessibilityScanner {
                         fullPath: childBreadcrumb,
                         state: &state
                     )
+                    publishIfNeeded(request, state: &state)
                 }
                 if !childSnapshot.children.isEmpty {
                     try scanMenu(

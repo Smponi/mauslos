@@ -15,6 +15,35 @@ import XCTest
 final class EventTapManagerTests: XCTestCase {
     // MARK: - Internal
 
+    func testModeEntryPreservesHintPreparationAndPausesBackgroundWork() {
+        let fixture = makeFixture()
+        fixture.manager.enterHintMode()
+        XCTAssertEqual(fixture.hint.pausePreparationCallCount, 1)
+        XCTAssertEqual(fixture.hint.resumePreparationCallCount, 0)
+        fixture.manager.exitHintMode()
+        fixture.manager.enterActionMode()
+        XCTAssertEqual(fixture.hint.pausePreparationCallCount, 2)
+        fixture.manager.exitActionMode()
+        XCTAssertEqual(fixture.hint.resumePreparationCallCount, 1)
+    }
+
+    func testMouseInputInvalidatesHintsWithoutConsumingTheEvent() throws {
+        let fixture = makeFixture()
+        fixture.manager.isRunning = true
+        let event = try XCTUnwrap(CGEvent(source: nil))
+        for type in [
+            CGEventType.scrollWheel,
+            .leftMouseDown,
+            .leftMouseUp,
+            .leftMouseDragged,
+            .rightMouseDown,
+            .otherMouseDown,
+        ] {
+            XCTAssertNotNil(fixture.manager.handleEvent(type: type, event: event))
+        }
+        XCTAssertEqual(fixture.hint.invalidatePreparationCallCount, 6)
+    }
+
     func testModifierKeyFlagsAreCorrect() {
         XCTAssertEqual(ModifierKey.option.rawValue, 524_288)
         XCTAssertEqual(ModifierKey.command.rawValue, 1_048_576)
