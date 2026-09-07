@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 @testable import mouseless
 import XCTest
@@ -6,6 +7,95 @@ import XCTest
 
 final class HintPreparationLifecycleTests: XCTestCase {
     // MARK: - Internal
+
+    @MainActor
+    func testContentNotificationKeepsVisibleHintsSelectable() async {
+        let scanner = makeScanner()
+        let observer = PreparationTestObserver()
+        let preparation = HintPreparationController(
+            access: scanner, workspace: PreparationTestWorkspace(), settings: MockSettings(),
+            observer: observer, monitor: PreparationTestMonitor(), delay: .zero
+        )
+        let controller = HintModeController(
+            access: scanner, workspace: PreparationTestWorkspace(), preparation: preparation
+        )
+        let delegate = PreparationSelectionDelegate()
+        controller.delegate = delegate
+        controller.startPreparation()
+        await controller.drain()
+        controller.activate()
+        await controller.drain()
+        XCTAssertTrue(controller.isActive)
+
+        for notification in [
+            kAXValueChangedNotification,
+            kAXLayoutChangedNotification,
+            kAXFocusedUIElementChangedNotification,
+            kAXSelectedChildrenChangedNotification,
+            kAXUIElementDestroyedNotification,
+        ] {
+            await observer.emit(notification: notification as CFString)
+            await Task.yield()
+            await controller.drain()
+            XCTAssertTrue(controller.isActive)
+            XCTAssertEqual(delegate.cancelCount, 0)
+        }
+        XCTAssertTrue(controller.handleChar("a"))
+        await controller.drain()
+        XCTAssertEqual(delegate.selectionCount, 1)
+        controller.stopPreparation()
+        await controller.drain()
+    }
+
+    @MainActor
+    func testWindowChangeStillCancelsVisibleHints() async {
+        let scanner = makeScanner()
+        let observer = PreparationTestObserver()
+        let preparation = HintPreparationController(
+            access: scanner, workspace: PreparationTestWorkspace(), settings: MockSettings(),
+            observer: observer, monitor: PreparationTestMonitor(), delay: .zero
+        )
+        let controller = HintModeController(
+            access: scanner, workspace: PreparationTestWorkspace(), preparation: preparation
+        )
+        let delegate = PreparationSelectionDelegate()
+        controller.delegate = delegate
+        controller.startPreparation()
+        await controller.drain()
+        controller.activate()
+        await controller.drain()
+        await observer.emit(notification: kAXFocusedWindowChangedNotification as CFString)
+        XCTAssertFalse(preparation.activationIsCurrent)
+        await Task.yield()
+        await controller.drain()
+        XCTAssertFalse(controller.isActive)
+        XCTAssertEqual(delegate.cancelCount, 1)
+        controller.stopPreparation()
+        await controller.drain()
+    }
+
+    @MainActor
+    func testContentChangeDuringSelectionPreservesFreshValidation() async {
+        let access = PreparationValidationAccess()
+        let preparation = makePreparation(access, monitor: PreparationTestMonitor())
+        let controller = HintModeController(
+            access: access, workspace: PreparationTestWorkspace(), preparation: preparation
+        )
+        let delegate = PreparationSelectionDelegate()
+        controller.delegate = delegate
+        controller.activate()
+        await controller.drain()
+        XCTAssertTrue(controller.handleChar("a"))
+        await access.waitUntilValidation()
+        preparation.invalidate(.content)
+        XCTAssertTrue(preparation.activationIsCurrent)
+        await access.finishValidation()
+        await controller.drain()
+        XCTAssertEqual(delegate.selectionCount, 1)
+        XCTAssertEqual(delegate.cancelCount, 0)
+        controller.stopPreparation()
+        await controller.drain()
+    }
 
     @MainActor
     func testInputRevokesPreparedActivationAndResumeRebuildsIt() async throws {
@@ -229,17 +319,23 @@ private actor PreparationTestObserver: AccessibilityChangeObserving {
         pid _: pid_t,
         generation _: UInt64,
         kind _: AccessibilityObservationKind,
-        onChange _: @escaping @Sendable () -> Void
+        onChange: @escaping @Sendable (AccessibilityChange) -> Void
     )
         -> AccessibilityObservationStatus {
-        status
+        callback = onChange
+        return status
     }
 
     func stop(token _: UUID, generation _: UInt64) {}
 
+    func emit(notification: CFString) {
+        callback?(AccessibilityChange(notification: notification))
+    }
+
     // MARK: - Private
 
     private let status: AccessibilityObservationStatus
+    private var callback: (@Sendable (AccessibilityChange) -> Void)?
 }
 
 // MARK: - PreparationSelectionDelegate

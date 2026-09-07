@@ -349,7 +349,7 @@ private actor FocusObserverFixture: AccessibilityChangeObserving {
         pid: pid_t,
         generation: UInt64,
         kind _: AccessibilityObservationKind,
-        onChange: @escaping @Sendable () -> Void
+        onChange: @escaping @Sendable (AccessibilityChange) -> Void
     )
         -> AccessibilityObservationStatus {
         let status = statuses[min(registrationAttempts, statuses.count - 1)]
@@ -372,11 +372,11 @@ private actor FocusObserverFixture: AccessibilityChangeObserving {
     }
 
     func emitChange(pid: pid_t) {
-        observations.values.first { $0.pid == pid }?.onChange()
+        observations.values.first { $0.pid == pid }?.onChange(.content)
     }
 
     func emitChange(pid: pid_t, generation: UInt64) {
-        registrationHistory.first { $0.pid == pid && $0.generation == generation }?.onChange()
+        registrationHistory.first { $0.pid == pid && $0.generation == generation }?.onChange(.content)
     }
 
     // MARK: - Private
@@ -384,7 +384,7 @@ private actor FocusObserverFixture: AccessibilityChangeObserving {
     private struct Observation {
         let pid: pid_t
         let generation: UInt64
-        let onChange: @Sendable () -> Void
+        let onChange: @Sendable (AccessibilityChange) -> Void
     }
 
     private var observations: [UUID: Observation] = [:]

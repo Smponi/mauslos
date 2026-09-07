@@ -18,8 +18,15 @@ visible without a refresh. Hiding preserves drawing resources; runtime shutdown 
 Activation pauses background work and checks the ticket against current PID/settings/desktop/window identity. It
 batch-reads each retained candidate's current geometry, visibility, enabled state and semantic identity, then hit-tests
 its new center against that exact AX node or a bounded parent chain. Fresh snapshots receive new target UUIDs. Any
-mismatch falls back to full discovery. Input or AX changes revoke the activation epoch synchronously, so late scan or
-validation results cannot commit. The native overlay appears only after this fresh pass.
+mismatch falls back to full discovery. Two revisions separate prepared discovery from the active interaction.
+Every notification revokes the prepared candidates. Value/layout/selection/focused-element/destroyed-element
+notifications leave an already-visible hint set and its typed prefix intact. Window changes, window move/resize,
+menus, app switches, delivered input, scroll and shutdown also revoke the interaction revision synchronously.
+These context changes prevent late scan or validation results from committing and close active hints.
+If content changes during prepared refresh, activation falls back to discovery. The native overlay appears only
+after a fresh pass. Ordinary content changes after presentation do not reshuffle codes or dismiss the overlay;
+selection still validates the exact node's current attributes, geometry and hit-test before clicking. A removed,
+moved, disabled or replaced target fails validation rather than clicking its old coordinates.
 
 This does not prove completeness when an application silently adds new elements without notifications: retained
 candidates can remain valid while an unreported new candidate is missing until invalidation or the 30-second expiry.
@@ -33,6 +40,8 @@ A screen operation requires the exact registered snapshot UUID and values, match
 and label, a visible/enabled target, expected-frame tolerance, and a hit-test resolving to that same node. Same-label
 replacement handles cannot inherit authority. A provider reusing one AX identity for semantically identical content
 cannot be distinguished beyond the observed attributes. Menu commands still resolve their breadcrumb and use AX actions.
+Missing labels and identifiers are valid for icon-only controls: equality of their optional values is checked, but
+non-empty text is not required. Authority comes from the registered node and fresh hit-test, not from a label alone.
 
 Action UI results now use `.validate` followed by a mouse move and left-click (Enter) or right-click (Shift+Enter) at
 the returned frame center. This matches Hint's screen interaction, including outline rows where AXPress can select a
@@ -96,3 +105,15 @@ The tails explicitly do not establish an 8.33 ms / 120 Hz guarantee. No Xcode/Ob
 
 `HintActivation` signposts expose requested/submitted events and a duration with a prepared-path flag. Existing scan
 and search signposts remain. Logs carry timings/counts only, never query text or UI content.
+
+## 2026-09-07 regression checks
+
+The prior implementation cancelled an active Hint session on any observer event, and rejected every icon-only target
+without a label or identifier even when the registered node and hit-test were unchanged. Before the fix,
+`HintPreparationLifecycleTests/testContentNotificationKeepsVisibleHintsSelectable` and
+`TargetSelectionRegressionTests/testUnlabelledCloseButtonCanBeClickedThroughHintAndAction` failed through the real
+controller/scanner path. The latter covers both nil and empty labels in Hint and Action Mode.
+
+Regression coverage also checks window-change cancellation, content changes during pending validation, parent-chain
+hits, replacement rejection, disabled/moved targets, and VIM secure-focus invalidation. These tests use fixture AX
+transport, own AppKit windows and recording mouse/delegate adapters. They do not establish a live Xcode/Codex UI result.

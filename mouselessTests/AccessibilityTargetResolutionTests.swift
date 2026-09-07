@@ -138,7 +138,7 @@ final class AccessibilityTargetResolutionTests: XCTestCase {
     }
 
     @MainActor
-    func testIdentifierlessTargetWithoutStableLabelFailsClosed() async throws {
+    func testUnregisteredTargetWithoutStableLabelFailsClosed() async throws {
         let frame = CGRect(x: 20, y: 20, width: 80, height: 30)
         let button = FixtureAXNode(
             id: 1,
@@ -158,8 +158,12 @@ final class AccessibilityTargetResolutionTests: XCTestCase {
         )
         let snapshot = try await scanner.scan(makeHintRequest(generation: 26))
         let target = try XCTUnwrap(snapshot.targets.first)
+        let unregisteredScanner = AccessibilityScanner(
+            transport: FixtureAXTransport(root: root, hitNode: button),
+            clock: ContinuousScanClock()
+        )
 
-        let result = await scanner.perform(TargetOperationRequest(
+        let result = await unregisteredScanner.perform(TargetOperationRequest(
             target: target,
             operation: .press,
             deadline: nil

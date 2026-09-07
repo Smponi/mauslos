@@ -147,8 +147,8 @@ Snapshots are observations, not capabilities. Immediately before use:
 - create a fresh application element for the snapshot PID;
 - for screen targets, require the exact registered snapshot and retained AX node, reread its current attributes,
   then hit-test the current center and require that same node in a bounded parent chain;
-- match role and subrole, then either an exact accessibility identifier or—only when both identifiers are absent—an
-  exact, non-empty semantic label;
+- match role/subrole and the optional identifier/label values on that exact registered node; icon-only targets may
+  have neither identifier nor label because the fresh hit-test supplies object identity;
 - require the freshly read frame to remain within the expected frame tolerance;
 - for menu targets, traverse the recorded menu breadcrumb;
 - validate or perform the requested action on the confined executor.

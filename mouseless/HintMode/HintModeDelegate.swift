@@ -50,13 +50,13 @@ class HintModeController: HintModeControlling {
                 hintLabelScale: CGFloat(settings.hintLabelScale), present: false
             )
         }
-        self.preparation?.onInvalidated = { [weak self] in
+        self.preparation?.onInvalidated = { [weak self] change in
             guard let self else {
                 return
             }
-            if isActive || currentSelectionTaskID != nil {
+            if change == .context, isActive || currentSelectionTaskID != nil {
                 cancel()
-            } else {
+            } else if !isActive, currentSelectionTaskID == nil {
                 overlayWindow?.hide()
             }
         }

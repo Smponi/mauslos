@@ -10,7 +10,7 @@ nonisolated protocol AccessibilityChangeObserving: Sendable {
         pid: pid_t,
         generation: UInt64,
         kind: AccessibilityObservationKind,
-        onChange: @escaping @Sendable () -> Void
+        onChange: @escaping @Sendable (AccessibilityChange) -> Void
     )
         async -> AccessibilityObservationStatus
 
@@ -38,19 +38,19 @@ nonisolated enum AccessibilityObservationKind {
 nonisolated private final class AccessibilityObservationContext: Sendable {
     // MARK: - Lifecycle
 
-    init(onChange: @escaping @Sendable () -> Void) {
+    init(onChange: @escaping @Sendable (AccessibilityChange) -> Void) {
         self.onChange = onChange
     }
 
     // MARK: - Internal
 
-    let onChange: @Sendable () -> Void
+    let onChange: @Sendable (AccessibilityChange) -> Void
 }
 
 nonisolated private func accessibilityObserverCallback(
     _: AXObserver,
     _: AXUIElement,
-    _: CFString,
+    notification: CFString,
     context: UnsafeMutableRawPointer?
 ) {
     guard let context else {
@@ -59,7 +59,7 @@ nonisolated private func accessibilityObserverCallback(
     Unmanaged<AccessibilityObservationContext>
         .fromOpaque(context)
         .takeUnretainedValue()
-        .onChange()
+        .onChange(AccessibilityChange(notification: notification))
 }
 
 // MARK: - SystemAccessibilityObserver
@@ -84,7 +84,7 @@ actor SystemAccessibilityObserver: AccessibilityChangeObserving {
         pid: pid_t,
         generation: UInt64,
         kind: AccessibilityObservationKind,
-        onChange: @escaping @Sendable () -> Void
+        onChange: @escaping @Sendable (AccessibilityChange) -> Void
     )
         -> AccessibilityObservationStatus {
         guard generation >= latestGenerations[token, default: 0] else {
