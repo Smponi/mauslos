@@ -88,6 +88,7 @@ final class ActionModeController: ActionModeControlling {
         committedQuery = nil
         query = ""
         selectedIndex = 0
+        hasNavigatedResults = false
         items = []
         filteredItems = []
         hintElements = []
@@ -181,6 +182,7 @@ final class ActionModeController: ActionModeControlling {
 
     func updateQuery(_ newQuery: String) {
         query = newQuery
+        hasNavigatedResults = false
         committedQuery = nil
         filteredItems = []
         selectedIndex = 0
@@ -229,6 +231,7 @@ final class ActionModeController: ActionModeControlling {
             return
         }
         selectedIndex = (selectedIndex + 1) % filteredItems.count
+        hasNavigatedResults = true
         updateHintHighlight()
     }
 
@@ -237,6 +240,7 @@ final class ActionModeController: ActionModeControlling {
             return
         }
         selectedIndex = (selectedIndex - 1 + filteredItems.count) % filteredItems.count
+        hasNavigatedResults = true
         updateHintHighlight()
     }
 
@@ -297,6 +301,7 @@ final class ActionModeController: ActionModeControlling {
     // MARK: - Private
 
     private var committedQuery: String?
+    private var hasNavigatedResults = false
     private let mouse: any MouseControlling
 
     private var overlayWindow: ActionOverlayWindow?
@@ -421,7 +426,7 @@ extension ActionModeController {
         // Determine selected hint code early for cache check
         var selectedHintCode: String?
         var selectedIsText = false
-        if selectedIndex < filteredItems.count {
+        if !query.isEmpty || hasNavigatedResults, selectedIndex < filteredItems.count {
             let selected = filteredItems[selectedIndex].item
             if selected.source == .hint {
                 selectedHintCode = selected.title.lowercased()
