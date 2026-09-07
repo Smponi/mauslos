@@ -267,7 +267,7 @@ extension SecureFocusMonitor {
                 pid: pid,
                 generation: expectedGeneration,
                 kind: .focus
-            ) { callback.receive() }
+            ) { _ in callback.receive() }
             guard !Task.isCancelled else {
                 return
             }

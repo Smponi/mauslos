@@ -45,12 +45,12 @@ final class HintPreparationController {
     // MARK: - Internal
 
     var onPrepared: ((ScanSnapshot) -> Void)?
-    var onInvalidated: (() -> Void)?
+    var onInvalidated: ((AccessibilityChange) -> Void)?
     private(set) var lastActivationUsedPreparation = false
     private(set) var ticket: PreparedHintScan?
 
     var activationIsCurrent: Bool {
-        activationEpoch == epoch.value
+        activationEpoch == interactionEpoch.value
     }
 
     func start() {
@@ -66,10 +66,11 @@ final class HintPreparationController {
         running = false
         paused = false
         epoch.advance()
+        interactionEpoch.advance()
         monitor.stop()
         cancelPending()
         ticket = nil
-        onInvalidated?()
+        onInvalidated?(.context)
         observationGeneration &+= 1
         let generation = observationGeneration
         observedPID = nil
@@ -79,16 +80,19 @@ final class HintPreparationController {
         }
     }
 
-    func invalidate() {
+    func invalidate(_ change: AccessibilityChange = .context) {
         epoch.advance()
+        if change == .context {
+            interactionEpoch.advance()
+        }
         cancelPending()
         discardTicket()
-        onInvalidated?()
+        onInvalidated?(change)
         schedule()
     }
 
     func pause() {
-        activationEpoch = epoch.value
+        activationEpoch = interactionEpoch.value
         paused = true
         cancelPending()
     }
@@ -99,18 +103,21 @@ final class HintPreparationController {
     }
 
     func scan(_ request: ScanRequest) async throws -> ScanSnapshot {
-        let expectedEpoch = activationEpoch ?? epoch.value
+        let expectedInteraction = activationEpoch ?? interactionEpoch.value
+        let expectedPreparation = epoch.value
         lastActivationUsedPreparation = false
         if let ticket {
             if let snapshot = try await access.refreshHints(request, preparation: ticket.token) {
-                try checkEpoch(expectedEpoch)
-                lastActivationUsedPreparation = true
-                return snapshot
+                try checkInteraction(expectedInteraction)
+                if epoch.value == expectedPreparation {
+                    lastActivationUsedPreparation = true
+                    return snapshot
+                }
             }
         }
-        try checkEpoch(expectedEpoch)
+        try checkInteraction(expectedInteraction)
         let snapshot = try await access.scan(request)
-        try checkEpoch(expectedEpoch)
+        try checkInteraction(expectedInteraction)
         return snapshot
     }
 
@@ -131,6 +138,7 @@ final class HintPreparationController {
     private let monitor: any HintPreparationMonitoring
     private let delay: Duration
     private let epoch = HintPreparationEpoch()
+    private let interactionEpoch = HintPreparationEpoch()
     private let observationToken = UUID()
     private var observationGeneration: UInt64 = 0
     private var observedPID: pid_t?
@@ -184,9 +192,12 @@ final class HintPreparationController {
         observationGeneration &+= 1
         let status = await observer.watch(
             token: observationToken, pid: pid, generation: observationGeneration, kind: .hintPreparation
-        ) { [weak self, epoch] in
+        ) { [weak self, epoch, interactionEpoch] change in
             epoch.advance()
-            Task { @MainActor [weak self] in self?.invalidate() }
+            if change == .context {
+                interactionEpoch.advance()
+            }
+            Task { @MainActor [weak self] in self?.invalidate(change) }
         }
         guard !Task.isCancelled, status == .active else {
             return false
@@ -197,6 +208,12 @@ final class HintPreparationController {
 
     private func checkEpoch(_ expected: UInt64) throws {
         guard !Task.isCancelled, epoch.value == expected else {
+            throw AccessibilityScanError.cancelled
+        }
+    }
+
+    private func checkInteraction(_ expected: UInt64) throws {
+        guard !Task.isCancelled, interactionEpoch.value == expected else {
             throw AccessibilityScanError.cancelled
         }
     }

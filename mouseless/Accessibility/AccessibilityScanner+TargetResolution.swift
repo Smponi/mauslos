@@ -100,21 +100,8 @@ extension AccessibilityScanner {
     }
 
     func screenIdentityMatches(_ current: AXNodeSnapshot<Node>, target: TargetSnapshot) -> Bool {
-        guard current.role == target.identity.role,
-              current.subrole == target.identity.subrole,
-              current.label == target.label
-        else {
-            return false
-        }
-        if let expectedIdentifier = target.identity.accessibilityIdentifier {
-            return current.accessibilityIdentifier == expectedIdentifier
-        }
-        guard current.accessibilityIdentifier == nil,
-              let expectedLabel = target.label,
-              !expectedLabel.isEmpty
-        else {
-            return false
-        }
-        return current.label == expectedLabel
+        // Exact registered-node identity and a fresh hit-test supply authority even for icon-only controls.
+        current.role == target.identity.role && current.subrole == target.identity.subrole &&
+            current.accessibilityIdentifier == target.identity.accessibilityIdentifier && current.label == target.label
     }
 }
