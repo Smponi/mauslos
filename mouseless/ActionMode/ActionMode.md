@@ -8,8 +8,8 @@ Action Mode is a Spotlight-style command palette for visible controls and menu i
 
 ```text
 activate
-  -> show loading overlay
   -> capture frontmost application once
+  -> show loading overlay with native text focus
   -> LatestScanCoordinator
   -> shared AccessibilityScanner with .actions scope
      -> clickable screen targets
@@ -66,7 +66,7 @@ existing menu-first stable order.
 
 Per-keystroke protections:
 
-- 30 ms query debounce;
+- coalesced query work without a fixed delay;
 - cancellation checkpoints and latest-query-wins commit validation;
 - 100-result top-k/render cap instead of sorting every match;
 - one persistent observable hint overlay instead of remounting `NSHostingView`;
@@ -79,13 +79,38 @@ See [Action Mode performance](../../docs/action-mode-performance.md).
 
 | Key | Action |
 |-----|--------|
-| Up / Down / Tab | navigate results |
+| Up / Down / Tab / Shift+Tab | navigate results |
 | Enter | perform selected target |
 | Shift+Enter | show selected target's context menu |
 | Escape | cancel |
-| Cmd+A | clear query |
-| Cmd+V | paste |
-| Cmd+Backspace | clear query |
+| Cmd+A | select all query text |
+| Cmd+C / Cmd+X / Cmd+V | native copy / cut / paste |
+| Cmd+Z / Shift+Cmd+Z | native undo / redo |
+| Left / Right, Option, Shift | native cursor and selection movement |
+| Backspace / Option+Backspace / Cmd+Backspace | native character / word / line deletion |
+
+## Native text input
+
+`ActionSearchField` embeds an editable AppKit `NSTextField`. Its shared `NSTextView` field editor owns text selection,
+mouse caret placement, clipboard operations, undo, keyboard layouts, dead keys, and input-method composition. SwiftUI
+updates never assign text into an active editor, preserving marked text and selection while results stream in.
+Committed editing notifications feed the existing latest-query search pipeline.
+
+The nonactivating `NSPanel` can become key, but never main. It captures keyboard focus without activating Mouseless;
+the original target application remains active. Action-mode event-tap routing passes keyboard events through to AppKit.
+The panel supplies standard Edit-menu actions to its field editor because the accessory app has no visible Edit menu
+while the target app is active. These commands use AppKit editing operations; there is no custom query manipulation.
+
+The text delegate handles only palette commands (Return, Shift+Return, navigation, Escape), after input-method handling.
+Marked text retains priority for candidate navigation and confirmation. Losing key focus or switching apps cancels the
+palette. Closing it releases keyboard focus before validated target execution.
+
+Regression coverage: native Cmd+A and replacement, Unicode editing, undo/redo, selection and marked-text preservation,
+Return/Shift+Return execution, navigation/cancellation, and event-tap passthrough. The app-hosted XCTest target runs
+serially: concurrent test hosts compete for the same system keyboard focus and cancel each other's panels.
+
+AppKit contracts: [nonactivating panels](https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel)
+and [text command delegation](https://developer.apple.com/documentation/appkit/nscontroltexteditingdelegate/control(_:textview:docommandby:)).
 
 ## Relevant files
 
@@ -98,5 +123,6 @@ See [Action Mode performance](../../docs/action-mode-performance.md).
 | `ActionSearchInstrumentation.swift` | count-only query signposts and metrics |
 | `ActionScanner.swift` | pure `ScanSnapshot` mapper |
 | `ActionItem.swift` | value models |
-| `ActionOverlayWindow.swift` / `ActionOverlayView.swift` | palette UI |
+| `ActionOverlayWindow.swift` / `ActionOverlayView.swift` | palette UI and keyboard focus |
+| `ActionSearchField.swift` | native editing and palette command delegation |
 | `../Accessibility/AccessibilityScanner+Menu.swift` | confined menu traversal |

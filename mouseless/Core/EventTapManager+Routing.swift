@@ -148,7 +148,8 @@ extension EventTapManager {
         case .grid:
             routeGridMode(type: type, keyCode: keyCode, flags: flags)
         case .action:
-            routeActionMode(type: type, event: event, keyCode: keyCode, flags: flags)
+            // The nonactivating Action panel owns keyboard focus and native text interpretation.
+            .passThrough
         case .scroll:
             routeScrollMode(type: type, event: event, keyCode: keyCode, flags: flags)
         case .command,
@@ -189,52 +190,6 @@ extension EventTapManager {
             _ = gridController.handleKeyCode(keyCode, modifiers: flags)
         }
         return .consume
-    }
-
-    func routeActionMode(
-        type: CGEventType,
-        event: CGEvent,
-        keyCode: UInt16,
-        flags: CGEventFlags
-    )
-        -> EventRoutingDecision {
-        guard type == .keyDown else {
-            return .consume
-        }
-        let hasCommand = flags.contains(.maskCommand)
-        if actionController.handleKeyCode(keyCode, flags: flags) {
-            return .consume
-        }
-        if handleActionModeCommand(keyCode: keyCode, event: event, hasCommand: hasCommand) {
-            return .consume
-        }
-        if !hasCommand, let chars = NSEvent(cgEvent: event)?.characters, !chars.isEmpty {
-            actionController.appendToQuery(chars)
-        }
-        return .consume
-    }
-
-    func handleActionModeCommand(keyCode: UInt16, event _: CGEvent, hasCommand: Bool) -> Bool {
-        if hasCommand && keyCode == 0x00 {
-            actionController.clearQuery()
-            return true
-        }
-        if hasCommand && keyCode == 0x09 {
-            if let clipboard = NSPasteboard.general.string(forType: .string) {
-                let firstLine = clipboard.components(separatedBy: .newlines).first ?? clipboard
-                actionController.appendToQuery(firstLine.trimmingCharacters(in: .whitespaces))
-            }
-            return true
-        }
-        if hasCommand && keyCode == 0x33 {
-            actionController.clearQuery()
-            return true
-        }
-        if keyCode == 0x33 {
-            actionController.handleBackspace()
-            return true
-        }
-        return hasCommand
     }
 
     func routeScrollMode(

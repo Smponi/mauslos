@@ -11,19 +11,6 @@ protocol ActionModeControlling: AnyObject {
     func deactivate()
     func shutdown()
     func drain() async
-
-    /// Handle raw key events (Escape, Enter, arrows)
-    /// Returns true if event was consumed
-    func handleKeyCode(_ keyCode: UInt16, flags: CGEventFlags) -> Bool
-
-    /// Append characters to the search query
-    func appendToQuery(_ chars: String)
-
-    /// Remove last character from query
-    func handleBackspace()
-
-    /// Clear entire query (Cmd+A behavior)
-    func clearQuery()
 }
 
 extension ActionModeControlling {
@@ -71,7 +58,7 @@ final class ActionModeController: ActionModeControlling {
     private(set) var isActive = false
 
     // State
-    var query = ""
+    private(set) var query = ""
     var items: [ActionItem] = []
     var filteredItems: [FuzzyMatch] = []
     var selectedIndex = 0
@@ -93,6 +80,9 @@ final class ActionModeController: ActionModeControlling {
         filteredItems = []
         hintElements = []
 
+        // Capture the target before the panel takes keyboard focus.
+        let application = workspace.frontmostApplication()
+
         // Show action overlay immediately with loading state
         overlayWindow = ActionOverlayWindow(controller: self)
         overlayWindow?.show()
@@ -100,7 +90,7 @@ final class ActionModeController: ActionModeControlling {
         // Observe app switch to auto-cancel
         setupAppSwitchObserver()
 
-        guard let application = workspace.frontmostApplication() else {
+        guard let application else {
             isLoading = false
             return
         }
@@ -206,24 +196,6 @@ final class ActionModeController: ActionModeControlling {
         }
     }
 
-    func appendToQuery(_ chars: String) {
-        query += chars
-        updateQuery(query)
-    }
-
-    func handleBackspace() {
-        guard !query.isEmpty else {
-            return
-        }
-        query.removeLast()
-        updateQuery(query)
-    }
-
-    func clearQuery() {
-        query = ""
-        updateQuery("")
-    }
-
     // MARK: - Selection
 
     func selectNext() {
@@ -265,37 +237,12 @@ final class ActionModeController: ActionModeControlling {
         executeSelection(contextMenu: true)
     }
 
-    // MARK: - Key Handling
-
-    func handleKeyCode(_ keyCode: UInt16, flags: CGEventFlags) -> Bool {
-        let hasShift = flags.contains(.maskShift)
-
-        switch keyCode {
-        case escKeyCode:
-            deactivate()
-            delegate?.actionModeDidCancel()
-            return true
-
-        case returnKeyCode:
-            if hasShift {
-                executeSelectedContextMenu() // Shift+Enter = right-click
-            } else {
-                executeSelected()
-            }
-            return true
-
-        case upArrowKeyCode:
-            selectPrevious()
-            return true
-
-        case downArrowKeyCode,
-             tabKeyCode:
-            selectNext()
-            return true
-
-        default:
-            return false // Let TextField handle it
+    func cancel() {
+        guard isActive else {
+            return
         }
+        deactivate()
+        delegate?.actionModeDidCancel()
     }
 
     // MARK: - Private
@@ -323,13 +270,6 @@ final class ActionModeController: ActionModeControlling {
     // Cache for hint highlight updates (avoid redundant SwiftUI rebuilds)
     private var lastHintQuery: String?
     private var lastSelectedHintCode: String?
-
-    // Key codes
-    private let escKeyCode: UInt16 = 0x35
-    private let returnKeyCode: UInt16 = 0x24
-    private let upArrowKeyCode: UInt16 = 0x7E
-    private let downArrowKeyCode: UInt16 = 0x7D
-    private let tabKeyCode: UInt16 = 0x30
 
     private func executeSelection(contextMenu: Bool) {
         guard isActive, committedQuery == query,
@@ -477,8 +417,7 @@ extension ActionModeController {
             queue: .main
         ) { [weak self] _ in
             // Auto-cancel when user switches apps
-            self?.deactivate()
-            self?.delegate?.actionModeDidCancel()
+            self?.cancel()
         }
     }
 

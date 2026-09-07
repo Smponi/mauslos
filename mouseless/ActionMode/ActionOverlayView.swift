@@ -35,9 +35,6 @@ struct ActionOverlayView: View {
 
     @State private var isAppearing = false
 
-    @State private var cursorBlink = true
-    @State private var cursorTask: Task<Void, Never>?
-
     // MARK: - Footer Hints
 
     private var footerHints: some View {
@@ -57,7 +54,7 @@ struct ActionOverlayView: View {
         .background(Color.black.opacity(0.15))
     }
 
-    // MARK: - Search Field (display only - keyboard handled by EventTapManager)
+    // MARK: - Native Search Field
 
     private var searchField: some View {
         HStack(spacing: 12) {
@@ -65,37 +62,11 @@ struct ActionOverlayView: View {
                 .foregroundColor(.white.opacity(0.4))
                 .font(.system(size: 15, weight: .medium))
 
-            // Query text with cursor
-            HStack(spacing: 0) {
-                if controller.query.isEmpty {
-                    // Cursor before placeholder
-                    Rectangle()
-                        .fill(Color.white.opacity(0.7))
-                        .frame(width: 2, height: 20)
-                        .opacity(cursorBlink ? 1 : 0)
-
-                    Text("Search actions...")
-                        .font(.system(size: 17, weight: .regular, design: .default))
-                        .foregroundColor(.white.opacity(0.4))
-                } else {
-                    // Typed text with cursor after
-                    Text(controller.query)
-                        .font(.system(size: 17, weight: .regular, design: .default))
-                        .foregroundColor(.white)
-
-                    Rectangle()
-                        .fill(Color.white.opacity(0.7))
-                        .frame(width: 2, height: 20)
-                        .opacity(cursorBlink ? 1 : 0)
-                }
-
-                Spacer()
-            }
+            ActionSearchField(controller: controller)
+                .frame(height: 24)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .onAppear { startCursorBlink() }
-        .onDisappear { stopCursorBlink() }
     }
 
     private var divider: some View {
@@ -183,23 +154,6 @@ struct ActionOverlayView: View {
                 .font(.system(size: 9, weight: .regular))
                 .foregroundColor(.white.opacity(0.35))
         }
-    }
-
-    private func startCursorBlink() {
-        cursorTask?.cancel()
-        cursorTask = Task { @MainActor in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(500))
-                if !Task.isCancelled {
-                    cursorBlink.toggle()
-                }
-            }
-        }
-    }
-
-    private func stopCursorBlink() {
-        cursorTask?.cancel()
-        cursorTask = nil
     }
 }
 

@@ -15,6 +15,20 @@ import XCTest
 final class EventTapManagerTests: XCTestCase {
     // MARK: - Internal
 
+    func testActionModePassesKeyboardEventsToNativeEditor() throws {
+        let fixture = makeFixture()
+        fixture.manager.isRunning = true
+        fixture.manager.enterActionMode()
+        for flags: CGEventFlags in [[], .maskCommand, .maskShift, .maskAlternate, .maskControl] {
+            for type: CGEventType in [.keyDown, .keyUp, .flagsChanged] {
+                let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: type == .keyDown))
+                event.flags = flags
+                XCTAssertNotNil(fixture.manager.handleEvent(type: type, event: event))
+                XCTAssertEqual(fixture.manager.mode, .action)
+            }
+        }
+    }
+
     func testModeEntryPreservesHintPreparationAndPausesBackgroundWork() {
         let fixture = makeFixture()
         fixture.manager.enterHintMode()
@@ -397,22 +411,6 @@ private final class TestActionModeController: ActionModeControlling {
     func deactivate() {
         deactivateCallCount += 1
         isActive = false
-    }
-
-    func handleKeyCode(_: UInt16, flags _: CGEventFlags) -> Bool {
-        false
-    }
-
-    func appendToQuery(_: String) {
-        // No-op test adapter.
-    }
-
-    func handleBackspace() {
-        // No-op test adapter.
-    }
-
-    func clearQuery() {
-        // No-op test adapter.
     }
 }
 
