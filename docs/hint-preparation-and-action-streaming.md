@@ -75,6 +75,10 @@ UUIDs remain stable for surviving candidates within a scan. Selection follows ta
 query immediately revokes the previous match selection; removed targets cannot be executed while replacement search
 runs. Errors stop the loading indicator while preserving already-published results, which still require validation.
 
+Opening Action Mode with an empty query does not highlight the automatically selected screen target, including while
+results stream in. Hint labels remain available. A search or explicit arrow/Tab navigation enables selection highlighting;
+clearing the query resets it. This avoids tinting a large first target blue before the user has chosen what to find.
+
 ## Reproduction and measurements
 
 Run the regular test gate plus the opt-in measurements:

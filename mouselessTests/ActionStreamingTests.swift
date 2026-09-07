@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 @testable import mouseless
 import XCTest
 
@@ -6,6 +6,42 @@ import XCTest
 
 final class ActionStreamingTests: XCTestCase {
     // MARK: - Internal
+
+    @MainActor
+    func testOpeningAndStreamingDoNotHighlightUntilUserSearchesOrNavigates() async throws {
+        let previousWindows = Set(NSApplication.shared.windows.map(\.windowNumber))
+        let access = StreamingActionAccess()
+        let controller = ActionModeController(settings: MockSettings(), access: access, workspace: StreamingWorkspace())
+        controller.activate()
+        defer { controller.shutdown() }
+        let target = actionTarget("Editor", text: true)
+        await access.emit([target], complete: false)
+        try await waitUntil { controller.filteredItems.count == 1 }
+        let window = try XCTUnwrap(NSApplication.shared.windows.first {
+            $0 is HintOverlayWindow && !previousWindows.contains($0.windowNumber)
+        })
+        let view = try XCTUnwrap(window.contentView)
+        let frame = try XCTUnwrap(target.frame)
+        let localFrame = ScreenGeometry.localRect(frame, in: ScreenGeometry.accessibilityDesktopFrame())
+        let sample = CGRect(x: localFrame.maxX - 8, y: localFrame.midY, width: 2, height: 2)
+        func hasHighlight() throws -> Bool {
+            let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: sample))
+            view.cacheDisplay(in: sample, to: bitmap)
+            return (bitmap.colorAt(x: 0, y: 0)?.alphaComponent ?? 0) > 0.01
+        }
+        XCTAssertFalse(try hasHighlight(), "Opening must not highlight the first streamed target")
+        await access.emit([target], complete: true)
+        await controller.drain()
+        XCTAssertFalse(try hasHighlight(), "Completing discovery must not highlight a target")
+        controller.updateQuery("Editor")
+        await controller.drain()
+        XCTAssertTrue(try hasHighlight(), "Search matches should still be highlighted")
+        controller.clearQuery()
+        await controller.drain()
+        XCTAssertFalse(try hasHighlight())
+        controller.selectNext()
+        XCTAssertTrue(try hasHighlight(), "Explicit keyboard navigation should highlight the selection")
+    }
 
     @MainActor
     func testEarlyQueryFindsPartialResultsAndKeepsSelectionAcrossBatches() async throws {
@@ -192,7 +228,10 @@ final class ActionStreamingTests: XCTestCase {
         }
     }
 
-    private func actionTarget(_ label: String, hint: String = "aaa", menu: Bool = false) -> TargetSnapshot {
+    private func actionTarget(
+        _ label: String, hint: String = "aaa", menu: Bool = false, text: Bool = false
+    )
+        -> TargetSnapshot {
         let frame = CGRect(x: 20, y: 20, width: 80, height: 30)
         return TargetSnapshot(
             id: UUID(), identity: TargetIdentity(
@@ -205,7 +244,7 @@ final class ActionStreamingTests: XCTestCase {
             ),
             kind: menu ? .menuItem : .clickable, frame: menu ? nil : frame, hint: menu ? "" : hint,
             label: label, role: menu ? "AXMenuItem" : "AXOutlineRow", breadcrumb: [], shortcut: nil,
-            isTextElement: false
+            isTextElement: text
         )
     }
 }
