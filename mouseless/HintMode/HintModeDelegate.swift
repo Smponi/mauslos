@@ -29,9 +29,12 @@ class HintModeController: HintModeControlling {
         settings: SettingsProviding = UserSettings.shared,
         access: (any AccessibilityAccessing)? = nil,
         workspace: (any WorkspaceApplicationProviding)? = nil,
-        preparation: HintPreparationController? = nil
+        preparation: HintPreparationController? = nil,
+        feedback: (any UserFeedbackPresenting)? = nil
     ) {
         self.settings = settings
+        // Injected-access test setups stay windowless unless they pass a presenter explicitly.
+        self.feedback = feedback ?? (access == nil ? FeedbackHUD.shared : nil)
         self.access = access ?? AccessibilityRuntime.shared.access
         self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
         self.preparation = preparation ?? (access == nil ? HintPreparationController(
@@ -76,6 +79,7 @@ class HintModeController: HintModeControlling {
     }
 
     func stopPreparation() {
+        feedback?.dismiss()
         preparation?.stop()
         overlayWindow?.dismiss()
         overlayWindow = nil
@@ -182,7 +186,13 @@ class HintModeController: HintModeControlling {
                 }
                 showElements(snapshot.targets.compactMap(HintableElement.init(target:)))
             },
-            failure: { [weak self] in self?.cancel() }
+            failure: { [weak self] in
+                guard let self else {
+                    return
+                }
+                feedback?.present(HintFeedback.scanFailed(gridKey: gridKeyLabel))
+                cancel()
+            }
         )
     }
 
@@ -242,6 +252,7 @@ class HintModeController: HintModeControlling {
     // MARK: - Private
 
     private let preparation: HintPreparationController?
+    private let feedback: (any UserFeedbackPresenting)?
     private var activationStarted: ContinuousClock.Instant?
     private let settings: SettingsProviding
     private let access: any AccessibilityAccessing
@@ -254,6 +265,16 @@ class HintModeController: HintModeControlling {
     private var currentSelectionTaskID: UUID?
     private var selectionTasks: [UUID: Task<Void, Never>] = [:]
     private var appSwitchObserver: NSObjectProtocol?
+
+    /// "⌥ G" when Grid is enabled and bound; suggested as the fallback in feedback.
+    private var gridKeyLabel: String? {
+        guard settings.gridModeEnabled,
+              let keyCode = settings.keyMapping.filter({ $0.value == .gridMode }).keys.min()
+        else {
+            return nil
+        }
+        return "\(settings.activationModifiers.symbolLabel) \(KeyCodeHelper.character(for: keyCode))"
+    }
 
     private func select(_ element: HintableElement) {
         scanCoordinator.cancel()
@@ -298,6 +319,7 @@ class HintModeController: HintModeControlling {
 
         if elements.isEmpty {
             logWarn(.hintMode, "No clickable elements found")
+            feedback?.present(HintFeedback.noTargets(gridKey: gridKeyLabel))
             cancel()
             return
         }
@@ -357,5 +379,26 @@ class HintModeController: HintModeControlling {
     private func cancel() {
         deactivate()
         delegate?.hintModeDidCancel()
+    }
+}
+
+// MARK: - HintFeedback
+
+enum HintFeedback {
+    static func noTargets(gridKey: String?) -> UserFeedback {
+        UserFeedback(
+            symbolName: "eye.slash",
+            title: String(localized: "No clickable elements found"),
+            detail: gridKey.map { String(localized: "Try Grid instead: \($0)") }
+        )
+    }
+
+    static func scanFailed(gridKey: String?) -> UserFeedback {
+        UserFeedback(
+            symbolName: "exclamationmark.triangle",
+            title: String(localized: "This app didn't respond"),
+            detail: gridKey.map { String(localized: "Try Grid instead: \($0)") }
+                ?? String(localized: "Its accessibility information is unavailable right now.")
+        )
     }
 }
