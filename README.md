@@ -69,21 +69,27 @@ Mouseless needs:
 
 App Sandbox must stay disabled or cross-process Accessibility calls fail.
 
-Current first-run behavior:
+First run (no relaunch needed):
 
-1. On launch, Mouseless checks Accessibility trust.
-2. If Accessibility is missing, it shows the onboarding window.
-3. Onboarding currently opens Accessibility settings only.
-4. After Accessibility is granted, the user restarts via the onboarding flow.
-5. If the event tap still cannot start, Mouseless shows an alert with buttons for Accessibility and Input Monitoring.
+1. Fresh installs, or launches without Accessibility trust, open the setup guide: Welcome → Accessibility →
+   Activation Keys → Practice → Done.
+2. While the guide is visible, Mouseless polls trust every second and starts itself as soon as access is granted.
+3. Only if the keyboard tap still fails despite trust does the guide show Input Monitoring / `tccutil reset` help.
+4. The practice step ends with a real hint click on a target button.
+5. Revoking Accessibility pauses Mouseless and reopens the guide; re-granting resumes without a relaunch.
+
+Reopen any time via the menu bar popover → **Setup Guide…**. For screenshots/QA:
+`-MouselessForceOnboarding YES -MouselessOnboardingStep practice`.
 
 More detail: [Permissions Reference](docs/permissions.md)
 
 ## Default Controls
 
-Activation defaults to holding `Option`. The activation shortcut is configurable and can use 1-3 modifier keys.
+Activation defaults to holding `Option`. The activation shortcut is configurable and can use 1-3 modifier keys. The
+setup guide recommends `Control + Option` (or `Control + Shift` while VoiceOver runs) because `Option` alone also types
+characters such as `€`, `@` and accents.
 
-Current default classic-mode bindings from `UserSettings`:
+Default bindings from `UserSettings.defaultKeyMapping`:
 
 | Key | Action |
 |-----|--------|
@@ -96,10 +102,14 @@ Current default classic-mode bindings from `UserSettings`:
 | `B` | Scroll Up |
 | `V` | Scroll Down |
 | `A` | Action Mode |
+| `F` | Hint Mode |
+| `G` | Grid Mode |
+| `S` | Scroll Mode |
 
-Hint Mode, Grid Mode, Scroll Mode, and drag mode are V1 features configurable in Settings. VIM settings remain visible
-as an experimental opt-in; new installations default to off, while an existing explicit opt-in is preserved. Policy,
-runtime invariants, and V2 risk: [docs/vim-mode.md](docs/vim-mode.md).
+Upgrades gain `F`/`G`/`S` only where the key is free and the mode is not bound yet (`SettingsMigration`). Drag variants
+remain configurable in Settings. VIM settings remain visible as an experimental opt-in; new installations default to
+off, while an existing explicit opt-in is preserved. Policy, runtime invariants, and V2 risk:
+[docs/vim-mode.md](docs/vim-mode.md).
 
 ## Documentation
 
@@ -107,6 +117,7 @@ runtime invariants, and V2 risk: [docs/vim-mode.md](docs/vim-mode.md).
 - [Implementation Details](IMPLEMENTATION.md)
 - [Interaction Session Lifecycle](docs/interaction-lifecycle.md)
 - [Permissions Reference](docs/permissions.md)
+- [App Icon (placeholder)](docs/app-icon.md)
 - [VIM Mode](docs/vim-mode.md)
 - [Scroll Mode](docs/scroll-mode.md)
 - [Hint Mode Optimization Plan](docs/OPTIMIZATION_PLAN.md)

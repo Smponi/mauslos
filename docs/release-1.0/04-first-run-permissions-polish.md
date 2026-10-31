@@ -44,10 +44,27 @@
 
 ## Akzeptanzkriterien
 
-- [ ] Frischer Account: kein Debug-HUD sichtbar.
-- [ ] Icon in Finder, Accessibility-Liste, Onboarding, About sichtbar.
-- [ ] Freigabe erteilen → Mouseless startet innerhalb von ≤ 2 s ohne Neustart (manuell verifiziert, beschrieben).
-- [ ] Onboarding endet mit einer erfolgreich ausgeführten Hint-Aktion.
-- [ ] 0 Hints → sichtbares, VoiceOver-angekündigtes Feedback.
-- [ ] Kein `fatalError` im Produktcode (`grep -rn fatalError mouseless/` leer oder begründet).
-- [ ] Keine deutschsprachigen UI-Strings ohne Lokalisierung.
+- [x] Frischer Account: kein Debug-HUD sichtbar. — Default `false` + `SettingsMigration` v1 (`SettingsMigrationTests`).
+- [ ] Icon in Finder, Accessibility-Liste, Onboarding, About sichtbar. — **Platzhalter** in allen Größen
+  ([app-icon.md](../app-icon.md)); Onboarding/Menü verifiziert per Snapshot. Finder/TCC-Liste/About manuell prüfen;
+  finales Icon-Design offen.
+- [ ] Freigabe erteilen → Mouseless startet innerhalb von ≤ 2 s ohne Neustart. — Implementiert (`PermissionFlow`,
+  1-s-Poll + AX-Notification, `PermissionFlowTests`). Manuelle Verifikation mit echter TCC-Freigabe steht aus (Agent
+  darf Systemberechtigungen nicht ändern): frischer Build in `/Applications`, Guide offen lassen, in
+  Systemeinstellungen einschalten → Häkchen „Zugriff erteilt“ erscheint, Menüleisten-Icon wechselt auf aktiv.
+- [x] Onboarding endet mit einer erfolgreich ausgeführten Hint-Aktion. — Übungsschritt verlangt Klick auf „Click Me“,
+  bestätigt über `.hintTargetSelected` (Maus-Klick wird erkannt und umgelenkt); „Überspringen“ bleibt möglich.
+  Ende-zu-Ende mit echtem Event-Tap manuell prüfen (Self-Scan der eigenen App).
+- [x] 0 Hints → sichtbares, VoiceOver-angekündigtes Feedback. — `FeedbackHUD` (+ Scan-Fehler), `HintModeFreshnessTests`.
+- [x] Kein `fatalError` im Produktcode (`grep -rn fatalError mouseless/` leer).
+- [x] Keine deutschsprachigen UI-Strings ohne Lokalisierung. — `Localizable.xcstrings` (en/de) für Setup, Menüleiste,
+  HUD, Recorder; letzter deutscher Hardcode-String (Scroll-Settings) ersetzt. Übrige Settings-Strings sind englisch,
+  aber noch nicht übersetzt (außerhalb dieses Pakets).
+
+### Offen / bewusst nicht umgesetzt
+
+- Leitplanke 6 (Cheat-Sheet bei langem Halten der Aktivierungstaste): nicht umgesetzt — berührt Routing/Timing
+  (Paket 02/07). Ersatz: Cheat-Sheet im letzten Setup-Schritt + Key-Hints im Menü.
+- Menüleisten-Statusvariante „Fehler“ nutzt `exclamationmark.triangle` (SF Symbol, Template), kein eigenes Asset.
+- Exakter Modifier-Match / rechte ⌥ (Paket 02) unverändert; der Setup-Schritt empfiehlt stattdessen ⌃⌥ (bzw. ⌃⇧ mit
+  VoiceOver) und erklärt den ⌥-Konflikt.
