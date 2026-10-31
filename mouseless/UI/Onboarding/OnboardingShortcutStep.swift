@@ -14,7 +14,8 @@ struct OnboardingShortcutStep: View {
                 subtitle: """
                 Hold these keys to take control. While they're held, letter keys move, click and show hints \
                 instead of typing.
-                """
+                """,
+                compact: true
             )
 
             VStack(alignment: .leading, spacing: 14) {
@@ -113,7 +114,7 @@ private struct ChoiceRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
                         if let modifiers = choice.modifiers {
-                            ForEach(modifiers.keys) { key in
+                            ForEach(modifiers.displayKeys) { key in
                                 KeyCap(label: key.symbol)
                             }
                         }

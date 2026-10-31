@@ -52,7 +52,7 @@ struct OnboardingDoneStep: View {
             OnboardingStepHeader(
                 symbolName: "checkmark.seal.fill",
                 title: "You're All Set",
-                subtitle: "Hold \(settings.activationModifiers.symbolLabel) anywhere and press a key:"
+                subtitle: "Hold \(settings.activationModifiers.displaySymbols) anywhere and press a key:"
             )
 
             LazyVGrid(

@@ -96,7 +96,7 @@ struct MenuBarView: View {
 
     private var keyHints: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Hold \(settings.activationModifiers.symbolLabel) and press:")
+            Text("Hold \(settings.activationModifiers.displaySymbols) and press:")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

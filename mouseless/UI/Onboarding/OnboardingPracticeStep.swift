@@ -17,7 +17,8 @@ struct OnboardingPracticeStep: View {
             OnboardingStepHeader(
                 symbolName: nil,
                 title: "Try It: Click with a Hint",
-                subtitle: "Press “Click Me” without touching the mouse."
+                subtitle: "Press “Click Me” without touching the mouse.",
+                compact: true
             )
 
             instructions
@@ -46,7 +47,7 @@ struct OnboardingPracticeStep: View {
         if let hintKey {
             HStack(spacing: 14) {
                 InstructionStep(number: 1, text: "Hold") {
-                    ForEach(settings.activationModifiers.keys) { KeyCap(label: $0.symbol) }
+                    ForEach(settings.activationModifiers.displayKeys) { KeyCap(label: $0.symbol) }
                 }
                 InstructionStep(number: 2, text: "Press") {
                     KeyCap(label: hintKey)

@@ -12,12 +12,19 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 0) {
             OnboardingProgress(current: model.step)
-                .padding(.top, 36)
+                .padding(.top, 32)
+                .padding(.bottom, 4)
 
-            stepContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 48)
-                .padding(.vertical, 20)
+            // Fixed window size; longer translations or warnings scroll instead of clipping the footer.
+            GeometryReader { proxy in
+                ScrollView {
+                    stepContent
+                        .padding(.horizontal, 48)
+                        .padding(.vertical, 20)
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
 
             Divider()
 
@@ -144,21 +151,23 @@ struct OnboardingStepHeader: View {
     let symbolName: String?
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
+    /// Working steps use a smaller header so their controls stay above the fold.
+    var compact = false
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: compact ? 6 : 10) {
             if let symbolName {
                 Image(systemName: symbolName)
-                    .font(.system(size: 40, weight: .regular))
+                    .font(.system(size: compact ? 30 : 40, weight: .regular))
                     .foregroundStyle(.tint)
                     .symbolRenderingMode(.hierarchical)
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(.title.weight(.semibold))
+                .font(compact ? .title2.weight(.semibold) : .title.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle)
-                .font(.title3)
+                .font(compact ? .body : .title3)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

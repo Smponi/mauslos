@@ -47,7 +47,7 @@ final class OnboardingWindow: NSWindow, NSWindowDelegate {
 
     // MARK: - Internal
 
-    static let contentSize = CGSize(width: 680, height: 580)
+    static let contentSize = CGSize(width: 680, height: 620)
 
     func show(step: OnboardingStep) {
         model.step = step

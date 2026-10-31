@@ -273,7 +273,7 @@ class HintModeController: HintModeControlling {
         else {
             return nil
         }
-        return "\(settings.activationModifiers.symbolLabel) \(KeyCodeHelper.character(for: keyCode))"
+        return "\(settings.activationModifiers.displaySymbols) \(KeyCodeHelper.character(for: keyCode))"
     }
 
     private func select(_ element: HintableElement) {
