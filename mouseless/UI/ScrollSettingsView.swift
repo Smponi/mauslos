@@ -15,9 +15,7 @@ struct ScrollSettingsView: View {
                 KeyRecorder(action: .scrollLeft, label: "Scroll Left")
                 KeyRecorder(action: .scrollRight, label: "Scroll Right")
 
-                Text(
-                    "Scroll Up = Scrollbar nach oben (Inhalt nach unten). Taste gedrückt halten für kontinuierliches Scrollen."
-                )
+                Text("Scroll Up moves toward the top of the page. Hold a key to scroll continuously.")
                 .font(.caption)
                 .foregroundColor(.secondary)
             } header: {
