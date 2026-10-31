@@ -49,6 +49,7 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     init(vimModeConfigStore: any VIMModeConfigStoring = UserDefaultsVIMModeConfigStore()) {
         self.vimModeConfigStore = vimModeConfigStore
+        SettingsMigration.run(defaults: .standard)
         loadActivationModifiers()
         loadMapping()
         loadModeClickConfig()
@@ -71,6 +72,18 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     static let shared = UserSettings()
 
+    /// Fresh-install key mapping (physical key codes; labels follow the active layout only in Paket 02).
+    static let defaultKeyMapping: [UInt16: MouseAction] = [
+        0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x1F: .moveRight, // Y U I O
+        0x31: .click, 0x0C: .click, // Space, Q
+        0x0E: .rightClick, // E
+        0x0B: .scrollUp, 0x09: .scrollDown, // B, V
+        0x00: .actionMode, // A
+        0x03: .hintMode, // F
+        0x05: .gridMode, // G
+        0x01: .scrollMode, // S
+    ]
+
     // --- Einstellungen ---
     @AppStorage("cursorSpeed") var cursorSpeed = 20.0
     @AppStorage("hintCharacters") var hintCharacters = "asdfghjkl"
@@ -84,7 +97,7 @@ class UserSettings: ObservableObject, SettingsProviding {
     // Logging Settings (opt-in)
     @AppStorage("loggingEnabled") var loggingEnabled = false
     @AppStorage("loggingLevel") var loggingLevel: Int = LogLevel.info.rawValue
-    @AppStorage("showDebugOverlay") var showDebugOverlay = true
+    @AppStorage("showDebugOverlay") var showDebugOverlay = false
 
     // Scroll Settings
     @AppStorage("scrollSpeed") var scrollSpeed = 5.0
@@ -117,6 +130,9 @@ class UserSettings: ObservableObject, SettingsProviding {
     /// Animations
     @AppStorage("animationsEnabled") var animationsEnabled = true
 
+    /// Persisted first-run state; set when the setup guide finishes (or for pre-existing installs by migration).
+    @AppStorage(SettingsMigration.Key.onboardingCompleted) var onboardingCompleted = false
+
     @Published var keyMapping: [UInt16: MouseAction] = [:]
     @Published var activationModifiers: ActivationModifierSet = .default
     @Published var modeClickConfig: ModeClickConfig = .default
@@ -144,10 +160,12 @@ class UserSettings: ObservableObject, SettingsProviding {
     }
 
     func keyLabel(for action: MouseAction) -> String {
-        guard let code = keyMapping.first(where: { $0.value == action })?.key else {
-            return "?"
-        }
-        return keyCodeToString(code)
+        boundKeyLabel(for: action) ?? "?"
+    }
+
+    /// Layout-aware label of the lowest bound key code for `action`, or nil when the action has no binding.
+    func boundKeyLabel(for action: MouseAction) -> String? {
+        keyMapping.filter { $0.value == action }.keys.min().map { KeyCodeHelper.character(for: $0) }
     }
 
     func updateActivationModifiers(_ activationModifiers: ActivationModifierSet) {
@@ -300,14 +318,7 @@ class UserSettings: ObservableObject, SettingsProviding {
         if let decoded = try? JSONDecoder().decode([UInt16: MouseAction].self, from: keyMappingData), !decoded.isEmpty {
             keyMapping = decoded
         } else {
-            // Defaults (YUIO)
-            keyMapping = [
-                0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x1F: .moveRight, // Y U I O
-                0x31: .click, 0x0C: .click, // Space, Q
-                0x0E: .rightClick, // E
-                0x0B: .scrollUp, 0x09: .scrollDown, // B, V
-                0x00: .actionMode, // A
-            ]
+            keyMapping = Self.defaultKeyMapping
             saveMapping()
         }
     }
