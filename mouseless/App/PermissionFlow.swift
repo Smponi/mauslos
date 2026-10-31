@@ -44,40 +44,16 @@ final class PermissionFlow {
     }
 
     /// One evaluation step. Safe to call from timers, activation notifications, and the AX-changed observer.
+    /// Concurrent callers join the evaluation already in flight, so every caller observes its result.
     func refresh() async {
-        guard !isRefreshing else {
+        if let inFlight {
+            await inFlight.value
             return
         }
-        isRefreshing = true
-        defer { isRefreshing = false }
-
-        if isRuntimeRunning() {
-            transition(to: .ready)
-            return
-        }
-        guard isTrusted() else {
-            consecutiveTapFailures = 0
-            transition(to: .needsAccessibility)
-            return
-        }
-
-        if stage != .eventTapUnavailable {
-            transition(to: .starting)
-        }
-        switch await startRuntime() {
-        case .started,
-             .alreadyRunning:
-            consecutiveTapFailures = 0
-            transition(to: .ready)
-        case .failed(.eventTapUnavailable):
-            consecutiveTapFailures += 1
-            if consecutiveTapFailures >= tapFailureThreshold {
-                transition(to: .eventTapUnavailable)
-            }
-        case .failed(.transitionCancelled):
-            // Another transition owns the runtime right now; the next tick re-evaluates.
-            break
-        }
+        let evaluation = Task { @MainActor in await evaluate() }
+        inFlight = evaluation
+        await evaluation.value
+        inFlight = nil
     }
 
     /// Polls until the runtime is ready or polling is stopped. Only runs while setup UI is visible.
@@ -116,9 +92,39 @@ final class PermissionFlow {
     private let startRuntime: @MainActor () async -> MouselessRuntimeStartResult
     private let tapFailureThreshold: Int
     private var consecutiveTapFailures = 0
-    private var isRefreshing = false
+    private var inFlight: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
     private var pollGeneration: UInt64 = 0
+
+    private func evaluate() async {
+        if isRuntimeRunning() {
+            transition(to: .ready)
+            return
+        }
+        guard isTrusted() else {
+            consecutiveTapFailures = 0
+            transition(to: .needsAccessibility)
+            return
+        }
+
+        if stage != .eventTapUnavailable {
+            transition(to: .starting)
+        }
+        switch await startRuntime() {
+        case .started,
+             .alreadyRunning:
+            consecutiveTapFailures = 0
+            transition(to: .ready)
+        case .failed(.eventTapUnavailable):
+            consecutiveTapFailures += 1
+            if consecutiveTapFailures >= tapFailureThreshold {
+                transition(to: .eventTapUnavailable)
+            }
+        case .failed(.transitionCancelled):
+            // Another transition owns the runtime right now; the next tick re-evaluates.
+            break
+        }
+    }
 
     private func transition(to newStage: PermissionStage) {
         guard stage != newStage else {

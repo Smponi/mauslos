@@ -96,6 +96,20 @@ final class PermissionFlowTests: XCTestCase {
         XCTAssertEqual(flow.stage, .starting)
     }
 
+    func testConcurrentRefreshJoinsInFlightEvaluation() async {
+        let fake = FakePermissionEnvironment()
+        fake.trusted = true
+        fake.startDelay = .milliseconds(20)
+        let flow = fake.makeFlow()
+
+        async let first: Void = flow.refresh()
+        async let second: Void = flow.refresh()
+        _ = await (first, second)
+
+        XCTAssertEqual(flow.stage, .ready, "Second caller must see the joined result, not a stale stage")
+        XCTAssertEqual(fake.startAttempts, 1)
+    }
+
     func testPollingStopsOnceReady() async throws {
         let fake = FakePermissionEnvironment()
         let flow = fake.makeFlow()
@@ -120,6 +134,7 @@ private final class FakePermissionEnvironment {
     var trusted = false
     var running = false
     var results: [MouselessRuntimeStartResult] = []
+    var startDelay: Duration?
     private(set) var startAttempts = 0
 
     func makeFlow() -> PermissionFlow {
@@ -131,6 +146,9 @@ private final class FakePermissionEnvironment {
                     return .failed(.transitionCancelled)
                 }
                 startAttempts += 1
+                if let startDelay {
+                    try? await Task.sleep(for: startDelay)
+                }
                 let result = results.isEmpty ? .started : results.removeFirst()
                 if result == .started {
                     running = true
