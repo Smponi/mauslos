@@ -28,19 +28,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupSleepObserver()
 
         let trusted = AccessibilityManager.checkAccess()
-
-        if !trusted {
-            logWarn(.accessibility, "Not trusted - showing onboarding")
-            showOnboarding()
-        } else {
-            logInfo(.accessibility, "Trusted - starting event tap")
-        }
+        let launchOptions = OnboardingLaunchOptions(defaults: .standard)
+        logInfo(.accessibility, trusted ? "Trusted - starting event tap" : "Not trusted - showing onboarding")
 
         // Defer all UI creation to next run loop to avoid layout recursion
         DispatchQueue.main.async { [self] in
             setupRuntime()
+            if launchOptions.forceOnboarding || !trusted || !UserSettings.shared.onboardingCompleted {
+                showOnboarding(startingAt: launchOptions.initialStep ?? .welcome)
+            }
             if trusted {
-                startRuntime()
+                Task { @MainActor [weak self] in
+                    await self?.startOrShowPermissionHelp()
+                }
             }
         }
     }
@@ -64,15 +64,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsObservers: [NSObjectProtocol] = []
     private var axObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
+    private var permissionFlow: PermissionFlow?
+    private var onboardingWindow: OnboardingWindow?
+    /// Set when the user disables Mouseless from the menu; suppresses automatic (re)starts.
+    private var isPausedByUser = false
+
+    private var menuBarStatus: MenuBarStatus {
+        MenuBarStatus(
+            runtimeState: runtime?.state ?? .disabled,
+            needsPermission: permissionFlow.map { $0.stage == .needsAccessibility || $0.stage == .eventTapUnavailable }
+                ?? false
+        )
+    }
 
     private func setupMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem = item
 
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "cursorarrow.motionlines", accessibilityDescription: "Mouseless")
             button.action = #selector(togglePopover)
         }
+        updateStatusItem()
 
         let menuPopover = NSPopover()
         menuPopover.contentSize = NSSize(width: 280, height: 200)
@@ -96,11 +108,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func updateStatusItem() {
+        guard let button = statusItem?.button else {
+            return
+        }
+        let status = menuBarStatus
+        let image = NSImage(systemSymbolName: status.symbolName, accessibilityDescription: status.accessibilityLabel)
+        image?.isTemplate = true
+        button.image = image
+        button.setAccessibilityLabel(status.accessibilityLabel)
+        button.toolTip = status.accessibilityLabel
+    }
+
     private func updatePopoverContent() {
+        updateStatusItem()
         popover?.contentViewController = NSHostingController(
             rootView: MenuBarView(
-                runtimeState: runtime?.state ?? .disabled,
+                status: menuBarStatus,
                 onToggle: { [weak self] in self?.toggleMouseless() },
+                onShowSetup: { [weak self] in
+                    self?.popover?.performClose(nil)
+                    self?.showOnboarding(startingAt: .welcome)
+                },
                 onQuit: { NSApp.terminate(nil) }
             )
         )
@@ -117,13 +146,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.finishTransition(generation: expectedGeneration)
             }
             if runtime.state == .running {
+                self?.isPausedByUser = true
                 await runtime.stop(reason: .appDisabled)
             } else if case .failed = runtime.state {
+                self?.isPausedByUser = true
                 await runtime.stop(reason: .appDisabled)
             } else if runtime.state == .disabled {
+                self?.isPausedByUser = false
                 let result = await runtime.start()
                 if case .failed(.eventTapUnavailable) = result {
-                    self?.showPermissionAlert()
+                    self?.showOnboarding(startingAt: .permission)
                 }
             }
         }
@@ -147,22 +179,41 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.updatePopoverContent()
         }
         self.runtime = runtime
+        permissionFlow = PermissionFlow(
+            isTrusted: { AccessibilityManager.checkAccess() },
+            isRuntimeRunning: { [weak self] in self?.runtime?.state == .running },
+            startRuntime: { [weak self] in
+                guard let self else {
+                    return .failed(.transitionCancelled)
+                }
+                defer { updateStatusItem() }
+                return await startRuntime()
+            }
+        )
     }
 
-    private func startRuntime() {
+    /// Single start path. Joins the transition guard so menu toggles and permission polling never overlap.
+    private func startRuntime() async -> MouselessRuntimeStartResult {
         guard transitionTask == nil, let runtime else {
-            return
+            return .failed(.transitionCancelled)
         }
         transitionGeneration &+= 1
         let expectedGeneration = transitionGeneration
-        transitionTask = Task { @MainActor [weak self] in
-            defer {
-                self?.finishTransition(generation: expectedGeneration)
-            }
-            let result = await runtime.start()
-            if case .failed(.eventTapUnavailable) = result {
-                self?.showPermissionAlert()
-            }
+        let start = Task { @MainActor in await runtime.start() }
+        transitionTask = Task { _ = await start.value }
+        let result = await start.value
+        finishTransition(generation: expectedGeneration)
+        return result
+    }
+
+    /// Launch with trust already granted: start immediately; open setup help only when the tap cannot be created.
+    private func startOrShowPermissionHelp() async {
+        guard let permissionFlow else {
+            return
+        }
+        await permissionFlow.refresh()
+        if permissionFlow.stage != .ready {
+            showOnboarding(startingAt: .permission)
         }
     }
 
@@ -179,40 +230,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func showPermissionAlert() {
-        let alert = NSAlert()
-        alert.messageText = "Mouseless Couldn't Start"
-        alert.informativeText =
-            "The keyboard event tap couldn't be created. This usually means a required permission " +
-            "hasn't been granted yet.\n\n" +
-            "Grant Accessibility access in System Settings, then relaunch Mouseless. " +
-            "If Accessibility is already granted, also check Input Monitoring."
-        alert.addButton(withTitle: "Open Accessibility Settings")
-        alert.addButton(withTitle: "Open Input Monitoring")
-        alert.addButton(withTitle: "Cancel")
-        alert.alertStyle = .warning
-
-        NSApp.activate(ignoringOtherApps: true)
-        let response = alert.runModal()
-        switch response {
-        case .alertFirstButtonReturn:
-            AccessibilityManager.openAccessibilitySettings()
-
-        case .alertSecondButtonReturn:
-            AccessibilityManager.openInputMonitoringSettings()
-
-        default:
-            break
+    private func showOnboarding(startingAt step: OnboardingStep) {
+        guard let permissionFlow else {
+            return
         }
-    }
-
-    private func showOnboarding() {
-        // Defer window creation to avoid layout recursion during app launch
-        DispatchQueue.main.async {
-            let window = OnboardingWindow()
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+        if let onboardingWindow {
+            onboardingWindow.show(step: step)
+            return
         }
+        let window = OnboardingWindow(
+            permissionFlow: permissionFlow,
+            initialStep: step,
+            onFinish: { [weak self] in
+                UserSettings.shared.onboardingCompleted = true
+                self?.onboardingWindow = nil
+                self?.updateStatusItem()
+            },
+            onClose: { [weak self] in
+                self?.onboardingWindow = nil
+                self?.updateStatusItem()
+            }
+        )
+        onboardingWindow = window
+        window.show(step: step)
     }
 
     // MARK: - Accessibility Observer
@@ -222,10 +262,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else {
                 return
             }
-            if !isTrusted {
+            if isTrusted {
+                resumeAfterAccessibilityGrant()
+            } else {
                 logWarn(.accessibility, "Accessibility permission revoked — stopping event tap")
                 pauseForAccessibilityRevocation()
             }
+        }
+    }
+
+    private func resumeAfterAccessibilityGrant() {
+        guard !isPausedByUser, runtime?.state == .disabled, let permissionFlow else {
+            return
+        }
+        logInfo(.accessibility, "Accessibility granted — starting without relaunch")
+        Task { @MainActor [weak self] in
+            await permissionFlow.refresh()
+            self?.updateStatusItem()
         }
     }
 
@@ -239,18 +292,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             await runtime?.stop(reason: .accessibilityPermissionRevoked)
             finishTransition(generation: expectedGeneration)
-
-            let alert = NSAlert()
-            alert.messageText = "Mouseless Paused"
-            alert.informativeText =
-                "Accessibility permission was revoked. Re-grant it in System Settings, then relaunch Mouseless."
-            alert.addButton(withTitle: "Open Accessibility Settings")
-            alert.addButton(withTitle: "Cancel")
-            alert.alertStyle = .warning
-            NSApp.activate(ignoringOtherApps: true)
-            if alert.runModal() == .alertFirstButtonReturn {
-                AccessibilityManager.openAccessibilitySettings()
-            }
+            await permissionFlow?.refresh()
+            // Non-modal: the setup window polls and resumes Mouseless as soon as access is back.
+            showOnboarding(startingAt: .permission)
         }
     }
 
