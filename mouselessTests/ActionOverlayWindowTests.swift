@@ -6,9 +6,15 @@ import XCTest
 final class ActionOverlayWindowTests: XCTestCase {
     // MARK: - Internal
 
+    func testMissingScreenEndsModeInsteadOfCrashing() {
+        let controller = ActionModeController(settings: MockSettings())
+
+        XCTAssertNil(ActionOverlayWindow(controller: controller, screen: nil))
+    }
+
     func testSearchUsesNativeEditableTextField() throws {
         let controller = ActionModeController(settings: MockSettings())
-        let window = ActionOverlayWindow(controller: controller)
+        let window = try XCTUnwrap(ActionOverlayWindow(controller: controller))
         defer { window.dismiss() }
         window.show()
         window.contentView?.layoutSubtreeIfNeeded()
@@ -39,7 +45,7 @@ final class ActionOverlayWindowTests: XCTestCase {
 
     func testNativeUndoRedoUpdatesQuery() throws {
         let controller = ActionModeController(settings: MockSettings())
-        let window = ActionOverlayWindow(controller: controller)
+        let window = try XCTUnwrap(ActionOverlayWindow(controller: controller))
         defer { window.dismiss() }
         window.show()
         let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
@@ -62,7 +68,7 @@ final class ActionOverlayWindowTests: XCTestCase {
 
     func testMarkedTextAndSelectionSurviveResultUpdates() async throws {
         let controller = ActionModeController(settings: MockSettings())
-        let window = ActionOverlayWindow(controller: controller)
+        let window = try XCTUnwrap(ActionOverlayWindow(controller: controller))
         defer { window.dismiss() }
         window.show()
         let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
@@ -102,7 +108,7 @@ final class ActionOverlayWindowTests: XCTestCase {
             pasteboard.writeObjects(savedItems)
         }
         let controller = ActionModeController(settings: MockSettings())
-        let window = ActionOverlayWindow(controller: controller)
+        let window = try XCTUnwrap(ActionOverlayWindow(controller: controller))
         defer { window.dismiss() }
         window.show()
         let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
@@ -119,7 +125,7 @@ final class ActionOverlayWindowTests: XCTestCase {
 
     func testSearchOverlayTakesKeyboardFocusWithoutActivatingApplication() throws {
         let controller = ActionModeController(settings: MockSettings())
-        let window = ActionOverlayWindow(controller: controller)
+        let window = try XCTUnwrap(ActionOverlayWindow(controller: controller))
         defer { window.dismiss() }
         let baseWindow: NSWindow = window
         let panel = try XCTUnwrap(baseWindow as? NSPanel)

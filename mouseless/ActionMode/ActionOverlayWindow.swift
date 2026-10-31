@@ -6,14 +6,19 @@ import SwiftUI
 final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
     // MARK: - Lifecycle
 
-    init(controller: ActionModeController) {
-        self.controller = controller
+    /// Returns nil when no screen is attached (display reconfiguration, clamshell without external display).
+    init?(
+        controller: ActionModeController,
+        screen candidate: NSScreen? = ScreenGeometry.activeScreen() ?? ScreenGeometry.primaryScreen()
+    ) {
         // Centered overlay, not full screen
         let width: CGFloat = 580
         let height: CGFloat = 420
-        guard let screen = ScreenGeometry.activeScreen() ?? ScreenGeometry.primaryScreen() else {
-            fatalError("No screen available")
+        guard let screen = candidate else {
+            logWarn(.eventTap, "Action overlay not created: no screen available")
+            return nil
         }
+        self.controller = controller
         // NSWindow uses bottom-left origin, so midY + offset moves UP
         let origin = CGPoint(
             x: screen.frame.midX - width / 2,

@@ -84,8 +84,13 @@ final class ActionModeController: ActionModeControlling {
         let application = workspace.frontmostApplication()
 
         // Show action overlay immediately with loading state
-        overlayWindow = ActionOverlayWindow(controller: self)
-        overlayWindow?.show()
+        guard let window = ActionOverlayWindow(controller: self) else {
+            // No display to present on: end the mode cleanly instead of crashing.
+            cancel()
+            return
+        }
+        overlayWindow = window
+        window.show()
 
         // Observe app switch to auto-cancel
         setupAppSwitchObserver()
