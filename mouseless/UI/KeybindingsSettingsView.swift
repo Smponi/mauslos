@@ -1,11 +1,18 @@
-import AppKit
 import SwiftUI
 
 // MARK: - KeybindingsSettingsView
 
 struct KeybindingsSettingsView: View {
+    // MARK: - Internal
+
     var body: some View {
         Form {
+            Section {
+                Text(activationHint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Section("Movement") {
                 KeyRecorder(action: .moveUp, label: "Up")
                 KeyRecorder(action: .moveDown, label: "Down")
@@ -15,6 +22,8 @@ struct KeybindingsSettingsView: View {
             Section("Actions") {
                 KeyRecorder(action: .click, label: "Click")
                 KeyRecorder(action: .rightClick, label: "Right Click")
+                KeyRecorder(action: .doubleClick, label: "Double Click")
+                KeyRecorder(action: .dragToggle, label: "Toggle Drag")
                 KeyRecorder(action: .hintMode, label: "Hint Mode")
                 KeyRecorder(action: .gridMode, label: "Grid Mode")
                 KeyRecorder(action: .actionMode, label: "Action Mode")
@@ -30,76 +39,48 @@ struct KeybindingsSettingsView: View {
             } header: {
                 Text("Drag & Drop")
             }
+            Section {
+                Button("Restore All Default Keys…") {
+                    confirmingResetAll = true
+                }
+                .disabled(settings.keyMapping == UserSettings.defaultKeyMapping)
+            }
         }
         .formStyle(.grouped)
-    }
-}
-
-// MARK: - KeyRecorder
-
-struct KeyRecorder: View {
-    // MARK: - Internal
-
-    let action: MouseAction
-    let label: String
-
-    @ObservedObject var settings = UserSettings.shared
-
-    var body: some View {
-        HStack {
-            Text(label)
-            Spacer()
-            // Wir verwenden ein if-else, da Styles unterschiedliche Typen sind
-            if isRecording {
-                Button("Press Key...") {
-                    stopRecording()
-                }
-                .buttonStyle(.borderedProminent) // Aktiviert (Blau)
-            } else {
-                Button(settings.keyLabel(for: action)) {
-                    startRecording()
-                }
-                .buttonStyle(.bordered) // Standard
+        .confirmationDialog(
+            "Restore all key bindings to their defaults?",
+            isPresented: $confirmingResetAll,
+            titleVisibility: .visible
+        ) {
+            Button("Restore Defaults", role: .destructive) {
+                settings.resetAllKeybindings()
             }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your custom keys will be removed.")
         }
-    }
-
-    func startRecording() {
-        // Sicherstellen, dass kein alter Monitor läuft
-        stopRecording()
-
-        isRecording = true
-
-        // Wir fangen den Key-Down Event ab
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // ESC bricht die Aufnahme ab
-            if event.keyCode == 0x35 {
-                stopRecording()
-                return nil
-            }
-
-            // Speichern
-            settings.updateKeybinding(action: action, keyCode: event.keyCode)
-
-            // Beenden
-            stopRecording()
-
-            // Wir geben nil zurück, damit die Taste nicht "getippt" wird
-            // (z.B. würde ein 'A' sonst ein Signalton erzeugen oder ein Feld füllen)
-            return nil
-        }
-    }
-
-    func stopRecording() {
-        if let monitor {
-            NSEvent.removeMonitor(monitor)
-            self.monitor = nil
-        }
-        isRecording = false
     }
 
     // MARK: - Private
 
-    @State private var isRecording = false
-    @State private var monitor: Any?
+    @ObservedObject private var settings = UserSettings.shared
+    @State private var confirmingResetAll = false
+
+    private var activationHint: String {
+        let activation = settings.activationModifiers
+        let symbols = activation.displaySymbols
+        switch activation.side {
+        case .either:
+            return String(
+                localized: "Hold \(symbols) and press a key. A key can have several bindings; each key belongs to one action."
+            )
+        case .left,
+             .right:
+            let other = activation.side == .right ? String(localized: "left") : String(localized: "right")
+            return String(localized: """
+            Hold \(symbols) and press a key. The \(other) \(activation.displayKeys.map(\.symbol).joined()) keeps \
+            typing characters such as € and @ and works in app shortcuts.
+            """)
+        }
+    }
 }

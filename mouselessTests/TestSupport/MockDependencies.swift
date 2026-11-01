@@ -124,6 +124,9 @@ final class MockMouseController: MouseControlling {
 final class MockSettings: SettingsProviding {
     var cursorSpeed = 20.0
     var activationModifiers: ActivationModifierSet = .default
+    var activationMatchPolicy: ActivationMatchPolicy = .exact
+    var tapToShowHints = true
+    var activationTapThreshold = ActivationGestureDetector.defaultTapThreshold
     var hintCharacters = "asdfghjkl"
     var hintScanningDepth = 15
     var gridRightClickModifier: ModifierKey = .shift

@@ -14,8 +14,6 @@ the review's (`7c4466e`) unless stated; symbols are given so they survive refact
 | No notarization, no Hardened Runtime in the artifact, Gatekeeper "Open Anyway" required | no Developer ID; re-sign without `--options runtime` | 01 |
 | No update channel; every build reports `1.0 (1)` | Sparkle not integrated; `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` fixed, nothing injected from the tag | 01 |
 | Bundle id `com.phil.mouseless`, product `mouseless.app` not final | changing later resets TCC and all defaults | 01 |
-| Default activation `⌥` captures `€`, `@`, dead keys, `⌘⌥I` | `ActivationModifierSet.default = [.option]` + superset `matches` | [02](../release-1.0/02-activation-defaults-input-conflicts.md) (setup guide mitigates by selecting `⌃⌥`) |
-| Rebinding an action drops all its other keys and silently steals another action's key | `UserSettings.updateKeybinding` | 02 |
 | Cursor clamp and Grid targets wrong on displays above/below/different height | CG points clamped against AppKit frames (`ScreenGeometry.clampToClosestScreen`); Grid uses `NSScreen.frame` | [03](../release-1.0/03-multi-monitor-coordinates.md) |
 | CI is not a gate | `continue-on-error: true` on lint, format, test in `ci.yml` | [11](../release-1.0/11-ci-and-docs.md) |
 
@@ -24,6 +22,13 @@ permission flow, setup guide with practice step, placeholder app icon, feedback 
 menu-bar status as symbol + text, no `fatalError` in product code, string catalog (en/de) for setup/menu/HUD.
 Still open from 04: final icon design; manual verification of real TCC grant → start ≤ 2 s; cheat-sheet on long
 modifier hold.
+
+Fixed by Paket [02](../release-1.0/02-activation-defaults-input-conflicts.md) (branch
+`claude/activation-input-conflicts-be8145`, [ADR 0008](../decisions/0008-activation-model.md)): exact, side-aware
+activation (default right ⌥) — `⌥E`/`⌥L`/`⌥5`/`⌥Space`, dead keys, `⌘⌥I`, `⌃⌥←` pass; tap-to-hint; key-up pairing;
+several keys per action with conflict confirmation and reset; layout-aware labels with live layout switching;
+settings migration v2 with a one-time notice. Remaining: live verification checklist in Paket 02; right-⌥ characters
+of *bound* keys are taken by design (left ⌥ types them).
 
 ## P1
 
@@ -41,15 +46,15 @@ modifier hold.
 | No scan of Dock, menu-bar extras, Notification Center | scans the frontmost app only | 07 (V1.1) |
 | Scroll sign convention contradicts itself; Settings swaps labels | `scrollVector(for:)` vs `scrollVectorForScrollMode`; `ScrollSettingsView` | [08](../release-1.0/08-scroll-semantics-settings.md) |
 | Scroll bursts are pixel magic numbers (±500, ±50,000) | `handleScrollJumpKey` | 08 |
-| Activation must be held (no latch/toggle); no Sticky Keys story | command mode recomputed from flags per event | [09](../release-1.0/09-accessibility.md) |
+| Command layer must be held (no latch/toggle); no Sticky Keys story (tap only opens hints) | `EventTapManager.updateCommandLayer` follows held flags | [09](../release-1.0/09-accessibility.md) |
 | Reduce Motion / Transparency, Increase Contrast, Differentiate Without Color ignored in overlays | no `accessibilityDisplayShould…` reads | 09 |
 | Settings window fixed 600×550 | `SettingsView` `.frame(width: 600, height: 550)` | 09 |
 
 ## P2 — hygiene (Paket [10](../release-1.0/10-codebase-hygiene-swift6.md), after 02–08)
 
 - Dead code: `Core/KeyBindings.swift` (+ `KeyBindingsTests`, `ActionTests`), `HintMode/KnownElectronApps.swift`
-  (no references), `ContentView.swift` + `Item.swift` (SwiftData template, still linked), private
-  `UserSettings.keyCodeToString`, `HintModeController.handleKey`, tracked `default.profraw`.
+  (no references), `ContentView.swift` + `Item.swift` (SwiftData template, still linked),
+  `HintModeController.handleKey`, tracked `default.profraw`. (`UserSettings.keyCodeToString` removed in Paket 02.)
 - Magic key codes (`0x35`, `0x33`, `0x31`, `0x24`, `0x05` …) across routing, Grid, Hint, Scroll.
 - VIM exit block copied four times in `EventTapManager+Modes`.
 - `UserSettings`: `ObservableObject` + `@AppStorage` + JSON + notifications ([ADR 0007](../decisions/0007-settings-persistence.md));
@@ -70,6 +75,10 @@ modifier hold.
 - **AX observer delivery in `.defaultMode` only.** `SystemAccessibilityObserver` adds its run-loop source to the main
   run loop in `.defaultMode`; notifications are delayed while Mouseless's own UI runs a tracking loop.
 - **Scroll Mode with zero areas ends silently** (no FeedbackHUD, unlike Hint).
+- **Logging inside `SettingsMigration` crashed launch** (recursive `dispatch_once`: `Logger` reads
+  `UserSettings.shared` during its own init) whenever v1 added bindings. Fixed in Paket 02 — migrations never log.
+- **Paket-02 docs claim `⌥L` was hijacked** — `L` is unbound by default, so only bound keys (`E`, `U`, `I`, `Space`,
+  `Q`, `A`, `F`, `G`, `S`, `B`, `V`, `Y`, `O`) were affected under the old ⌥ default.
 - **Xcode resources:** `README.md`, `ARCHITECTURE.md`, `IMPLEMENTATION.md` are copied into the app bundle
   (`project.pbxproj` Resources phase). Pointless in the product; also why `IMPLEMENTATION.md` cannot simply be deleted.
 - **Historical docs** under `docs/release-1.0/` link the pre-move location of `OnboardingWindow.swift`

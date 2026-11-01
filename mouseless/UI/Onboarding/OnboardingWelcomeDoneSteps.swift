@@ -52,7 +52,10 @@ struct OnboardingDoneStep: View {
             OnboardingStepHeader(
                 symbolName: "checkmark.seal.fill",
                 title: "You're All Set",
-                subtitle: "Hold \(settings.activationModifiers.displaySymbols) anywhere and press a key:"
+                subtitle: LocalizedStringKey(MenuBarKeyHint.instruction(
+                    activation: settings.activationModifiers,
+                    tapShowsHints: settings.tapToShowHints && settings.hintModeEnabled
+                ))
             )
 
             LazyVGrid(

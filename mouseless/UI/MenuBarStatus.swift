@@ -119,6 +119,15 @@ struct MenuBarKeyHint: Equatable, Identifiable {
         label
     }
 
+    /// "Tap Right ⌥ for hints. Hold it and press:" — the line above the key grid.
+    static func instruction(activation: ActivationModifierSet, tapShowsHints: Bool) -> String {
+        let symbols = activation.displaySymbols
+        if tapShowsHints {
+            return String(localized: "Tap \(symbols) for hints. Hold it and press:")
+        }
+        return String(localized: "Hold \(symbols) and press:")
+    }
+
     /// Only actions with a binding appear; a "?" placeholder is never shown.
     static func hints(keyLabel: (MouseAction) -> String?) -> [Self] {
         var result: [Self] = []

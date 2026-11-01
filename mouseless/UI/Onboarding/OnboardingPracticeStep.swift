@@ -43,11 +43,29 @@ struct OnboardingPracticeStep: View {
         settings.boundKeyLabel(for: .hintMode)
     }
 
+    private var tapShowsHints: Bool {
+        settings.tapToShowHints && settings.hintModeEnabled
+    }
+
     @ViewBuilder private var instructions: some View {
-        if let hintKey {
+        let activation = settings.activationModifiers
+        if tapShowsHints {
+            HStack(spacing: 14) {
+                InstructionStep(number: 1, text: "Tap") {
+                    ActivationKeyCaps(activation: activation)
+                }
+                InstructionStep(number: 2, text: "Type the label on “Click Me”") {
+                    EmptyView()
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(String(
+                localized: "Tap \(activation.descriptiveLabel), then type the label shown on Click Me."
+            ))
+        } else if let hintKey {
             HStack(spacing: 14) {
                 InstructionStep(number: 1, text: "Hold") {
-                    ForEach(settings.activationModifiers.displayKeys) { KeyCap(label: $0.symbol) }
+                    ActivationKeyCaps(activation: activation)
                 }
                 InstructionStep(number: 2, text: "Press") {
                     KeyCap(label: hintKey)
@@ -59,7 +77,7 @@ struct OnboardingPracticeStep: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(String(
                 localized: """
-                Hold \(settings.activationModifiers.descriptiveLabel), press \(hintKey), \
+                Hold \(activation.descriptiveLabel), press \(hintKey), \
                 then type the label shown on Click Me.
                 """
             ))

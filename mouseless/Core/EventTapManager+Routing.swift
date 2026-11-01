@@ -14,12 +14,24 @@ extension EventTapManager {
 
         if type == .scrollWheel || type == .leftMouseDown || type == .leftMouseUp ||
             type == .leftMouseDragged || type == .rightMouseDown || type == .otherMouseDown {
+            activationGesture.reset()
             hintController.invalidatePreparation()
             return Unmanaged.passUnretained(event)
         }
 
         let flags = event.flags
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+
+        let pairedDecision = routeConsumedKeyCompletion(type: type, event: event, keyCode: keyCode)
+        guard pairedDecision == .continueRouting else {
+            return pairedDecision.output(for: event)
+        }
+
+        let gestureDecision = routeActivationGesture(type: type, flags: flags)
+        guard gestureDecision == .continueRouting else {
+            return gestureDecision.output(for: event)
+        }
+
         synchronizeVIMController()
 
         let vimDecision = routeVIMEvent(type: type, keyCode: keyCode, flags: flags)
@@ -32,16 +44,11 @@ extension EventTapManager {
             return modeDecision.output(for: event)
         }
 
-        updateClassicMode(isModifierPressed: settings.activationModifiers.matches(flags))
+        updateCommandLayer(flags: flags)
 
         let commandDecision = routeCommandMode(type: type, keyCode: keyCode)
         guard commandDecision == .continueRouting else {
             return commandDecision.output(for: event)
-        }
-
-        let activeKeyDecision = routeInactiveActiveKey(type: type, keyCode: keyCode)
-        guard activeKeyDecision == .continueRouting else {
-            return activeKeyDecision.output(for: event)
         }
 
         return Unmanaged.passUnretained(event)
@@ -51,6 +58,7 @@ extension EventTapManager {
         guard type == .tapDisabledByTimeout || type == .tapDisabledByUserInput else {
             return false
         }
+        activationGesture.reset()
         cancelActiveInteraction(reason: .eventTapFailure)
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: true)
@@ -285,38 +293,6 @@ extension EventTapManager {
             return false
         }
         return scrollController.handleChar(char)
-    }
-
-    func updateClassicMode(isModifierPressed: Bool) {
-        mode = isModifierPressed ? .command : .inactive
-    }
-
-    func routeCommandMode(type: CGEventType, keyCode: UInt16) -> EventRoutingDecision {
-        guard mode == .command else {
-            return .continueRouting
-        }
-        guard type == .keyDown || type == .keyUp else {
-            return .passThrough
-        }
-        guard let action = settings.action(for: keyCode) else {
-            return .continueRouting
-        }
-        if type == .keyDown {
-            handleKeyDown(action: action, keyCode: keyCode)
-        } else {
-            handleKeyUp(action: action, keyCode: keyCode)
-        }
-        return .consume
-    }
-
-    func routeInactiveActiveKey(type: CGEventType, keyCode: UInt16) -> EventRoutingDecision {
-        guard mode == .inactive, movementVectors[keyCode] != nil || scrollVectors[keyCode] != nil else {
-            return .continueRouting
-        }
-        if type == .keyUp, let action = settings.action(for: keyCode) {
-            handleKeyUp(action: action, keyCode: keyCode)
-        }
-        return .consume
     }
 
     var isSpecialMode: Bool {

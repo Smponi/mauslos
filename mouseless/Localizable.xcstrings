@@ -1,12 +1,62 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@: %@"
+          }
+        }
+      }
+    },
+    "%@ now only activates Mouseless on its own: shortcuts that add another modifier reach your apps. Tap %@ to show hints." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aktiviert Mouseless jetzt nur noch allein gedrückt: Kurzbefehle mit einer weiteren Sondertaste kommen bei deinen Apps an. Tippe %@ an, um Hinweise zu zeigen."
+          }
+        }
+      }
+    },
+    "%@ recognized." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ erkannt."
+          }
+        }
+      }
+    },
     "%@: %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %@"
+          }
+        }
+      }
+    },
+    "+ %@ move, %@ clicks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %@ bewegen, %@ klickt"
+          }
+        }
+      }
+    },
+    "A single key remembers its side (right ⌥). Combinations work with either side." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine einzelne Taste merkt sich ihre Seite (rechte ⌥). Kombinationen gelten für beide Seiten."
           }
         }
       }
@@ -71,6 +121,16 @@
         }
       }
     },
+    "Activation keys changed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivierungstasten geändert"
+          }
+        }
+      }
+    },
     "Active" : {
       "localizations" : {
         "de" : {
@@ -101,6 +161,16 @@
         }
       }
     },
+    "Blocks Option characters like € and @ while held." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blockiert Wahltasten-Zeichen wie € und @, solange gedrückt."
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "de" : {
@@ -111,12 +181,22 @@
         }
       }
     },
-    "Choose Your Activation Keys" : {
+    "Change…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktivierungstasten wählen"
+            "value" : "Ändern …"
+          }
+        }
+      }
+    },
+    "Choose Your Activation Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deine Aktivierungstaste"
           }
         }
       }
@@ -197,16 +277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Komm hierher zurück. Mouseless startet von selbst – ohne Neustart."
-          }
-        }
-      }
-    },
-    "Comfortable to hold and never types a character." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bequem zu halten und tippt nie ein Zeichen."
           }
         }
       }
@@ -361,6 +431,16 @@
         }
       }
     },
+    "Either Option key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide Wahltasten"
+          }
+        }
+      }
+    },
     "Every button gets a short label. Type it to click." : {
       "localizations" : {
         "de" : {
@@ -371,22 +451,22 @@
         }
       }
     },
-    "Fastest, but blocks Option characters like € and @ while held." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Am schnellsten, blockiert aber Wahl-Zeichen wie € und @, solange gedrückt."
-          }
-        }
-      }
-    },
     "Get Started" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los geht’s"
+          }
+        }
+      }
+    },
+    "Got It" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
           }
         }
       }
@@ -441,32 +521,12 @@
         }
       }
     },
-    "Hold %@ anywhere and press a key:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte überall %@ gedrückt und drücke eine Taste:"
-          }
-        }
-      }
-    },
     "Hold %@, press %@, then type the label shown on Click Me." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Halte %1$@ gedrückt, drücke %2$@ und tippe dann die Beschriftung auf „Klick mich“."
-          }
-        }
-      }
-    },
-    "Hold these keys to take control. While they're held, letter keys move, click and show hints instead of typing." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte diese Tasten gedrückt, um zu steuern. Solange sie gedrückt sind, bewegen, klicken und zeigen Buchstabentasten Hinweise, statt zu tippen."
           }
         }
       }
@@ -511,12 +571,22 @@
         }
       }
     },
-    "Leaves the VoiceOver keys (Control + Option) free." : {
+    "left" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lässt die VoiceOver-Tasten (Control + Wahl) frei."
+            "value" : "links"
+          }
+        }
+      }
+    },
+    "Left %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linke %@"
           }
         }
       }
@@ -567,6 +637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mouseless braucht Zugriff auf die Bedienungshilfen, bevor es auf deine Tastatur reagieren kann."
+          }
+        }
+      }
+    },
+    "Mouseless now listens to %@ only. The left ⌥ types €, @ and accents again, and shortcuts like ⌘⌥I always reach your apps. Tap %@ to show hints." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mouseless reagiert jetzt nur noch auf %@. Die linke ⌥ tippt wieder €, @ und Akzente, und Kurzbefehle wie ⌘⌥I kommen immer bei deinen Apps an. Tippe %@ an, um Hinweise zu zeigen."
           }
         }
       }
@@ -661,12 +741,22 @@
         }
       }
     },
-    "Only the full combo will activate Mouseless." : {
+    "Now %@ only. Details in the menu bar." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur die vollständige Kombination aktiviert Mouseless."
+            "value" : "Jetzt nur noch %@. Details in der Menüleiste."
+          }
+        }
+      }
+    },
+    "Only exactly these keys will activate Mouseless." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur genau diese Tasten aktivieren Mouseless."
           }
         }
       }
@@ -731,22 +821,12 @@
         }
       }
     },
-    "Option alone is also how you type characters like €, @ or accents. A two-key combination keeps typing unaffected." : {
+    "Other modifiers no longer trigger Mouseless. Details in the menu bar." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit Wahl allein tippst du auch Zeichen wie €, @ oder Akzente. Eine Kombination aus zwei Tasten lässt das Tippen unberührt."
-          }
-        }
-      }
-    },
-    "Option only" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Wahl"
+            "value" : "Weitere Sondertasten lösen Mouseless nicht mehr aus. Details in der Menüleiste."
           }
         }
       }
@@ -817,6 +897,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drücke"
+          }
+        }
+      }
+    },
+    "Press %@ now to check it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drück jetzt %@ zum Testen."
+          }
+        }
+      }
+    },
+    "Press only %@, no other modifier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drück nur %@, keine weitere Sondertaste."
           }
         }
       }
@@ -911,12 +1011,42 @@
         }
       }
     },
+    "right" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rechts"
+          }
+        }
+      }
+    },
+    "Right %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte %@"
+          }
+        }
+      }
+    },
     "Right Click" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechtsklick"
+          }
+        }
+      }
+    },
+    "Right Option" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte Wahltaste"
           }
         }
       }
@@ -991,6 +1121,16 @@
         }
       }
     },
+    "show hints, tap again to hide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweise zeigen, erneut tippen zum Ausblenden"
+          }
+        }
+      }
+    },
     "Show in Finder" : {
       "localizations" : {
         "de" : {
@@ -1061,6 +1201,56 @@
         }
       }
     },
+    "Takes ⌃⌥ letter shortcuts from Rectangle, Magnet and VoiceOver." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimmt ⌃⌥-Buchstabenkürzel von Rectangle, Magnet und VoiceOver."
+          }
+        }
+      }
+    },
+    "Tap" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe"
+          }
+        }
+      }
+    },
+    "Tap %@ for hints. Hold it and press:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ antippen für Hinweise. Gedrückt halten und drücken:"
+          }
+        }
+      }
+    },
+    "Tap %@, then type the label shown on Click Me." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe %@ an und gib dann das Kürzel auf „Click Me“ ein."
+          }
+        }
+      }
+    },
+    "Tap it to show hints. Hold it and letter keys move, click and scroll instead of typing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antippen zeigt Hinweise. Gedrückt halten, und Buchstabentasten bewegen, klicken und scrollen, statt zu tippen."
+          }
+        }
+      }
+    },
     "That was another button. Try again." : {
       "localizations" : {
         "de" : {
@@ -1087,6 +1277,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das war die Maus. Versuch es mit den Tasten."
+          }
+        }
+      }
+    },
+    "That's the left one. Use the key to the right of the space bar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das war die linke. Nimm die Taste rechts neben der Leertaste."
+          }
+        }
+      }
+    },
+    "That's the right one. Use the key to the left of the space bar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das war die rechte. Nimm die Taste links neben der Leertaste."
+          }
+        }
+      }
+    },
+    "The left ⌥ keeps typing € @ and accents. No right ⌥? Pick Control + Shift." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die linke ⌥ tippt weiter € @ und Akzente. Keine rechte ⌥? Wähle Control + Umschalt."
+          }
+        }
+      }
+    },
+    "The left ⌥ keeps typing. VoiceOver keeps Control + Option." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die linke ⌥ tippt weiter. VoiceOver behält Control + Wahl."
           }
         }
       }
@@ -1131,6 +1361,16 @@
         }
       }
     },
+    "Two keys, never types a character." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Tasten, tippt nie ein Zeichen."
+          }
+        }
+      }
+    },
     "Two keystrokes land the pointer on any spot of the screen." : {
       "localizations" : {
         "de" : {
@@ -1167,6 +1407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diesen Aktivierungskurzbefehl verwenden?"
+          }
+        }
+      }
+    },
+    "use your Mouseless keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deine Mouseless-Tasten nutzen"
           }
         }
       }

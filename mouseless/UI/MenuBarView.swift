@@ -18,10 +18,23 @@ struct MenuBarView: View {
     let onQuit: () -> Void
 
     @ObservedObject var settings = UserSettings.shared
+    @ObservedObject var layoutMonitor = KeyboardLayoutMonitor.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
+
+            if let notice = settings.pendingActivationChangeNotice {
+                ActivationChangeNoticeView(
+                    notice: notice,
+                    activation: settings.activationModifiers,
+                    onDismiss: { settings.dismissActivationChangeNotice() },
+                    onOpenSettings: {
+                        settings.dismissActivationChangeNotice()
+                        SettingsWindowManager.shared.showSettings()
+                    }
+                )
+            }
 
             Divider()
 
@@ -96,9 +109,13 @@ struct MenuBarView: View {
 
     private var keyHints: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Hold \(settings.activationModifiers.displaySymbols) and press:")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(MenuBarKeyHint.instruction(
+                activation: settings.activationModifiers,
+                tapShowsHints: settings.tapToShowHints && settings.hintModeEnabled
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             LazyVGrid(
                 columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],

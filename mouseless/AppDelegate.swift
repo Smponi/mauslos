@@ -36,6 +36,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             setupRuntime()
             if launchOptions.forceOnboarding || !trusted || !UserSettings.shared.onboardingCompleted {
                 showOnboarding(startingAt: launchOptions.initialStep ?? .welcome)
+            } else {
+                ActivationChangeNotice.announceOnceIfPending()
             }
             if trusted {
                 Task { @MainActor [weak self] in

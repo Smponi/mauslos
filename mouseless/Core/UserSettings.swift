@@ -72,7 +72,7 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     static let shared = UserSettings()
 
-    /// Fresh-install key mapping (physical key codes; labels follow the active layout only in Paket 02).
+    /// Fresh-install key mapping (physical key codes; labels follow the active layout via `KeyCodeHelper`).
     static let defaultKeyMapping: [UInt16: MouseAction] = [
         0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x1F: .moveRight, // Y U I O
         0x31: .click, 0x0C: .click, // Space, Q
@@ -130,6 +130,13 @@ class UserSettings: ObservableObject, SettingsProviding {
     /// Animations
     @AppStorage("animationsEnabled") var animationsEnabled = true
 
+    // Activation (ADR 0008)
+    @AppStorage(SettingsMigration.Key.activationMatchPolicy) var activationMatchPolicy: ActivationMatchPolicy = .exact
+    @AppStorage("tapActivationShowsHints") var tapToShowHints = true
+    @AppStorage("activationTapThreshold") var activationTapThreshold = ActivationGestureDetector.defaultTapThreshold
+    /// One-time "activation changed" notice for upgraded installs (`SettingsMigration` v2); empty when none.
+    @AppStorage(SettingsMigration.Key.activationChangeNotice) var activationChangeNoticeRaw = ""
+
     /// Persisted first-run state; set when the setup guide finishes (or for pre-existing installs by migration).
     @AppStorage(SettingsMigration.Key.onboardingCompleted) var onboardingCompleted = false
 
@@ -150,6 +157,10 @@ class UserSettings: ObservableObject, SettingsProviding {
         vimModeConfig.enabled
     }
 
+    var pendingActivationChangeNotice: ActivationChangeNotice? {
+        ActivationChangeNotice(rawValue: activationChangeNoticeRaw)
+    }
+
     var dragModeModifierFlags: CGEventFlags {
         CGEventFlags(rawValue: modeClickConfig.dragModeModifiers)
     }
@@ -159,38 +170,43 @@ class UserSettings: ObservableObject, SettingsProviding {
         keyMapping[keyCode]
     }
 
-    func keyLabel(for action: MouseAction) -> String {
-        boundKeyLabel(for: action) ?? "?"
-    }
-
     /// Layout-aware label of the lowest bound key code for `action`, or nil when the action has no binding.
     func boundKeyLabel(for action: MouseAction) -> String? {
-        keyMapping.filter { $0.value == action }.keys.min().map { KeyCodeHelper.character(for: $0) }
+        keys(for: action).first.map { KeyCodeHelper.character(for: $0) }
     }
 
     func updateActivationModifiers(_ activationModifiers: ActivationModifierSet) {
         let sanitized = activationModifiers.sanitized
         self.activationModifiers = sanitized
         activationModifiersRaw = Int(sanitized.rawValue)
-        selectedModifierRaw = sanitized.keys.first?.rawValue ?? ModifierKey.option.rawValue
+        activationSideRaw = sanitized.side.rawValue
     }
 
-    // --- Persistence Fix ---
+    func dismissActivationChangeNotice() {
+        activationChangeNoticeRaw = ""
+    }
 
-    func updateKeybinding(action: MouseAction, keyCode: UInt16) {
-        // 1. Altes Binding löschen (damit keine Konflikte entstehen)
-        var newMapping = keyMapping.filter { $0.value != action }
+    // MARK: - Key Bindings
 
-        // 2. Neues setzen
-        newMapping[keyCode] = action
+    func keys(for action: MouseAction) -> [UInt16] {
+        KeyMapEditor.keys(for: action, in: keyMapping)
+    }
 
-        // 3. Zuweisen (löst UI Update aus)
-        keyMapping = newMapping
+    /// Adds `keyCode` to `action` and takes it from any previous owner. The UI confirms conflicts first.
+    func assignKey(_ keyCode: UInt16, to action: MouseAction) {
+        applyMapping(KeyMapEditor.assigning(keyCode, to: action, in: keyMapping))
+    }
 
-        // 4. SPEICHERN!
-        saveMapping()
+    func removeKey(_ keyCode: UInt16) {
+        applyMapping(KeyMapEditor.removing(keyCode, from: keyMapping))
+    }
 
-        logInfo(.settings, "Keybinding: \(action.label) -> \(keyCode)")
+    func resetKeybindings(for action: MouseAction) {
+        applyMapping(KeyMapEditor.resetting(action, in: keyMapping, defaults: Self.defaultKeyMapping))
+    }
+
+    func resetAllKeybindings() {
+        applyMapping(Self.defaultKeyMapping)
     }
 
     // MARK: - Click Configuration Helpers
@@ -299,14 +315,23 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     /// Key Mapping Data
     @AppStorage("keyMapping") private var keyMappingData = Data()
-    @AppStorage("activationModifierFlags") private var activationModifiersRaw = 0
-    @AppStorage("selectedModifier") private var selectedModifierRaw: Int = ModifierKey.option.rawValue
+    @AppStorage(SettingsMigration.Key.activationFlags) private var activationModifiersRaw = 0
+    @AppStorage(SettingsMigration.Key.activationSide) private var activationSideRaw = ModifierSide.either.rawValue
 
     /// Click Configuration
     @AppStorage("modeClickConfigData") private var modeClickConfigData = Data()
 
     /// VIM Mode Settings
     private let vimModeConfigStore: any VIMModeConfigStoring
+
+    private func applyMapping(_ mapping: [UInt16: MouseAction]) {
+        guard mapping != keyMapping else {
+            return
+        }
+        keyMapping = mapping
+        saveMapping()
+        logInfo(.settings, "Key mapping updated: \(mapping.count) bindings")
+    }
 
     private func saveMapping() {
         if let encoded = try? JSONEncoder().encode(keyMapping) {
@@ -323,20 +348,14 @@ class UserSettings: ObservableObject, SettingsProviding {
         }
     }
 
+    /// Legacy `selectedModifier` values were folded into these keys by `SettingsMigration` v2.
     private func loadActivationModifiers() {
-        let storedSelection = ActivationModifierSet(rawValue: UInt64(activationModifiersRaw)).sanitized
-        if activationModifiersRaw != 0 {
-            activationModifiers = storedSelection
+        guard activationModifiersRaw != 0 else {
+            updateActivationModifiers(.default)
             return
         }
-
-        if let legacyModifier = ModifierKey(rawValue: selectedModifierRaw) {
-            let migratedSelection = ActivationModifierSet(keys: [legacyModifier])
-            updateActivationModifiers(migratedSelection)
-            return
-        }
-
-        updateActivationModifiers(.default)
+        let side = ModifierSide(rawValue: activationSideRaw) ?? .either
+        activationModifiers = ActivationModifierSet(rawValue: UInt64(activationModifiersRaw), side: side).sanitized
     }
 
     private func loadModeClickConfig() {
@@ -354,54 +373,6 @@ class UserSettings: ObservableObject, SettingsProviding {
             vimModeConfig = decoded
         } else {
             vimModeConfig = .default
-        }
-    }
-
-    /// Simple Mapping Helper
-    private func keyCodeToString(_ code: UInt16) -> String {
-        switch code {
-        case 0x1D: "0"
-        case 0x12: "1"
-        case 0x13: "2"
-        case 0x14: "3"
-        case 0x15: "4"
-        case 0x17: "5"
-        case 0x16: "6"
-        case 0x1A: "7"
-        case 0x1C: "8"
-        case 0x19: "9"
-        case 0x00: "A"
-        case 0x0B: "B"
-        case 0x08: "C"
-        case 0x02: "D"
-        case 0x0E: "E"
-        case 0x03: "F"
-        case 0x05: "G"
-        case 0x04: "H"
-        case 0x22: "I"
-        case 0x26: "J"
-        case 0x28: "K"
-        case 0x25: "L"
-        case 0x2E: "M"
-        case 0x2D: "N"
-        case 0x1F: "O"
-        case 0x23: "P"
-        case 0x0C: "Q"
-        case 0x0F: "R"
-        case 0x01: "S"
-        case 0x11: "T"
-        case 0x20: "U"
-        case 0x09: "V"
-        case 0x0D: "W"
-        case 0x07: "X"
-        case 0x10: "Y"
-        case 0x06: "Z"
-        case 0x31: "Space"
-        case 0x24: "Enter"
-        case 0x33: "Bksp"
-        case 0x30: "Tab"
-        case 0x35: "Esc"
-        default: String(format: "#%02X", code)
         }
     }
 }

@@ -29,7 +29,8 @@ Language: evergreen docs are English; reviews and the 1.0 work packages are Germ
 ## Decisions — `docs/decisions/`
 
 [Index](decisions/README.md): 0001 sandbox off · 0002 event tap on main · 0003 AX actor + custom executor ·
-0004 ad-hoc signing · 0005 VIM default-off · 0006 AppKit hint overlay · 0007 settings persistence. Status: current.
+0004 ad-hoc signing · 0005 VIM default-off · 0006 AppKit hint overlay · 0007 settings persistence ·
+0008 activation model. Status: current.
 
 ## Subsystem contracts
 

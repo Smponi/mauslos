@@ -49,15 +49,30 @@ final class OnboardingModelTests: XCTestCase {
         XCTAssertEqual(evaluator.evaluate(isTarget: true, at: now.addingTimeInterval(5)), .mouseClick)
     }
 
-    func testShortcutRecommendationAvoidsTypingAndVoiceOverKeys() {
-        XCTAssertEqual(ShortcutChoice.recommended(voiceOverEnabled: false), .controlOption)
-        XCTAssertEqual(ShortcutChoice.recommended(voiceOverEnabled: true), .controlShift)
+    func testRightOptionIsRecommendedAndVoiceOverHidesItsOwnKeys() {
         for voiceOver in [false, true] {
             let recommended = ShortcutChoice.recommended(voiceOverEnabled: voiceOver)
-            XCTAssertNotEqual(recommended.modifiers, ActivationModifierSet(keys: [.option]))
+            XCTAssertEqual(recommended, .rightOption)
+            XCTAssertEqual(recommended.modifiers, .default)
             XCTAssertEqual(ShortcutChoice.choices(voiceOverEnabled: voiceOver).first, recommended)
         }
+        XCTAssertFalse(ShortcutChoice.choices(voiceOverEnabled: true).contains(.controlOption))
+        XCTAssertTrue(ShortcutChoice.choices(voiceOverEnabled: false).contains(.controlOption))
+        XCTAssertEqual(ShortcutChoice.matching(.default), .rightOption)
+        XCTAssertEqual(ShortcutChoice.matching(.legacyDefault), .eitherOption)
         XCTAssertEqual(ShortcutChoice.matching(ActivationModifierSet(keys: [.command, .option])), .custom)
+    }
+
+    func testActivationKeyProbe() {
+        let rightOption = ActivationModifierSet.default
+        XCTAssertEqual(ActivationKeyProbe.evaluate(rawFlags: 0x8_00_40, activation: rightOption), .recognized)
+        XCTAssertEqual(ActivationKeyProbe.evaluate(rawFlags: 0x8_00_20, activation: rightOption), .otherSide)
+        XCTAssertEqual(ActivationKeyProbe.evaluate(rawFlags: 0x18_00_48, activation: rightOption), .otherModifiers)
+        XCTAssertNil(ActivationKeyProbe.evaluate(rawFlags: 0x1_00_00, activation: rightOption), "Caps Lock only")
+        XCTAssertEqual(
+            ActivationKeyProbe.evaluate(rawFlags: 0x8_00_20, activation: .legacyDefault),
+            .recognized
+        )
     }
 
     func testLaunchOptionsForceStep() throws {

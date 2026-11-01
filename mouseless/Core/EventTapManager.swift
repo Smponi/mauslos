@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Cocoa
 import CoreGraphics
 
@@ -55,6 +56,8 @@ class EventTapManager {
         actionController: ActionModeControlling,
         scrollController: ScrollModeControlling? = nil,
         dragEventPoster: (any DragEventPosting)? = nil,
+        clock: @escaping () -> CFTimeInterval = CACurrentMediaTime,
+        isSecureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
         onActionExecuted: ((String, UInt16) -> Void)? = nil,
         onUnexpectedStop: (() -> Void)? = nil
     ) {
@@ -67,6 +70,8 @@ class EventTapManager {
         self.actionController = actionController
         self.scrollController = scrollController ?? ScrollModeController()
         interactionSession = InteractionSession(eventPoster: dragEventPoster ?? SystemDragEventPoster())
+        self.clock = clock
+        self.isSecureInputEnabled = isSecureInputEnabled
         self.onActionExecuted = onActionExecuted
         self.onUnexpectedStop = onUnexpectedStop
         invalidationRelay = EventTapInvalidationRelay()
@@ -117,6 +122,16 @@ class EventTapManager {
     var movementVectors: [UInt16: CGVector] = [:]
     var scrollVectors: [UInt16: CGVector] = [:]
     var displayTimer: DispatchSourceTimer?
+
+    /// Key-downs the command layer consumed; their key-ups (and auto-repeats) are consumed too, whatever happened
+    /// to the modifiers or the mode in between.
+    var consumedKeyDowns = KeyCodeSet()
+    var activationGesture = ActivationGestureDetector()
+    /// Injected for tap-vs-hold tests; `CACurrentMediaTime` in production (CGEvent timestamps are 0 for
+    /// synthesized events and not reliably nanoseconds).
+    let clock: () -> CFTimeInterval
+    /// Carbon `IsSecureEventInputEnabled`: password fields hide key-downs from the tap, so a "tap" is untrustworthy.
+    let isSecureInputEnabled: () -> Bool
 
     // gg sequence state for scroll mode (scroll-to-top)
     var pendingG = false
@@ -229,6 +244,8 @@ class EventTapManager {
         mode = .inactive
         movementVectors.removeAll()
         scrollVectors.removeAll()
+        consumedKeyDowns.removeAll()
+        activationGesture.reset()
         pendingG = false
         stopTimer()
         mouseController.stopScrolling()
