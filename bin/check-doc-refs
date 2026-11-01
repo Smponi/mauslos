@@ -7,7 +7,7 @@ Checks every tracked Markdown file (outside excluded trees) for:
   3. bare Swift file names, e.g. `HintPreparationController.swift`
 
 Historical snapshots (reviews, release work packages, archive) are pinned to an older commit; they are skipped
-by default. Pass --all to check them too.
+by default except their README index pages. Pass --all to check everything.
 
 Usage: bin/check-doc-refs [--all] [--verbose]
 Exit status: 0 = clean, 1 = broken references found.
@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent
 EXCLUDED_TREES = ("landing/", ".claude/", "build/", "DerivedData/")
 # Historical snapshots: evidence pinned to the commit they were written at.
 HISTORICAL_TREES = ("docs/reviews/", "docs/release-1.0/", "docs/archive/")
+# Their index pages are maintained, so they are always checked.
+HISTORICAL_INDEXES = {"docs/reviews/README.md", "docs/release-1.0/README.md"}
 
 FILE_EXTENSIONS = (
     "swift", "md", "yml", "yaml", "sh", "json", "plist", "xcstrings", "xcscheme", "pbxproj", "html", "py",
@@ -131,13 +133,15 @@ def check_doc(doc_rel: str, swift_names: set[str], anchor_cache: dict[Path, set[
                 if anchor and resolved.suffix == ".md" and anchor not in anchors_for(resolved, anchor_cache):
                     problems.append(f"{where}: missing anchor → {target}")
 
-        for token in PATH_RE.findall(line):
+        # Links were checked above; scan the remaining prose/code for bare paths.
+        prose = line if in_fence else LINK_RE.sub(" ", IMAGE_RE.sub(" ", line))
+        for token in PATH_RE.findall(prose):
             if is_placeholder(token) or token.startswith(("http", "/")):
                 continue
             if not resolve_repo_path(token, doc):
                 problems.append(f"{where}: missing path → {token}")
 
-        for name in SWIFT_NAME_RE.findall(line):
+        for name in SWIFT_NAME_RE.findall(prose):
             if name not in swift_names:
                 problems.append(f"{where}: unknown Swift file → {name}")
     return problems
@@ -152,7 +156,7 @@ def main(argv: list[str]) -> int:
         path for path in files
         if path.endswith(".md")
         and not path.startswith(EXCLUDED_TREES)
-        and (check_all or not path.startswith(HISTORICAL_TREES))
+        and (check_all or not path.startswith(HISTORICAL_TREES) or path in HISTORICAL_INDEXES)
     ]
     anchor_cache: dict[Path, set[str]] = {}
     problems: list[str] = []
