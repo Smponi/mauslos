@@ -57,8 +57,8 @@ struct ActivationSettingsSection: View {
                 set: { settings.activationMatchPolicy = $0 ? .superset : .exact }
             ))
             Text("""
-            Expert option. When off, \(settings.activationModifiers.displaySymbols) only works on its own, so \
-            shortcuts like ⌘⌥I and characters typed with ⇧⌥ are never captured.
+            Expert option. When off, \(settings.activationModifiers.displaySymbols) only works on its own: \
+            shortcuts that add another modifier, and characters typed with an extra ⇧, reach your apps.
             """)
             .font(.caption)
             .foregroundStyle(settings.activationMatchPolicy == .superset ? .orange : .secondary)

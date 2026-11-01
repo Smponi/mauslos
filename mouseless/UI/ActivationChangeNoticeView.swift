@@ -17,8 +17,8 @@ extension ActivationChangeNotice {
             """)
         case .exactMatching:
             return String(localized: """
-            \(symbols) now only activates Mouseless on its own, so shortcuts with extra modifiers — like ⌘⌥I — reach \
-            your apps. Tap \(symbols) to show hints.
+            \(symbols) now only activates Mouseless on its own: shortcuts that add another modifier reach your \
+            apps. Tap \(symbols) to show hints.
             """)
         }
     }

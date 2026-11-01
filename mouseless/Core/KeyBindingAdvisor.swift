@@ -52,7 +52,9 @@ enum KeyBindingAdvisor {
             switch self {
             case .appStandard: String(localized: "a standard app shortcut")
             case .macOS: String(localized: "a macOS shortcut")
-            case .developerToolsAndFinder: String(localized: "used by Finder, Zoom or browser developer tools")
+            case .developerToolsAndFinder: String(
+                    localized: "a common ⌥⌘ shortcut (developer tools, Finder, Zoom, windows)"
+                )
             case .windowManagers: String(localized: "a window shortcut in Rectangle and Magnet")
             case .textEditing: String(localized: "a text-editing shortcut")
             }

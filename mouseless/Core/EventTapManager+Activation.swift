@@ -77,7 +77,11 @@ extension EventTapManager {
     func routeActivationGesture(type: CGEventType, flags: CGEventFlags) -> EventRoutingDecision {
         switch type {
         case .flagsChanged:
-            activationGesture.tapThreshold = settings.activationTapThreshold
+            let range = ActivationGestureDetector.tapThresholdRange
+            activationGesture.tapThreshold = min(
+                max(settings.activationTapThreshold, range.lowerBound),
+                range.upperBound
+            )
             let input = ActivationGestureDetector.classify(flags, activation: settings.activationModifiers)
             guard activationGesture.handle(input, at: clock()) else {
                 return .continueRouting

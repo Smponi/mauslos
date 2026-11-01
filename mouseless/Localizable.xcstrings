@@ -11,12 +11,12 @@
         }
       }
     },
-    "%@ now only activates Mouseless on its own, so shortcuts with extra modifiers — like ⌘⌥I — reach your apps. Tap %@ to show hints." : {
+    "%@ now only activates Mouseless on its own: shortcuts that add another modifier reach your apps. Tap %@ to show hints." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ aktiviert Mouseless jetzt nur noch allein gedrückt. Kurzbefehle mit weiteren Sondertasten – etwa ⌘⌥I – kommen bei deinen Apps an. Tippe %@ an, um Hinweise zu zeigen."
+            "value" : "%@ aktiviert Mouseless jetzt nur noch allein gedrückt: Kurzbefehle mit einer weiteren Sondertaste kommen bei deinen Apps an. Tippe %@ an, um Hinweise zu zeigen."
           }
         }
       }
@@ -147,16 +147,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zugriff auf Bedienungshilfen erlauben"
-          }
-        }
-      }
-    },
-    "Also used by Rectangle, Magnet and VoiceOver — their ⌃⌥ letter shortcuts would stop working." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auch von Rectangle, Magnet und VoiceOver genutzt – deren ⌃⌥-Buchstabenkürzel würden nicht mehr funktionieren."
           }
         }
       }
@@ -711,26 +701,6 @@
         }
       }
     },
-    "Next to the space bar. The left ⌥ keeps typing € @ and accents. No right ⌥ on your keyboard? Pick Control + Shift." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Direkt neben der Leertaste. Die linke ⌥ tippt weiter € @ und Akzente. Keine rechte ⌥ auf deiner Tastatur? Wähle Control + Umschalt."
-          }
-        }
-      }
-    },
-    "Next to the space bar. VoiceOver keeps Control + Option." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Direkt neben der Leertaste. VoiceOver behält Control + Wahl."
-          }
-        }
-      }
-    },
     "Nice — that was a real hint click." : {
       "localizations" : {
         "de" : {
@@ -1231,12 +1201,22 @@
         }
       }
     },
+    "Takes ⌃⌥ letter shortcuts from Rectangle, Magnet and VoiceOver." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimmt ⌃⌥-Buchstabenkürzel von Rectangle, Magnet und VoiceOver."
+          }
+        }
+      }
+    },
     "Tap" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippen"
+            "value" : "Tippe"
           }
         }
       }
@@ -1317,6 +1297,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das war die rechte. Nimm die Taste links neben der Leertaste."
+          }
+        }
+      }
+    },
+    "The left ⌥ keeps typing € @ and accents. No right ⌥? Pick Control + Shift." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die linke ⌥ tippt weiter € @ und Akzente. Keine rechte ⌥? Wähle Control + Umschalt."
+          }
+        }
+      }
+    },
+    "The left ⌥ keeps typing. VoiceOver keeps Control + Option." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die linke ⌥ tippt weiter. VoiceOver behält Control + Wahl."
           }
         }
       }

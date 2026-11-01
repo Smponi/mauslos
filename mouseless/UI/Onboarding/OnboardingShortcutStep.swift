@@ -7,44 +7,11 @@ struct OnboardingShortcutStep: View {
     // MARK: - Internal
 
     var body: some View {
-        VStack(spacing: 20) {
-            OnboardingStepHeader(
-                symbolName: "keyboard",
-                title: "Choose Your Activation Key",
-                subtitle: """
-                Tap it to show hints. Hold it and letter keys move, click and scroll instead of typing.
-                """,
-                compact: true
-            )
-
-            ActivationPreview(activation: settings.activationModifiers, probe: probe)
-                .frame(maxWidth: 460)
-
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(choices) { choice in
-                    ChoiceRow(
-                        choice: choice,
-                        isRecommended: choice == recommended,
-                        isSelected: selectedChoice == choice,
-                        voiceOverEnabled: voiceOverEnabled
-                    ) {
-                        select(choice)
-                    }
-                }
-
-                if selectedChoice == .custom {
-                    ActivationShortcutRecorder(
-                        title: String(localized: "Custom Shortcut"),
-                        selection: Binding(
-                            get: { settings.activationModifiers },
-                            set: { settings.updateActivationModifiers($0) }
-                        )
-                    )
-                    .padding(.leading, 30)
-                }
-            }
-            .frame(maxWidth: 460, alignment: .leading)
+        // Scrolls only when the custom recorder is open and the step outgrows the window.
+        ScrollView {
+            content
         }
+        .scrollBounceBehavior(.basedOnSize)
         .onAppear {
             applyRecommendationOnFirstRun()
             startProbe()
@@ -76,6 +43,48 @@ struct OnboardingShortcutStep: View {
 
     private var selectedChoice: ShortcutChoice {
         customSelected ? .custom : ShortcutChoice.matching(settings.activationModifiers)
+    }
+
+    private var content: some View {
+        VStack(spacing: 14) {
+            OnboardingStepHeader(
+                symbolName: nil,
+                title: "Choose Your Activation Key",
+                subtitle: """
+                Tap it to show hints. Hold it and letter keys move, click and scroll instead of typing.
+                """,
+                compact: true
+            )
+
+            ActivationPreview(activation: settings.activationModifiers, probe: probe)
+                .frame(maxWidth: 460)
+
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(choices) { choice in
+                    ChoiceRow(
+                        choice: choice,
+                        isRecommended: choice == recommended,
+                        isSelected: selectedChoice == choice,
+                        voiceOverEnabled: voiceOverEnabled
+                    ) {
+                        select(choice)
+                    }
+                }
+
+                if selectedChoice == .custom {
+                    ActivationShortcutRecorder(
+                        title: String(localized: "Custom Shortcut"),
+                        selection: Binding(
+                            get: { settings.activationModifiers },
+                            set: { settings.updateActivationModifiers($0) }
+                        )
+                    )
+                    .padding(.leading, 30)
+                }
+            }
+            .frame(maxWidth: 460, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func select(_ choice: ShortcutChoice) {
@@ -126,10 +135,9 @@ private struct ActivationPreview: View {
     let probe: ActivationKeyProbe
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             row(verb: String(localized: "Tap"), result: String(localized: "show hints, tap again to hide"))
             row(verb: String(localized: "Hold"), result: holdResult)
-            Divider()
             Label(probeText, systemImage: probeSymbol)
                 .font(.callout)
                 .foregroundStyle(probe == .recognized ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
@@ -137,7 +145,8 @@ private struct ActivationPreview: View {
                 .animation(.easeOut(duration: 0.15), value: probe)
                 .accessibilityAddTraits(.updatesFrequently)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 16))
     }
@@ -186,10 +195,13 @@ private struct ActivationPreview: View {
         HStack(spacing: 8) {
             Text(verb)
                 .font(.headline)
-                .frame(width: 44, alignment: .leading)
+                .fixedSize()
+                .frame(minWidth: 52, alignment: .leading)
             ActivationKeyCaps(activation: activation, isLit: probe == .recognized)
             Text(result)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(verb) \(activation.descriptiveLabel): \(result)")
@@ -257,18 +269,13 @@ private struct ChoiceRow: View {
     private var detail: String {
         switch choice {
         case .rightOption where voiceOverEnabled:
-            String(localized: "Next to the space bar. VoiceOver keeps Control + Option.")
+            String(localized: "The left ⌥ keeps typing. VoiceOver keeps Control + Option.")
         case .rightOption:
-            String(localized: """
-            Next to the space bar. The left ⌥ keeps typing € @ and accents. \
-            No right ⌥ on your keyboard? Pick Control + Shift.
-            """)
+            String(localized: "The left ⌥ keeps typing € @ and accents. No right ⌥? Pick Control + Shift.")
         case .controlShift:
             String(localized: "Two keys, never types a character.")
         case .controlOption:
-            String(
-                localized: "Also used by Rectangle, Magnet and VoiceOver — their ⌃⌥ letter shortcuts would stop working."
-            )
+            String(localized: "Takes ⌃⌥ letter shortcuts from Rectangle, Magnet and VoiceOver.")
         case .eitherOption:
             String(localized: "Blocks Option characters like € and @ while held.")
         case .custom:

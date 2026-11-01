@@ -148,8 +148,9 @@ final class ActivationModifierSetTests: XCTestCase {
 
         XCTAssertEqual(selection.symbolLabel, "⌃ ⇧")
         XCTAssertEqual(selection.descriptiveLabel, "Control + Shift")
-        XCTAssertEqual(ActivationModifierSet.default.descriptiveLabel, "Right Option")
-        XCTAssertEqual(ActivationModifierSet.default.displaySymbols, "Right ⌥")
+        // Side words are localized; the test host follows the system language.
+        XCTAssertEqual(ActivationModifierSet.default.descriptiveLabel, String(localized: "Right \("Option")"))
+        XCTAssertEqual(ActivationModifierSet.default.displaySymbols, String(localized: "Right \("⌥")"))
         XCTAssertEqual(ActivationModifierSet(keys: [.option, .control]).displaySymbols, "⌃ ⌥")
     }
 
