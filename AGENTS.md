@@ -1,199 +1,221 @@
 # AGENTS.md
 
-This file provides guidance to Codex when working with this repository.
+Canonical guide for coding agents (Codex, Claude Code, …) in this repo. `CLAUDE.md` imports this file and adds the
+owner's personal working preferences — Codex users: read `CLAUDE.md` § Preferences too.
+Style: telegraph. Every claim here is checked against code; if you find drift, fix this file in the same change.
 
-Start: say hi + 1 motivating line.
-Work style: telegraph; noun-phrases ok; drop grammar; min tokens.
+## What this is
 
-## What This Is
+**Mouseless** — native macOS menu-bar app (`LSUIElement`), keyboard replaces mouse. Modes: **Hint** (labels on
+clickable AX elements), **Grid** (2-key screen grid), **Action** (searchable palette of on-screen controls + menu
+items), **Scroll** (pick scroll area, drive it with keys), plus experimental **VIM** (default off). AppKit + SwiftUI,
+macOS 26+ (Liquid Glass). Status: pre-1.0; open work in [`docs/release-1.0/`](docs/release-1.0/README.md).
 
-**Mouseless** — native macOS keyboard-driven input tool. Replaces mouse with hint labels, grid overlay, action palette, scroll targeting, and VIM-style navigation. Built with AppKit + SwiftUI; requires macOS 26+ (Liquid Glass APIs).
+Three system seams: `CGEventTap` (global keyboard in), `CGEvent` posting (mouse out), `AXUIElement` IPC (read
+other apps' UI). Everything else is UI and state.
 
-## Build / Test / Lint
+## Build / test / lint
 
 ```bash
-# Build
 xcodebuild build -scheme mouseless -destination 'platform=macOS'
-
-# Test
-xcodebuild test -scheme mouseless -destination 'platform=macOS'
-
-# Lint (strict — CI will fail on warnings)
-swiftlint lint --strict
-
-# Format check (dry run)
-swiftformat . --lint
-
-# Format fix
-swiftformat .
-
-# Single test
-xcodebuild test -scheme mouseless -only-testing:mouselessTests/SomeTestClass/testMethod
+xcodebuild test  -scheme mouseless -destination 'platform=macOS'
+xcodebuild test  -scheme mouseless -destination 'platform=macOS' \
+  -only-testing:mouselessTests/SomeTestClass/testMethod      # single test
+swiftlint lint --strict      # warnings = errors
+swiftformat . --lint         # dry run; `swiftformat .` fixes
+bin/check-doc-refs           # Markdown links/paths/Swift file names exist
 ```
 
-CI gate order: lint → format → build → test. Runner: `macos-26`.
+- Full local gate before handoff: lint → format → build/test → `bin/check-doc-refs`. All must be clean.
+- Tests run serially (scheme `parallelizable = NO`): app-hosted XCTest; Action-panel tests fight over keyboard focus.
+- Test host shares prefs domain `com.phil.mouseless` with an installed app → test runs can write
+  `settingsMigrationVersion`, `showDebugOverlay`, `onboardingCompleted` into your real defaults.
+- Opt-in measurement / snapshot / real-app tests: env vars, see [testing guide](docs/engineering/testing.md).
+- Xcode project uses file-system-synchronized groups: new files under `mouseless/` or `mouselessTests/` join the
+  target automatically; no `project.pbxproj` edit.
 
-- Before handoff: run full gate (lint/typecheck/tests/docs).
-- Keep it observable (logs, panes, tails).
-- Release: read `docs/RELEASING.md` (or find best checklist if missing).
-- Reminder: check `~/.profile` for missing env keys (e.g. `SPARKLE_PRIVATE_KEY_FILE`); Sparkle keys live in `an encrypted offline backup`.
+### CI reality (read before trusting a green check)
 
-## Architecture
+- `.github/workflows/ci.yml`: SwiftLint, SwiftFormat and Test steps run with `continue-on-error: true` → **CI is
+  green even when they fail.** Build step is the only hard failure; "Build Report" status is meaningless. Fix
+  belongs to Paket 11 ([11-ci-and-docs.md](docs/release-1.0/11-ci-and-docs.md)) — don't silently change it elsewhere.
+- `doc-refs` job (runs `bin/check-doc-refs`) is a real gate.
+- `.github/workflows/release.yml` (tag `v*`) gates properly: lint, format, build, test, then package.
+- Runner: `macos-26`, CI builds Debug with `CODE_SIGNING_ALLOWED=NO`.
 
-### Event Flow
+## Toolchain facts (pbxproj)
+
+- `SWIFT_VERSION = 5.0` — **Swift 5 language mode, not Swift 6.**
+- App target: `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, `SWIFT_APPROACHABLE_CONCURRENCY = YES` → every
+  unannotated type/function in `mouseless/` is MainActor-isolated. Off-main code must say `nonisolated` or be an
+  actor. Test target has no default isolation.
+- `MACOSX_DEPLOYMENT_TARGET = 26.0`, `ENABLE_APP_SANDBOX = NO`, `ENABLE_HARDENED_RUNTIME = YES` (but release
+  re-sign drops it, see [ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
+- Bundle id `com.phil.mouseless`, product `mouseless.app`, version fixed `1.0 (1)` (`MARKETING_VERSION`,
+  `CURRENT_PROJECT_VERSION`).
+- `Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, recorder; most Settings strings English-only.
+- No third-party dependencies. No Sparkle, no SwiftData use (template leftovers only), no networking code.
+
+## Event flow (one key press)
 
 ```
-Keyboard Input
-  → CGEventTap (EventTapManager)
-    → VIM Controller (if enabled: normal/insert/pending state machine)
-      → Mode Dispatch → HintMode / GridMode / ActionMode / ScrollMode
-        → MouseController (synthesizes CGEvents: click/move/scroll)
-          → System
+CGEventTap (.cgSessionEventTap, .headInsertEventTap, .defaultTap) on MAIN run loop
+  → EventTapManager.handleEvent                         Core/EventTapManager+Routing.swift
+     1. tapDisabledByTimeout/UserInput → cancel interaction, re-enable tap, pass
+     2. mouse events (scroll, L down/up/drag, R down, other down) → hintController.invalidatePreparation(), pass
+     3. VIM (only if opted in, not in a special mode)
+     4. special mode: hint | grid | scroll consume keys; action → passThrough (panel owns focus)
+     5. command mode = activation modifiers held (superset match) → bound MouseAction → consume
+     6. key-up of a still-moving key after modifier release → consume
+  → MouseController / InteractionSession post CGEvents (.cghidEventTap)
 ```
 
-### Module Map
+Details + diagrams: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-| Module | Key Files | Role |
-|--------|-----------|------|
-| **Accessibility** | `Accessibility/AccessibilityScanner.swift` | PID-bound value scans on one custom serial executor |
-| | `Accessibility/SystemAccessibilityTransport.swift` | Actor-confined synchronous AX transport and batch reads |
-| | `Accessibility/LatestScanCoordinator.swift` | MainActor PID/generation/cancellation commit guard |
-| | `Accessibility/AccessibilityRuntime.swift` | Shared scanner, observer, workspace snapshot, request factory |
-| **Core** | `Core/EventTapManager.swift` | Global keyboard intercept; mode dispatch; delegates for all modes |
-| | `Core/MouseController.swift` | CGEvent synthesis (click, move, scroll, drag) |
-| | `Core/MouseAction.swift` | Actions, keybindings, `UserSettings` (`@Observable`) |
-| | `Core/Logger.swift` | OSLog wrapper — categories: `eventTap`, `hintMode`, `gridMode`, `mouse`, `accessibility`, `settings`, `scrollMode` |
-| | `Core/Protocols/` | DI protocols: `MouseControlling`, `SettingsProviding`, `*ModeControlling` |
-| **HintMode** | `HintMode/HintModeDelegate.swift` | Value-only mode controller + delegate |
-| | `HintMode/HintOverlayWindow.swift` | Renders hint labels |
-| | `HintMode/HintCacheManager.swift` | Pre-scans on app switch; invalidates on UI change |
-| **GridMode** | `GridMode/GridModeController.swift` | Two-key grid navigation (col A-; → row Q-/) |
-| | `GridMode/GridOverlayView.swift` | Liquid Glass cells with rainbow tints |
-| **ActionMode** | `ActionMode/ActionModeController.swift` | Command palette (menu bar + AX actions) |
-| | `ActionMode/ActionScanner.swift` | Pure mapper from common scan values to action items |
-| **ScrollMode** | `ScrollMode/ScrollModeController.swift` | Scroll area detection + event routing |
-| | `ScrollMode/ScrollHighlightOverlay.swift` | Scroll area selection highlight UI |
-| **VIM** | `VIM/VIMModeController.swift` | Normal/Insert state machine + leader keys |
-| | `VIM/VIMTypes.swift` | `VIMState`, `VIMAction`, `LeaderAction`, `VIMModeConfig` types |
-| | `VIM/VIMIndicatorWindow.swift` | On-screen mode indicator |
-| **UI** | `UI/SettingsView.swift` | SwiftUI settings (tabs: General/Controls/Grid/VIM) |
-| **App** | `App/LaunchAtLoginManager.swift` | Launch-at-login via `SMAppService` |
-| | `App/Notifications.swift` | Notification name constants for settings changes |
-| | `App/SettingsWindowManager.swift` | Settings window lifecycle (open/focus) |
+## Module map
 
-### Patterns
+Paths relative to `mouseless/`. ★ = read first.
 
-- **DI**: All modes use protocol-based injection for testability.
-- **Delegates**: Modes call back to `EventTapManager` via delegate protocols (e.g. `hintModeDidSelectElement(at:)`).
-- **State**: `AppMode` enum — `inactive`, `command`, `hint`, `grid`, `action`, `scroll`.
-- **VIM states**: Insert (default) → ESC → Normal → `f/g/c/s` → Hint/Grid/Action/Scroll.
+| Area | File | Role |
+|---|---|---|
+| App | `mouselessApp.swift` | `@main`; `NSApplicationDelegateAdaptor` → `AppDelegate` |
+| | ★ `AppDelegate.swift` | menu bar, permission observer, sleep observer, setup guide, owns `MouselessRuntime` |
+| | ★ `App/MouselessRuntime.swift` | runtime state machine: transactional start, quiesce, drain, failed state |
+| | `App/MouselessRuntimePresentation.swift` | debug overlay + VIM indicator while running |
+| | `App/PermissionFlow.swift` | relaunch-free permission state machine (`PermissionStage`) |
+| | `App/Notifications.swift` | `Notification.Name`s: settings changes, VIM state, `hintTargetSelected` |
+| | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window; `SMAppService` login item |
+| Core | ★ `Core/EventTapManager.swift` (+`Routing`, `+Modes`, `+Actions`, `+Delegates`) | tap lifecycle, routing, mode entry/exit, movement timer, delegate glue |
+| | `Core/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`) |
+| | `Core/MouseController.swift` | cursor warp, clicks, scroll events; `MouseController.shared` |
+| | `Core/MouseAction.swift` | `MouseAction`, `ActivationModifierSet`, `MouseButton`, `ClickActionConfig`, `ModeClickConfig` |
+| | ★ `Core/UserSettings.swift` | `ObservableObject` settings singleton (`@AppStorage` + JSON blobs) |
+| | `Core/SettingsMigration.swift` | versioned one-time defaults migration (v1), runs inside `UserSettings.init` |
+| | `Core/ScreenGeometry.swift` | screen frames, AppKit↔AX frame conversion, clamping (**known bug**, see below) |
+| | `Core/AccessibilityManager.swift` | `AXIsProcessTrusted`, prompts, Settings deep links, translocation check |
+| | `Core/KeyCodeHelper.swift`, `Core/SystemKeyboardLayout.swift` | layout-aware key labels (UCKeyTranslate) |
+| | `Core/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
+| | `Core/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling` … |
+| | `Core/KeyBindings.swift` | **dead** (see below) |
+| Accessibility | ★ `Accessibility/AccessibilityScanner.swift` (+`Traversal`, `+Menu`, `+TargetResolution`, `+Preparation`) | `actor` on custom serial executor; all AX IPC |
+| | `Accessibility/AccessibilityTransport.swift` | transport protocol (test seam) |
+| | `Accessibility/SystemAccessibilityTransport.swift` | real AX calls, batch reads, 0.1 s timeout per handle, Electron flags |
+| | `Accessibility/AXAttributePlan.swift` | per-operation attribute sets |
+| | `Accessibility/AccessibilityScanModels.swift` | `ScanRequest`, `ScanSnapshot`, `TargetSnapshot`, `TargetOperation*` (values) |
+| | `Accessibility/LatestScanCoordinator.swift` | MainActor latest-wins commit guard (PID + generation + cancel) |
+| | `Accessibility/AccessibilityRuntime.swift` | shared scanner/observer/workspace; `ScanRequestFactory` (limits, 2 s deadline) |
+| | `Accessibility/SystemAccessibilityObserver.swift`, `AccessibilityChange.swift` | AX notifications → value change signal |
+| | `Accessibility/AccessibilityScanStream.swift`, `PreparedHintScan.swift` | streaming snapshots; prepared-hint ticket |
+| | `Accessibility/AccessibilityScanInstrumentation.swift` | signposts + count-only logs |
+| HintMode | ★ `HintMode/HintModeDelegate.swift` | `HintModeController` + `HintModeDelegate` |
+| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, 200 ms debounce, epochs |
+| | `HintMode/HintOverlayWindow.swift`, `HintOverlayDrawingView.swift`, `HintBadgeDrawing.swift` | AppKit/CoreText overlay (shared with Action) |
+| | `HintMode/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
+| | `HintMode/HintActivationInstrumentation.swift` | activation signposts |
+| | `HintMode/KnownElectronApps.swift` | **dead** — no references |
+| GridMode | `GridMode/GridModeController.swift`, `GridTypes.swift` | column → cell → sub-cell state machine, geometry |
+| | `GridMode/GridOverlayWindow.swift`, `GridOverlayView.swift`, `GridLayoutCache.swift` | Liquid Glass grid; MainActor layout cache |
+| ActionMode | `ActionMode/ActionModeController.swift` | palette lifecycle, streaming commit, execution |
+| | `ActionMode/LatestActionSearchCoordinator.swift`, `ActionSearchWorker.swift`, `ActionSearchRanking.swift` | off-main fuzzy search |
+| | `ActionMode/ActionOverlayWindow.swift`, `ActionOverlayView.swift`, `ActionSearchField.swift` | nonactivating `NSPanel`, native `NSTextField` |
+| | `ActionMode/ActionScanner.swift`, `ActionItem.swift` | pure snapshot → item mapper; values. Contract: `ActionMode/ActionMode.md` |
+| ScrollMode | `ScrollMode/ScrollModeController.swift`, `ScrollHighlightOverlay.swift` | area scan → validate → scroll; highlight |
+| VIM | `VIM/VIMModeController.swift`, `VIMTypes.swift`, `VIMModeControlling.swift` | experimental state machine, config types |
+| | `VIM/SecureFocusMonitor.swift`, `SecureFocusStateStore.swift`, `SecureFocusObservationCallback.swift` | fail-closed secure-field detection |
+| | `VIM/VIMIndicatorWindow.swift`, `VIMIndicatorView.swift` | mode pill |
+| UI | `UI/Onboarding/*` | setup guide: Welcome → Accessibility → Activation Keys → Practice → Done |
+| | `UI/MenuBarView.swift`, `MenuBarStatus.swift` | popover; status = symbol + text |
+| | `UI/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
+| | `UI/SettingsView.swift` + `*SettingsView.swift`, `KeyCaptureField.swift`, `ActivationShortcutRecorder.swift` | settings tabs |
+| | `UI/StatusOverlay.swift` | debug overlay (default off) |
+| Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-## Key Files
+Tests: `mouselessTests/` (46 Swift files, 263 test methods at `f284bae`); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
+Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-placeholder-icon.swift`,
+`scripts/release/*.sh`.
 
-Quick orientation for new agents:
+## Hard invariants (never X without Y)
 
-- `mouselessApp.swift` — `@main` SwiftUI entry point
-- `AppDelegate.swift` — lifecycle, menu bar, event tap startup
-- `Core/EventTapManager.swift` — the central hub; read this first
-- `Core/MouseAction.swift` — all actions + `UserSettings`
-- `Core/Protocols/` — DI protocol definitions
-- `.swiftlint.yml` — lint rules (100+ opt-in; strict mode)
-- `.swiftformat` — format config (4-space, 120 char, sorted imports)
-- `.github/workflows/ci.yml` — CI pipeline
+1. **Never call AX from the event-tap callback or MainActor.** All `AXUIElement*` calls go through
+   `AccessibilityScanner` on its serial executor. Tap callback reads cached values only
+   (`EventTapAccessibilityIsolationTests`).
+2. **Never let a live `AXUIElement`/`Unmanaged`/observer leave the scanner.** Modes, caches, overlays hold
+   `TargetSnapshot` values. No new `@unchecked Sendable` around CF/AX handles.
+3. **Never click/press from a snapshot.** Re-resolve first: `TargetOperationRequest(.validate|.press|.showMenu)` with
+   deadline (Hint/Action/Scroll: 1 s). Use the returned frame, not the cached one.
+4. **Never commit scan results without the coordinator guard** (`LatestScanCoordinator`: PID + generation +
+   cancellation). Latest request wins; stale results are dropped, not merged.
+5. **Never post mouse down/up for drags outside `InteractionSession`.** Every terminal path (disable, sleep, revoke,
+   tap failure, quit, deinit) converges on `InteractionSession.cleanup` → exactly one `leftMouseUp`.
+6. **Never block the main thread.** The active event tap runs there: every millisecond of main-thread work delays
+   *every key press system-wide* (Paket 06).
+7. **Never report `running` before the tap is enabled**, and never `disabled` before drain completed
+   (`MouselessRuntime`).
+8. **Never mix coordinate systems silently.** AX/CG = top-left origin, y down; AppKit `NSScreen.frame` = bottom-left,
+   y up. Convert with `ScreenGeometry.accessibilityFrame(for:primaryFrame:)`. See
+   [coordinate guide](docs/engineering/coordinate-systems.md).
+9. **Never log UI content.** No labels, typed text, menu paths, identifiers or coordinates. Counts/durations only.
+10. **VIM stays default-off and resource-free when off.** No controller, observer, timer when the preference is off.
 
-## Agent Protocol
+## Pitfalls (known, real)
 
-- Need upstream file: stage in `/tmp/`, then cherry-pick; never overwrite tracked.
-- Bugs: add regression test when it fits.
-- Keep files <~500 LOC; split/refactor as needed.
-- Commits: Conventional Commits (`feat|fix|refactor|build|ci|chore|docs|style|perf|test`).
-- Subagents: read `docs/subagent.md`.
-- Editor: `code <path>`.
-- CI: `gh run list/view` (rerun/fix til green).
-- Prefer end-to-end verify; if blocked, say what's missing.
-- New deps: quick health check (recent releases/commits, adoption).
-- Web: search early; quote exact errors; prefer 2024–2025 sources;
-- Style: telegraph. Drop filler/grammar. Min tokens (global AGENTS + replies).
+- **Activation is a superset match** (`ActivationModifierSet.matches`: `(flags & mask) == mask`). Code default `⌥`
+  hijacks `⌥E`(€), `⌥L`(@), dead keys, `⌘⌥I`. Setup guide auto-selects `⌃⌥` (or `⌃⇧` with VoiceOver) on first run;
+  the stored default and upgrade path remain `⌥`. Paket 02.
+- **Multi-monitor:** `ScreenGeometry.clampToClosestScreen` clamps CG points against AppKit `NSScreen.frame`s;
+  Grid computes cell centers in AppKit space and warps them as CG points. Wrong on displays above/below or of
+  different height than the primary. Paket 03.
+- **Scroll sign:** Scroll Mode `k`/`u`/`gg` post positive deltas ("up"); action `.scrollUp` posts `dy −1`.
+  `ScrollSettingsView` therefore shows `.scrollDown` under the label "Scroll Up". Default `B` = `.scrollUp`. Paket 08.
+- **Grid right-click modifier is ignored with default click config:** `gridModeDidSelectPosition` prefers
+  `modeClickConfig.gridMode[0x31]` (set by default) over `GridClickAction`. (Code-read; not live-verified.)
+- **Hot paths read `UserSettings.shared` directly** (`MouseController` per tick, `Logger`, presentation) despite DI.
+- **Settings changes have three channels:** `@AppStorage` writes, `@Published` JSON-backed values, and
+  `NotificationCenter` (`vimSettingsChanged`, `debugOverlaySettingChanged`). Only those two notifications reach the
+  runtime; other settings are read live on next use.
+- **Electron:** with "Electron App Support" on (default), scanner sets `AXManualAccessibility` **and**
+  `AXEnhancedUserInterface` once per PID, never resets. Can slow Chromium / confuse window managers. Paket 07.
+- **Type-ahead lost:** keys typed before the hint scan commits are consumed and dropped. Paket 07.
+- **Ad-hoc signing:** every new build = new code identity → Accessibility grant silently stops working after
+  update; remove + re-add the app in System Settings. [ADR 0004](docs/decisions/0004-ad-hoc-signing.md).
+- **Dead code — don't extend, don't "fix"; removal is Paket 10:** `Core/KeyBindings.swift` (only used by
+  never-called `HintModeController.handleKey` + `KeyBindingsTests`), `HintMode/KnownElectronApps.swift`,
+  `ContentView.swift` + `Item.swift` (SwiftData template), private `UserSettings.keyCodeToString`, tracked
+  `default.profraw`.
 
-## Docs
+## Where docs live
 
-- Start: run docs list (`docs:list` script, or `bin/docs-list` here if present; ignore if not installed); open docs before coding.
-- Follow links until domain makes sense; honor `Read when` hints.
-- Keep notes short; update docs when behavior/API changes (no ship w/o docs).
-- Add `read_when` hints on cross-cutting docs.
-- Model preference: latest only. OK: Anthropic Opus 4.5 / Sonnet 4.5 (Sonnet 3.5 = old; avoid), OpenAI GPT-5.2, xAI Grok-4.1 Fast, Google Gemini 3 Flash.
+Index with status: [docs/README.md](docs/README.md). Start here by task:
 
-## Git
+| Read when … | Doc |
+|---|---|
+| any non-trivial change | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| AX traversal, scan perf, target validation | [docs/accessibility-scanning.md](docs/accessibility-scanning.md) |
+| Hint activation, preparation, Action streaming | [docs/hint-preparation-and-action-streaming.md](docs/hint-preparation-and-action-streaming.md) |
+| enable/disable, sleep, termination, teardown | [docs/runtime-lifecycle.md](docs/runtime-lifecycle.md) |
+| drags | [docs/interaction-lifecycle.md](docs/interaction-lifecycle.md) |
+| permissions, setup guide, TCC | [docs/permissions.md](docs/permissions.md) |
+| screens, overlays, clamping | [docs/engineering/coordinate-systems.md](docs/engineering/coordinate-systems.md) |
+| writing/running tests | [docs/engineering/testing.md](docs/engineering/testing.md) |
+| logs, signposts, Instruments | [docs/engineering/debugging.md](docs/engineering/debugging.md) |
+| unknown term | [docs/engineering/glossary.md](docs/engineering/glossary.md) |
+| "why is it built like this?" | [docs/decisions/](docs/decisions/README.md) |
+| what is broken / planned | [docs/engineering/known-issues.md](docs/engineering/known-issues.md) → `docs/release-1.0/` |
+| releasing | [docs/RELEASING.md](docs/RELEASING.md) |
+| user-facing behavior | [docs/user/](docs/user/README.md) |
 
-- Safe by default: `git status/diff/log`. Push only when user asks.
-- `git checkout` ok for PR review / explicit request.
-- Branch changes require user consent.
-- Commit helper on PATH: `committer` (bash). Prefer it; if repo has `./scripts/committer`, use that.
-- Don't delete/rename unexpected stuff; stop + ask.
-- Avoid manual `git stash`; if Git auto-stashes during pull/rebase, that's fine (hint, not hard guardrail).
-- If user types a command ("pull and push"), that's consent for that command.
-- No amend unless asked.
-- Big review: `git --no-pager diff --color=never`.
-- Multi-agent: check `git status/diff` before edits; ship small commits.
+## Repo work rules
 
-## Swift Conventions
-
-- **Indent**: 4 spaces (no tabs).
-- **Line width**: 120 chars max.
-- **No `print()`**: custom lint rule warns; use `logInfo`/`logDebug`/`logWarn`/`logError` from `Core/Logger.swift`.
-- **No hardcoded colors**: custom lint rule; use semantic colors.
-- **OSLog categories**: `eventTap`, `hintMode`, `gridMode`, `mouse`, `accessibility`, `settings`, `scrollMode`. Debug logging opt-in via Settings.
-- **Force unwrap**: forbidden (SwiftLint enforces `force_unwrapping`).
-- **Imports**: alpha-sorted (SwiftFormat auto-sorts).
-- **Self**: omit (`self` removal enabled).
-- **Concurrency**: Swift 6 strict concurrency; keep `@Sendable` / actor isolation correct.
-- **Metrics**: file <500 LOC (warn 500, error 1000); function body <60 lines; cyclomatic complexity <15.
-- **Liquid Glass**: macOS 26+ only — `GlassEffectContainer`, `.glassEffect()`.
-
-## Permissions
-
-- **App Sandbox**: OFF — required for AXUIElement cross-process IPC (otherwise `AXErrorCannotComplete -25211`).
-- **Accessibility**: must be granted in System Settings; checked on launch via `AccessibilityManager.checkAccess()`.
-- **Secure Input**: system limitation — event tap cannot intercept when secure input is active (e.g. password fields).
-- **LSUIElement**: `true` — menu bar app, no Dock icon.
-
-## Language/Stack Notes
-
-- Swift: use workspace helper/daemon; validate `swift build` + tests; keep concurrency attrs right.
-- TypeScript: use repo PM; run `docs:list`; keep files small; follow existing patterns.
-
-## Landing Site
-
-Separate site in `landing/`. Astro 5 + React 19 + Tailwind 4 + Framer Motion.
-
-```bash
-cd landing
-pnpm install
-pnpm dev        # dev server
-pnpm build      # static build → dist/
-pnpm preview    # preview built site
-```
-
-## Critical Thinking
-
-- Fix root cause (not band-aid).
-- Unsure: read more code; if still stuck, ask w/ short options.
-- Conflicts: call out; pick safer path.
-- Unrecognized changes: assume other agent; keep going; focus your changes. If it causes issues, stop + ask user.
-- Leave breadcrumb notes in thread.
-
-### xcodegen
-
-- Generates Xcode projects from YAML specs; run `xcodegen --help`.
-
-### frontend_aesthetics
-
-Avoid "AI slop" UI. Be opinionated + distinctive.
-
-Do:
-- Typography: pick a real font; avoid Inter/Roboto/Arial/system defaults.
-- Theme: commit to a palette; use CSS vars; bold accents > timid gradients.
-- Motion: 1-2 high-impact moments (staggered reveal beats random micro-anim).
-- Background: add depth (gradients/patterns), not flat default.
-
-Avoid: purple-on-white cliches, generic component grids, predictable layouts.
+- Conventional Commits (`feat|fix|refactor|build|ci|chore|docs|style|perf|test`); small commits.
+- Bug fix → regression test when it fits. DI fakes over real system calls; tests never post global events.
+- Files < 500 LOC (lint warns at 500, errors at 1000); function body < 60 lines; cyclomatic complexity < 15.
+- No `print()` (custom lint rule) → `logInfo`/`logDebug`/`logWarn`/`logError`. Logging is opt-in at runtime.
+- No hardcoded colors (custom rule: `NSColor(red:`, `.init(red:` …) → semantic/asset colors.
+- No force unwraps (`force_unwrapping`). 4-space indent, 120 cols, sorted imports, no explicit `self`
+  (SwiftFormat). SwiftLint: ~70 opt-in rules, strict.
+- Liquid Glass APIs (`.glassEffect()`, `GlassEffectContainer`) are fine: deployment target is 26.0.
+- Behavior/API change → update the matching doc in the same change; run `bin/check-doc-refs`. Topic docs carry a
+  `read_when` line — add one to new cross-cutting docs and list them in `docs/README.md`.
+- Release-plan packages (`docs/release-1.0/NN-*.md`) are the work queue; touch only your package's files.
+- `landing/` (Astro site) is parked — ignore unless asked.
