@@ -21,7 +21,8 @@ activate
   -> MainActor result commit + hint overlay
   -> user selects
   -> just-in-time PID/identity resolution
-  -> AXPress or AXShowMenu
+  -> screen target: .validate, then synthesized left/right click at the fresh frame center
+  -> menu target: AXPress or AXShowMenu
 ```
 
 `ActionScanner` is a pure mapper, not an AX actor. It converts the common value snapshot into `ActionItem` values
@@ -35,9 +36,11 @@ and Hint overlay projections. Synchronous AX transport, traversal, metrics, and 
 - a value `TargetSnapshot`;
 - title, description, breadcrumb, source, frame, shortcut, and text-role metadata.
 
-It never stores `AXUIElement`. Enter and Shift+Enter call `AccessibilityAccessing.perform` with `.press` or
-`.showMenu`. The scanner recreates the target application element for the snapshot PID, resolves and validates the
-target, then performs the action on its serial executor.
+It never stores `AXUIElement`. Enter and Shift+Enter call `AccessibilityAccessing.perform` (1-s deadline). Screen
+(hint-source) items use `.validate` and then a synthesized left click (Enter) or right click (Shift+Enter) at the
+returned frame center — the same path as Hint Mode, which also opens outline rows where `AXPress` would only select.
+Menu items use `.press` / `.showMenu`. The scanner resolves and validates the target on its serial executor; a
+stale or unsupported result performs nothing.
 
 App switches deactivate the mode. Every activation starts a fresh scan; Action Mode has no result cache.
 `LatestScanCoordinator` prevents stale PID/generation results from replacing the current item list.
@@ -58,7 +61,8 @@ There is no independent menu cache or Action-owned AX transport.
 `LatestActionSearchCoordinator` owns data/query generations, cancellation, and the only UI commit gate. It snapshots
 `ActionItem` values on the MainActor, then sends them to one injected `ActionSearchWorker`. The worker owns an immutable,
 pre-normalized index on a custom serial executor and searches title, description, and breadcrumb away from the
-MainActor. New query identity is staged before the debounce, so an older result cannot commit in that window.
+MainActor. New query identity is staged before the (injectable, zero-delay in production) debounce hook, so an older result
+cannot commit in that window.
 
 Ranking preserves the prior score and field preference, uses source order as a stable tie-break, retains only the best
 100 matches in a bounded heap, and materializes highlight indices only for retained rows. Empty queries preserve the
@@ -73,7 +77,7 @@ Per-keystroke protections:
 - cached lowercase hint codes;
 - linear attributed-string highlighting.
 
-See [Action Mode performance](../../docs/action-mode-performance.md).
+Search pipeline contract: [action-search-pipeline.md](../../docs/action-search-pipeline.md).
 
 ## Keyboard
 

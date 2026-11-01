@@ -1,5 +1,7 @@
 # AXUIElement ownership
 
+> **Archived (historical, 2026-11-01):** resolved; kept as the decision record for value-only AX snapshots. The ownership model is now part of [ADR 0003](../decisions/0003-ax-actor-custom-executor.md) and [accessibility-scanning.md](../accessibility-scanning.md).
+
 > read_when: changing Accessibility handle lifetime, Sendability, target snapshots, cache entries, or target actions
 
 **Status:** resolved structurally by executor confinement and a value-only concurrency seam.
@@ -55,7 +57,7 @@ A snapshot is not authority to act. Before a click, drag, menu action, or scroll
 5. fail as stale on mismatch.
 
 This handles both ownership and wrong-app/stale-layout risk. Values never retain handles. Bounded actor-owned target registrations and speculative preparations now retain
-exact nodes; see [preparation and streaming](hint-preparation-and-action-streaming.md) for lifetime and invalidation.
+exact nodes; see [preparation and streaming](../hint-preparation-and-action-streaming.md) for lifetime and invalidation.
 
 ## Verification
 
