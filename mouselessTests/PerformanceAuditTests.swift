@@ -204,7 +204,7 @@ final class PerformanceAuditTests: XCTestCase {
             throw XCTSkip("Instruments recorder did not start")
         }
         let elements = makeHints(count: 300)
-        let window = HintOverlayWindow()
+        let window = HintOverlay()
         defer { window.dismiss() }
         record("visible_trace screens=\(NSScreen.screens.map { "\($0.frame) maxHz=\($0.maximumFramesPerSecond)" })")
         for index in 0..<180 {

@@ -19,8 +19,9 @@ final class GridOverlayWindow: NSWindow {
 
     init(layoutCache: GridLayoutCache) {
         self.layoutCache = layoutCache
+        // The frame is set per activation to the display under the cursor (`showGrid`).
         super.init(
-            contentRect: NSScreen.main?.frame ?? .zero,
+            contentRect: .zero,
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -42,10 +43,8 @@ final class GridOverlayWindow: NSWindow {
         selectedColumn: Int?,
         selectedRow: Int?
     ) {
-        let screenFrame = config.screenFrame
-        let screenSize = screenFrame.size
         guard let layoutKey = GridLayoutCacheKey(
-            screenSize: screenSize,
+            screenSize: config.size,
             columns: config.columns,
             rows: config.rows
         )
@@ -73,7 +72,7 @@ final class GridOverlayWindow: NSWindow {
         stateObject.selectedRow = selectedRow
         stateObject.isVisible = true
 
-        setFrame(screenFrame, display: false)
+        setFrame(config.windowFrame.cgRect, display: false)
         orderFrontRegardless()
     }
 

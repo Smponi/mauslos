@@ -9,11 +9,11 @@ final class InteractionSessionTests: XCTestCase {
     func testRepeatedBeginPostsOneDownAndPreservesOriginalSession() {
         let poster = RecordingDragEventPoster()
         let session = InteractionSession(eventPoster: poster)
-        let originalPoint = CGPoint(x: 120, y: 240)
+        let originalPoint = GlobalPoint(x: 120, y: 240)
         let originalModifiers: CGEventFlags = [.maskCommand, .maskShift]
 
         session.beginDrag(at: originalPoint, modifiers: originalModifiers)
-        session.beginDrag(at: CGPoint(x: 900, y: 700), modifiers: .maskAlternate)
+        session.beginDrag(at: GlobalPoint(x: 900, y: 700), modifiers: .maskAlternate)
         session.cleanup(reason: .ownerDeinitialized)
 
         XCTAssertEqual(poster.events, [
@@ -25,8 +25,8 @@ final class InteractionSessionTests: XCTestCase {
     func testUpdateAndEndPreserveEventCoordinatesAndModifiers() {
         let poster = RecordingDragEventPoster()
         let session = InteractionSession(eventPoster: poster)
-        let start = CGPoint(x: -80, y: 40)
-        let target = CGPoint(x: 900, y: 920)
+        let start = GlobalPoint(x: -80, y: 40)
+        let target = GlobalPoint(x: 900, y: 920)
         let dragModifiers: CGEventFlags = [.maskCommand, .maskShift]
         let endModifiers: CGEventFlags = [.maskCommand]
 
@@ -45,7 +45,7 @@ final class InteractionSessionTests: XCTestCase {
     func testRepeatedEndAndCleanupAreHarmless() {
         let poster = RecordingDragEventPoster()
         let session = InteractionSession(eventPoster: poster)
-        let point = CGPoint(x: 12, y: 34)
+        let point = GlobalPoint(x: 12, y: 34)
 
         XCTAssertFalse(session.endDrag(at: point, modifiers: []))
         session.beginDrag(at: point, modifiers: .maskControl)
@@ -59,7 +59,7 @@ final class InteractionSessionTests: XCTestCase {
     func testFailedCleanupRetainsDragUntilExactlyOneSuccessfulRelease() {
         let poster = RecordingDragEventPoster(results: [true, false, true])
         let session = InteractionSession(eventPoster: poster)
-        let point = CGPoint(x: 50, y: 60)
+        let point = GlobalPoint(x: 50, y: 60)
 
         XCTAssertTrue(session.beginDrag(at: point, modifiers: .maskCommand))
         XCTAssertEqual(session.cleanup(reason: .appDisabled), .releaseFailed)

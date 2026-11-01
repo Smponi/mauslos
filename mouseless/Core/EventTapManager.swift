@@ -153,6 +153,7 @@ class EventTapManager {
 
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
+    var displayObserver: NSObjectProtocol?
 
     let onActionExecuted: ((String, UInt16) -> Void)?
     let onUnexpectedStop: (() -> Void)?
@@ -209,6 +210,7 @@ class EventTapManager {
         synchronizeVIMController()
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
+        observeDisplayChanges()
         hintController.startPreparation()
         return true
     }
@@ -228,6 +230,7 @@ class EventTapManager {
         }
         eventTap = nil
         runLoopSource = nil
+        stopObservingDisplayChanges()
         isRunning = false
         pendingEffectTask?.cancel()
         if let pendingEffectTask {

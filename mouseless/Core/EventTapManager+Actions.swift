@@ -205,7 +205,7 @@ extension EventTapManager {
 
     // MARK: - Hint Mode
 
-    func movePointer(to point: CGPoint) {
+    func movePointer(to point: GlobalPoint) {
         if interactionSession.isDragging {
             interactionSession.updateDrag(to: point)
             mouseController.invalidatePositionCache()
@@ -220,8 +220,11 @@ extension EventTapManager {
             return
         }
         let speed = CGFloat(settings.cursorSpeed) * speedMultiplier
-        let current = mouseController.currentPosition
-        movePointer(to: CGPoint(x: current.x + vector.dx * speed, y: current.y + vector.dy * speed))
+        let target = ScreenGeometry.current.step(
+            from: mouseController.currentPosition,
+            by: CGVector(dx: vector.dx * speed, dy: vector.dy * speed)
+        )
+        movePointer(to: target)
     }
 
     func handleDragCommand(modifiers: CGEventFlags) {

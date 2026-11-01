@@ -20,44 +20,62 @@ nonisolated enum GridModeState: Equatable {
 
 // MARK: - GridConfiguration
 
-/// Grid layout: 10 columns × 30 rows
+/// Grid layout on one display: 10 columns × 30 rows. Cells are computed in the display's local, top-left space —
+/// the same space `GridOverlayView` draws in — and become global points exactly once, at the public accessors.
 struct GridConfiguration {
+    // MARK: - Lifecycle
+
+    init(display: DisplayGeometry.Display) {
+        displayFrame = display.frame
+        windowFrame = display.appKitFrame
+    }
+
+    // MARK: - Internal
+
     let columns = 10 // Home row keys: A S D F G H J K L ;
     let rows = 30 // 3 keyboard rows × 10 keys each
-    let screenFrame: CGRect
+    /// Target display in global coordinates; cell positions are relative to its top-left corner.
+    let displayFrame: GlobalRect
+    /// The same display in AppKit coordinates, for the overlay window.
+    let windowFrame: AppKitRect
+
+    var size: CGSize {
+        displayFrame.cgRect.size
+    }
 
     var cellWidth: CGFloat {
-        screenFrame.width / CGFloat(columns)
+        size.width / CGFloat(columns)
     }
 
     var cellHeight: CGFloat {
-        screenFrame.height / CGFloat(rows)
+        size.height / CGFloat(rows)
     }
 
-    func cellFrame(column: Int, row: Int) -> CGRect? {
+    /// Cell rect in the display's local top-left space (row 0 at the top).
+    func localCellFrame(column: Int, row: Int) -> CGRect? {
         guard column >= 0, column < columns, row >= 0, row < rows else {
             return nil
         }
 
         return CGRect(
-            x: screenFrame.minX + CGFloat(column) * cellWidth,
-            y: screenFrame.minY + CGFloat(row) * cellHeight,
+            x: CGFloat(column) * cellWidth,
+            y: CGFloat(row) * cellHeight,
             width: cellWidth,
             height: cellHeight
         )
     }
 
-    func cellCenter(column: Int, row: Int) -> CGPoint? {
-        guard let frame = cellFrame(column: column, row: row) else {
+    func cellCenter(column: Int, row: Int) -> GlobalPoint? {
+        guard let frame = localCellFrame(column: column, row: row) else {
             return nil
         }
-        return CGPoint(x: frame.midX, y: frame.midY)
+        return displayFrame.globalPoint(atLocal: CGPoint(x: frame.midX, y: frame.midY))
     }
 
     /// Get position within a cell based on key index (0-29)
     /// Divides cell into 3×10 sub-grid matching keyboard layout
-    func positionInCell(column: Int, row: Int, subIndex: Int) -> CGPoint? {
-        guard let frame = cellFrame(column: column, row: row) else {
+    func positionInCell(column: Int, row: Int, subIndex: Int) -> GlobalPoint? {
+        guard let frame = localCellFrame(column: column, row: row) else {
             return nil
         }
 
@@ -67,10 +85,10 @@ struct GridConfiguration {
         let subWidth = frame.width / 10
         let subHeight = frame.height / 3
 
-        return CGPoint(
+        return displayFrame.globalPoint(atLocal: CGPoint(
             x: frame.minX + CGFloat(subCol) * subWidth + subWidth / 2,
             y: frame.minY + CGFloat(subRow) * subHeight + subHeight / 2
-        )
+        ))
     }
 }
 

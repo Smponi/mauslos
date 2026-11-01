@@ -49,6 +49,7 @@ final class HintOverlayDrawingView: NSView {
         }
     }
 
+    /// `containerFrame` is the global frame this view covers (its display); element frames are global too.
     func update(elements: [HintableElement], presentation: HintOverlayPresentation, containerFrame: CGRect) {
         input = Input(elements: elements, presentation: presentation, containerFrame: containerFrame)
         let scale = presentation.hintLabelScale.isFinite && presentation.hintLabelScale > 0
@@ -60,7 +61,7 @@ final class HintOverlayDrawingView: NSView {
                 guard element.hint.hasPrefix(presentation.typed) else {
                     return nil
                 }
-                let frame = ScreenGeometry.localRect(element.frame, in: containerFrame)
+                let frame = GlobalRect(global: containerFrame).localRect(of: GlobalRect(global: element.frame))
                 guard frame.minX.isFinite, frame.minY.isFinite, frame.width.isFinite, frame.height.isFinite,
                       frame.width > 0, frame.height > 0
                 else {

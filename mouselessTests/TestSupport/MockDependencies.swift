@@ -12,11 +12,11 @@ import Foundation
 // MARK: - MockMouseController
 
 final class MockMouseController: MouseControlling {
-    var currentPosition = CGPoint(x: 500, y: 500)
+    var currentPosition = GlobalPoint(x: 500, y: 500)
 
     // Call tracking
     var moveToCallCount = 0
-    var moveToCalledWith: [CGPoint] = []
+    var moveToCalledWith: [GlobalPoint] = []
 
     var moveCallCount = 0
     var moveCalledWith: [(vector: CGVector, speed: CGFloat)] = []
@@ -34,12 +34,12 @@ final class MockMouseController: MouseControlling {
     var stopScrollingCallCount = 0
 
     var scrollAtCallCount = 0
-    var scrollAtCalledWith: [(vector: CGVector, location: CGPoint)] = []
+    var scrollAtCalledWith: [(vector: CGVector, location: GlobalPoint)] = []
 
     var scrollBurstAtCallCount = 0
-    var scrollBurstAtCalledWith: [(dy: Int32, location: CGPoint)] = []
+    var scrollBurstAtCalledWith: [(dy: Int32, location: GlobalPoint)] = []
 
-    func moveTo(_ point: CGPoint) {
+    func moveTo(_ point: GlobalPoint) {
         moveToCallCount += 1
         moveToCalledWith.append(point)
         currentPosition = point
@@ -48,7 +48,7 @@ final class MockMouseController: MouseControlling {
     func move(vector: CGVector, speedMultiplier: CGFloat = 1.0) {
         moveCallCount += 1
         moveCalledWith.append((vector, speedMultiplier))
-        currentPosition = CGPoint(
+        currentPosition = GlobalPoint(
             x: currentPosition.x + vector.dx * speedMultiplier,
             y: currentPosition.y + vector.dy * speedMultiplier
         )
@@ -74,12 +74,12 @@ final class MockMouseController: MouseControlling {
         scrollCalledWith.append(vector)
     }
 
-    func scrollAt(vector: CGVector, location: CGPoint) {
+    func scrollAt(vector: CGVector, location: GlobalPoint) {
         scrollAtCallCount += 1
         scrollAtCalledWith.append((vector, location))
     }
 
-    func scrollBurstAt(dy: Int32, location: CGPoint) {
+    func scrollBurstAt(dy: Int32, location: GlobalPoint) {
         scrollBurstAtCallCount += 1
         scrollBurstAtCalledWith.append((dy, location))
     }
@@ -98,7 +98,7 @@ final class MockMouseController: MouseControlling {
     }
 
     func reset() {
-        currentPosition = CGPoint(x: 500, y: 500)
+        currentPosition = GlobalPoint(x: 500, y: 500)
         moveToCallCount = 0
         moveToCalledWith = []
         moveCallCount = 0

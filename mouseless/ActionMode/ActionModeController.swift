@@ -257,7 +257,7 @@ final class ActionModeController: ActionModeControlling {
     private let mouse: any MouseControlling
 
     private var overlayWindow: ActionOverlayWindow?
-    private var hintOverlayWindow: HintOverlayWindow? // Shows hints on screen
+    private var hintOverlayWindow: HintOverlay? // Shows hints on every display
     private let access: any AccessibilityAccessing
     private let workspace: any WorkspaceApplicationProviding
     private let settings: SettingsProviding
@@ -295,7 +295,7 @@ final class ActionModeController: ActionModeControlling {
                 return
             }
             if item.source == .hint, case let .valid(frame) = result {
-                mouse.moveTo(CGPoint(x: frame.midX, y: frame.midY))
+                mouse.moveTo(GlobalRect(global: frame).center)
                 if contextMenu {
                     mouse.rightClick(modifiers: [])
                 } else {
@@ -338,7 +338,7 @@ extension ActionModeController {
 
         if settings.actionModeShowHintLabels {
             if hintOverlayWindow == nil, !hintElements.isEmpty {
-                hintOverlayWindow = HintOverlayWindow()
+                hintOverlayWindow = HintOverlay()
             }
             lastHintQuery = nil
             lastSelectedHintCode = nil

@@ -4,14 +4,49 @@ import SwiftUI
 
 // MARK: - ScrollHighlightOverlay
 
-/// Full-screen transparent overlay showing a cyan border around the active scroll target.
+/// Cyan border around the active scroll target, drawn by one window per display the target touches.
+final class ScrollHighlightOverlay {
+    // MARK: - Lifecycle
+
+    init(geometry: @escaping () -> DisplayGeometry = { ScreenGeometry.current }) {
+        self.geometry = geometry
+    }
+
+    // MARK: - Internal
+
+    /// `frame` is the validated AX frame (global).
+    func showHighlight(frame: CGRect, animated: Bool = true) {
+        let geometry = geometry()
+        let target = GlobalRect(global: frame)
+        for (display, window) in pool.reconcile(with: geometry, retire: { $0.dismiss(animated: false) }) {
+            if geometry.localRects([target], on: display, margin: 4).isEmpty {
+                window.dismiss(animated: false)
+            } else {
+                window.showHighlight(frame: frame, displayFrame: display.frame, animated: animated)
+            }
+        }
+    }
+
+    func dismiss(animated: Bool = true) {
+        pool.removeAll { $0.dismiss(animated: animated) }
+    }
+
+    // MARK: - Private
+
+    private let geometry: () -> DisplayGeometry
+    private let pool = DisplayOverlayPool { _ in ScrollHighlightWindow() }
+}
+
+// MARK: - ScrollHighlightWindow
+
+/// Transparent overlay over one display showing the scroll target's border.
 /// Same visual style as TextHighlightFrame in HintOverlayWindow.
-class ScrollHighlightOverlay: NSWindow {
+final class ScrollHighlightWindow: NSWindow {
     // MARK: - Lifecycle
 
     init() {
         super.init(
-            contentRect: ScreenGeometry.desktopFrame(),
+            contentRect: .zero,
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -28,26 +63,18 @@ class ScrollHighlightOverlay: NSWindow {
 
     // MARK: - Internal
 
-    func showHighlight(frame: CGRect, animated: Bool = true) {
-        let windowFrame = ScreenGeometry.desktopFrame()
-        let accessibilityContainerFrame = ScreenGeometry.accessibilityDesktopFrame()
-        guard !windowFrame.isEmpty, !accessibilityContainerFrame.isEmpty else {
-            return
-        }
-
+    func showHighlight(frame: CGRect, displayFrame: GlobalRect, animated: Bool) {
         if highlightState == nil {
-            setFrame(windowFrame, display: false)
             let state = HighlightState()
             highlightState = state
             contentView = NSHostingView(rootView: ScrollHighlightView(state: state))
-        } else if self.frame != windowFrame {
-            setFrame(windowFrame, display: false)
         }
 
-        highlightState?.update(frame: frame, animated: animated, containerFrame: accessibilityContainerFrame)
+        highlightState?.update(frame: frame, animated: animated, containerFrame: displayFrame.cgRect)
 
         if !isShowing {
             isShowing = true
+            alphaValue = 1
             orderFrontRegardless()
         }
     }
@@ -90,25 +117,54 @@ class ScrollHighlightOverlay: NSWindow {
         alphaValue = 0
         contentView = NSView()
         highlightState = nil
-        level = .normal
         setIsVisible(false)
         orderOut(nil)
-        setFrame(NSRect(x: -10_000, y: -10_000, width: 1, height: 1), display: false)
         contentView = nil
         close()
     }
 }
 
+// MARK: - ScrollHintOverlay
+
+/// Scroll area hints on every display; labels are centered in each area instead of at its top-left corner (which
+/// looks misplaced on large areas).
+final class ScrollHintOverlay {
+    // MARK: - Lifecycle
+
+    init(geometry: @escaping () -> DisplayGeometry = { ScreenGeometry.current }) {
+        self.geometry = geometry
+    }
+
+    // MARK: - Internal
+
+    func showHints(_ elements: [HintableElement], typed: String = "", hintLabelScale: CGFloat = 1.0) {
+        let geometry = geometry()
+        let frames = elements.map { GlobalRect(global: $0.frame) }
+        for (display, window) in pool.reconcile(with: geometry, retire: { $0.dismiss() }) {
+            let onDisplay = geometry.localRects(frames, on: display).map { elements[$0.index] }
+            window.showHints(onDisplay, typed: typed, hintLabelScale: hintLabelScale, displayFrame: display.frame)
+        }
+    }
+
+    func dismiss() {
+        pool.removeAll { $0.dismiss() }
+    }
+
+    // MARK: - Private
+
+    private let geometry: () -> DisplayGeometry
+    private let pool = DisplayOverlayPool { _ in ScrollHintOverlayWindow() }
+}
+
 // MARK: - ScrollHintOverlayWindow
 
-/// Overlay for scroll area hints — positions labels centered in each scroll area
-/// instead of at the top-left corner (which looks misplaced on large areas).
-class ScrollHintOverlayWindow: NSWindow {
+/// Scroll area hints on one display.
+final class ScrollHintOverlayWindow: NSWindow {
     // MARK: - Lifecycle
 
     init() {
         super.init(
-            contentRect: ScreenGeometry.desktopFrame(),
+            contentRect: .zero,
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -125,27 +181,27 @@ class ScrollHintOverlayWindow: NSWindow {
 
     // MARK: - Internal
 
-    func showHints(_ elements: [HintableElement], typed: String = "", hintLabelScale: CGFloat = 1.0) {
-        let windowFrame = ScreenGeometry.desktopFrame()
-        let accessibilityContainerFrame = ScreenGeometry.accessibilityDesktopFrame()
-        guard !windowFrame.isEmpty, !accessibilityContainerFrame.isEmpty else {
+    func showHints(
+        _ elements: [HintableElement],
+        typed: String,
+        hintLabelScale: CGFloat,
+        displayFrame: GlobalRect
+    ) {
+        guard !elements.isEmpty else {
+            orderOut(nil)
             return
         }
-
         if hintState == nil {
-            setFrame(windowFrame, display: false)
             let state = ScrollHintState()
             hintState = state
             contentView = NSHostingView(rootView: ScrollHintView(state: state))
-        } else if frame != windowFrame {
-            setFrame(windowFrame, display: false)
         }
 
         hintState?.update(
             elements: elements,
             typed: typed,
             scale: hintLabelScale,
-            containerFrame: accessibilityContainerFrame
+            containerFrame: displayFrame.cgRect
         )
 
         if !isShowing {
@@ -160,10 +216,8 @@ class ScrollHintOverlayWindow: NSWindow {
         alphaValue = 0
         contentView = NSView()
         hintState = nil
-        level = .normal
         setIsVisible(false)
         orderOut(nil)
-        setFrame(NSRect(x: -10_000, y: -10_000, width: 1, height: 1), display: false)
         contentView = nil
         close()
     }
@@ -199,7 +253,8 @@ private struct ScrollHintView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(state.elements.filter { $0.hint.hasPrefix(state.typedChars) }) { element in
-                let localFrame = ScreenGeometry.localRect(element.frame, in: state.containerFrame)
+                let localFrame = GlobalRect(global: state.containerFrame)
+                    .localRect(of: GlobalRect(global: element.frame))
                 // Semi-transparent overlay per scroll area
                 RoundedRectangle(cornerRadius: 6)
                     .fill(Color.cyan.opacity(0.06))
@@ -258,7 +313,8 @@ private struct ScrollHighlightView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if state.targetFrame != .zero {
-                let localFrame = ScreenGeometry.localRect(state.targetFrame, in: state.containerFrame)
+                let localFrame = GlobalRect(global: state.containerFrame)
+                    .localRect(of: GlobalRect(global: state.targetFrame))
                 RoundedRectangle(cornerRadius: 6)
                     .fill(Color.cyan.opacity(0.03))
                     .overlay(

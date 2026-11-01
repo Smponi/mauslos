@@ -81,7 +81,7 @@ final class EventTapManagerTests: XCTestCase {
 
     func testHintDragCompletionPostsDownDraggedUp() {
         let fixture = makeFixture()
-        let target = CGPoint(x: 720, y: 460)
+        let target = GlobalPoint(x: 720, y: 460)
 
         fixture.manager.enterHintMode(inDragMode: true)
         fixture.manager.hintModeDidSelectElement(at: target)
@@ -91,7 +91,7 @@ final class EventTapManagerTests: XCTestCase {
 
     func testGridDragCompletionPostsDownDraggedUp() {
         let fixture = makeFixture()
-        let target = CGPoint(x: 880, y: 640)
+        let target = GlobalPoint(x: 880, y: 640)
 
         fixture.manager.enterGridMode(inDragMode: true)
         fixture.manager.gridModeDidSelectPosition(target, action: .leftClick)
@@ -301,7 +301,7 @@ final class EventTapManagerTests: XCTestCase {
 
     private func makeFixture(onUnexpectedStop: (() -> Void)? = nil) -> DragFixture {
         let mouse = MockMouseController()
-        mouse.currentPosition = CGPoint(x: 240, y: 180)
+        mouse.currentPosition = GlobalPoint(x: 240, y: 180)
         let settings = MockSettings()
         settings.dragModeModifierFlags = [.maskCommand, .maskShift]
         let hint = MockHintController()
@@ -336,14 +336,14 @@ final class EventTapManagerTests: XCTestCase {
 
     private func assertCompletedDrag(
         _ fixture: DragFixture,
-        target: CGPoint,
+        target: GlobalPoint,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
         XCTAssertEqual(fixture.poster.events, [
             DragMouseEvent(
                 phase: .down,
-                point: CGPoint(x: 240, y: 180),
+                point: GlobalPoint(x: 240, y: 180),
                 modifiers: fixture.settings.dragModeModifierFlags
             ),
             DragMouseEvent(phase: .dragged, point: target, modifiers: fixture.settings.dragModeModifierFlags),
@@ -356,12 +356,12 @@ final class EventTapManagerTests: XCTestCase {
         XCTAssertEqual(fixture.poster.events, [
             DragMouseEvent(
                 phase: .down,
-                point: CGPoint(x: 240, y: 180),
+                point: GlobalPoint(x: 240, y: 180),
                 modifiers: fixture.settings.dragModeModifierFlags
             ),
             DragMouseEvent(
                 phase: .up,
-                point: CGPoint(x: 240, y: 180),
+                point: GlobalPoint(x: 240, y: 180),
                 modifiers: fixture.settings.dragModeModifierFlags
             ),
         ], file: file, line: line)
@@ -421,7 +421,7 @@ final class TestScrollModeController: ScrollModeControlling {
     weak var delegate: ScrollModeDelegate?
     private(set) var isActive = false
     private(set) var deactivateCallCount = 0
-    var scrollTargetPoint: CGPoint?
+    var scrollTargetPoint: GlobalPoint?
 
     func activate() {
         isActive = true
@@ -438,5 +438,34 @@ final class TestScrollModeController: ScrollModeControlling {
 
     func handleBackspace() -> Bool {
         false
+    }
+}
+
+// MARK: - Display changes
+
+extension EventTapManagerTests {
+    func testDisplayChangeCancelsActiveModeAndReleasesItsDrag() {
+        let fixture = makeFixture()
+        fixture.manager.isRunning = true
+        fixture.manager.enterHintMode(inDragMode: true)
+
+        fixture.manager.displayConfigurationDidChange()
+
+        assertCancelledDrag(fixture)
+        XCTAssertEqual(fixture.manager.mode, .inactive)
+        XCTAssertEqual(fixture.hint.deactivateCallCount, 1)
+    }
+
+    func testDisplayChangeKeepsCommandLayerMovement() {
+        let fixture = makeFixture()
+        fixture.manager.isRunning = true
+        fixture.manager.mode = .command
+        fixture.manager.movementVectors[0x20] = CGVector(dx: 0, dy: -1)
+
+        fixture.manager.displayConfigurationDidChange()
+
+        XCTAssertEqual(fixture.manager.mode, .command)
+        XCTAssertEqual(fixture.manager.movementVectors.count, 1)
+        fixture.manager.stopTimer()
     }
 }

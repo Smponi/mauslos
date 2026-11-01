@@ -23,7 +23,7 @@ final class TargetSelectionRegressionTests: XCTestCase {
             await hint.drain()
             XCTAssertTrue(hint.handleChar("a"))
             await hint.drain()
-            XCTAssertEqual(selection.points, [CGPoint(x: 36, y: 36)])
+            XCTAssertEqual(selection.points, [GlobalPoint(x: 36, y: 36)])
             hint.stopPreparation()
 
             let mouse = MockMouseController()
@@ -38,7 +38,7 @@ final class TargetSelectionRegressionTests: XCTestCase {
             XCTAssertEqual(action.filteredItems.count, 1)
             action.executeSelected()
             await action.drain()
-            XCTAssertEqual(mouse.moveToCalledWith, [CGPoint(x: 36, y: 36)])
+            XCTAssertEqual(mouse.moveToCalledWith, [GlobalPoint(x: 36, y: 36)])
             XCTAssertEqual(mouse.clickCallCount, 1)
             action.shutdown()
         }
@@ -123,10 +123,10 @@ private struct SelectionWorkspace: WorkspaceApplicationProviding {
 
 @MainActor
 private final class SelectionDelegate: HintModeDelegate {
-    var points: [CGPoint] = []
+    var points: [GlobalPoint] = []
 
-    func hintModeDidMoveCursor(to _: CGPoint) {}
-    func hintModeDidSelectElement(at point: CGPoint) {
+    func hintModeDidMoveCursor(to _: GlobalPoint) {}
+    func hintModeDidSelectElement(at point: GlobalPoint) {
         points.append(point)
     }
 

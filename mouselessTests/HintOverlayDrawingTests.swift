@@ -109,6 +109,36 @@ final class HintOverlayDrawingTests: XCTestCase {
         XCTAssertFalse(window.isVisible)
     }
 
+    func testOverlayUsesOneWindowPerDisplayAndShowsOnlyDisplaysWithTargets() {
+        let arrangement = DisplayArrangement.all[3] // external display above the primary
+        let overlay = HintOverlay { arrangement.geometry }
+        defer { overlay.dismiss() }
+        let onExternal = hint("aa", x: 200, y: -700)
+
+        overlay.showHints([onExternal])
+
+        XCTAssertEqual(overlay.windows.map(\.frame), [DisplayArrangement.primary, arrangement.externalAppKit])
+        XCTAssertFalse(overlay.windows[0].isVisible, "No targets on the primary display: nothing composited")
+        XCTAssertTrue(overlay.windows[1].isVisible)
+        XCTAssertTrue(overlay.windows.allSatisfy(\.ignoresMouseEvents))
+    }
+
+    func testOverlayReusesWindowsAndRebuildsWhenTheArrangementChanges() {
+        var geometry = DisplayArrangement.all[0].geometry
+        let overlay = HintOverlay { geometry }
+        defer { overlay.dismiss() }
+        overlay.showHints([hint("aa", x: 30)], present: false)
+        let primaryWindow = overlay.windows[0]
+
+        overlay.showHints([hint("aa", x: 40)], present: false)
+        XCTAssertTrue(overlay.windows[0] === primaryWindow)
+
+        geometry = DisplayGeometry(appKitFrames: [DisplayArrangement.primary]) // external unplugged
+        overlay.showHints([hint("aa", x: 40)], present: false)
+        XCTAssertEqual(overlay.windows.count, 1)
+        XCTAssertTrue(overlay.windows[0] === primaryWindow)
+    }
+
     // MARK: - Private
 
     private func makeView() -> HintOverlayDrawingView {

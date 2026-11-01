@@ -345,8 +345,8 @@ private final class PreparationSelectionDelegate: HintModeDelegate {
     var cancelCount = 0
     var selectionCount = 0
 
-    func hintModeDidMoveCursor(to _: CGPoint) {}
-    func hintModeDidSelectElement(at _: CGPoint) {
+    func hintModeDidMoveCursor(to _: GlobalPoint) {}
+    func hintModeDidSelectElement(at _: GlobalPoint) {
         selectionCount += 1
     }
 

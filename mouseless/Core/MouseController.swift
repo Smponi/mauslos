@@ -16,11 +16,11 @@ class MouseController: MouseControlling {
     static let shared = MouseController()
 
     /// Returns current mouse position. Uses cache during movement sequences.
-    var currentPosition: CGPoint {
+    var currentPosition: GlobalPoint {
         if _positionCacheValid {
             return _cachedPosition
         }
-        let pos = CGEvent(source: nil)?.location ?? .zero
+        let pos = GlobalPoint(global: CGEvent(source: nil)?.location ?? .zero)
         _cachedPosition = pos
         _positionCacheValid = true
         return pos
@@ -31,61 +31,40 @@ class MouseController: MouseControlling {
         invalidationItem?.cancel()
         invalidationItem = nil
         _positionCacheValid = false
-        intendedPosition = nil
     }
 
-    // Neu: Vektor-basierte Bewegung
     func move(vector: CGVector, speedMultiplier: CGFloat = 1.0) {
         guard vector.dx != 0 || vector.dy != 0 else {
             return
         }
 
-        let baseSpeed = UserSettings.shared.cursorSpeed
-        let speed = baseSpeed * speedMultiplier
-
-        // Pythagaros Normalisierung für diagonale Bewegung (damit schräg nicht schneller ist)
-        // Einfachheitshalber hier linear:
-        let dx = vector.dx * speed
-        let dy = vector.dy * speed
-
-        let current = intendedPosition ?? currentPosition
-        let newPos = CGPoint(x: current.x + dx, y: current.y + dy)
-        moveTo(newPos)
+        let speed = UserSettings.shared.cursorSpeed * speedMultiplier
+        // Display edges behave like a hardware mouse: cross where displays touch, slide along edges elsewhere.
+        let target = ScreenGeometry.current.step(
+            from: currentPosition,
+            by: CGVector(dx: vector.dx * speed, dy: vector.dy * speed)
+        )
+        warp(to: target)
     }
 
-    func moveTo(_ point: CGPoint) {
-        intendedPosition = point
-        let clamped = clampToScreen(point)
-
-        // Sync cache with actual position after move
-        _cachedPosition = clamped
-        _positionCacheValid = true
-
-        CGWarpMouseCursorPosition(clamped)
-
-        invalidationItem?.cancel()
-        let item = DispatchWorkItem { [weak self] in
-            self?.invalidatePositionCache()
-        }
-        invalidationItem = item
-        // in 2 sekunden
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: item)
+    func moveTo(_ point: GlobalPoint) {
+        warp(to: ScreenGeometry.current.clamp(point))
     }
 
     func click(modifiers: CGEventFlags = []) {
-        let pos = currentPosition
+        let pos = currentPosition.cgPoint
         postMouseEvent(type: .leftMouseDown, at: pos, modifiers: modifiers)
         postMouseEvent(type: .leftMouseUp, at: pos, button: .left, modifiers: modifiers)
     }
 
     func rightClick(modifiers: CGEventFlags = []) {
-        let pos = currentPosition
+        let pos = currentPosition.cgPoint
         postMouseEvent(type: .rightMouseDown, at: pos, button: .right, modifiers: modifiers)
         postMouseEvent(type: .rightMouseUp, at: pos, button: .right, modifiers: modifiers)
     }
 
     func doubleClick(modifiers: CGEventFlags = []) {
-        let pos = currentPosition
+        let pos = currentPosition.cgPoint
         guard let src = createCleanEventSource() else {
             return
         }
@@ -125,14 +104,28 @@ class MouseController: MouseControlling {
 
     private var scrollStartTime: CFTimeInterval = 0
     private var isScrolling = false
-    private var intendedPosition: CGPoint?
 
     // Position caching for energy efficiency during continuous movement
-    private var _cachedPosition: CGPoint = .zero
+    private var _cachedPosition = GlobalPoint(x: 0, y: 0)
     private var _positionCacheValid = false
 
     /// Task to invalidate position
     private var invalidationItem: DispatchWorkItem?
+
+    private func warp(to point: GlobalPoint) {
+        // Sync cache with actual position after move
+        _cachedPosition = point
+        _positionCacheValid = true
+
+        CGWarpMouseCursorPosition(point.cgPoint)
+
+        invalidationItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            self?.invalidatePositionCache()
+        }
+        invalidationItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: item)
+    }
 }
 
 // MARK: - MouseController + Clicks
@@ -170,7 +163,7 @@ extension MouseController {
 
     /// Scroll targeting a specific screen location (cursor stays put).
     /// Used by Scroll Mode to direct scroll events at a chosen scroll area.
-    func scrollAt(vector: CGVector, location: CGPoint) {
+    func scrollAt(vector: CGVector, location: GlobalPoint) {
         let ppf = computePixelsPerFrame()
         let event = CGEvent(
             scrollWheelEvent2Source: nil,
@@ -180,12 +173,12 @@ extension MouseController {
             wheel2: Int32(vector.dx * ppf),
             wheel3: 0
         )
-        event?.location = location
+        event?.location = location.cgPoint
         event?.post(tap: .cghidEventTap)
     }
 
     /// Single large scroll burst at a specific location (e.g. half-page jump, scroll-to-top/bottom).
-    func scrollBurstAt(dy: Int32, location: CGPoint) {
+    func scrollBurstAt(dy: Int32, location: GlobalPoint) {
         let event = CGEvent(
             scrollWheelEvent2Source: nil,
             units: .pixel,
@@ -194,7 +187,7 @@ extension MouseController {
             wheel2: 0,
             wheel3: 0
         )
-        event?.location = location
+        event?.location = location.cgPoint
         event?.post(tap: .cghidEventTap)
     }
 
@@ -237,12 +230,8 @@ extension MouseController {
         CGEventSource(stateID: .hidSystemState)
     }
 
-    private func clampToScreen(_ point: CGPoint) -> CGPoint {
-        ScreenGeometry.clampToClosestScreen(point)
-    }
-
     private func performSingleClick(button: MouseButton, modifiers: CGEventFlags) {
-        let pos = currentPosition
+        let pos = currentPosition.cgPoint
         let (downType, upType) = button.eventTypes
         let cgButton = button.cgButton
 
@@ -288,7 +277,7 @@ extension MouseController {
     }
 
     private func performDoubleClick(button: MouseButton, modifiers: CGEventFlags) {
-        let pos = currentPosition
+        let pos = currentPosition.cgPoint
         let (downType, upType) = button.eventTypes
         let cgButton = button.cgButton
         guard let source = createCleanEventSource() else {
@@ -327,7 +316,7 @@ extension MouseController {
     }
 
     private func performTripleClick(button: MouseButton, modifiers: CGEventFlags) {
-        let pos = currentPosition
+        let pos = currentPosition.cgPoint
         let (downType, upType) = button.eventTypes
         let cgButton = button.cgButton
         guard let source = createCleanEventSource() else {

@@ -236,10 +236,10 @@ final class GridModeControllerTests: XCTestCase {
 
 final class MockGridDelegate: GridModeDelegate {
     var moveCursorCallCount = 0
-    var lastMoveCursorPoint: CGPoint?
+    var lastMoveCursorPoint: GlobalPoint?
 
     var selectPositionCallCount = 0
-    var lastSelectPosition: CGPoint?
+    var lastSelectPosition: GlobalPoint?
     var lastSelectAction: GridClickAction?
 
     var didClickCallCount = 0
@@ -247,12 +247,12 @@ final class MockGridDelegate: GridModeDelegate {
 
     var cancelCallCount = 0
 
-    func gridModeDidMoveCursor(to point: CGPoint) {
+    func gridModeDidMoveCursor(to point: GlobalPoint) {
         moveCursorCallCount += 1
         lastMoveCursorPoint = point
     }
 
-    func gridModeDidSelectPosition(_ point: CGPoint, action: GridClickAction) {
+    func gridModeDidSelectPosition(_ point: GlobalPoint, action: GridClickAction) {
         selectPositionCallCount += 1
         lastSelectPosition = point
         lastSelectAction = action

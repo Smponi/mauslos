@@ -5,11 +5,11 @@ import CoreGraphics
 
 /// Delegate conformance for EventTapManager
 extension EventTapManager: HintModeDelegate {
-    func hintModeDidMoveCursor(to point: CGPoint) {
+    func hintModeDidMoveCursor(to point: GlobalPoint) {
         movePointer(to: point)
     }
 
-    func hintModeDidSelectElement(at point: CGPoint) {
+    func hintModeDidSelectElement(at point: GlobalPoint) {
         if interactionSession.isDragging {
             movePointer(to: point)
             interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)
@@ -41,11 +41,11 @@ extension EventTapManager: HintModeDelegate {
 
 /// Grid Mode Delegate Conformance
 extension EventTapManager: GridModeDelegate {
-    func gridModeDidMoveCursor(to point: CGPoint) {
+    func gridModeDidMoveCursor(to point: GlobalPoint) {
         movePointer(to: point)
     }
 
-    func gridModeDidSelectPosition(_ point: CGPoint, action: GridClickAction) {
+    func gridModeDidSelectPosition(_ point: GlobalPoint, action: GridClickAction) {
         if interactionSession.isDragging {
             movePointer(to: point)
             interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)

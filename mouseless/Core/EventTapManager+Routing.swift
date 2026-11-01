@@ -255,7 +255,7 @@ extension EventTapManager {
         return false
     }
 
-    func handleScrollJumpKey(keyCode: UInt16, flags: CGEventFlags, targetPoint: CGPoint) -> Bool {
+    func handleScrollJumpKey(keyCode: UInt16, flags: CGEventFlags, targetPoint: GlobalPoint) -> Bool {
         let hasShift = flags.contains(.maskShift)
         if keyCode == 0x05, hasShift {
             pendingG = false

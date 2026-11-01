@@ -6,7 +6,7 @@ protocol ScrollModeControlling: AnyObject {
     var delegate: ScrollModeDelegate? { get set }
     var isActive: Bool { get }
     /// Non-nil when a scroll target has been selected; events should target this point.
-    var scrollTargetPoint: CGPoint? { get }
+    var scrollTargetPoint: GlobalPoint? { get }
 
     func activate()
     func deactivate()
@@ -64,7 +64,7 @@ final class ScrollModeController: ScrollModeControlling {
 
     private(set) var isActive = false
 
-    var scrollTargetPoint: CGPoint? {
+    var scrollTargetPoint: GlobalPoint? {
         switch state {
         case let .scrolling(point, _, _):
             point
@@ -184,7 +184,7 @@ final class ScrollModeController: ScrollModeControlling {
         case idle
         case selecting
         case validating(TargetSnapshot)
-        case scrolling(point: CGPoint, frame: CGRect, target: TargetSnapshot)
+        case scrolling(point: GlobalPoint, frame: CGRect, target: TargetSnapshot)
     }
 
     private let settings: SettingsProviding
@@ -193,7 +193,7 @@ final class ScrollModeController: ScrollModeControlling {
     private let scanCoordinator = LatestScanCoordinator()
     private var state: State = .idle
 
-    private var overlayWindow: ScrollHintOverlayWindow?
+    private var overlayWindow: ScrollHintOverlay?
     private var highlightOverlay: ScrollHighlightOverlay?
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
@@ -226,7 +226,7 @@ final class ScrollModeController: ScrollModeControlling {
         // Multiple results — show hints with centered labels
         elements = scanned
         matcher = HintMatcher(elements: elements)
-        overlayWindow = ScrollHintOverlayWindow()
+        overlayWindow = ScrollHintOverlay()
         overlayWindow?.showHints(elements, hintLabelScale: CGFloat(settings.hintLabelScale))
         delegate?.scrollModeDidActivate()
 
@@ -271,7 +271,7 @@ final class ScrollModeController: ScrollModeControlling {
                 return
             }
 
-            let point = clampToScreen(CGPoint(x: frame.midX, y: frame.midY))
+            let point = ScreenGeometry.current.clamp(GlobalRect(global: frame).center)
             state = .scrolling(point: point, frame: frame, target: element.target)
             highlightOverlay = ScrollHighlightOverlay()
             highlightOverlay?.showHighlight(frame: frame, animated: settings.animationsEnabled)
@@ -323,7 +323,7 @@ final class ScrollModeController: ScrollModeControlling {
             }
             switch result {
             case let .valid(frame):
-                let point = clampToScreen(CGPoint(x: frame.midX, y: frame.midY))
+                let point = ScreenGeometry.current.clamp(GlobalRect(global: frame).center)
                 state = .scrolling(point: point, frame: frame, target: target)
             case .performed:
                 break
@@ -394,9 +394,5 @@ final class ScrollModeController: ScrollModeControlling {
         highlightOverlay = nil
         matcher = nil
         elements = []
-    }
-
-    private func clampToScreen(_ point: CGPoint) -> CGPoint {
-        ScreenGeometry.clampToClosestScreen(point)
     }
 }

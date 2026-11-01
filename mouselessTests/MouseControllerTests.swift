@@ -32,7 +32,7 @@ final class MouseControllerTests: XCTestCase {
         let controller = MouseController.shared
 
         // Reset to known position
-        controller.moveTo(CGPoint(x: 500, y: 500))
+        controller.moveTo(GlobalPoint(x: 500, y: 500))
         let start = controller.currentPosition
 
         // Normal move (speedMultiplier = 1.0)
@@ -41,7 +41,7 @@ final class MouseControllerTests: XCTestCase {
         let normalDelta = afterNormal.x - start.x
 
         // Reset
-        controller.moveTo(CGPoint(x: 500, y: 500))
+        controller.moveTo(GlobalPoint(x: 500, y: 500))
 
         // Fast move (speedMultiplier = 3.0)
         controller.move(vector: CGVector(dx: 1, dy: 0), speedMultiplier: 3.0)
