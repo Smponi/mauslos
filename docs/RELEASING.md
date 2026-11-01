@@ -1,160 +1,102 @@
 # Releasing Mouseless
 
-Read when: cutting a release, changing unsigned packaging, updating Sparkle, Homebrew, or landing-page changelog behavior.
+> read_when: cutting a release, changing packaging/signing, the release workflow, Homebrew, or release notes.
 
-## Pre-Release Checklist
+**Reality check (2026-11-01):** releases are ad-hoc signed, not notarized, have no auto-update and always report
+version `1.0 (1)`. That is a deliberate interim state ([ADR 0004](decisions/0004-ad-hoc-signing.md)); the path to a
+proper 1.0 is [Paket 01](release-1.0/01-distribution-signing-updates.md). The tag `v1.0.0` exists (`cfce568`, May
+2026) but is far behind `master`; the 1.0 plan recommends `0.9.x` / `1.0.0-rc.N` tags until all P0 packages land.
 
-- [ ] All PRs for the release merged to `master`
-- [ ] `swiftlint lint --strict` — zero warnings
-- [ ] `swiftformat . --lint` — no formatting diffs
-- [ ] `xcodebuild build -scheme mouseless -destination 'platform=macOS'` — clean build
-- [ ] `xcodebuild test -scheme mouseless -destination 'platform=macOS'` — all tests pass
-- [ ] Docs updated: any changed behavior/API has corresponding doc update
-- [ ] `ARCHITECTURE.md` module map still accurate
-- [ ] Changelog entry exists: `landing/src/data/releases/vX.Y.Z.md`
+## Pre-release checklist
 
-## Version Bump
+- [ ] Release-relevant work merged to `master`.
+- [ ] `swiftlint lint --strict` — 0 violations.
+- [ ] `swiftformat . --lint` — 0 files to change.
+- [ ] `xcodebuild build -scheme mouseless -destination 'platform=macOS'` and `xcodebuild test …` green **locally** —
+      `ci.yml` does not fail on lint/format/test today ([AGENTS.md § CI reality](../AGENTS.md#ci-reality-read-before-trusting-a-green-check)).
+- [ ] `bin/check-doc-refs` green; docs updated for every behavior change.
+- [ ] Release notes exist: `landing/src/data/releases/vX.Y.Z.md` (the workflow fails without it).
 
-Version is set in the Xcode project. Update `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.pbxproj`, or via Xcode target settings:
+## Version
 
-```bash
-# Check current version
-grep MARKETING_VERSION mouseless.xcodeproj/project.pbxproj
-
-# Or edit in Xcode: Target → General → Identity → Version / Build
-```
-
-Use [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
-
-## Changelog
-
-The landing-page changelog is the release-note source of truth.
-
-1. Add `landing/src/data/releases/vX.Y.Z.md`.
-2. Keep frontmatter complete: `version`, `date`, `title`, `type`, `summary`, `highlights`.
-3. Put user-facing notes first (`Added`, `Improved`, `Fixed`).
-4. Put packaging details last (`Distribution`) when relevant.
-
-The release workflow uses the same Markdown file for GitHub Release notes:
+`MARKETING_VERSION = 1.0` and `CURRENT_PROJECT_VERSION = 1` are fixed in `mouseless.xcodeproj/project.pbxproj`; the
+release scripts do **not** inject the tag. Either bump both in the project before tagging, or accept that the artifact
+says `1.0 (1)`. Automatic injection from the tag is part of Paket 01.
 
 ```bash
-scripts/release/extract-release-notes.sh v1.2.3
+grep -n "MARKETING_VERSION\|CURRENT_PROJECT_VERSION" mouseless.xcodeproj/project.pbxproj
 ```
 
-## Automated GitHub Release
+## Release notes
 
-Pushing a tag starts `.github/workflows/release.yml`:
+Source of truth: `landing/src/data/releases/vX.Y.Z.md` (frontmatter: `version`, `date`, `title`, `type`, `summary`,
+`highlights`; body: Added / Improved / Fixed, then Distribution). `scripts/release/extract-release-notes.sh vX.Y.Z`
+turns it into GitHub release notes. The landing site itself is parked; only this data folder is used.
+
+## Automated GitHub release
+
+Pushing a `v*` tag runs `.github/workflows/release.yml` on `macos-26`:
 
 ```bash
-git tag -a v1.2.3 -m "Release v1.2.3"
-git push origin v1.2.3
+git tag -a vX.Y.Z -m "Release vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
-The default workflow does not require an Apple Developer account.
-
-The workflow:
-
-1. Runs SwiftLint, SwiftFormat, build, and tests.
-2. Extracts notes from `landing/src/data/releases/vX.Y.Z.md`.
-3. Builds a Release app with `CODE_SIGNING_ALLOWED=NO`.
-4. Applies an ad-hoc local code signature with `codesign --sign -`.
-5. Publishes `Mouseless-X.Y.Z.zip` and `.sha256`.
-6. Generates a Homebrew Cask file and appends it to the GitHub Release notes.
-7. Adds Sparkle update signature output when Sparkle key + `sign_update` are available.
+1. SwiftLint `--strict`, SwiftFormat `--lint`, Debug build, tests — real gates here.
+2. Extract release notes.
+3. `scripts/release/package-release.sh vX.Y.Z`: Release build with `CODE_SIGNING_ALLOWED=NO`, then
+   `codesign --force --deep --sign -` (ad hoc), `ditto` zip `Mouseless-X.Y.Z.zip` + `.sha256`.
+4. `scripts/release/homebrew-cask.sh` generates a cask stanza and appends it to the notes.
+5. *Optional, inert today:* if the secret `SPARKLE_PRIVATE_KEY_BASE64` is set **and** Sparkle's `sign_update` is on the
+   runner, an EdDSA signature is appended to the notes as text. There is no Sparkle framework in the app and no
+   appcast, so nothing consumes it.
+6. Publish the GitHub release with the zip and checksum.
 
 Manual packaging uses the same script:
 
 ```bash
-scripts/release/package-release.sh v1.2.3
+scripts/release/package-release.sh vX.Y.Z                       # build + ad-hoc sign + zip
+APP_PATH=/path/to/mouseless.app scripts/release/package-release.sh vX.Y.Z   # package an existing build
+ADHOC_SIGN=0 scripts/release/package-release.sh vX.Y.Z           # skip signing entirely
 ```
 
-This creates an ad-hoc signed, non-notarized artifact. No Apple ID, Apple Developer Program, certificate, or app-specific password is required.
+## What users experience with this artifact
 
-Users may need to open the app once via Finder → right-click → Open. That is expected for non-notarized macOS apps.
-
-To package an already-built app:
-
-```bash
-APP_PATH="/path/to/mouseless.app" scripts/release/package-release.sh v1.2.3
-```
-
-To skip even ad-hoc signing:
-
-```bash
-ADHOC_SIGN=0 scripts/release/package-release.sh v1.2.3
-```
-
-## Optional Developer ID Release
-
-Developer ID signing and notarization are intentionally out of the default path. Add them later only if the project needs a smoother first-launch experience for non-technical users.
-
-That upgrade requires:
-
-- Apple Developer Program membership
-- Developer ID Application certificate
-- Notarization credentials or App Store Connect API key
-- Stapling after notarization
-
-Optional Sparkle secret:
-
-- `SPARKLE_PRIVATE_KEY_BASE64` — base64-encoded Ed25519 private key
+- **Gatekeeper:** first launch is blocked. Since macOS 15 the Finder "right-click → Open" bypass is gone; users must
+  go to System Settings → Privacy & Security → **Open Anyway**. Put this in the release notes.
+- **Translocation:** launched from Downloads, the app runs from a random path; the setup guide warns. Tell users to
+  move it to `/Applications` first.
+- **TCC after updates:** every build has a new ad-hoc identity (designated requirement = cdhash). After updating,
+  Accessibility looks enabled but does not apply; users must remove and re-add Mouseless or run
+  `tccutil reset Accessibility com.phil.mouseless`. Put this in every release note until Paket 01 lands.
+- **Hardened Runtime** is not present in the shipped binary (ad-hoc re-sign without `--options runtime`).
 
 ## Homebrew
 
-Mouseless ships as a Homebrew Cask. The workflow generates `mouseless.rb` from the release artifact:
-
 ```bash
-scripts/release/homebrew-cask.sh \
-  1.2.3 \
-  build/release/Mouseless-1.2.3.zip \
-  https://github.com/philipp/mouseless/releases/download/v1.2.3/Mouseless-1.2.3.zip
+scripts/release/homebrew-cask.sh X.Y.Z build/release/Mouseless-X.Y.Z.zip \
+  https://github.com/<owner>/mouseless/releases/download/vX.Y.Z/Mouseless-X.Y.Z.zip
 ```
 
-Output includes:
+Writes a cask file (4th argument, default `build/release/mouseless.rb`, `app "mouseless.app"`; override with
+`APP_BUNDLE_NAME`) and prints the zip's `sha256`. A personal tap works;
+`homebrew/cask` effectively requires a notarized artifact.
 
-- `sha256` for the zip artifact
-- a complete Cask stanza
-- `app "mouseless.app"` by default
+## Future: Developer ID, notarization, Sparkle (Paket 01)
 
-Override the app bundle name if the product name changes:
+Needs Apple Developer Program membership. Outline: sign with Developer ID + Hardened Runtime + timestamp (no
+`--deep`), `notarytool` + `stapler`, verify with `spctl -a -vv` and `codesign --verify --strict`, inject version from
+the tag, integrate Sparkle 2 (SPM, `SUFeedURL`, `SUPublicEDKey`, appcast via `generate_appcast`), decide bundle id and
+product name **before** the first Sparkle build. Sparkle keys: `SPARKLE_PRIVATE_KEY_FILE` (see `~/.profile`); key
+backup location is noted in `CLAUDE.md`.
 
-```bash
-APP_BUNDLE_NAME="Mouseless.app" scripts/release/homebrew-cask.sh ...
-```
+## Post-release smoke test (manual, on a clean user account)
 
-## Sparkle Appcast
-
-Mouseless uses [Sparkle](https://sparkle-project.org/) for auto-updates.
-
-**Key required:**
-- `SPARKLE_PRIVATE_KEY_FILE` — path to the Ed25519 private key.
-- Key location: `an encrypted offline backup`
-- Check `~/.profile` for the env var.
-
-Sparkle does not require an Apple Developer account. It signs updates with its own Ed25519 key so the app can verify that future downloads are legitimate Mouseless updates.
-
-For non-notarized builds, Sparkle can still protect update integrity. It does not remove the first-launch Gatekeeper friction.
-
-**Manual steps for Sparkle metadata:**
-
-1. Build the release zip.
-2. Sign the update with `sign_update`:
-   ```bash
-   # From Sparkle distribution tools
-   sign_update /path/to/Mouseless.zip --ed-key-file "$SPARKLE_PRIVATE_KEY_FILE"
-   ```
-3. Update `appcast.xml` with the new version entry (signature, URL, version, min OS).
-4. Upload the artifact and updated appcast to the distribution server/CDN.
-
-Prefer the automated workflow when possible. It attaches Sparkle signature output to the GitHub Release notes when CI can access both the key and `sign_update`.
-
-## Post-Release Smoke Test
-
-- [ ] Download the released artifact on a clean machine (or VM).
-- [ ] Grant Accessibility + Input Monitoring permissions.
-- [ ] Verify hint mode, grid mode, action mode, scroll mode all activate.
-- [ ] On a clean profile, verify experimental VIM defaults off and its warning/toggle clearly state V2 risk.
-- [ ] Opt in manually, verify VIM state transitions, then disable and confirm focus/workspace resources quiesce.
-- [ ] Verify Hint and Grid drag complete/cancel in native and Electron apps without a stuck mouse button.
-- [ ] Verify an active drag releases on disable, sleep/wake, Accessibility revoke, and quit.
-- [ ] Verify Sparkle update check finds the new version from the previous release.
+- [ ] Download via Safari (quarantine), move to `/Applications`, *Open Anyway* works.
+- [ ] Setup guide: grant Accessibility → Mouseless starts within ~2 s, no relaunch.
+- [ ] Hint, Grid, Action, Scroll activate with default bindings; practice step completes.
+- [ ] Typing `€`/`@`/accents with the recommended `⌃⌥` activation is unaffected.
+- [ ] Hint and Grid drags complete and cancel in a native and an Electron app without a stuck button.
+- [ ] An active drag releases on pause, sleep/wake, Accessibility revoke and quit.
+- [ ] Fresh profile: VIM is off and its toggle shows the experimental warning; opt in, check Insert/Normal, opt out.
+- [ ] Update from the previous release: note whether the Accessibility grant had to be re-added (expected today).

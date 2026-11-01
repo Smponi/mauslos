@@ -76,8 +76,27 @@ same live validation while scrolling and updates the target point if layout move
 | `gg` within 0.5 s | top burst |
 | Escape / Space / Enter | exit |
 
-Configured scroll keys are also accepted. macOS natural-scroll signs are intentionally inverted relative to content
-movement; see EventTap scroll routing.
+Configured scroll keys are also accepted (bound `scrollUp`/`scrollDown`/`scrollLeft`/`scrollRight` actions).
+Keys are handled in `EventTapManager.handleScrollTargetKey` / `handleScrollJumpKey` / `scrollVectorForScrollMode`.
+
+### Sign convention (inconsistent — Paket 08)
+
+Wheel deltas go out as pixel-unit `CGEvent` scroll events at the validated midpoint.
+
+| Input | `dy` / `dx` posted | Called |
+|---|---|---|
+| `k`, `u` burst (+500), `gg` (+50,000) | positive `dy` | "up" |
+| `j`, `d` burst (−500), `G` (−50,000) | negative `dy` | "down" |
+| `h` | `dx` +1 | "left" |
+| `l` | `dx` −1 | "right" |
+| action `.scrollUp` (default key `B`) | `dy` −1 | named "Scroll Up", same sign as `j` |
+| action `.scrollDown` (default key `V`) | `dy` +1 | named "Scroll Down", same sign as `k` |
+
+`ScrollSettingsView` therefore lists `.scrollDown` under the label "Scroll Up" and vice versa, so the Settings label
+matches the Scroll-Mode meaning while `MouseAction.label`, the menu bar and the README name the enum. Whether "up"
+moves content up with natural scrolling on *and* off has not been verified live. The fix (one semantic direction
+type, one translation point, keymap migration) is
+[release-1.0/08](release-1.0/08-scroll-semantics-settings.md).
 
 ## Verification
 
@@ -87,6 +106,8 @@ PID-bound value identity, visible descendants, and frameless traversal.
 
 ## Limitations
 
+- Zero detected areas end the mode without user feedback (Hint shows a HUD; Scroll does not).
+- Bursts are fixed pixel amounts, not page-relative.
 - Secure Input can disable the global event tap.
 - Electron heuristics can miss or over-identify poorly exposed containers.
 - Multiple overlapping/nested areas are deduplicated and may not all receive hints.

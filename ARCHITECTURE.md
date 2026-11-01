@@ -258,8 +258,10 @@ sequenceDiagram
     T->>T: exitHintMode → resume preparation
 ```
 
-Preparation ([contract](docs/hint-preparation-and-action-streaming.md)): app/window/layout AX notifications, any
-key, mouse button, scroll, display/Space change and sleep/wake **revoke** the current ticket; 200 ms of quiet starts
+Preparation ([contract](docs/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
+(window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, display/Space change,
+sleep/wake and settings changes **revoke** the current ticket (plain key presses do not, except through the AX
+notifications they cause); 200 ms of quiet starts
 a new pre-scan. Epochs (`HintPreparationEpoch`, a `Mutex<UInt64>`) let an observer callback revoke commit authority
 synchronously, before its MainActor task runs. A ticket never authorizes a click; activation always refreshes the
 retained nodes and falls back to discovery on any mismatch.

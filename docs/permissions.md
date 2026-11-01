@@ -63,6 +63,29 @@ App launches
 - `AccessibilityManager.openAccessibilitySettings()` calls `AXIsProcessTrustedWithOptions(prompt: true)` first so the
   app appears in the list, then opens the pane.
 
+## Code identity, TCC and distribution
+
+TCC remembers a grant for a **code identity** (bundle id `com.phil.mouseless` + the signature's designated
+requirement), not for a path.
+
+- **Ad-hoc signed builds** (every release today, [ADR 0004](decisions/0004-ad-hoc-signing.md)) have a designated
+  requirement equal to their cdhash. Each new build is a new identity. After an update the Accessibility switch can
+  still show "on" while `AXIsProcessTrusted()` returns false or the tap fails. Fix: remove the entry (−) and add it again,
+  or `tccutil reset Accessibility com.phil.mouseless`. Input Monitoring is the TCC service `ListenEvent`
+  (`tccutil reset ListenEvent com.phil.mouseless`).
+- **Local Xcode builds** are signed with the development team set in the project; rebuilding usually keeps the identity,
+  but switching between Xcode builds, CI artifacts and `/Applications` copies creates separate entries. Remove stale
+  ones when debugging permission issues.
+- **App Translocation:** a quarantined app launched from Downloads or a disk image runs from a random
+  `/AppTranslocation/` path. `AccessibilityManager.isRunningFromAppTranslocation` detects it; the setup guide asks the
+  user to move the app to `/Applications` (also checked: `isRunningFromApplications`).
+- **Gatekeeper:** builds are not notarized. On current macOS the only way to open them is System Settings → Privacy &
+  Security → *Open Anyway* (the Finder right-click bypass was removed in macOS 15).
+- **Usage strings** (`mouseless/Info.plist`): `NSAccessibilityUsageDescription`, `NSInputMonitoringUsageDescription`;
+  `LSUIElement = true` (no Dock icon).
+- **Test host:** unit tests run inside a separately built `mouseless.app`; it needs its own grant for the opt-in
+  real-app harness (see [testing.md](engineering/testing.md)).
+
 ## Runtime Behavior
 
 ### Accessibility Revoked While Running

@@ -39,8 +39,9 @@ re-resolves and validates PID, identity, and frame immediately before use.
 
 ## Freshness
 
-Hint and Action Mode scan fresh on every activation. Experimental candidates are never presented from a prior result
-snapshot. Action-time resolution still validates current semantic identity and frame before use.
+Action Mode scans fresh on every activation. Hint Mode may start from an idle preparation, but every retained
+candidate is re-read and hit-tested before labels appear ([preparation](hint-preparation-and-action-streaming.md)), so
+experimental candidates are never presented from an unrefreshed snapshot. Action-time resolution still validates current semantic identity and frame before use.
 
 ## Evaluation
 

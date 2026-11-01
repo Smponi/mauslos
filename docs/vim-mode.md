@@ -40,7 +40,7 @@ production-ready in V2.
 ```
 Insert (default)
     │
-    ├── Option key (configurable) ──→ Normal
+    ├── ⌥Esc (modifier configurable) ──→ Normal   (passes through if focus is secure/unknown)
     │                                     │
     │                                     ├── ESC ──→ Insert
     │                                     ├── h/j/k/l ──→ cursor movement (continuous via tick())

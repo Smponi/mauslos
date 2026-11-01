@@ -19,6 +19,14 @@ identifier. The scanner does not re-read the frontmost app and does not keep the
 These attributes ask compatible browser runtimes to expose richer Accessibility state. Unsupported apps can ignore
 them.
 
+**Risk (Paket 07):** the setting defaults to **on**, both attributes are set for *every* frontmost app on its first
+scan (not only Chromium), and they are never reset — not on mode exit, not on disable, not on quit.
+`AXEnhancedUserInterface` is what VoiceOver sets; Chromium-based apps can use noticeably more CPU in that mode, and
+window managers (Rectangle and similar) and window animations can behave differently. `AXManualAccessibility` alone is
+the Electron-documented switch. Planned: set `AXEnhancedUserInterface` only where `AXManualAccessibility` is
+unsupported, reset afterwards, and measure target-app CPU before/after. `HintMode/KnownElectronApps.swift` exists but
+is not referenced anywhere.
+
 ## Deep wrapper trees
 
 Chromium content commonly contains many `AXGroup` and `AXGenericElement` wrappers around an `AXWebArea`.
@@ -52,7 +60,7 @@ Scroll scope additionally recognizes large groups/generic elements with many chi
 Do not use a compatibility or latency claim without a named app version and representative state. Run:
 
 ```bash
-MOUSELESS_AX_PERF_PID=<electron-pid> xcodebuild test -scheme mouseless -destination 'platform=macOS' \
+TEST_RUNNER_MOUSELESS_AX_PERF_PID=<electron-pid> xcodebuild test -scheme mouseless -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO \
   -only-testing:mouselessTests/AccessibilityRealWorkloadHarnessTests/testExplicitPIDRealWorkload
 ```

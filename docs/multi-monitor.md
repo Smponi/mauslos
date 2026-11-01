@@ -1,30 +1,37 @@
 # Multi-Monitor
 
-**Read when:** touching cursor clamping, overlay windows, grid targeting, or anything that maps global AX/UI coordinates into on-screen UI.
+> read_when: touching cursor clamping, overlay windows, grid targeting, or anything that maps global AX/UI coordinates
+> into on-screen UI. The coordinate rules themselves: [engineering/coordinate-systems.md](engineering/coordinate-systems.md).
 
 Key files: `Core/ScreenGeometry.swift`, `Core/MouseController.swift`, `HintMode/HintOverlayWindow.swift`,
 `GridMode/GridModeController.swift`, `GridMode/GridLayoutCache.swift`, `GridMode/GridOverlayWindow.swift`,
 `ScrollMode/ScrollHighlightOverlay.swift`.
 
----
+## Current behavior
 
-## Coordinate Rules
+- **Hint and Scroll overlays** are one borderless window over the AppKit desktop union; targets are placed relative to
+  the AX desktop union, so labels/highlights land correctly on every display.
+- **Scan requests** capture all displays in AX coordinates (`ScreenGeometry.accessibilityScreenFrames()`); targets
+  outside every display are dropped.
+- **Grid** targets the display under the cursor at activation (`ScreenGeometry.activeScreen()`), cached by exact
+  local size in points × columns × rows. Moving to an equal-size display reuses the immutable layout with a new origin.
+- **Cursor movement** keeps an "intended" point so repeated moves can cross gaps between displays, and clamps the
+  warped point to the nearest display.
 
-- AX frames and mouse locations are global desktop coordinates.
-- Full-desktop overlays must use the union of all `NSScreen.frame`s, then convert global rects into window-local rects.
-- Single-monitor overlays (grid, action palette, debug HUD) should pick one target screen first, then render locally inside that screen's frame.
+## Known issue: clamping and Grid mix coordinate systems (Paket 03)
 
-## Current Behavior
-
-- Hint mode and scroll mode span the whole desktop, so labels/highlights can appear on any monitor.
-- Grid mode targets the monitor under the cursor at activation time.
-- Grid layouts are cached by exact local screen size in AppKit points plus columns and rows. A point-size change builds
-  the matching geometry; moving to an equal-size monitor reuses the same immutable local layout and applies the new
-  window origin.
-- Cursor movement clamps to the nearest real display, while keeping an intended point so repeated movement can cross monitor gaps.
+`ScreenGeometry.clampToClosestScreen` clamps a **global (CG/AX, top-left)** point against **AppKit (bottom-left)**
+`NSScreen.frame`s, and Grid computes `cellCenter` in AppKit space before warping it as a CG point. Both are only
+equivalent on the primary display. Consequences on displays above/below the primary or with a different height:
+the cursor cannot reach (or is pulled away from) those displays by keyboard, Grid clicks miss (458 pt in the review's
+1512×982 + 2560×1440 example), and hint clicks there can be clamped to the wrong edge.
+Plan and acceptance criteria: [release-1.0/03](release-1.0/03-multi-monitor-coordinates.md).
 
 ## Gotchas
 
-- `NSScreen.main` is not a safe proxy for "current monitor" in a multi-display setup.
+- `NSScreen.main` is the screen with the key window, not the "current" display. `GridOverlayWindow` still uses it
+  for its initial frame (corrected on update) — don't copy that.
 - A window whose frame starts at a negative origin still gets local SwiftUI coordinates starting at `(0, 0)`.
-- Tests should prefer pure frame arrays over real `NSScreen` instances whenever possible.
+- One union-sized window means large transparent areas on L-shaped layouts and a shared backing store across displays
+  with different scale/HDR; per-display windows are planned.
+- Tests should use pure frame arrays (`ScreenGeometryTests`) rather than real `NSScreen` instances.
