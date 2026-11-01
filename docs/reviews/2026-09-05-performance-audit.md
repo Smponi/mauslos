@@ -1,5 +1,7 @@
 # Mouseless: Performance, Effizienz und sichere Ziele
 
+> **Historisch (Produktcode `e792318`, Nachträge 2026-09-06/07).** Mehrere Befunde sind seitdem behoben (Renderer, sichtbare Kinder, Ziel-Identität, Action-Streaming). Aktuelle Wahrheit: [accessibility-scanning.md](../accessibility-scanning.md), [hint-preparation-and-action-streaming.md](../hint-preparation-and-action-streaming.md), [known-issues.md](../engineering/known-issues.md).
+
 > read_when: planning V1 performance work, changing Hint/Action scanning or caching, measuring 120 Hz responsiveness
 
 Stand: 2026-09-05, Produktcode `e792318`. Native macOS-App; VIM und Landingpage außerhalb des Audits.

@@ -1,5 +1,7 @@
 # Mouseless — Apple Staff Engineering Review
 
+> **Historical (reviewed `cfce5680`, 2026-07-11).** File names such as `ConcurrentAccessibilityScanner`, `HintCacheManager`, `UIChangeWatcher` no longer exist. Current truth: [ARCHITECTURE.md](../../ARCHITECTURE.md), [known-issues.md](../engineering/known-issues.md); current assessment: [2026-10-31 senior review](2026-10-31-senior-apple-review.html).
+
 > `read_when`: planning release readiness, changing event routing, AX scanning, drag behavior, overlays, settings,
 > CI, privacy, or open-source governance.
 >
