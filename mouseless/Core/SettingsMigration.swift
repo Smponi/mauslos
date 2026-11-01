@@ -33,6 +33,8 @@ enum SettingsMigration {
         static let activationSide = "activationModifierSide"
         static let activationMatchPolicy = "activationMatchPolicy"
         static let activationChangeNotice = "activationChangeNotice"
+        /// Set once the launch HUD for `activationChangeNotice` was shown; the menu bar card stays until dismissed.
+        static let activationChangeAnnounced = "activationChangeAnnounced"
         /// Pre-multi-modifier single choice; folded into `activationFlags` by v2.
         static let legacySelectedModifier = "selectedModifier"
     }

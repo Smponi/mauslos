@@ -181,15 +181,46 @@ struct OnboardingStepHeader: View {
 /// A keyboard key drawn like a physical cap. Used in instructions and the cheat sheet.
 struct KeyCap: View {
     let label: String
+    /// Side word under one-sided modifiers ("right"); macOS has no glyph for the right ⌥.
+    var caption: String?
+    var isLit = false
 
     var body: some View {
-        Text(label)
-            .font(.system(.body, design: .rounded).weight(.medium))
-            .frame(minWidth: 26)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(.background, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
-            .shadow(color: .primary.opacity(0.12), radius: 0, y: 1)
+        VStack(spacing: 0) {
+            Text(label)
+                .font(.system(.body, design: .rounded).weight(.medium))
+            if let caption {
+                Text(caption)
+                    .font(.system(size: 8, weight: .semibold, design: .rounded))
+                    .textCase(.uppercase)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(minWidth: 26)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            isLit ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.background),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 6)
+            .strokeBorder(isLit ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator)))
+        .shadow(color: .primary.opacity(0.12), radius: 0, y: 1)
+        .scaleEffect(isLit ? 1.06 : 1)
+        .animation(.spring(duration: 0.18), value: isLit)
+    }
+}
+
+// MARK: - ActivationKeyCaps
+
+/// Key caps for the activation keys in display order, with the side caption.
+struct ActivationKeyCaps: View {
+    let activation: ActivationModifierSet
+    var isLit = false
+
+    var body: some View {
+        ForEach(activation.displayKeys) { key in
+            KeyCap(label: key.symbol, caption: activation.sideCaption, isLit: isLit)
+        }
     }
 }

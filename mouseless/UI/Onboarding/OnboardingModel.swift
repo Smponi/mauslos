@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -116,12 +117,13 @@ struct PracticeEvaluator {
 
 // MARK: - ShortcutChoice
 
-/// Activation presets offered during setup. The recommendation avoids combinations that type characters
-/// (⌥ alone: € @ accents) and avoids the VoiceOver modifier when VoiceOver is running.
+/// Activation presets offered during setup (ADR 0008). Right ⌥ is recommended for everyone: with exact matching it
+/// never captures typing on the left ⌥, ⌘⌥ shortcuts, window-manager ⌃⌥ combos or VoiceOver's ⌃⌥ keys.
 enum ShortcutChoice: Hashable, Identifiable {
-    case controlOption
+    case rightOption
     case controlShift
-    case optionOnly
+    case controlOption
+    case eitherOption
     case custom
 
     // MARK: - Internal
@@ -132,25 +134,56 @@ enum ShortcutChoice: Hashable, Identifiable {
 
     var modifiers: ActivationModifierSet? {
         switch self {
-        case .controlOption: ActivationModifierSet(keys: [.control, .option])
+        case .rightOption: .default
         case .controlShift: ActivationModifierSet(keys: [.control, .shift])
-        case .optionOnly: ActivationModifierSet(keys: [.option])
+        case .controlOption: ActivationModifierSet(keys: [.control, .option])
+        case .eitherOption: .legacyDefault
         case .custom: nil
         }
     }
 
-    static func recommended(voiceOverEnabled: Bool) -> Self {
-        voiceOverEnabled ? .controlShift : .controlOption
+    static func recommended(voiceOverEnabled _: Bool) -> Self {
+        .rightOption
     }
 
+    /// With VoiceOver, ⌃⌥ (VoiceOver's own keys) is not offered as a preset; it stays reachable via Custom.
     static func choices(voiceOverEnabled: Bool) -> [Self] {
-        let recommended = recommended(voiceOverEnabled: voiceOverEnabled)
-        let others: [Self] = [.controlOption, .controlShift].filter { $0 != recommended }
-        return [recommended] + others + [.optionOnly, .custom]
+        voiceOverEnabled
+            ? [.rightOption, .controlShift, .eitherOption, .custom]
+            : [.rightOption, .controlShift, .controlOption, .eitherOption, .custom]
     }
 
     static func matching(_ modifiers: ActivationModifierSet) -> Self {
-        [.controlOption, .controlShift, .optionOnly].first { $0.modifiers == modifiers } ?? .custom
+        [.rightOption, .controlShift, .controlOption, .eitherOption].first { $0.modifiers == modifiers } ?? .custom
+    }
+}
+
+// MARK: - ActivationKeyProbe
+
+/// What the setup guide's live key check shows while the user presses modifiers.
+enum ActivationKeyProbe: Equatable {
+    case waiting
+    case recognized
+    /// Right key family, wrong side (left ⌥ while right ⌥ is configured).
+    case otherSide
+    case otherModifiers
+
+    // MARK: - Internal
+
+    /// nil when no modifier is held: the view keeps the last result on screen.
+    static func evaluate(rawFlags: UInt64, activation: ActivationModifierSet) -> Self? {
+        let flags = CGEventFlags(rawValue: rawFlags)
+        if activation.allowsEntry(flags, policy: .exact) {
+            return .recognized
+        }
+        let held = rawFlags & ModifierFlagMask.generic
+        guard held != 0 else {
+            return nil
+        }
+        if held == activation.rawValue, activation.side != .either {
+            return .otherSide
+        }
+        return .otherModifiers
     }
 }
 

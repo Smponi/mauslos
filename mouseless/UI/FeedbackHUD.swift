@@ -35,6 +35,11 @@ final class FeedbackHUD: UserFeedbackPresenting {
     var displayDuration: Duration = .seconds(2.5)
 
     func present(_ feedback: UserFeedback) {
+        present(feedback, duration: displayDuration)
+    }
+
+    /// Longer notices (e.g. the one-time activation change) stay up for `duration`.
+    func present(_ feedback: UserFeedback, duration: Duration) {
         guard let screen = ScreenGeometry.activeScreen() ?? ScreenGeometry.primaryScreen() else {
             logWarn(.hintMode, "Feedback HUD skipped: no screen available")
             return
@@ -76,8 +81,8 @@ final class FeedbackHUD: UserFeedbackPresenting {
         presentationID &+= 1
         let currentID = presentationID
         dismissTask?.cancel()
-        dismissTask = Task { @MainActor [weak self, displayDuration] in
-            try? await Task.sleep(for: displayDuration)
+        dismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: duration)
             guard !Task.isCancelled else {
                 return
             }
