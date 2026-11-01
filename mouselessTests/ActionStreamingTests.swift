@@ -142,7 +142,8 @@ final class ActionStreamingTests: XCTestCase {
             } else {
                 controller.executeSelected()
             }
-            try await waitUntil { mouse.moveToCallCount == 1 }
+            // Hover first, click after the policy's hover lead.
+            try await waitUntil { mouse.clicks.count == 1 }
             XCTAssertEqual(mouse.moveToCalledWith, [GlobalPoint(x: 60, y: 35)])
             XCTAssertEqual(mouse.clickCallCount, contextMenu ? 0 : 1)
             XCTAssertEqual(mouse.rightClickCallCount, contextMenu ? 1 : 0)

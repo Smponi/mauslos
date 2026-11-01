@@ -37,9 +37,12 @@ enum SettingsMigration {
         static let activationChangeAnnounced = "activationChangeAnnounced"
         /// Pre-multi-modifier single choice; folded into `activationFlags` by v2.
         static let legacySelectedModifier = "selectedModifier"
+        /// Points per 16-ms tick; replaced by `pointerSpeed` (points per second) in v3.
+        static let legacyCursorSpeed = "cursorSpeed"
+        static let pointerSpeed = "pointerSpeed"
     }
 
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     /// Mode bindings introduced in v1. Added to existing mappings only where key and action are both unused.
     static let introducedModeBindings: [(keyCode: UInt16, action: MouseAction)] = [
@@ -58,6 +61,9 @@ enum SettingsMigration {
         }
         if storedVersion < 2 {
             migrateToVersion2(defaults: defaults)
+        }
+        if storedVersion < 3 {
+            migrateToVersion3(defaults: defaults)
         }
         defaults.set(currentVersion, forKey: Key.version)
     }
@@ -131,6 +137,18 @@ enum SettingsMigration {
         // Users who have not finished the setup guide see the new model there instead.
         if defaults.bool(forKey: Key.onboardingCompleted) {
             defaults.set(notice.rawValue, forKey: Key.activationChangeNotice)
+        }
+    }
+
+    /// Motion engine (ADR 0009): speed is points per second, not per timer tick. A stored slider value keeps its
+    /// proportion (default 20 → 1 250 pt/s); an untouched default stays absent and picks up the new default.
+    private static func migrateToVersion3(defaults: UserDefaults) {
+        guard let legacy = defaults.object(forKey: Key.legacyCursorSpeed) as? Double else {
+            return
+        }
+        defaults.removeObject(forKey: Key.legacyCursorSpeed)
+        if defaults.object(forKey: Key.pointerSpeed) == nil {
+            defaults.set(PointerSpeed.converted(fromLegacyCursorSpeed: legacy), forKey: Key.pointerSpeed)
         }
     }
 }

@@ -61,6 +61,16 @@
         }
       }
     },
+    "Acceleration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschleunigung"
+          }
+        }
+      }
+    },
     "Access granted — Mouseless is running." : {
       "localizations" : {
         "de" : {
@@ -451,6 +461,16 @@
         }
       }
     },
+    "Fast" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnell"
+          }
+        }
+      }
+    },
     "Get Started" : {
       "localizations" : {
         "de" : {
@@ -691,6 +711,16 @@
         }
       }
     },
+    "Moves at a constant speed. Add ⇧ while moving for fine control." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt sich mit gleichbleibender Geschwindigkeit. Halte zusätzlich ⇧ für feine Bewegungen."
+          }
+        }
+      }
+    },
     "Needs Accessibility Access" : {
       "localizations" : {
         "de" : {
@@ -867,6 +897,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle einen Scrollbereich oder durchsuche alle Aktionen der aktuellen App."
+          }
+        }
+      }
+    },
+    "Pointer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiger"
+          }
+        }
+      }
+    },
+    "Pointer Speed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigergeschwindigkeit"
           }
         }
       }
@@ -1151,6 +1201,16 @@
         }
       }
     },
+    "Slow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsam"
+          }
+        }
+      }
+    },
     "Start Using Mouseless" : {
       "localizations" : {
         "de" : {
@@ -1177,6 +1237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird gestartet …"
+          }
+        }
+      }
+    },
+    "Starts slow for precision and speeds up the longer you hold a movement key. Add ⇧ while moving for fine control." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet langsam für Präzision und wird schneller, je länger du eine Bewegungstaste hältst. Halte zusätzlich ⇧ für feine Bewegungen."
           }
         }
       }

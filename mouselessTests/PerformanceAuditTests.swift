@@ -213,34 +213,41 @@ final class PerformanceAuditTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testMovementCadenceMeasurement() async throws {
-        try requireAudit()
-        let mouse = MockMouseController()
-        let manager = EventTapManager(
-            mouseController: mouse, settings: MockSettings(), hintController: MockHintController(),
-            gridController: MockGridController(), actionController: ActionModeController()
-        )
-        manager.movementVectors[0] = CGVector(dx: 1, dy: 0)
-        let start = CACurrentMediaTime()
-        manager.startTimerIfNeeded()
-        try await Task.sleep(for: .seconds(1))
-        manager.stopTimer()
-        let elapsed = CACurrentMediaTime() - start
-        record("movement elapsed_ms=\(elapsed * 1000) calls=\(mouse.moveCallCount) " +
-            "effective_hz=\(Double(mouse.moveCallCount) / elapsed)")
+    func requireAudit() throws {
+        guard ProcessInfo.processInfo.environment["MOUSELESS_PERFORMANCE_AUDIT"] == "1" else {
+            throw XCTSkip("Opt-in performance audit; see docs/reviews/2026-09-05-performance-audit.md")
+        }
+    }
+
+    func makeHints(count: Int) -> [HintableElement] {
+        (0..<count).map { index in
+            HintableElement(
+                frame: CGRect(x: index % 20 * 70, y: index / 20 * 45, width: 55, height: 30),
+                hint: "a\(index)", description: "Action \(index)", displayText: nil,
+                isTextElement: false, role: "AXButton"
+            )
+        }
+    }
+
+    func report(_ name: String, samples: [Double]) {
+        let sorted = samples.sorted()
+        let median = sorted[sorted.count / 2]
+        let p95 = sorted[Int(ceil(Double(sorted.count) * 0.95)) - 1]
+        record("\(name) n=\(samples.count) p50_ms=\(median) p95_ms=\(p95) raw_ms=\(samples)")
+    }
+
+    func record(_ text: String) {
+        let attachment = XCTAttachment(string: text)
+        attachment.name = "Performance audit"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        logInfo(.accessibility, "PERF-AUDIT \(text)")
     }
 
     // MARK: - Private
 
     private var desktop: CGRect {
         CGRect(x: 0, y: 0, width: 1512, height: 982)
-    }
-
-    private func requireAudit() throws {
-        guard ProcessInfo.processInfo.environment["MOUSELESS_PERFORMANCE_AUDIT"] == "1" else {
-            throw XCTSkip("Opt-in performance audit; see docs/reviews/2026-09-05-performance-audit.md")
-        }
     }
 
     private func request(scope: AccessibilityScanScope) -> ScanRequest {
@@ -254,35 +261,10 @@ final class PerformanceAuditTests: XCTestCase {
         )
     }
 
-    private func makeHints(count: Int) -> [HintableElement] {
-        (0..<count).map { index in
-            HintableElement(
-                frame: CGRect(x: index % 20 * 70, y: index / 20 * 45, width: 55, height: 30),
-                hint: "a\(index)", description: "Action \(index)", displayText: nil,
-                isTextElement: false, role: "AXButton"
-            )
-        }
-    }
-
     private func presentation(selected: String?) -> HintOverlayPresentation {
         HintOverlayPresentation(
             typed: "", isContextMenu: false, selectedHint: selected, targetHint: nil,
             isDragging: false, selectedIsTextElement: false, hintLabelScale: 1
         )
-    }
-
-    private func report(_ name: String, samples: [Double]) {
-        let sorted = samples.sorted()
-        let median = sorted[sorted.count / 2]
-        let p95 = sorted[Int(ceil(Double(sorted.count) * 0.95)) - 1]
-        record("\(name) n=\(samples.count) p50_ms=\(median) p95_ms=\(p95) raw_ms=\(samples)")
-    }
-
-    private func record(_ text: String) {
-        let attachment = XCTAttachment(string: text)
-        attachment.name = "Performance audit"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        logInfo(.accessibility, "PERF-AUDIT \(text)")
     }
 }

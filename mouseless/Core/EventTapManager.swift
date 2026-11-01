@@ -56,6 +56,9 @@ class EventTapManager {
         actionController: ActionModeControlling,
         scrollController: ScrollModeControlling? = nil,
         dragEventPoster: (any DragEventPosting)? = nil,
+        frameDriver: (any FrameDriving)? = nil,
+        clickPolicy: ClickPolicy = .standard,
+        displayGeometry: @escaping () -> DisplayGeometry = { ScreenGeometry.current },
         clock: @escaping () -> CFTimeInterval = CACurrentMediaTime,
         isSecureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
         onActionExecuted: ((String, UInt16) -> Void)? = nil,
@@ -70,6 +73,9 @@ class EventTapManager {
         self.actionController = actionController
         self.scrollController = scrollController ?? ScrollModeController()
         interactionSession = InteractionSession(eventPoster: dragEventPoster ?? SystemDragEventPoster())
+        self.frameDriver = frameDriver ?? DisplayLinkFrameDriver()
+        self.clickPolicy = clickPolicy
+        self.displayGeometry = displayGeometry
         self.clock = clock
         self.isSecureInputEnabled = isSecureInputEnabled
         self.onActionExecuted = onActionExecuted
@@ -118,10 +124,19 @@ class EventTapManager {
     var isRunning = false
 
     var mode: AppMode = .inactive
-    // Cached action vectors for pressed keys (avoids lookup in 60fps tick)
+    /// Unit vectors of held motion keys; the frame clock sums them (no settings lookup per frame).
     var movementVectors: [UInt16: CGVector] = [:]
     var scrollVectors: [UInt16: CGVector] = [:]
-    var displayTimer: DispatchSourceTimer?
+    /// Display-synchronized clock; runs only while a motion key is held.
+    let frameDriver: any FrameDriving
+    let clickPolicy: ClickPolicy
+    let displayGeometry: () -> DisplayGeometry
+    /// Per-hold motion state; rebuilt from a settings snapshot when the clock starts.
+    var pointerMotion = PointerMotionModel(profile: PointerMotionProfile(cruiseSpeed: 1250, accelerates: true))
+    var scrollMotion = ScrollMotionModel(profile: ScrollMotionProfile(speed: 625, accelerates: true, maxFactor: 3))
+    var lastFrameTimestamp: CFTimeInterval?
+    /// ⇧ currently held (precision speed).
+    var isPrecisionHeld = false
 
     /// Key-downs the command layer consumed; their key-ups (and auto-repeats) are consumed too, whatever happened
     /// to the modifiers or the mode in between.
@@ -250,8 +265,7 @@ class EventTapManager {
         consumedKeyDowns.removeAll()
         activationGesture.reset()
         pendingG = false
-        stopTimer()
-        mouseController.stopScrolling()
+        stopMotion()
         mouseController.invalidatePositionCache()
         switch interactionSession.cleanup(reason: reason) {
         case .inactive,

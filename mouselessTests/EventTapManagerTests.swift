@@ -221,14 +221,15 @@ final class EventTapManagerTests: XCTestCase {
         fixture.manager.movementVectors[1] = CGVector(dx: 1, dy: 0)
         fixture.manager.scrollVectors[2] = CGVector(dx: 0, dy: 1)
         fixture.manager.pendingG = true
-        fixture.manager.startTimerIfNeeded()
-        fixture.manager.gridModeDidClick(action: .leftClick)
+        fixture.manager.startMotionIfNeeded()
+        // The click waits for the hover lead; stopping must cancel it.
+        fixture.manager.performClick(.left, at: GlobalPoint(x: 10, y: 10))
 
         fixture.manager.stop(reason: .appDisabled)
         await fixture.manager.drain()
 
         XCTAssertFalse(fixture.manager.isRunning)
-        XCTAssertNil(fixture.manager.displayTimer)
+        XCTAssertFalse(fixture.frames.isRunning)
         XCTAssertTrue(fixture.manager.movementVectors.isEmpty)
         XCTAssertTrue(fixture.manager.scrollVectors.isEmpty)
         XCTAssertFalse(fixture.manager.pendingG)
@@ -237,7 +238,6 @@ final class EventTapManagerTests: XCTestCase {
         XCTAssertEqual(fixture.action.deactivateCallCount, 1)
         XCTAssertEqual(fixture.scroll.deactivateCallCount, 1)
         XCTAssertEqual(fixture.vim.deactivateCallCount, 1)
-        XCTAssertEqual(fixture.mouse.stopScrollingCallCount, 1)
         XCTAssertEqual(fixture.mouse.clickCallCount, 0)
     }
 
@@ -310,6 +310,7 @@ final class EventTapManagerTests: XCTestCase {
         let action = TestActionModeController()
         let scroll = TestScrollModeController()
         let poster = EventTapRecordingDragEventPoster()
+        let frames = ManualFrameDriver()
         let manager = EventTapManager(
             mouseController: mouse,
             settings: settings,
@@ -319,6 +320,8 @@ final class EventTapManagerTests: XCTestCase {
             actionController: action,
             scrollController: scroll,
             dragEventPoster: poster,
+            frameDriver: frames,
+            displayGeometry: { DisplayGeometry(appKitFrames: [CGRect(x: 0, y: 0, width: 1512, height: 982)]) },
             onUnexpectedStop: onUnexpectedStop
         )
         return DragFixture(
@@ -330,7 +333,8 @@ final class EventTapManagerTests: XCTestCase {
             vim: vim,
             action: action,
             scroll: scroll,
-            poster: poster
+            poster: poster,
+            frames: frames
         )
     }
 
@@ -382,6 +386,7 @@ private struct DragFixture {
     let action: TestActionModeController
     let scroll: TestScrollModeController
     let poster: EventTapRecordingDragEventPoster
+    let frames: ManualFrameDriver
 }
 
 // MARK: - EventTapRecordingDragEventPoster
@@ -466,6 +471,6 @@ extension EventTapManagerTests {
 
         XCTAssertEqual(fixture.manager.mode, .command)
         XCTAssertEqual(fixture.manager.movementVectors.count, 1)
-        fixture.manager.stopTimer()
+        fixture.manager.stopMotion()
     }
 }

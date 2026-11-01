@@ -8,7 +8,7 @@ extension EventTapManager {
         prepareForModeEntry()
         mode = .hint
         movementVectors.removeAll() // Stop movement
-        stopTimer()
+        stopMotion()
 
         if inDragMode {
             interactionSession.beginDrag(
@@ -42,7 +42,7 @@ extension EventTapManager {
         prepareForModeEntry()
         mode = .grid
         movementVectors.removeAll()
-        stopTimer()
+        stopMotion()
 
         if inDragMode {
             interactionSession.beginDrag(
@@ -77,7 +77,7 @@ extension EventTapManager {
         prepareForModeEntry()
         mode = .action
         movementVectors.removeAll()
-        stopTimer()
+        stopMotion()
         actionController.activate()
     }
 
@@ -105,16 +105,14 @@ extension EventTapManager {
         mode = .scroll
         movementVectors.removeAll()
         scrollVectors.removeAll()
-        stopTimer()
-        mouseController.stopScrolling()
+        stopMotion()
         scrollController.activate()
     }
 
     func exitScrollMode() {
         scrollVectors.removeAll()
         pendingG = false
-        stopTimer()
-        mouseController.stopScrolling()
+        stopMotion()
         scrollController.deactivate()
         mode = .inactive
         hintController.resumePreparation()
@@ -139,8 +137,7 @@ extension EventTapManager {
         movementVectors.removeAll()
         scrollVectors.removeAll()
         pendingG = false
-        stopTimer()
-        mouseController.stopScrolling()
+        stopMotion()
         interactionSession.cleanup(reason: reason)
     }
 

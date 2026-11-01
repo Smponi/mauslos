@@ -9,7 +9,10 @@ import CoreGraphics
 import Foundation
 
 protocol SettingsProviding: AnyObject {
-    var cursorSpeed: Double { get }
+    /// Keyboard pointer cruise speed in points per second (`PointerMotionProfile`).
+    var pointerSpeed: Double { get }
+    /// Hold-time ramp from 0.4× to 4× `pointerSpeed`; off = constant speed.
+    var pointerAcceleration: Bool { get }
     var activationModifiers: ActivationModifierSet { get }
     var activationModifierFlags: CGEventFlags { get }
     var activationMatchPolicy: ActivationMatchPolicy { get }

@@ -85,7 +85,9 @@ class UserSettings: ObservableObject, SettingsProviding {
     ]
 
     // --- Einstellungen ---
-    @AppStorage("cursorSpeed") var cursorSpeed = 20.0
+    /// Points per second (ADR 0009). Migration v3 converts the old `cursorSpeed` (points per 16-ms tick).
+    @AppStorage("pointerSpeed") var pointerSpeed = PointerSpeed.defaultValue
+    @AppStorage("pointerAcceleration") var pointerAcceleration = true
     @AppStorage("hintCharacters") var hintCharacters = "asdfghjkl"
 
     /// Hint Tiefe (30 default wegen Electron-Apps mit tiefer Verschachtelung)

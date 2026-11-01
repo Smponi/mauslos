@@ -30,7 +30,7 @@ enum ScreenGeometry {
     }
 
     static func screen(for display: DisplayGeometry.Display) -> NSScreen? {
-        NSScreen.screens.first { displayID(of: $0) == display.id }
+        NSScreen.screens.first { $0.displayID == display.id }
     }
 
     /// Global display frames for scan requests.
@@ -76,12 +76,8 @@ enum ScreenGeometry {
         }
     }
 
-    private static func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
-        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
-    }
-
     private static func description(of screen: NSScreen) -> DisplayGeometry.ScreenDescription? {
-        guard let id = displayID(of: screen) else {
+        guard let id = screen.displayID else {
             return nil
         }
         return DisplayGeometry.ScreenDescription(
