@@ -1,0 +1,93 @@
+import Foundation
+@testable import mouseless
+import XCTest
+
+final class SettingsMigrationTests: XCTestCase {
+    // MARK: - Internal
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    func testFreshInstallTurnsDebugOverlayOffAndLeavesOnboardingPending() {
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.object(forKey: SettingsMigration.Key.showDebugOverlay) as? Bool, false)
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.onboardingCompleted))
+        XCTAssertNil(defaults.data(forKey: SettingsMigration.Key.keyMapping))
+        XCTAssertEqual(defaults.integer(forKey: SettingsMigration.Key.version), SettingsMigration.currentVersion)
+    }
+
+    func testExplicitDebugOverlayChoiceIsKept() {
+        defaults.set(true, forKey: SettingsMigration.Key.showDebugOverlay)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.object(forKey: SettingsMigration.Key.showDebugOverlay) as? Bool, true)
+    }
+
+    func testExistingMappingGainsModeBindingsOnlyOnFreeKeys() throws {
+        // F already used by the user; grid bound elsewhere; scroll unbound and S free.
+        let legacy: [UInt16: MouseAction] = [
+            0x03: .click,
+            0x2D: .gridMode,
+            0x10: .moveLeft,
+        ]
+        try store(legacy)
+
+        SettingsMigration.run(defaults: defaults)
+
+        let migrated = try loadMapping()
+        XCTAssertEqual(migrated[0x03], .click, "User's F binding must survive")
+        XCTAssertEqual(migrated[0x05], nil, "Grid already bound; G stays free")
+        XCTAssertEqual(migrated[0x2D], .gridMode)
+        XCTAssertEqual(migrated[0x01], .scrollMode)
+        XCTAssertFalse(migrated.values.contains(.hintMode), "Hint's default key is taken; never steal it")
+        XCTAssertEqual(defaults.object(forKey: SettingsMigration.Key.onboardingCompleted) as? Bool, true)
+    }
+
+    func testMigrationRunsOnlyOnce() throws {
+        try store([0x10: .moveLeft])
+        SettingsMigration.run(defaults: defaults)
+
+        // User removes the added binding afterwards; a later launch must not re-add it.
+        var edited = try loadMapping()
+        edited[0x03] = nil
+        try store(edited)
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertNil(try loadMapping()[0x03])
+    }
+
+    func testFreshDefaultsBindAllPrimaryModes() {
+        let actions = Set(UserSettings.defaultKeyMapping.values)
+        for action in [MouseAction.hintMode, .gridMode, .scrollMode, .actionMode] {
+            XCTAssertTrue(actions.contains(action), "\(action) must be reachable without Settings")
+        }
+        XCTAssertEqual(
+            SettingsMigration.addingIntroducedModeBindings(to: UserSettings.defaultKeyMapping),
+            UserSettings.defaultKeyMapping
+        )
+    }
+
+    // MARK: - Private
+
+    private let suiteName = "SettingsMigrationTests.\(UUID().uuidString)"
+    /// Replaced by an isolated suite in setUp; never written while it is the placeholder.
+    private var defaults = UserDefaults()
+
+    private func store(_ mapping: [UInt16: MouseAction]) throws {
+        try defaults.set(JSONEncoder().encode(mapping), forKey: SettingsMigration.Key.keyMapping)
+    }
+
+    private func loadMapping() throws -> [UInt16: MouseAction] {
+        let data = try XCTUnwrap(defaults.data(forKey: SettingsMigration.Key.keyMapping))
+        return try JSONDecoder().decode([UInt16: MouseAction].self, from: data)
+    }
+}

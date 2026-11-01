@@ -17,7 +17,8 @@
 
 - **TCC category:** `Privacy_InputMonitoring`
 - **Why:** `CGEvent.tapCreate` for the session event tap can fail without it even if Accessibility is already granted
-- **Current behavior:** Mouseless does not preflight this separately on launch; missing Input Monitoring is usually discovered only when event tap creation fails
+- **Current behavior:** not preflighted; only surfaced when tap creation fails despite Accessibility trust (setup guide
+  stage `eventTapUnavailable`)
 - **Info.plist key:** `NSInputMonitoringUsageDescription`
 - **Settings URL:** `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_InputMonitoring`
 
@@ -31,61 +32,46 @@
 
 ---
 
-## Current Startup Flow
+## Startup Flow
 
-This section documents the code as it exists today.
+`PermissionFlow` (`mouseless/App/PermissionFlow.swift`) is the single state machine for "is Mouseless allowed to run".
+It is pure logic with injected `isTrusted`, `isRuntimeRunning` and `startRuntime` closures (tested in
+`PermissionFlowTests`). Stages:
+
+| Stage | Meaning | UI |
+|---|---|---|
+| `needsAccessibility` | `AXIsProcessTrusted()` is false | numbered steps, Open System Settings, drag tile, waiting spinner |
+| `starting` | trusted; event tap being created (or one failure, often a TCC race right after granting) | spinner |
+| `ready` | runtime running | check mark, Continue enabled, VoiceOver announcement |
+| `eventTapUnavailable` | trusted, but tap creation failed twice in a row | Input Monitoring + `tccutil reset Accessibility <bundle id>` help; keeps retrying |
 
 ```
 App launches
     │
-    ▼
-AXIsProcessTrusted()?
+    ├── trusted?  ── yes ──► PermissionFlow.refresh() → runtime.start()
+    │                           ├── started → running (setup guide only if never completed / forced)
+    │                           └── tap failed → setup guide opens on the Accessibility step
     │
-    ├── No
-    │     │
-    │     ├── AppDelegate shows onboarding window
-    │     ├── Onboarding offers:
-    │     │     - Open System Settings (Accessibility)
-    │     │     - Check Again
-    │     └── After Accessibility is granted:
-    │           "Restart & Get Started" relaunches the app
-    │
-    └── Yes
-          │
-          ▼
-      AppDelegate.startEventTap()
-          │
-          ▼
-      CGEvent.tapCreate(...)
-          │
-          ├── success → Mouseless starts normally
-          └── nil     → permission alert with:
-                        - Open Accessibility Settings
-                        - Open Input Monitoring
+    └── no ──► setup guide (Welcome → Accessibility → Activation Keys → Practice → Done)
+                 while visible: refresh() every 1 s
+                 trust appears → runtime starts within ≤ 1 s poll + start time, no relaunch
 ```
 
----
-
-## Important Reality Notes
-
-- `AccessibilityManager.requestAccess()` exists, but the current app flow does not call it during startup
-- The current onboarding flow is Accessibility-first; it does not proactively walk the user through Input Monitoring
-- Input Monitoring problems are surfaced later through the startup failure alert in `AppDelegate.showPermissionAlert()`
-- The onboarding relaunch uses a shell `sleep 0.5; open "$0"` workaround so macOS actually starts a new instance after termination
-
----
+- Polling runs **only while the setup window is visible** and stops once `ready`.
+- `com.apple.AXEnabledChanged` also triggers `refresh()` on grant (unless the user paused Mouseless from the menu).
+- There is no relaunch path anymore (the old `/bin/sh sleep 0.5; open` workaround is gone).
+- `AccessibilityManager.openAccessibilitySettings()` calls `AXIsProcessTrustedWithOptions(prompt: true)` first so the
+  app appears in the list, then opens the pane.
 
 ## Runtime Behavior
 
 ### Accessibility Revoked While Running
 
-`DistributedNotificationCenter` posts `com.apple.AXEnabledChanged`.
+`DistributedNotificationCenter` posts `com.apple.AXEnabledChanged`. On revocation `AppDelegate`:
 
-Current behavior in `AppDelegate.setupAccessibilityObserver()`:
-
-- If trust is revoked, Mouseless cancels the active mode, releases any active drag, and stops the event tap
-- The app shows an alert and offers to open Accessibility Settings
-- Re-granting permission still requires a relaunch for a clean restart path
+- stops the runtime (`accessibilityPermissionRevoked`: cancels the active mode, releases any drag, disables the tap);
+- opens the setup guide on the Accessibility step (non-modal, no alert);
+- resumes automatically when trust returns — no relaunch.
 
 ### Sleep and termination
 
@@ -110,19 +96,25 @@ Current behavior:
 ## Code References
 
 - Startup decision: [mouseless/AppDelegate.swift](../mouseless/AppDelegate.swift)
+- Permission state machine: [mouseless/App/PermissionFlow.swift](../mouseless/App/PermissionFlow.swift)
 - Permission helpers: [mouseless/Core/AccessibilityManager.swift](../mouseless/Core/AccessibilityManager.swift)
-- Onboarding UI: [mouseless/UI/OnboardingWindow.swift](../mouseless/UI/OnboardingWindow.swift)
+- Setup guide UI: [mouseless/UI/Onboarding/](../mouseless/UI/Onboarding/)
 - Event tap startup: [mouseless/Core/EventTapManager.swift](../mouseless/Core/EventTapManager.swift)
 
 ---
 
 ## Troubleshooting
 
-**Onboarding appears immediately**
-→ Accessibility is not trusted yet, or the app was relaunched before the setting fully applied.
+**Setup guide appears immediately**
+→ Accessibility is not trusted yet, the guide was never completed, or it was forced via
+`-MouselessForceOnboarding YES`.
 
 **Accessibility is granted, but Mouseless still cannot start**
-→ Check Input Monitoring next. Current code surfaces this through the startup alert after `CGEvent.tapCreate` fails.
+→ The guide switches to Input Monitoring help after two failed tap attempts. If the entry is stale (app moved or
+re-signed), remove it with − or run `tccutil reset Accessibility com.phil.mouseless`, then grant again.
+
+**Nothing happens when pressing the hint key on "Click Me" during practice**
+→ The activation keys must be held while pressing the hint key. Zero hints or an unresponsive app show a short HUD.
 
 **`AXUIElement` calls return `AXErrorCannotComplete -25211`**
 → App Sandbox is enabled somewhere in the target configuration. It must be off.

@@ -39,7 +39,7 @@ AppDelegate
   -> MouselessRuntime
        -> input session (EventTapManager)
             -> CGEvent tap + run-loop source
-            -> Hint/Grid/Action/Scroll mode controllers and overlays
+            -> Hint/Grid/Action/Scroll mode controllers and overlays (incl. hint feedback HUD, dismissed on quiesce)
             -> mode scan, selection, validation, execution, and delayed-effect tasks
             -> movement/scroll vectors, display timer, pending gg state
             -> VIM controller, leader timer, workspace/wake observers, SecureFocusMonitor (explicit opt-in only)
@@ -50,8 +50,9 @@ AppDelegate
             -> VIM indicator
 ```
 
-`AppDelegate` continues to own the menu/popover, application-wide Accessibility permission observation, and application
-termination trigger. Those resources exist whether Mouseless is enabled or disabled and therefore do not belong to a
+`AppDelegate` continues to own the menu/popover, application-wide Accessibility permission observation
+(`PermissionFlow`, see [permissions.md](permissions.md)), the setup guide window, and the application termination
+trigger. Those resources exist whether Mouseless is enabled or disabled and therefore do not belong to a
 running session.
 
 ## State machine

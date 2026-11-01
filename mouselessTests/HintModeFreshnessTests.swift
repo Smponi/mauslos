@@ -22,6 +22,72 @@ final class HintModeFreshnessTests: XCTestCase {
         await access.completeScan()
         await controller.drain()
     }
+
+    @MainActor
+    func testEmptyScanShowsAnnouncedFeedbackAndCancels() async {
+        let access = SuspendedHintAccess()
+        let feedback = RecordingFeedback()
+        let controller = HintModeController(
+            access: access,
+            workspace: HintWorkspace(pid: 32),
+            feedback: feedback
+        )
+
+        controller.activate()
+        await access.waitUntilScanStarted()
+        await access.completeScan()
+        await controller.drain()
+
+        XCTAssertFalse(controller.isActive)
+        XCTAssertEqual(feedback.presented.map(\.title), [HintFeedback.noTargets(gridKey: nil).title])
+    }
+
+    @MainActor
+    func testScanFailureShowsFeedback() async {
+        let feedback = RecordingFeedback()
+        let controller = HintModeController(
+            access: FailingHintAccess(),
+            workspace: HintWorkspace(pid: 33),
+            feedback: feedback
+        )
+
+        controller.activate()
+        await controller.drain()
+
+        XCTAssertFalse(controller.isActive)
+        XCTAssertEqual(feedback.presented.map(\.title), [HintFeedback.scanFailed(gridKey: nil).title])
+    }
+}
+
+// MARK: - RecordingFeedback
+
+@MainActor
+private final class RecordingFeedback: UserFeedbackPresenting {
+    private(set) var presented: [UserFeedback] = []
+
+    func present(_ feedback: UserFeedback) {
+        presented.append(feedback)
+    }
+
+    func dismiss() {}
+}
+
+// MARK: - FailingHintAccess
+
+private actor FailingHintAccess: AccessibilityAccessing {
+    struct ScanError: Error {}
+
+    func scan(_: ScanRequest) async throws -> ScanSnapshot {
+        throw ScanError()
+    }
+
+    func perform(_: TargetOperationRequest) async -> TargetOperationResult {
+        .unsupported
+    }
+
+    func focusedRole(for _: pid_t) async -> String? {
+        nil
+    }
 }
 
 // MARK: - HintWorkspace

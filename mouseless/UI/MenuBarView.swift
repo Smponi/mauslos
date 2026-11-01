@@ -12,73 +12,43 @@ import SwiftUI
 struct MenuBarView: View {
     // MARK: - Internal
 
-    let runtimeState: MouselessRuntimeState
+    let status: MenuBarStatus
     let onToggle: () -> Void
+    let onShowSetup: () -> Void
     let onQuit: () -> Void
 
-    /// Notwendig um die keys zu holen
     @ObservedObject var settings = UserSettings.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "cursorarrow.motionlines")
-                    .font(.title2)
-                    .foregroundColor(.accentColor)
-
-                VStack(alignment: .leading) {
-                    Text("Mouseless")
-                        .font(.headline)
-                    Text(statusLabel)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-
-                Spacer()
-
-                Circle()
-                    .fill(runtimeState == .running ? Color.green : Color.red)
-                    .frame(width: 8, height: 8)
-            }
+            header
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Hold \(settings.activationModifiers.symbolLabel) to activate")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                HStack(spacing: 12) {
-                    // DYNAMISCHE LABELS
-                    KeyHint(
-                        keys: "\(settings.keyLabel(for: .moveLeft)) \(settings.keyLabel(for: .moveDown)) \(settings.keyLabel(for: .moveUp)) \(settings.keyLabel(for: .moveRight))",
-                        label: "Move"
-                    )
-
-                    KeyHint(
-                        keys: settings.keyLabel(for: .click),
-                        label: "Click"
-                    )
-                }.font(.caption2)
-
-                HStack(spacing: 12) {
-                    KeyHint(keys: settings.keyLabel(for: .rightClick), label: "Right Click")
-
-                    KeyHint(keys: settings.keyLabel(for: .doubleClick), label: "Double Click")
-                }
-                .font(.caption2)
+            if status.showsSetupInsteadOfToggle {
+                Text("Mouseless needs Accessibility access before it can respond to your keyboard.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                keyHints
             }
 
             Divider()
 
             HStack {
-                Button(toggleLabel) {
-                    onToggle()
+                Button(status.toggleTitle) {
+                    if status.showsSetupInsteadOfToggle {
+                        onShowSetup()
+                    } else {
+                        onToggle()
+                    }
                 }
-                .disabled(runtimeState == .starting || runtimeState == .stopping)
+                .disabled(!status.isToggleEnabled)
 
                 Spacer()
-                Button("Settings") {
+
+                Button("Settings…") {
                     SettingsWindowManager.shared.showSettings()
                 }
 
@@ -89,38 +59,57 @@ struct MenuBarView: View {
                 }
             }
             .buttonStyle(.plain)
-            .foregroundColor(.accentColor)
+            .foregroundStyle(.tint)
+
+            Button("Setup Guide…", action: onShowSetup)
+                .buttonStyle(.plain)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .padding()
+        .frame(width: 300)
     }
 
     // MARK: - Private
 
-    private var statusLabel: String {
-        switch runtimeState {
-        case .disabled:
-            "Disabled"
-        case .starting:
-            "Enabling…"
-        case .running:
-            "Active"
-        case .stopping:
-            "Disabling…"
-        case .failed:
-            "Cleanup failed"
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 32, height: 32)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Mouseless")
+                    .font(.headline)
+                Label(status.title, systemImage: status.badgeSymbolName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .symbolRenderingMode(.hierarchical)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(status.accessibilityLabel)
+
+            Spacer()
         }
     }
 
-    private var toggleLabel: String {
-        switch runtimeState {
-        case .running:
-            "Disable"
-        case .failed:
-            "Retry Disable"
-        case .disabled,
-             .starting,
-             .stopping:
-            "Enable"
+    private var keyHints: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Hold \(settings.activationModifiers.displaySymbols) and press:")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(
+                columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                alignment: .leading,
+                spacing: 6
+            ) {
+                ForEach(MenuBarKeyHint.hints(keyLabel: settings.boundKeyLabel(for:))) { hint in
+                    KeyHint(keys: hint.keys, label: hint.label)
+                }
+            }
+            .font(.caption2)
         }
     }
 }
@@ -134,12 +123,14 @@ struct KeyHint: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(keys)
+                .monospaced()
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.2))
-                .cornerRadius(3)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 3))
             Text(label)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(keys)")
     }
 }

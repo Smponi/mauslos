@@ -13,6 +13,10 @@ extension Notification.Name {
     // VIM mode state
     static let vimModeStateChanged = Notification.Name("vimModeStateChanged")
     static let vimLeaderSequenceUpdated = Notification.Name("vimLeaderSequenceUpdated")
+
+    /// Posted right before a hint selection clicks its target. Local only; the setup guide uses it to confirm
+    /// that the practice click came from a hint and not from the mouse.
+    static let hintTargetSelected = Notification.Name("hintTargetSelected")
 }
 
 // MARK: - SettingsNotification

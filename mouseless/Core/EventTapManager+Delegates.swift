@@ -18,6 +18,7 @@ extension EventTapManager: HintModeDelegate {
             return
         }
         mouseController.moveTo(point)
+        NotificationCenter.default.post(name: .hintTargetSelected, object: nil)
 
         // Validation has just completed. Keep move and click adjacent on the MainActor.
         if let clickConfig = settings.modeClickConfig.hintMode[0x31] {
