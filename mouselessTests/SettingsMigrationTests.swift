@@ -76,6 +76,86 @@ final class SettingsMigrationTests: XCTestCase {
         )
     }
 
+    // MARK: Version 2 — activation model
+
+    func testFreshInstallGetsNoActivationWritesAndNoNotice() {
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.activationFlags), "UserSettings stores right ⌥")
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.activationChangeNotice))
+    }
+
+    func testStoredPlainOptionMovesToRightOptionWithNotice() throws {
+        try store([0x10: .moveLeft])
+        defaults.set(ModifierKey.option.rawValue, forKey: SettingsMigration.Key.activationFlags)
+        defaults.set(ModifierKey.option.rawValue, forKey: SettingsMigration.Key.legacySelectedModifier)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.integer(forKey: SettingsMigration.Key.activationFlags), ModifierKey.option.rawValue)
+        XCTAssertEqual(defaults.string(forKey: SettingsMigration.Key.activationSide), ModifierSide.right.rawValue)
+        XCTAssertEqual(
+            defaults.string(forKey: SettingsMigration.Key.activationChangeNotice),
+            ActivationChangeNotice.movedToRightOption.rawValue
+        )
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.legacySelectedModifier))
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.activationMatchPolicy), "exact is the default")
+    }
+
+    func testChosenCombinationIsKeptAndOnlyMatchedExactly() throws {
+        try store([0x10: .moveLeft])
+        let controlOption = ModifierKey.control.rawValue | ModifierKey.option.rawValue
+        defaults.set(controlOption, forKey: SettingsMigration.Key.activationFlags)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.integer(forKey: SettingsMigration.Key.activationFlags), controlOption)
+        XCTAssertEqual(defaults.string(forKey: SettingsMigration.Key.activationSide), ModifierSide.either.rawValue)
+        XCTAssertEqual(
+            defaults.string(forKey: SettingsMigration.Key.activationChangeNotice),
+            ActivationChangeNotice.exactMatching.rawValue
+        )
+    }
+
+    func testLegacySingleModifierIsFoldedIn() throws {
+        try store([0x10: .moveLeft])
+        defaults.set(ModifierKey.command.rawValue, forKey: SettingsMigration.Key.legacySelectedModifier)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.integer(forKey: SettingsMigration.Key.activationFlags), ModifierKey.command.rawValue)
+        XCTAssertEqual(defaults.string(forKey: SettingsMigration.Key.activationSide), ModifierSide.either.rawValue)
+    }
+
+    func testMappingWithoutStoredActivationRanOnOptionDefault() throws {
+        try store([0x10: .moveLeft])
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.integer(forKey: SettingsMigration.Key.activationFlags), ModifierKey.option.rawValue)
+        XCTAssertEqual(defaults.string(forKey: SettingsMigration.Key.activationSide), ModifierSide.right.rawValue)
+    }
+
+    func testUnfinishedSetupGetsNoNotice() {
+        defaults.set(ModifierKey.option.rawValue, forKey: SettingsMigration.Key.activationFlags)
+        defaults.set(1, forKey: SettingsMigration.Key.version)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.string(forKey: SettingsMigration.Key.activationSide), ModifierSide.right.rawValue)
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.activationChangeNotice))
+    }
+
+    func testExplicitSideIsNeverOverwritten() throws {
+        try store([0x10: .moveLeft])
+        defaults.set(ModifierKey.option.rawValue, forKey: SettingsMigration.Key.activationFlags)
+        defaults.set(ModifierSide.left.rawValue, forKey: SettingsMigration.Key.activationSide)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.string(forKey: SettingsMigration.Key.activationSide), ModifierSide.left.rawValue)
+    }
+
     // MARK: - Private
 
     private let suiteName = "SettingsMigrationTests.\(UUID().uuidString)"

@@ -9,7 +9,25 @@ extension ActivationModifierSet {
         return order.filter(keys.contains)
     }
 
+    /// "⌃ ⌥", or "Right ⌥" for a one-sided activation (macOS has no separate glyph for the right-hand keys).
     var displaySymbols: String {
-        displayKeys.map(\.symbol).joined(separator: " ")
+        let symbols = displayKeys.map(\.symbol).joined(separator: " ")
+        switch side {
+        case .either:
+            return symbols
+        case .left:
+            return String(localized: "Left \(symbols)")
+        case .right:
+            return String(localized: "Right \(symbols)")
+        }
+    }
+
+    /// Short side word for key-cap captions; nil when either side counts.
+    var sideCaption: String? {
+        switch side {
+        case .either: nil
+        case .left: String(localized: "left")
+        case .right: String(localized: "right")
+        }
     }
 }

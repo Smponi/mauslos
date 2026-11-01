@@ -3,9 +3,23 @@
 //  mouseless
 //
 //  One-time upgrades of persisted settings. Runs before UserSettings loads its values.
+//  Never log here: the logger reads `UserSettings.shared`, which is still initializing (recursive dispatch_once
+//  crash on launch).
 //
 
 import Foundation
+
+// MARK: - ActivationChangeNotice
+
+/// What the one-time notice after migration v2 tells an upgraded user.
+enum ActivationChangeNotice: String {
+    /// Stored activation was plain ⌥ (code default or chosen — indistinguishable): now right ⌥ only.
+    case movedToRightOption
+    /// Any other activation: kept, now matched exactly.
+    case exactMatching
+}
+
+// MARK: - SettingsMigration
 
 enum SettingsMigration {
     // MARK: - Internal
@@ -15,9 +29,15 @@ enum SettingsMigration {
         static let showDebugOverlay = "showDebugOverlay"
         static let keyMapping = "keyMapping"
         static let onboardingCompleted = "onboardingCompleted"
+        static let activationFlags = "activationModifierFlags"
+        static let activationSide = "activationModifierSide"
+        static let activationMatchPolicy = "activationMatchPolicy"
+        static let activationChangeNotice = "activationChangeNotice"
+        /// Pre-multi-modifier single choice; folded into `activationFlags` by v2.
+        static let legacySelectedModifier = "selectedModifier"
     }
 
-    static let currentVersion = 1
+    static let currentVersion = 2
 
     /// Mode bindings introduced in v1. Added to existing mappings only where key and action are both unused.
     static let introducedModeBindings: [(keyCode: UInt16, action: MouseAction)] = [
@@ -33,6 +53,9 @@ enum SettingsMigration {
         }
         if storedVersion < 1 {
             migrateToVersion1(defaults: defaults)
+        }
+        if storedVersion < 2 {
+            migrateToVersion2(defaults: defaults)
         }
         defaults.set(currentVersion, forKey: Key.version)
     }
@@ -74,6 +97,38 @@ enum SettingsMigration {
             return
         }
         defaults.set(encoded, forKey: Key.keyMapping)
-        logInfo(.settings, "Migrated key mapping: added \(migrated.count - mapping.count) mode bindings")
+    }
+
+    /// Activation model v2 (ADR 0008). Every install switches to exact matching (the `activationMatchPolicy`
+    /// default). A stored plain ⌥ cannot be told apart from the old code default — `loadActivationModifiers` wrote
+    /// it on first launch — so it moves to right ⌥: same key family, left ⌥ types again. Everything else is kept.
+    private static func migrateToVersion2(defaults: UserDefaults) {
+        let storedFlags = defaults.integer(forKey: Key.activationFlags)
+        let legacyFlags = defaults.object(forKey: Key.legacySelectedModifier) as? Int ?? 0
+        let hasMapping = defaults.data(forKey: Key.keyMapping) != nil
+        defaults.removeObject(forKey: Key.legacySelectedModifier)
+
+        let knownFlags = storedFlags != 0 ? storedFlags : legacyFlags
+        guard knownFlags != 0 || hasMapping else {
+            return // fresh install: UserSettings stores the new default
+        }
+        // An install with a mapping but no stored activation ran on the old ⌥ code default.
+        let flags = knownFlags != 0 ? knownFlags : ModifierKey.option.rawValue
+        defaults.set(flags, forKey: Key.activationFlags)
+
+        let notice: ActivationChangeNotice
+        if flags == ModifierKey.option.rawValue, defaults.object(forKey: Key.activationSide) == nil {
+            defaults.set(ModifierSide.right.rawValue, forKey: Key.activationSide)
+            notice = .movedToRightOption
+        } else {
+            if defaults.object(forKey: Key.activationSide) == nil {
+                defaults.set(ModifierSide.either.rawValue, forKey: Key.activationSide)
+            }
+            notice = .exactMatching
+        }
+        // Users who have not finished the setup guide see the new model there instead.
+        if defaults.bool(forKey: Key.onboardingCompleted) {
+            defaults.set(notice.rawValue, forKey: Key.activationChangeNotice)
+        }
     }
 }

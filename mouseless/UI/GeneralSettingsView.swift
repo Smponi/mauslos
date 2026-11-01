@@ -20,18 +20,7 @@ struct GeneralSettingsView: View {
                     }
             }
 
-            Section("Activation") {
-                ActivationShortcutRecorder(
-                    title: "Activation Shortcut",
-                    selection: Binding(
-                        get: { settings.activationModifiers },
-                        set: { settings.updateActivationModifiers($0) }
-                    )
-                )
-                Text("Hold this shortcut to enable Mouseless commands. 1, 2, or 3 modifier keys.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
+            ActivationSettingsSection()
 
             Section("Modes") {
                 Toggle("Hint Mode", isOn: $settings.hintModeEnabled)

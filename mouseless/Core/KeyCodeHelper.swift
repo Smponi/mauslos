@@ -1,27 +1,23 @@
-import Carbon.HIToolbox
 import Foundation
 
 /// Helper for converting keycodes to displayable characters using the current keyboard layout
 enum KeyCodeHelper {
     // MARK: - Internal
 
-    /// Returns the character for a keycode using the current keyboard layout
+    /// Label for a key code in the current layout (cached; follows input source changes).
     static func character(for keyCode: UInt16) -> String {
-        // Special keys that need symbols (before keyboard layout check)
+        character(for: keyCode, in: KeyboardLayoutMonitor.shared.layout)
+    }
+
+    /// Label for a key code in `layout`: visible symbol for special keys, layout character for letters/digits,
+    /// a fixed name otherwise.
+    static func character(for keyCode: UInt16, in layout: KeyboardLayout?) -> String {
         if let specialSymbol = specialKeySymbol(for: keyCode) {
             return specialSymbol
         }
-
-        // Try to get character from current keyboard layout
-        if let char = characterFromKeyboardLayout(keyCode: keyCode) {
-            // Don't return invisible characters
-            let trimmed = char.trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty {
-                return char.uppercased()
-            }
+        if let label = layout?.label(for: keyCode) {
+            return label
         }
-
-        // Fallback to static mapping for special keys
         return fallbackName(for: keyCode)
     }
 
@@ -40,53 +36,12 @@ enum KeyCodeHelper {
         case 0x24: "↩" // Return/Enter
         case 0x33: "⌫" // Delete/Backspace
         case 0x35: "⎋" // Escape
+        case 0x7B: "←"
+        case 0x7C: "→"
+        case 0x7D: "↓"
+        case 0x7E: "↑"
         default: nil
         }
-    }
-
-    /// Get character from current keyboard layout using Carbon APIs
-    private static func characterFromKeyboardLayout(keyCode: UInt16) -> String? {
-        guard let keyboard = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-              let layoutData = TISGetInputSourceProperty(keyboard, kTISPropertyUnicodeKeyLayoutData)
-        else {
-            return nil
-        }
-
-        let keyboardLayout = unsafeBitCast(layoutData, to: CFData.self)
-        let keyboardLayoutPtr = CFDataGetBytePtr(keyboardLayout)
-        let layoutPtr = unsafeBitCast(keyboardLayoutPtr, to: UnsafePointer<UCKeyboardLayout>.self)
-
-        var deadKeyState: UInt32 = 0
-        var chars = [UniChar](repeating: 0, count: 4)
-        var actualLength = 0
-
-        let status = UCKeyTranslate(
-            layoutPtr,
-            keyCode,
-            UInt16(kUCKeyActionDisplay),
-            0, // No modifiers
-            UInt32(LMGetKbdType()),
-            OptionBits(kUCKeyTranslateNoDeadKeysBit),
-            &deadKeyState,
-            chars.count,
-            &actualLength,
-            &chars
-        )
-
-        guard status == noErr, actualLength > 0 else {
-            return nil
-        }
-
-        let character = String(utf16CodeUnits: chars, count: actualLength)
-
-        // Filter out control characters
-        if character.unicodeScalars.first?.isASCII == true,
-           let scalar = character.unicodeScalars.first,
-           scalar.value < 32 {
-            return nil
-        }
-
-        return character.isEmpty ? nil : character
     }
 
     /// Fallback names for special keys

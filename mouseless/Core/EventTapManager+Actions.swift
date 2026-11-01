@@ -88,16 +88,6 @@ extension EventTapManager {
         }
     }
 
-    func handleKeyUp(action _: MouseAction, keyCode: UInt16) {
-        movementVectors.removeValue(forKey: keyCode)
-        scrollVectors.removeValue(forKey: keyCode)
-
-        if movementVectors.isEmpty, scrollVectors.isEmpty {
-            stopTimer()
-            mouseController.stopScrolling()
-        }
-    }
-
     // MARK: - Lo
 
     func startTimerIfNeeded() {

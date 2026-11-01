@@ -49,7 +49,7 @@ struct ActivationShortcutRecorder: View {
         if isRecording {
             return "Hold your modifiers together, then release. We'll ask once before saving."
         }
-        return "Supports 1 to 3 modifier keys. Best for combos like ⌘ ⌥ or ⌃ ⌥ ⇧."
+        return String(localized: "A single key remembers its side (right ⌥). Combinations work with either side.")
     }
 
     private var recorderBackground: some ShapeStyle {
@@ -122,8 +122,8 @@ struct ActivationShortcutRecorder: View {
             }
         } else {
             HStack(spacing: 10) {
-                ForEach(currentDisplaySelection.keys, id: \.id) { key in
-                    modifierKeyPill(for: key)
+                ForEach(currentDisplaySelection.displayKeys, id: \.id) { key in
+                    modifierKeyPill(for: key, side: currentDisplaySelection.side)
                 }
             }
         }
@@ -147,8 +147,8 @@ struct ActivationShortcutRecorder: View {
                 .font(.title3.weight(.semibold))
 
             HStack(spacing: 10) {
-                ForEach(pendingSelection.keys, id: \.id) { key in
-                    modifierKeyPill(for: key)
+                ForEach(pendingSelection.displayKeys, id: \.id) { key in
+                    modifierKeyPill(for: key, side: pendingSelection.side)
                 }
             }
 
@@ -156,7 +156,7 @@ struct ActivationShortcutRecorder: View {
                 .font(.body)
                 .foregroundColor(.secondary)
 
-            Text("Only the full combo will activate Mouseless.")
+            Text("Only exactly these keys will activate Mouseless.")
                 .font(.caption)
                 .foregroundColor(.secondary)
 
@@ -180,12 +180,12 @@ struct ActivationShortcutRecorder: View {
         .presentationCompactAdaptation(.sheet)
     }
 
-    private func modifierKeyPill(for key: ModifierKey) -> some View {
+    private func modifierKeyPill(for key: ModifierKey, side: ModifierSide) -> some View {
         VStack(spacing: 4) {
             Text(key.symbol)
                 .font(.system(size: 20, weight: .bold, design: .rounded))
 
-            Text(key.name)
+            Text(pillCaption(for: key, side: side))
                 .font(.caption2.weight(.medium))
         }
         .frame(minWidth: 72)
@@ -195,6 +195,14 @@ struct ActivationShortcutRecorder: View {
             RoundedRectangle(cornerRadius: 12)
                 .fill(pillBackgroundColor)
         )
+    }
+
+    private func pillCaption(for key: ModifierKey, side: ModifierSide) -> String {
+        switch side {
+        case .either: key.name
+        case .left: String(localized: "Left \(key.name)")
+        case .right: String(localized: "Right \(key.name)")
+        }
     }
 
     private func toggleRecording() {
@@ -270,5 +278,5 @@ struct ActivationShortcutRecorder: View {
 }
 
 private func activationSelection(from flags: NSEvent.ModifierFlags) -> ActivationModifierSet {
-    ActivationModifierSet(rawValue: UInt64(flags.rawValue))
+    ActivationModifierSet.recorded(fromRawFlags: UInt64(flags.rawValue))
 }

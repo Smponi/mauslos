@@ -399,7 +399,7 @@ private final class EventTapRecordingDragEventPoster: DragEventPosting {
 // MARK: - TestActionModeController
 
 @MainActor
-private final class TestActionModeController: ActionModeControlling {
+final class TestActionModeController: ActionModeControlling {
     weak var delegate: ActionModeDelegate?
     private(set) var isActive = false
     private(set) var deactivateCallCount = 0
@@ -417,7 +417,7 @@ private final class TestActionModeController: ActionModeControlling {
 // MARK: - TestScrollModeController
 
 @MainActor
-private final class TestScrollModeController: ScrollModeControlling {
+final class TestScrollModeController: ScrollModeControlling {
     weak var delegate: ScrollModeDelegate?
     private(set) var isActive = false
     private(set) var deactivateCallCount = 0

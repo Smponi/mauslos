@@ -12,6 +12,10 @@ protocol SettingsProviding: AnyObject {
     var cursorSpeed: Double { get }
     var activationModifiers: ActivationModifierSet { get }
     var activationModifierFlags: CGEventFlags { get }
+    var activationMatchPolicy: ActivationMatchPolicy { get }
+    /// Tap the activation modifiers alone to show hints (hold = command layer).
+    var tapToShowHints: Bool { get }
+    var activationTapThreshold: Double { get }
     var hintCharacters: String { get }
     var hintScanningDepth: Int { get }
     var gridRightClickModifier: ModifierKey { get }
