@@ -30,7 +30,7 @@ scrolling
 ```
 
 `scrollTargetPoint` is nil in idle, selecting, and validating states. It becomes visible to
-`EventTapManager.tick()` only after the common Accessibility runtime returns a freshly validated target frame.
+`EventTapManager.motionFrame(_:)` (display-clock scroll frames, ADR 0009) only after the common Accessibility runtime returns a freshly validated target frame.
 
 ## Detection
 

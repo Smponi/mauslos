@@ -20,7 +20,7 @@ xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALL
 
 List methods with `grep -n "func test" mouselessTests/<File>.swift`.
 
-After Paket 03: 51 Swift files, 333 test methods, of which 12 are opt-in and skip by default.
+After Paket 05: 54 Swift files, 360 test methods, of which 13 are opt-in and skip by default.
 
 ### Things to know before you run
 
@@ -52,16 +52,20 @@ After Paket 03: 51 Swift files, 333 test methods, of which 12 are opt-in and ski
 | Action | `ActionSearchPipelineTests`, `ActionStreamingTests`, `ActionModeTaskDrainTests`, `ActionOverlayWindowTests` |
 | Grid / Scroll | `GridModeControllerTests`, `GridModeMultiDisplayTests`, `GridLayoutCacheTests`, `ScrollModeTargetValidationTests` |
 | Displays / coordinates | `DisplayGeometryTests` (`DisplayArrangement` fixtures: beside, above, below, diagonal, negative origin, mixed scale) |
-| Mouse / clicks | `MouseControllerTests`, `ClickConfigTests`, `ClickIntegrationTests` |
+| Mouse / clicks | `MouseControllerTests` (recorded event sequences: click state per click type, moves, scroll), `ClickConfigTests`, `ClickIntegrationTests` |
+| Motion | `PointerMotionModelTests` (curve, 60/120 Hz/dropped frames, precision, scroll remainder), `MotionEngineTests` (keys → frame clock → output, idle = no clock, display retarget, hover-then-click) |
 | VIM | `SecureFocusMonitorTests`, `VIMProductPolicyTests` |
 | Dead code (to delete with it, Paket 10) | `KeyBindingsTests`, `ActionTests` |
-| Opt-in | `AccessibilityRealWorkloadHarnessTests`, `PerformanceAuditTests`, `OnboardingSnapshotTests`, `SettingsSnapshotTests` (+ measurement methods inside `HintPreparation*Tests`, `AccessibilityVisibleTraversalTests`) |
+| Opt-in | `AccessibilityRealWorkloadHarnessTests`, `PerformanceAuditTests` (+ `PerformanceAuditTests+Motion`: real display link fps/distance/idle, per-display hint overlay), `OnboardingSnapshotTests`, `SettingsSnapshotTests` (+ measurement methods inside `HintPreparation*Tests`, `AccessibilityVisibleTraversalTests`) |
 
 ## Seams and fakes
 
 | You test… | Inject | Where |
 |---|---|---|
 | routing / mode glue | `MockMouseController`, `MockSettings`, `MockHintController`, `MockGridController`, `MockVIMModeController` (`TestSupport/MockDependencies.swift`); recording `DragEventPosting` (in `EventTapManagerTests`, `InteractionSessionTests`) | → `EventTapManager.init(mouseController:settings:…)` |
+| motion / clicks | `ManualFrameDriver` (fire frames at chosen timestamps), fixture `displayGeometry`, `ClickPolicy.immediate` | → `EventTapManager.init(…frameDriver:clickPolicy:displayGeometry:)` |
+| event posting | `RecordingMouseEventPoster` (in `MouseControllerTests`), injected clock | → `MouseController.init(poster:geometry:clock:)` |
+| displays | `DisplayArrangement` / `DisplayGeometry(appKitFrames:)` (in `DisplayGeometryTests`) | → `GridModeController(displayUnderCursor:)`, `HintOverlay(geometry:)` |
 | scanner logic | `FixtureAXTransport` / `FixtureAXNode` (in-memory AX tree), controllable clock | `AccessibilityScannerTestFixtures.swift` |
 | changing trees (preparation, staleness) | `MutableAXFixture` | `TestSupport/MutableAXFixture.swift` |
 | mode controllers end-to-end | a real `AccessibilityScanner` over fixtures + fake `WorkspaceApplicationProviding` + fake `AccessibilityChangeObserving` | see `HintPreparationLifecycleTests`, `TargetSelectionRegressionTests` |
@@ -71,7 +75,7 @@ After Paket 03: 51 Swift files, 333 test methods, of which 12 are opt-in and ski
 | Grid overlay layout | an isolated `GridLayoutCache` | `GridLayoutCacheTests` |
 
 Prefer the protocol seam over touching `UserSettings.shared`. Where production code reads the singleton directly
-(`MouseController`, `Logger`, runtime presentation), the test inevitably reads real defaults — note that in the test.
+(`Logger`, runtime presentation), the test inevitably reads real defaults — note that in the test.
 
 Regression rule: every bug fix gets a test that fails before the fix (see `TargetSelectionRegressionTests` for the
 pattern: reproduce through the real controller + scanner path with fixtures).

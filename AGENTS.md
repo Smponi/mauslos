@@ -90,7 +90,11 @@ Paths relative to `mouseless/`. ★ = read first.
 | | ★ `Core/ActivationModifiers.swift` | `ActivationModifierSet` (keys + `ModifierSide`), `ActivationMatchPolicy`, entry/in-layer rules |
 | | `Core/ActivationGestureDetector.swift` | pure tap-vs-hold state machine; `KeyCodeSet` (allocation-free key pairing) |
 | | `Core/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`) |
-| | `Core/MouseController.swift` | cursor warp, clicks, scroll events; `MouseController.shared` |
+| | `Core/MouseController.swift` | posts `mouseMoved`, clicks, scroll via `MouseEventPosting`; tracks last posted position |
+| | ★ `Core/EventTapManager+Motion.swift` | display-clock motion loop: key vectors → models → pointer/scroll; precision ⇧; hover-then-click |
+| | `Core/PointerMotionModel.swift` | pure pt/s ramp + scroll px/s model (closed-form integral, frame-rate independent); `PointerSpeed` |
+| | `Core/MouseEvents.swift` | `MouseClick` (the one click engine), `ClickPolicy`, synthetic event values, `SystemMouseEventPoster` |
+| | `Core/FrameDriver.swift` | `FrameDriving`; `DisplayLinkFrameDriver` (`NSScreen.displayLink`, runs only while keys are held) |
 | | `Core/MouseAction.swift` | `MouseAction`, `ModifierKey`, `MouseButton`, `ClickActionConfig`, `ModeClickConfig` |
 | | `Core/KeyMapEditor.swift`, `Core/KeyBindingAdvisor.swift` | pure key-map edits (multi-key, conflicts, reset); binding warnings |
 | | ★ `Core/UserSettings.swift` | `ObservableObject` settings singleton (`@AppStorage` + JSON blobs) |
@@ -139,7 +143,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (51 Swift files, 333 test methods after Paket 03); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (54 Swift files, 360 test methods after Paket 05); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-placeholder-icon.swift`,
 `scripts/release/*.sh`.
@@ -173,6 +177,9 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-p
 12. **Activation: entry rule ≠ in-layer rule, no timers.** `allowsEntry` (exact by default, side-aware) opens the
     layer; `allowsStaying` (⇧ tolerated) keeps it. Tap detection is `ActivationGestureDetector` with an injected
     clock — never a timer in the tap callback. [ADR 0008](docs/decisions/0008-activation-model.md).
+13. **Motion is time-based on the display clock.** Displacement comes from `PointerMotionModel`/`ScrollMotionModel` with
+    the frame interval — never pixels per tick, never a `DispatchSourceTimer`. The clock runs only while a motion key
+    is held. Pointer moves post events (`mouseMoved`/`leftMouseDragged`), not warps. ADR 0009.
 
 ## Pitfalls (known, real)
 
@@ -187,7 +194,10 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-p
   `ScrollSettingsView` therefore shows `.scrollDown` under the label "Scroll Up". Default `B` = `.scrollUp`. Paket 08.
 - **Grid right-click modifier is ignored with default click config:** `gridModeDidSelectPosition` prefers
   `modeClickConfig.gridMode[0x31]` (set by default) over `GridClickAction`. (Code-read; not live-verified.)
-- **Hot paths read `UserSettings.shared` directly** (`MouseController` per tick, `Logger`, presentation) despite DI.
+- **Hot paths read `UserSettings.shared` directly** (`Logger`, presentation) despite DI. Motion takes a settings
+  snapshot per hold; never read settings per frame.
+- **Clicks after Hint/Grid/Action arrive 20 ms after the move** (`ClickPolicy.hoverLead`, `scheduleDelayedEffect`).
+  Tests that expect the click synchronously inject `.immediate` or await the pending effect.
 - **Settings changes have three channels:** `@AppStorage` writes, `@Published` JSON-backed values, and
   `NotificationCenter` (`vimSettingsChanged`, `debugOverlaySettingChanged`). Only those two notifications reach the
   runtime; other settings are read live on next use.

@@ -17,7 +17,7 @@ mouse input that macOS treats as real. Each of those is a macOS system seam with
 |---|---|---|
 | Keyboard in | `CGEventTap` | An active tap sits in the input path of the whole session. Slow callback = laggy typing everywhere; macOS disables slow taps. |
 | UI understanding | `AXUIElement` | Synchronous cross-process IPC. The target app often answers on its own main thread; it can stall or die mid-call. |
-| Mouse out | `CGEvent.post`, `CGWarpMouseCursorPosition` | Global coordinates (top-left origin) differ from AppKit's (bottom-left). A lost mouse-up leaves a button stuck. |
+| Mouse out | `CGEvent.post` (`mouseMoved`, clicks, drags, scroll) at the HID tap | Global coordinates (top-left origin) differ from AppKit's (bottom-left). A lost mouse-up leaves a button stuck. |
 
 Almost every architectural choice below exists to contain one of these edges.
 
@@ -63,7 +63,7 @@ flowchart TB
     subgraph Main["Main thread / MainActor (default for all app code)"]
         direction TB
         T["CGEventTap callback<br/>MainActor.assumeIsolated → handleEvent"]
-        Tick["16 ms DispatchSourceTimer<br/>movement + scroll ticks"]
+        Tick["NSScreen display link (only while a motion key is held)<br/>movement + scroll frames"]
         Ctl["EventTapManager · mode controllers · overlays<br/>InteractionSession · MouseController · UserSettings"]
         Co["LatestScanCoordinator · HintPreparationController<br/>LatestActionSearchCoordinator · PermissionFlow · MouselessRuntime"]
         Obs["AXObserver run-loop sources<br/>(added to main run loop, default mode)"]
@@ -100,8 +100,9 @@ What runs where, and why:
   `AccessibilityChange` and advances an epoch. (In `.defaultMode`, delivery pauses while Mouseless's own UI tracks
   a menu or resize.)
 - **Search off main.** `ActionSearchWorker` owns the normalized index on its own serial executor.
-- **Timers on main.** Movement/scroll ticks (16 ms, 8 ms leeway), Scroll Mode revalidation (2 s), the 2-s cursor
-  position-cache reset, Grid's 50-ms click delay.
+- **Clocks on main.** Movement/scroll frames from a display link on the display under the pointer, only while a
+  motion key is held ([ADR 0009](docs/decisions/0009-pointer-geometry-and-motion.md)); Scroll Mode revalidation (2 s);
+  the 20-ms hover lead before Hint/Grid/Action clicks.
 
 Rules that follow: no AX call on main; no blocking work in the tap path; anything shared with a C callback or the
 tap is a lock-protected value, never a live object.
@@ -348,18 +349,24 @@ overlays use one window per display (`DisplayOverlayPool`). A display change can
 
 ## 8. Input synthesis: movement, clicks, scroll
 
-- **Movement** (`Core/EventTapManager+Actions.swift`, `Core/MouseController.swift`): key down stores a unit vector
-  per key code; a 16-ms `DispatchSourceTimer` on main sums vectors and moves by `cursorSpeed` points per tick
-  (default 20 ≈ 1,250 pt/s). No acceleration, no precision modifier, diagonal not normalized (√2 faster). The cursor
-  moves with `CGWarpMouseCursorPosition` — **no `mouseMoved` event**, so hover effects and tooltips do not react.
-  Steps go through `DisplayGeometry.step` (crosses shared edges, slides along open ones). During a drag, movement becomes
-  `InteractionSession.updateDrag` (`leftMouseDragged`). Redesign: [Paket 05](docs/release-1.0/05-cursor-motion-engine.md).
-- **Clicks:** `click`/`rightClick` post down/up back-to-back at the current position. `performClick` (from click
-  configs) supports button × single/double/triple. Hint clicks immediately after validation; Grid waits 50 ms
-  (`scheduleDelayedEffect`).
-- **Scroll:** pixel-unit `CGEvent(scrollWheelEvent2Source:)` per tick; `scrollSpeed × 2` px/tick with an exponential
-  ramp after 0.3 s up to `scrollAccelerationMax` (default 3×). Scroll Mode posts at the validated target midpoint
-  (`scrollAt`), bursts for `d`/`u` (±500 px) and `G`/`gg` (±50,000 px).
+Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-motion.md); curve and measurements:
+[pointer-motion.md](docs/engineering/pointer-motion.md).
+
+- **Movement** (`Core/EventTapManager+Motion.swift`, `Core/PointerMotionModel.swift`): key down stores a unit vector
+  per key code and starts `DisplayLinkFrameDriver` on the display under the pointer; the last key-up stops it (no
+  idle wakeups). Each frame sums the vectors, normalizes them, and `PointerMotionModel` turns the elapsed time into
+  points: 0.4× "Pointer speed" (default 1,250 pt/s) for 120 ms, then an exponential approach to 4×; ⇧ held = 0.1×
+  constant. Displacement is `D(t + dt) − D(t)` of the closed-form integral, so 60 Hz, 120 Hz and dropped frames travel
+  the same path; `dt` is capped at 50 ms. A settings snapshot is taken per hold. Steps go through
+  `DisplayGeometry.step`; the clock follows the pointer to another display's link. `MouseController` posts
+  `.mouseMoved` (hover, tooltips), or `InteractionSession.updateDrag` posts `.leftMouseDragged` during a drag.
+- **Clicks** (`Core/MouseEvents.swift`): one engine, `MouseClick(button, count, modifiers)` → down/up pairs with click
+  state 1…count, posted as one batch. Hint, Grid and Action move first and click after `ClickPolicy.hoverLead`
+  (20 ms) so hover handlers see the pointer; command-layer clicks happen in place.
+- **Scroll:** pixel-unit `CGEvent(scrollWheelEvent2Source:)` per frame from `ScrollMotionModel`: `scrollSpeed × 125`
+  px/s (the old 2 px/tick at 62.5 Hz), the same exponential ramp after 0.3 s up to `scrollAccelerationMax`, sub-pixel
+  remainder carried between frames. Scroll Mode posts at the validated target midpoint, bursts for `d`/`u` (±500 px)
+  and `G`/`gg` (±50,000 px).
 - **Sign convention (inconsistent, [Paket 08](docs/release-1.0/08-scroll-semantics-settings.md)):** Scroll Mode
   treats positive `dy` as "up" (`k` = +1, `u` = +500, `gg` = +50,000). The `MouseAction.scrollUp` vector is
   `dy −1`. `ScrollSettingsView` compensates by listing `.scrollDown` under "Scroll Up". The default `B` key is bound
@@ -377,10 +384,11 @@ overlays use one window per display (`DisplayOverlayPool`). A display change can
   `tapActivationShowsHints`, `activationTapThreshold`. These are `@Published` mirrors saved by explicit
   `update…`/`assign…`/`reset…` methods; key-map edits are pure functions in `KeyMapEditor`.
 - **Migration:** `SettingsMigration.run` executes at the start of `UserSettings.init`, keyed by
-  `settingsMigrationVersion` (current 2). v1: `showDebugOverlay = false` if never set; for existing installs mark
+  `settingsMigrationVersion` (current 3). v1: `showDebugOverlay = false` if never set; for existing installs mark
   `onboardingCompleted` and add `F`/`G`/`S` mode bindings only where the key and the action are both unused.
   v2 (ADR 0008): stored plain ⌥ → right ⌥, other choices kept (`side = either`), legacy `selectedModifier` folded
-  in, one-time `activationChangeNotice` for finished setups. Never log inside the migration: `Logger` reads
+  in, one-time `activationChangeNotice` for finished setups. v3 (ADR 0009): stored `cursorSpeed` (pt/tick) →
+  `pointerSpeed` (pt/s, ×62.5). Never log inside the migration: `Logger` reads
   `UserSettings.shared`, which is still initializing (recursive `dispatch_once` crash).
 - **Key labels** follow the active layout: `KeyCodeHelper.character(for:in:)` translates through
   `KeyboardLayout` (UCKeyTranslate on `TISCopyCurrentKeyboardLayoutInputSource`), cached by
@@ -388,7 +396,7 @@ overlays use one window per display (`DisplayOverlayPool`). A display change can
 - **Change propagation — three channels:** SwiftUI observes the object; hot paths read properties live on next use;
   two notifications reach the runtime: `.vimSettingsChanged` → `MouselessRuntime.settingsDidChange()` (VIM
   controller reconcile + hint preparation invalidation) and `.debugOverlaySettingChanged` → presentation refresh.
-- **DI gaps:** modes receive `SettingsProviding`, but `MouseController` (per tick), `Logger`,
+- **DI gaps:** modes receive `SettingsProviding`, but `Logger`,
   `MouselessRuntimePresentation`, `VIMIndicatorWindow` and the app delegate read `UserSettings.shared` directly.
 - `@AppStorage` outside SwiftUI views does not reliably publish changes; the target model (`@Observable` + typed
   persistence) is [Paket 10](docs/release-1.0/10-codebase-hygiene-swift6.md) / [ADR 0007](docs/decisions/0007-settings-persistence.md).
