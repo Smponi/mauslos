@@ -116,32 +116,42 @@ flowchart TD
     E["CGEvent"] --> R{"running?"}
     R -- no --> P1["pass"]
     R -- yes --> D{"tapDisabledBy<br/>Timeout / UserInput?"}
-    D -- yes --> RE["cancel interaction<br/>re-enable tap · pass"]
+    D -- yes --> RE["reset tap gesture · cancel interaction<br/>re-enable tap · pass"]
     D -- no --> M{"mouse event?"}
-    M -- yes --> INV["hintController.invalidatePreparation()<br/>pass"]
-    M -- no --> V{"VIM opted in and<br/>no special mode?"}
+    M -- yes --> INV["reset tap gesture<br/>hintController.invalidatePreparation()<br/>pass"]
+    M -- no --> PK{"key-up / auto-repeat of a<br/>key-down the layer consumed?"}
+    PK -- yes --> C0["consume (stop that key's motion)"]
+    PK -- no --> TG{"flagsChanged completes<br/>an activation tap?"}
+    TG -- "yes, inactive/command" --> TH["enter hint mode · pass"]
+    TG -- "yes, hint" --> TX["exit hint mode · consume"]
+    TG -- no --> V{"VIM opted in and<br/>no special mode?"}
     V -- "consume / mode entry" --> C1["consume"]
     V -- continue --> S{"mode"}
     S -- hint --> H["Esc cancel · ⌫ · hint chars<br/>consume ALL key events"]
     S -- grid --> G["move keys (cell selected) · Esc · ⌫ · grid keys<br/>consume"]
     S -- scroll --> SC["Esc/Space/Enter exit · j k h l d u G gg · hint chars<br/>consume"]
     S -- action --> PT["passThrough<br/>(nonactivating panel owns focus)"]
-    S -- "inactive / command" --> CM{"activation modifiers<br/>match flags?"}
-    CM -- "yes, key bound" --> A["handleKeyDown/Up(MouseAction)<br/>consume"]
-    CM -- "yes, unbound / no" --> K{"key-up of key<br/>still moving?"}
-    K -- yes --> C2["consume"]
-    K -- no --> P2["pass"]
+    S -- "inactive / command" --> CL["updateCommandLayer:<br/>entry rule opens · in-layer rule keeps"]
+    CL --> CM{"command and<br/>key-down bound?"}
+    CM -- yes --> A["remember key · handleKeyDown(MouseAction)<br/>consume"]
+    CM -- no --> P2["pass"]
 ```
 
 Things that surprise newcomers:
 
-- **Command mode is not a state you enter; it is recomputed on every event.** `updateClassicMode` sets
-  `mode = .command` whenever `settings.activationModifiers.matches(event.flags)`. Release the modifier and the next
-  event sees `.inactive`.
-- **Superset match.** `ActivationModifierSet.matches` is `(flags & mask) == mask`: extra modifiers do not prevent a
-  match. With the code default `[.option]`, `⌥E` (€ on German layouts), `⌥U` (US dead key) or `⌘⌥I` (DevTools) are
-  hijacked when `E`, `U`, `I` are bound. The setup guide therefore selects `⌃⌥` (or `⌃⇧` when VoiceOver runs) on
-  first run (`ShortcutChoice.recommended`). Exact matching is [Paket 02](docs/release-1.0/02-activation-defaults-input-conflicts.md).
+- **The command layer is a state with two rules** ([ADR 0008](docs/decisions/0008-activation-model.md),
+  `Core/EventTapManager+Activation.swift`). From `.inactive`, `ActivationModifierSet.allowsEntry` opens it: under the
+  default `exact` policy only the configured ⇧⌃⌥⌘ may be held (Caps Lock, Fn, numeric pad ignored), on the configured
+  side (default **right ⌥**, checked via `NX_DEVICE*` bits). In `.command`, `allowsStaying` keeps it open while an
+  extra ⇧ is added (precision, Paket 05) and closes it — stopping motion — when ⌘, ⌃, a foreign ⌥ or the other side
+  of a configured key appears, or the keys are released. `superset` is the expert policy with the pre-v2 behavior.
+- **Tap vs hold.** `ActivationGestureDetector` (pure value type, injected clock) arms on the exact entry and fires
+  when every modifier is released within `activationTapThreshold` (default 220 ms) with nothing in between. Any
+  key-down, mouse button/scroll, foreign modifier or tap re-enable cancels; Secure Event Input vetoes. A tap opens
+  hint mode; a second tap closes it.
+- **Key-down/key-up pairing.** Consumed key-downs live in `consumedKeyDowns` (`KeyCodeSet`); their key-ups and
+  auto-repeats are consumed even after the modifier is released or the mode changed (so `F` never types into the
+  hint filter and the Action panel never sees a stray key-up). Key-ups of presses the app saw pass.
 - **Unbound keys pass even while the modifier is held**, so `⌥`-shortcuts of other apps still work if their key is
   not bound in Mouseless.
 - **Click configs win over actions.** In command mode, `modeClickConfig.normalMode[keyCode]` (defaults: Space, Q →
@@ -158,8 +168,11 @@ Things that surprise newcomers:
 ```mermaid
 stateDiagram-v2
     [*] --> inactive
-    inactive --> command: activation modifiers held
-    command --> inactive: modifiers released
+    inactive --> command: entry rule (exactly the activation keys)
+    command --> inactive: released / ⌘ ⌃ or other side added
+    inactive --> hint: activation tap
+    command --> hint: activation tap
+    hint --> inactive: activation tap
     command --> hint: hintMode key
     command --> grid: gridMode key
     command --> action: actionMode key
@@ -239,7 +252,7 @@ sequenceDiagram
     participant A as Frontmost app
     participant M as MouseController (main)
     Note over P,S: idle: 200 ms after the last invalidation,<br/>pre-scan frontmost app, keep a PreparedHintScan ticket (≤ 30 s)
-    K->>T: ⌃⌥ + F (keyDown)
+    K->>T: tap right ⌥ (flagsChanged down/up) — or hold + F
     T->>H: enterHintMode → activate()
     H->>P: pause(); scan(request)
     P->>S: refresh prepared candidates (or full discovery)
@@ -361,12 +374,19 @@ with a different height get wrong clamps and wrong Grid targets; hint clicks the
 
 - **Persistence:** scalar settings are `@AppStorage` properties in `UserDefaults.standard` (domain
   `com.phil.mouseless`). Structured settings are JSON blobs: `keyMapping` (`[UInt16: MouseAction]`, physical key
-  codes), `modeClickConfigData`, `vimModeConfigData` (through `VIMModeConfigStoring`), plus
-  `activationModifierFlags` (raw mask) with legacy `selectedModifier` fallback. These are `@Published` mirrors
-  saved by explicit `update…`/`save…` methods.
+  codes, several keys per action), `modeClickConfigData`, `vimModeConfigData` (through `VIMModeConfigStoring`).
+  Activation: `activationModifierFlags` (generic mask) + `activationModifierSide`, plus `activationMatchPolicy`,
+  `tapActivationShowsHints`, `activationTapThreshold`. These are `@Published` mirrors saved by explicit
+  `update…`/`assign…`/`reset…` methods; key-map edits are pure functions in `KeyMapEditor`.
 - **Migration:** `SettingsMigration.run` executes at the start of `UserSettings.init`, keyed by
-  `settingsMigrationVersion` (current 1). v1: `showDebugOverlay = false` if never set; for existing installs mark
+  `settingsMigrationVersion` (current 2). v1: `showDebugOverlay = false` if never set; for existing installs mark
   `onboardingCompleted` and add `F`/`G`/`S` mode bindings only where the key and the action are both unused.
+  v2 (ADR 0008): stored plain ⌥ → right ⌥, other choices kept (`side = either`), legacy `selectedModifier` folded
+  in, one-time `activationChangeNotice` for finished setups. Never log inside the migration: `Logger` reads
+  `UserSettings.shared`, which is still initializing (recursive `dispatch_once` crash).
+- **Key labels** follow the active layout: `KeyCodeHelper.character(for:in:)` translates through
+  `KeyboardLayout` (UCKeyTranslate on `TISCopyCurrentKeyboardLayoutInputSource`), cached by
+  `KeyboardLayoutMonitor`, which refreshes on `kTISNotifySelectedKeyboardInputSourceChanged`.
 - **Change propagation — three channels:** SwiftUI observes the object; hot paths read properties live on next use;
   two notifications reach the runtime: `.vimSettingsChanged` → `MouselessRuntime.settingsDidChange()` (VIM
   controller reconcile + hint preparation invalidation) and `.debugOverlaySettingChanged` → presentation refresh.
@@ -431,6 +451,9 @@ Before merging a change that touches these areas, check:
 - [ ] Drag events only via `InteractionSession`; new terminal paths call `cleanup`.
 - [ ] New tasks/timers/observers are cancelled in `quiesce` and joined in `drain`.
 - [ ] No new main-thread work on the per-key-press path; no new mouse event types in the active tap.
+- [ ] Every consumed key-down goes through `consumedKeyDowns`, so its key-up/auto-repeat never leaks to apps.
+- [ ] Activation changes keep entry rule and in-layer rule separate (`allowsEntry`/`allowsStaying`) and tap
+  detection timer-free.
 - [ ] Coordinates converted explicitly; no `NSScreen.main` as "current display".
 - [ ] Logs contain counts/durations only.
 - [ ] VIM-off state stays resource-free.

@@ -95,7 +95,8 @@ backup location is noted in `CLAUDE.md`.
 - [ ] Download via Safari (quarantine), move to `/Applications`, *Open Anyway* works.
 - [ ] Setup guide: grant Accessibility → Mouseless starts within ~2 s, no relaunch.
 - [ ] Hint, Grid, Action, Scroll activate with default bindings; practice step completes.
-- [ ] Typing `€`/`@`/accents with the recommended `⌃⌥` activation is unaffected.
+- [ ] Typing `€`/`@`/accents with the left ⌥ is unaffected under the default right-⌥ activation; tapping right ⌥
+  shows hints.
 - [ ] Hint and Grid drags complete and cancel in a native and an Electron app without a stuck button.
 - [ ] An active drag releases on pause, sleep/wake, Accessibility revoke and quit.
 - [ ] Fresh profile: VIM is off and its toggle shows the experimental warning; opt in, check Insert/Normal, opt out.

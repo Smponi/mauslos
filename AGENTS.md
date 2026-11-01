@@ -61,12 +61,13 @@ bin/check-doc-refs           # Markdown links/paths/Swift file names exist
 ```
 CGEventTap (.cgSessionEventTap, .headInsertEventTap, .defaultTap) on MAIN run loop
   → EventTapManager.handleEvent                         Core/EventTapManager+Routing.swift
-     1. tapDisabledByTimeout/UserInput → cancel interaction, re-enable tap, pass
-     2. mouse events (scroll, L down/up/drag, R down, other down) → hintController.invalidatePreparation(), pass
-     3. VIM (only if opted in, not in a special mode)
-     4. special mode: hint | grid | scroll consume keys; action → passThrough (panel owns focus)
-     5. command mode = activation modifiers held (superset match) → bound MouseAction → consume
-     6. key-up of a still-moving key after modifier release → consume
+     1. tapDisabledByTimeout/UserInput → reset tap gesture, cancel interaction, re-enable tap, pass
+     2. mouse events (scroll, L down/up/drag, R down, other down) → reset tap gesture, invalidate hint prep, pass
+     3. key-up / auto-repeat of a key-down the command layer consumed → consume     +Activation.swift
+     4. flagsChanged completing an activation tap → hints on (pass) / off (consume)
+     5. VIM (only if opted in, not in a special mode)
+     6. special mode: hint | grid | scroll consume keys; action → passThrough (panel owns focus)
+     7. command layer: entry rule opens, in-layer rule keeps (ADR 0008) → bound key-down → remember + consume
   → MouseController / InteractionSession post CGEvents (.cghidEventTap)
 ```
 
@@ -85,15 +86,19 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `App/PermissionFlow.swift` | relaunch-free permission state machine (`PermissionStage`) |
 | | `App/Notifications.swift` | `Notification.Name`s: settings changes, VIM state, `hintTargetSelected` |
 | | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window; `SMAppService` login item |
-| Core | ★ `Core/EventTapManager.swift` (+`Routing`, `+Modes`, `+Actions`, `+Delegates`) | tap lifecycle, routing, mode entry/exit, movement timer, delegate glue |
+| Core | ★ `Core/EventTapManager.swift` (+`Routing`, `+Activation`, `+Modes`, `+Actions`, `+Delegates`) | tap lifecycle, routing, command layer + tap + key pairing, mode entry/exit, movement timer, delegate glue |
+| | ★ `Core/ActivationModifiers.swift` | `ActivationModifierSet` (keys + `ModifierSide`), `ActivationMatchPolicy`, entry/in-layer rules |
+| | `Core/ActivationGestureDetector.swift` | pure tap-vs-hold state machine; `KeyCodeSet` (allocation-free key pairing) |
 | | `Core/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`) |
 | | `Core/MouseController.swift` | cursor warp, clicks, scroll events; `MouseController.shared` |
-| | `Core/MouseAction.swift` | `MouseAction`, `ActivationModifierSet`, `MouseButton`, `ClickActionConfig`, `ModeClickConfig` |
+| | `Core/MouseAction.swift` | `MouseAction`, `ModifierKey`, `MouseButton`, `ClickActionConfig`, `ModeClickConfig` |
+| | `Core/KeyMapEditor.swift`, `Core/KeyBindingAdvisor.swift` | pure key-map edits (multi-key, conflicts, reset); binding warnings |
 | | ★ `Core/UserSettings.swift` | `ObservableObject` settings singleton (`@AppStorage` + JSON blobs) |
-| | `Core/SettingsMigration.swift` | versioned one-time defaults migration (v1), runs inside `UserSettings.init` |
+| | `Core/SettingsMigration.swift` | versioned one-time defaults migration (v1, v2), runs inside `UserSettings.init` — never log there |
 | | `Core/ScreenGeometry.swift` | screen frames, AppKit↔AX frame conversion, clamping (**known bug**, see below) |
 | | `Core/AccessibilityManager.swift` | `AXIsProcessTrusted`, prompts, Settings deep links, translocation check |
-| | `Core/KeyCodeHelper.swift`, `Core/SystemKeyboardLayout.swift` | layout-aware key labels (UCKeyTranslate) |
+| | `Core/KeyboardLayout.swift`, `Core/KeyCodeHelper.swift` | injectable layout (UCKeyTranslate ± modifiers), live layout monitor, key labels |
+| | `Core/SystemKeyboardLayout.swift` | Grid's physical key rows + characters |
 | | `Core/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
 | | `Core/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling` … |
 | | `Core/KeyBindings.swift` | **dead** (see below) |
@@ -127,10 +132,11 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/MenuBarView.swift`, `MenuBarStatus.swift` | popover; status = symbol + text |
 | | `UI/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
 | | `UI/SettingsView.swift` + `*SettingsView.swift`, `KeyCaptureField.swift`, `ActivationShortcutRecorder.swift` | settings tabs |
+| | `UI/KeyRecorder.swift`, `UI/ActivationSettingsSection.swift`, `UI/ActivationChangeNoticeView.swift` | key-binding rows; activation settings; v2 change notice |
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (46 Swift files, 263 test methods at `f284bae`); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (50 Swift files, 318 test methods after Paket 02); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-placeholder-icon.swift`,
 `scripts/release/*.sh`.
@@ -157,12 +163,19 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-p
    [coordinate guide](docs/engineering/coordinate-systems.md).
 9. **Never log UI content.** No labels, typed text, menu paths, identifiers or coordinates. Counts/durations only.
 10. **VIM stays default-off and resource-free when off.** No controller, observer, timer when the preference is off.
+11. **Never consume a key-down without pairing its key-up.** The command layer records it in `consumedKeyDowns`;
+    key-up and auto-repeats are consumed whatever the modifiers/mode do next (`EventTapActivationRoutingTests`).
+12. **Activation: entry rule ≠ in-layer rule, no timers.** `allowsEntry` (exact by default, side-aware) opens the
+    layer; `allowsStaying` (⇧ tolerated) keeps it. Tap detection is `ActivationGestureDetector` with an injected
+    clock — never a timer in the tap callback. [ADR 0008](docs/decisions/0008-activation-model.md).
 
 ## Pitfalls (known, real)
 
-- **Activation is a superset match** (`ActivationModifierSet.matches`: `(flags & mask) == mask`). Code default `⌥`
-  hijacks `⌥E`(€), `⌥L`(@), dead keys, `⌘⌥I`. Setup guide auto-selects `⌃⌥` (or `⌃⇧` with VoiceOver) on first run;
-  the stored default and upgrade path remain `⌥`. Paket 02.
+- **Right ⌥ takes the right-⌥ characters of bound keys.** Default activation is right ⌥ (exact): left ⌥ types
+  €/@/dead keys, but right-⌥ + a bound letter acts. One-sided matching needs device flag bits — synthesized events
+  without them never match `left`/`right`. Tap-to-hint ignores taps while Secure Event Input is on. ADR 0008.
+- **Test runs migrate your real defaults:** the test host runs `SettingsMigration` on `com.phil.mouseless` (v2 moves
+  a stored plain ⌥ to right ⌥ and queues `activationChangeNotice`).
 - **Multi-monitor:** `ScreenGeometry.clampToClosestScreen` clamps CG points against AppKit `NSScreen.frame`s;
   Grid computes cell centers in AppKit space and warps them as CG points. Wrong on displays above/below or of
   different height than the primary. Paket 03.
@@ -181,8 +194,7 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-p
   update; remove + re-add the app in System Settings. [ADR 0004](docs/decisions/0004-ad-hoc-signing.md).
 - **Dead code — don't extend, don't "fix"; removal is Paket 10:** `Core/KeyBindings.swift` (only used by
   never-called `HintModeController.handleKey` + `KeyBindingsTests`), `HintMode/KnownElectronApps.swift`,
-  `ContentView.swift` + `Item.swift` (SwiftData template), private `UserSettings.keyCodeToString`, tracked
-  `default.profraw`.
+  `ContentView.swift` + `Item.swift` (SwiftData template), tracked `default.profraw`.
 
 ## Where docs live
 

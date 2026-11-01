@@ -32,9 +32,14 @@ Accessibility switch is still on, remove Mouseless from the Accessibility list w
 
 ## Using it
 
-Hold the activation keys and press a bound key. The setup guide recommends **Control + Option** (or Control + Shift
-while VoiceOver runs) and applies it on first run. The built-in default is **Option** alone — which collides with
-typing (`⌥E` = `€`, `⌥L` = `@`, accent dead keys), so prefer the recommendation.
+The activation key is the **right Option key** (`⌥` right of the space bar):
+
+- **Tap** it alone — hints appear on every clickable control. Type a hint to click; tap again to hide them.
+- **Hold** it and press a bound key — move, click, scroll, open a mode.
+
+Only the right ⌥ on its own counts: the left ⌥ keeps typing `€`, `@` and accents, and shortcuts with more modifiers
+(`⌘⌥I`, `⌃⌥←`) reach your apps. No right ⌥ on your keyboard? Pick Control + Shift in the setup guide or in
+Settings → General → Activation.
 
 Default bindings (physical key positions; labels follow your keyboard layout):
 
@@ -49,8 +54,9 @@ Default bindings (physical key positions; labels follow your keyboard layout):
 | `E` | Right click |
 | `B`, `V` | Scroll actions bound to `scrollUp` / `scrollDown` — direction naming is inconsistent today, see Known issues |
 
-Everything is rebindable in **Settings → Controls**; drag variants of Hint/Grid and double-click are available but
-unbound by default. The menu bar popover shows the active bindings and reopens the setup guide.
+Everything is rebindable in **Settings → Controls** — several keys per action, with a confirmation before a key moves
+from one action to another and a reset per action or for all; drag variants of Hint/Grid and double-click are
+available but unbound by default. The menu bar popover shows the active bindings and reopens the setup guide.
 
 Mode-by-mode guide with examples: [docs/user/modes.md](docs/user/modes.md). Quick start:
 [docs/user/quick-start.md](docs/user/quick-start.md).
@@ -66,7 +72,7 @@ Full statement: [docs/user/privacy.md](docs/user/privacy.md).
 
 - **Multiple displays:** cursor clamping and Grid targeting mix two coordinate systems; on a display above/below the
   main one, or with a different height, the cursor can land in the wrong place.
-- **Option activation hijacks typing** (see above). Exact-match activation is planned.
+- **Right ⌥ + a bound letter acts instead of typing** that letter's ⌥-character — type those with the left ⌥.
 - **Scroll direction naming** for the `B`/`V` actions and the Settings labels disagree.
 - **Accessibility grant breaks after each update** (ad-hoc signing). Notarized Developer ID builds are planned.
 - **Secure Input** (password fields, some terminals) blocks all keyboard interception — a macOS rule.

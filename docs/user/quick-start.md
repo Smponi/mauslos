@@ -17,23 +17,27 @@ menu bar icon → **Setup Guide…**.
 2. **Accessibility.** Click the button to open System Settings, switch Mouseless on (or drag the tile from the guide
    into the list). Keep the guide open: it checks every second and continues by itself — no restart. If it keeps
    waiting although the switch is on, see [Troubleshooting](troubleshooting.md#permission-is-on-but-nothing-works).
-3. **Activation keys.** The guide pre-selects **Control + Option** (or Control + Shift when VoiceOver is running).
-   *Option alone* is offered but types characters on many layouts (`€`, `@`, accents), so it will fight with typing.
-4. **Practice.** Hold the activation keys, press `F`, release, then type the letters shown on the **Click Me**
-   button. A real hint click completes the step (a mouse click does not count). You can skip it.
+3. **Activation key.** The guide recommends the **right Option key** and shows a live check: press it and its key
+   cap lights up; press the left one and the guide tells you. The left ⌥ keeps typing `€`, `@` and accents.
+   No right ⌥? Choose **Control + Shift**. (With VoiceOver on, Control + Option is not offered — it is VoiceOver's.)
+4. **Practice.** Tap the right ⌥, then type the letters shown on the **Click Me** button. A real hint click completes
+   the step (a mouse click does not count). You can skip it.
 5. **Done.** A cheat sheet of your bindings and an optional *Launch at Login* switch.
 
 ## 3. Your first minute
 
 | Do this | What happens |
 |---|---|
-| Hold `⌃⌥`, press `F`, release | Letters appear on every clickable control of the front app |
+| Tap right `⌥` | Letters appear on every clickable control of the front app (tap again to hide) |
 | Type the letters of a control | Mouseless checks the control is still there, moves the pointer, clicks |
-| Hold `⌃⌥`, hold `I` / `U` / `Y` / `O` | Pointer moves up / down / left / right |
-| Hold `⌃⌥`, press `Space` | Left click at the pointer (`Q` also clicks, `E` right-clicks) |
-| Hold `⌃⌥`, press `A` | Search box with every control and menu command; type, then `Return` |
-| Hold `⌃⌥`, press `G` | Screen grid: one key picks a column, one key picks a cell |
+| Hold right `⌥`, hold `I` / `U` / `Y` / `O` | Pointer moves up / down / left / right |
+| Hold right `⌥`, press `Space` | Left click at the pointer (`Q` also clicks, `E` right-clicks) |
+| Hold right `⌥`, press `A` | Search box with every control and menu command; type, then `Return` |
+| Hold right `⌥`, press `G` | Screen grid: one key picks a column, one key picks a cell |
+| Hold right `⌥`, press `F` | Hints, the same as tapping |
 | `Esc` | Leaves any mode |
+
+Keys are physical positions (US names); on QWERTZ the menu bar and Settings show `Z` where the table says `Y`.
 
 Next: [all modes in detail](modes.md).
 

@@ -4,8 +4,9 @@
 
 | Term | Meaning | Code |
 |---|---|---|
-| **Activation modifiers** | Modifier set that must be held for command mode (1–3 of ⌥ ⌘ ⌃ ⇧). Matched as a *superset* of the event flags. | `ActivationModifierSet`, `UserSettings.activationModifiers` |
-| **Command mode** | `AppMode.command`: activation modifiers currently held; bound keys trigger `MouseAction`s. Recomputed per event. | `EventTapManager.updateClassicMode` |
+| **Activation modifiers** | 1–3 of ⌥ ⌘ ⌃ ⇧ plus a side (either/left/right; default right ⌥). Entry rule exact by default (`superset` = expert policy); in-layer rule tolerates ⇧. [ADR 0008](../decisions/0008-activation-model.md) | `ActivationModifierSet`, `ActivationMatchPolicy`, `UserSettings.activationModifiers` |
+| **Command mode / command layer** | `AppMode.command`: opened by the entry rule, kept by the in-layer rule; bound key-downs trigger `MouseAction`s and are paired with their key-ups. | `EventTapManager.updateCommandLayer`, `consumedKeyDowns` |
+| **Activation tap** | Activation keys pressed and released alone within `activationTapThreshold` → hints on/off. | `ActivationGestureDetector` |
 | **Special mode** | Hint, Grid, Action or Scroll — owns key routing until it exits. | `EventTapManager.isSpecialMode` |
 | **Routing decision** | `continueRouting` / `consume` / `passThrough` returned by each routing stage. | `EventTapManager.EventRoutingDecision` |
 | **Hint** | Short label (1–3 chars from `hintCharacters`) on a target; typing it selects the target. | `HintableElement.hint`, `HintMatcher` |

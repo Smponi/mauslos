@@ -33,10 +33,31 @@ allows it.
 
 ## Holding the keys types characters / steals shortcuts
 
-Activation is matched as "these modifiers are held" — extra modifiers do not stop it. With **Option** alone, `⌥E`,
-`⌥L`, accent keys and app shortcuts like `⌘⌥I` are captured whenever their letter is bound. Switch to **Control +
-Option** in Settings → General → Activation (or rerun the setup guide). With VoiceOver, use **Control + Shift**:
-VoiceOver owns Control + Option.
+Mouseless reacts only when exactly the activation keys are held. With the default **right ⌥**:
+
+- `€`, `@`, `[`, accents: type them with the **left** ⌥. Right ⌥ + a *bound* letter (`E`, `U`, `I`, `Space` …) acts
+  instead — by design.
+- `⌘⌥I`, `⌘⌥V`, `⌃⌥←` (Rectangle, Magnet) always reach their app, because ⌘ or ⌃ is held too.
+- Using **Control + Option**? Window managers (Rectangle, Magnet) and VoiceOver share it; their `⌃⌥` + bound letter
+  goes to Mouseless. Switch to right ⌥ or **Control + Shift** in Settings → General → Activation.
+- Turned on *Activate even when other modifiers are held*? Then `⌘⌥I` and friends are captured again — turn it off.
+- Settings → Controls marks a binding with ⚠︎ when, with an either-side activation, it would type a character or dead
+  key in your layout or is a common shortcut.
+
+## Tapping ⌥ does not show hints
+
+- Use the **right** ⌥ (the left one never counts with the default). The setup guide's key check shows which key it
+  sees.
+- Tap quickly (under ~0.2 s, adjustable in Settings → General → Activation → *Tap length*) and press nothing else.
+- A password field or Terminal with *Secure Keyboard Entry* blocks taps (see below).
+- Keyboard without a right ⌥, or a remapping tool that sends modifiers without left/right information: choose
+  *Either side* or another combination.
+
+## After an update: "Activation keys changed"
+
+This version switched to exact matching. If you used plain ⌥ before, it is now the right ⌥ only; any other
+combination you chose is kept. A one-time notice appears at launch and in the menu bar. To get the old behavior back:
+Settings → General → Activation → Side *Either side* and/or *Activate even when other modifiers are held*.
 
 ## Nothing happens in a password field or Terminal
 
@@ -54,7 +75,7 @@ The `kCGSSessionSecureInputPID` value is the process ID; look it up in Activity 
 
 ## Hint Mode shows no labels, or too few
 
-- A short notice "no clickable elements" means the app exposed nothing usable. Use **Grid Mode** (`⌃⌥ G`) there.
+- A short notice "no clickable elements" means the app exposed nothing usable. Use **Grid Mode** (hold right `⌥`, press `G`) there.
 - **Electron / Chromium apps** (VS Code, Slack, Discord, Obsidian, Chrome): keep *Settings → General → Enable
   Electron App Support* on. The first scan wakes the app's accessibility tree; try again after a second.
   *Experimental Heuristics* finds more targets in poorly labelled apps, with possible false positives.

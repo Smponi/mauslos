@@ -4,10 +4,17 @@ Mouseless has one "always available" layer and four modes. Keys below are defaul
 Mouseless binds *physical keys*, so on QWERTZ the key labelled `Z` sits where `Y` is listed here. The menu bar popover
 and the setup guide's last page show labels for your layout.
 
-## Command layer — hold the activation keys
+## Command layer — hold the activation key
 
-While you hold the activation keys (recommended `⌃⌥`), bound keys act instead of typing. Release them and the
-keyboard is normal again.
+While you hold the activation key (default: the **right** `⌥`) on its own, bound keys act instead of typing. Release
+it and the keyboard is normal again. **Tap** it alone (shorter than ~0.2 s, nothing else pressed) to show hints; tap
+again to hide them.
+
+- Only the configured keys on their own open the layer: the left ⌥ types `€` `@` and accents, `⌘⌥I` / `⌃⌥←` reach
+  their apps. Adding ⌘ or ⌃ while holding ends the layer (motion stops); adding ⇧ keeps it.
+- A key the layer used never "leaks": releasing ⌥ before the letter does not type the letter afterwards.
+- Settings → General → Activation: keys, side (either/left/right), tap on/off and tap length, and an expert switch
+  "Activate even when other modifiers are held" (the old behavior).
 
 | Key | Action |
 |---|---|
@@ -34,7 +41,7 @@ modifier clicks.
 
 ## Hint Mode — click anything by its label
 
-`⌃⌥ F`, release. Every clickable control of the frontmost app gets a 1–3 letter label from the home row
+Tap right `⌥` (or hold it and press `F`). Every clickable control of the frontmost app gets a 1–3 letter label from the home row
 (`a s d f g h j k l`, configurable).
 
 - Type a label → Mouseless re-checks that exact control is still there, moves the pointer to its center and clicks.
@@ -49,7 +56,7 @@ modifier clicks.
 
 ## Grid Mode — any point on the screen
 
-`⌃⌥ G`. The display under the pointer is split into 10 columns × 30 rows.
+Hold right `⌥`, press `G`. The display under the pointer is split into 10 columns × 30 rows.
 
 1. **Column:** `A S D F G H J K L ;` (left → right).
 2. **Row in that column:** 30 keys, top → bottom: `Q W E R T Y U I O P`, then `A S D F G H J K L ;`, then
@@ -67,7 +74,7 @@ second display above/below the main one, or with a different height, the grid po
 
 ## Action Mode — search what you can click
 
-`⌃⌥ A`. A search panel opens immediately; results stream in while the front app is scanned.
+Hold right `⌥`, press `A`. A search panel opens immediately; results stream in while the front app is scanned.
 
 - Results are the app's visible controls (shown with their hint label) and, by default, its menu-bar commands with
   their shortcuts. *Include System Menu Items* (Apple menu) is off by default.
@@ -80,7 +87,7 @@ second display above/below the main one, or with a different height, the grid po
 
 ## Scroll Mode — pick an area, then scroll it
 
-`⌃⌥ S`. Mouseless finds scrollable areas (lists, tables, text views, web content).
+Hold right `⌥`, press `S`. Mouseless finds scrollable areas (lists, tables, text views, web content).
 
 - One area → selected automatically. Several → each gets a label; type it.
 - Then, without holding anything:

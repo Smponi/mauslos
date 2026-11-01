@@ -15,6 +15,7 @@ of rewriting an accepted one; mark the old one *Superseded by NNNN*.
 | [0005](0005-vim-experimental-default-off.md) | VIM mode experimental and default-off | Accepted |
 | [0006](0006-appkit-hint-overlay.md) | AppKit/CoreText drawing for the hint overlay, SwiftUI elsewhere | Accepted |
 | [0007](0007-settings-persistence.md) | Settings in `UserDefaults` via `@AppStorage` + JSON blobs | Accepted, to be replaced (Paket 10) |
+| [0008](0008-activation-model.md) | Activation: right ⌥, exact entry rule, tap for hints, key-up pairing | Accepted |
 
 Template:
 

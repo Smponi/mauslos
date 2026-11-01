@@ -12,5 +12,5 @@ development build (pre-1.0). They are written in English so they can be localize
 | [Troubleshooting](troubleshooting.md) | permission stuck, nothing happens, Secure Input, Electron apps, multiple displays |
 | [Privacy](privacy.md) | what Mouseless reads, what it stores, what never leaves your Mac |
 
-Shortcuts in these pages assume the recommended activation keys **⌃⌥** (Control + Option) and the default key
-bindings. If you changed them, substitute your own; the menu bar popover always lists the current bindings.
+Shortcuts in these pages assume the default activation key **right ⌥** (tap for hints, hold for commands) and the
+default key bindings. If you changed them, substitute your own; the menu bar popover always lists the current bindings.
