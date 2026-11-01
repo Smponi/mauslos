@@ -184,6 +184,18 @@ jobs:
           retention-days: 7
 
   # ============================================
+  # DOC REFS - Markdown links/paths must exist (hard gate)
+  # ============================================
+  doc-refs:
+    name: Doc References
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Markdown references
+        run: bin/check-doc-refs --verbose
+
+  # ============================================
   # CODE ANALYSIS - Additional checks
   # ============================================
   analyze:

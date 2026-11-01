@@ -3,6 +3,10 @@
 > read_when: current real-workload traces miss latency budgets, evaluating alternate macOS UI discovery, or changing
 > the scanner result model
 
+**Status 2026-11-01:** parts of rungs 2 and 3 have landed — idle *prepared hint scans* (a bounded, invalidated value
+preparation, [contract](hint-preparation-and-action-streaming.md)) and *Action streaming* (cumulative snapshots from
+one scanner-owned stream). Hint Mode still commits complete snapshots. The remaining ladder is still a plan.
+
 The current baseline is a PID-bound, value-only scanner on one serial Accessibility executor. Start with
 [Accessibility scanning](accessibility-scanning.md) and its measurement protocol. This document lists possible next
 steps; none is approved without workload evidence.
@@ -13,7 +17,7 @@ steps; none is approved without workload evidence.
 - Target applications can service Accessibility work on latency-sensitive UI paths.
 - Live AX handles are confined and intentionally non-Sendable.
 - Hint, Action, and Scroll share traversal, transport, cancellation, and metrics.
-- The UI accepts complete value snapshots; it does not own partial streams.
+- Hint and Scroll accept complete value snapshots; Action consumes one scanner-owned cumulative stream.
 - A running system call cannot be preempted, but stale commits are forbidden.
 
 Any future design must preserve those ownership and event-tap guarantees.

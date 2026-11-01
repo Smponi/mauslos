@@ -1,5 +1,7 @@
 # Mouseless — Performance-, Effizienz- und Native-UI-Audit
 
+> **Historisch (Stand 2026-08-15).** Offene Befunde wurden im [Senior-Review 2026-10-31](2026-10-31-senior-apple-review.html) nachgeprüft (Abschnitt Altbefunde) und in [docs/release-1.0/](../release-1.0/README.md) übernommen. Aktuelle Wahrheit: [ARCHITECTURE.md](../../ARCHITECTURE.md), [known-issues.md](../engineering/known-issues.md).
+
 > `read_when`: V1-Core priorisieren, AX-/Runtime-Performance ändern, native UI-Qualität bewerten oder VIM für V2 planen.
 
 **Stand:** 2026-08-15  

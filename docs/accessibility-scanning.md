@@ -218,12 +218,13 @@ coordinates, common Hint/Action/Scroll behavior, and fail-closed event-driven se
 foreground process:
 
 ```bash
-MOUSELESS_AX_PERF_PID=<pid> xcodebuild test -scheme mouseless -destination 'platform=macOS' \
+TEST_RUNNER_MOUSELESS_AX_PERF_PID=<pid> xcodebuild test -scheme mouseless -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO \
   -only-testing:mouselessTests/AccessibilityRealWorkloadHarnessTests/testExplicitPIDRealWorkload
 ```
 
-It performs five scans and attaches count-only samples to the test result. It has no CI timing threshold; machine,
+`xcodebuild` forwards only `TEST_RUNNER_`-prefixed variables to the test process (the prefix is stripped; the
+test reads `MOUSELESS_AX_PERF_PID`, optional `MOUSELESS_AX_PERF_SCOPE`). It performs five scans and attaches count-only samples to the test result. It has no CI timing threshold; machine,
 target state, Accessibility permission, process warm-up, and app workload materially affect latency.
 
 ## Instruments protocol
@@ -252,8 +253,12 @@ Do not mark a budget achieved from unit-test durations or a single harness run.
 ## Remaining debt and risks
 
 - In-flight synchronous AX calls are not preemptible; only subsequent work and commit are cancellable.
-- Frame/role/label matching does not prove persistent target identity. A replacement with identical metadata can
-  currently be accepted; the [audit](reviews/2026-09-05-performance-audit.md) contains a red-capable counterexample.
+- Since 2026-09-06 target authority requires the exact registered AX node plus a fresh hit-test, which closed the
+  identical-metadata replacement found in the [audit](reviews/2026-09-05-performance-audit.md). A provider that reuses
+  one AX element for semantically different content still cannot be distinguished.
+- Menu traversal has no result, depth or cycle bound (`AccessibilityScanner+Menu.swift`).
+- AX observer run-loop sources are added to the **main** run loop in `.defaultMode`; callbacks only emit value
+  signals, but delivery pauses while Mouseless's own UI runs a tracking loop.
 - The project remains Swift 5 with default MainActor isolation. A forced Swift 6 complete build currently fails in
   pre-existing `Core/AccessibilityManager.swift` and test conformances; the Accessibility scanner itself compiles
   through complete checking without a new unchecked escape hatch.

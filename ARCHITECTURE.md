@@ -1,250 +1,457 @@
-# Architecture Overview
+# Architecture
 
-Read when: changing V1 mode routing, experimental VIM policy, Accessibility scanning, overlays, settings, permissions,
-or concurrency boundaries.
+> read_when: any change that crosses a module boundary — routing, modes, Accessibility scanning, overlays, settings,
+> permissions, runtime lifecycle, threading.
 
-Mouseless is a native macOS event interceptor and input synthesizer. Its three system boundaries are:
+This document explains how Mouseless works, why it is built this way, and what you must not break. It is verified
+against `f284bae`. Subsystem contracts with more depth are linked per section; decisions are recorded in
+[docs/decisions/](docs/decisions/README.md); vocabulary in the [glossary](docs/engineering/glossary.md).
 
-1. global keyboard input through `CGEventTap`;
-2. mouse synthesis through `CGEvent`;
-3. third-party UI analysis through `AXUIElement`.
+## 1. The problem in one paragraph
 
-## Product boundary
+Mouseless sits between the keyboard and every other app. It must (a) see every key press system-wide and decide in
+microseconds whether to swallow it, (b) understand what is clickable in *another* process's UI, and (c) synthesize
+mouse input that macOS treats as real. Each of those is a macOS system seam with sharp edges:
 
-V1 core comprises Hint, Grid, Action, Scroll, and `MouselessRuntime`. VIM remains code-complete enough for continued
-experimentation but is not a V1 production capability: fresh settings default it off, Settings presents an explicit
-experimental warning, and a stored opt-in remains opt-in. COR-01 (duplicate VIM effects) is intentionally not repaired
-in the V1-core stream; it is a mandatory V2 release gate.
+| Seam | API | Sharp edge |
+|---|---|---|
+| Keyboard in | `CGEventTap` | An active tap sits in the input path of the whole session. Slow callback = laggy typing everywhere; macOS disables slow taps. |
+| UI understanding | `AXUIElement` | Synchronous cross-process IPC. The target app often answers on its own main thread; it can stall or die mid-call. |
+| Mouse out | `CGEvent.post`, `CGWarpMouseCursorPosition` | Global coordinates (top-left origin) differ from AppKit's (bottom-left). A lost mouse-up leaves a button stuck. |
 
-## Runtime flow
+Almost every architectural choice below exists to contain one of these edges.
+
+## 2. System overview
+
+```mermaid
+flowchart LR
+    subgraph App["mouseless.app (menu bar, LSUIElement)"]
+        AD["AppDelegate<br/>menu bar · permission + sleep observers · setup guide"]
+        RT["MouselessRuntime<br/>start · stop · quiesce · drain"]
+        PF["PermissionFlow"]
+        ETM["EventTapManager<br/>routing + mode glue"]
+        Modes["Hint · Grid · Action · Scroll<br/>(+ VIM, opt-in)"]
+        IS["InteractionSession<br/>drag owner"]
+        MC["MouseController"]
+        AXR["AccessibilityRuntime.shared<br/>AccessibilityScanner actor + observer"]
+        US["UserSettings.shared"]
+    end
+    KB(("Keyboard")) -->|CGEventTap| ETM
+    AD --> RT --> ETM
+    AD --> PF --> RT
+    ETM --> Modes
+    Modes -->|ScanRequest| AXR
+    AXR -->|AX IPC| Target(("Frontmost app"))
+    AXR -->|ScanSnapshot values| Modes
+    ETM --> IS --> Sys(("macOS<br/>HID event stream"))
+    ETM --> MC --> Sys
+    US -.read live.-> ETM & Modes & MC
+```
+
+**Code tour order:** `AppDelegate.swift` → `App/MouselessRuntime.swift` → `Core/EventTapManager.swift` →
+`Core/EventTapManager+Routing.swift` → `HintMode/HintModeDelegate.swift` → `Accessibility/AccessibilityScanner.swift`
+→ `Accessibility/AccessibilityScanner+TargetResolution.swift`.
+
+## 3. Threading and isolation
+
+The app target compiles with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (Swift 5 language mode). Anything without
+an explicit annotation runs on the main actor. Off-main work is opt-in and lives in exactly two actors with custom
+serial executors.
+
+```mermaid
+flowchart TB
+    subgraph Main["Main thread / MainActor (default for all app code)"]
+        direction TB
+        T["CGEventTap callback<br/>MainActor.assumeIsolated → handleEvent"]
+        Tick["16 ms DispatchSourceTimer<br/>movement + scroll ticks"]
+        Ctl["EventTapManager · mode controllers · overlays<br/>InteractionSession · MouseController · UserSettings"]
+        Co["LatestScanCoordinator · HintPreparationController<br/>LatestActionSearchCoordinator · PermissionFlow · MouselessRuntime"]
+        Obs["AXObserver run-loop sources<br/>(added to main run loop, default mode)"]
+    end
+    subgraph AXQ["DispatchSerialQueue com.phil.mouseless.accessibility (.userInitiated)"]
+        Scan["AccessibilityScanner actor<br/>SystemAccessibilityTransport · SystemAXNode"]
+        Ob2["SystemAccessibilityObserver actor<br/>(setup / teardown)"]
+    end
+    subgraph SQ["DispatchSerialQueue com.phil.mouseless.action-search"]
+        W["ActionSearchWorker actor"]
+    end
+    Co -- "await scan / perform (values in, values out)" --> Scan
+    Co -- "await search" --> W
+    Obs -- "value-only change signal" --> Co
+    Shared["Cross-thread value state:<br/>HintPreparationEpoch (Mutex) · SecureFocusStateStore (lock)<br/>EventTapInvalidationRelay (C callback → Task @MainActor)"]
+    Obs -.-> Shared
+    T -.reads.-> Shared
+```
+
+What runs where, and why:
+
+- **Event tap on the main run loop.** `CGEvent.tapCreate(.cgSessionEventTap, .headInsertEventTap, .defaultTap)` is
+  added to `CFRunLoopGetCurrent()` during `start()` — the main run loop. The C callback jumps into
+  `MainActor.assumeIsolated`. Consequence: **every key press in every app waits for Mouseless's main thread.** Long
+  SwiftUI layout, overlay construction or a blocked main thread is felt as system-wide typing lag. This is the
+  biggest latent performance risk ([Paket 06](docs/release-1.0/06-event-tap-threading.md),
+  [ADR 0002](docs/decisions/0002-session-event-tap-on-main.md)).
+- **Accessibility on one serial executor.** `AccessibilityScanner` and `SystemAccessibilityObserver` are actors whose
+  `unownedExecutor` is the same `DispatchSerialQueue`. Blocking AX IPC therefore never touches the main thread or
+  Swift's cooperative pool, and all live AX handles have exactly one owner
+  ([ADR 0003](docs/decisions/0003-ax-actor-custom-executor.md)).
+- **AX notifications arrive on the main run loop.** Observers are registered on the AX executor, but their run-loop
+  source is added to `CFRunLoopGetMain()` in `.defaultMode`. The callback does no AX work: it emits a value-only
+  `AccessibilityChange` and advances an epoch. (In `.defaultMode`, delivery pauses while Mouseless's own UI tracks
+  a menu or resize.)
+- **Search off main.** `ActionSearchWorker` owns the normalized index on its own serial executor.
+- **Timers on main.** Movement/scroll ticks (16 ms, 8 ms leeway), Scroll Mode revalidation (2 s), the 2-s cursor
+  position-cache reset, Grid's 50-ms click delay.
+
+Rules that follow: no AX call on main; no blocking work in the tap path; anything shared with a C callback or the
+tap is a lock-protected value, never a live object.
+
+## 4. Event routing
+
+`EventTapManager.handleEvent` (`Core/EventTapManager+Routing.swift`) is a fixed pipeline. The first stage that
+returns something other than `continueRouting` decides the event's fate.
 
 ```mermaid
 flowchart TD
-    Runtime["MouselessRuntime<br/>transactional start + quiesce/drain"] --> Tap["EventTapManager"]
-    Runtime --> Cache
-    Runtime --> Presentation["Debug + VIM presentation"]
-    Keys["Keyboard input"] --> Tap
-    Tap -. explicit experimental opt-in .-> VIM["VIMModeController<br/>default off; cached secure-focus state only"]
-    Tap --> Hint["HintModeController"]
-    Tap --> Action["ActionModeController"]
-    Tap --> Scroll["ScrollModeController"]
-    Tap --> Grid["GridModeController"]
-
-    Hint --> Coordinator["LatestScanCoordinator<br/>PID + generation"]
-    Action --> Coordinator
-    Scroll --> Coordinator
-    Cache["HintCacheManager"] --> Coordinator
-
-    Coordinator --> Request["ScanRequest<br/>immutable PID, desktop, config,<br/>generation, deadline"]
-    Request --> Scanner["AccessibilityScanner actor"]
-    Observer["SystemAccessibilityObserver"] --> Queue["one shared serial<br/>Accessibility executor"]
-    Scanner --> Queue
-    Queue --> Transport["SystemAccessibilityTransport"]
-    Transport --> Target["Target application AX tree"]
-
-    Scanner --> Snapshot["ScanSnapshot<br/>Sendable value data only"]
-    Snapshot --> Coordinator
-    Coordinator --> UI["MainActor UI state"]
-
-    UI --> Resolve["perform/validate<br/>just-in-time target resolution"]
-    Resolve --> Scanner
-    Tap --> Session["InteractionSession<br/>sole drag lifecycle owner"]
-    Session --> Poster["SystemDragEventPoster<br/>stateless CGEvent adapter"]
-    Tap --> Mouse["MouseController<br/>movement + clicks"]
-    Poster --> System["macOS"]
-    Mouse --> System
+    E["CGEvent"] --> R{"running?"}
+    R -- no --> P1["pass"]
+    R -- yes --> D{"tapDisabledBy<br/>Timeout / UserInput?"}
+    D -- yes --> RE["cancel interaction<br/>re-enable tap · pass"]
+    D -- no --> M{"mouse event?"}
+    M -- yes --> INV["hintController.invalidatePreparation()<br/>pass"]
+    M -- no --> V{"VIM opted in and<br/>no special mode?"}
+    V -- "consume / mode entry" --> C1["consume"]
+    V -- continue --> S{"mode"}
+    S -- hint --> H["Esc cancel · ⌫ · hint chars<br/>consume ALL key events"]
+    S -- grid --> G["move keys (cell selected) · Esc · ⌫ · grid keys<br/>consume"]
+    S -- scroll --> SC["Esc/Space/Enter exit · j k h l d u G gg · hint chars<br/>consume"]
+    S -- action --> PT["passThrough<br/>(nonactivating panel owns focus)"]
+    S -- "inactive / command" --> CM{"activation modifiers<br/>match flags?"}
+    CM -- "yes, key bound" --> A["handleKeyDown/Up(MouseAction)<br/>consume"]
+    CM -- "yes, unbound / no" --> K{"key-up of key<br/>still moving?"}
+    K -- yes --> C2["consume"]
+    K -- no --> P2["pass"]
 ```
 
-Grid mode is geometric and does not use Accessibility. Hint, Action, Scroll, cache refreshes, secure-focus reads, and
-AX observation share the same Accessibility runtime instead of owning divergent AX transports.
+Things that surprise newcomers:
 
-## Grid cache concurrency boundary
+- **Command mode is not a state you enter; it is recomputed on every event.** `updateClassicMode` sets
+  `mode = .command` whenever `settings.activationModifiers.matches(event.flags)`. Release the modifier and the next
+  event sees `.inactive`.
+- **Superset match.** `ActivationModifierSet.matches` is `(flags & mask) == mask`: extra modifiers do not prevent a
+  match. With the code default `[.option]`, `⌥E` (€ on German layouts), `⌥U` (US dead key) or `⌘⌥I` (DevTools) are
+  hijacked when `E`, `U`, `I` are bound. The setup guide therefore selects `⌃⌥` (or `⌃⇧` when VoiceOver runs) on
+  first run (`ShortcutChoice.recommended`). Exact matching is [Paket 02](docs/release-1.0/02-activation-defaults-input-conflicts.md).
+- **Unbound keys pass even while the modifier is held**, so `⌥`-shortcuts of other apps still work if their key is
+  not bound in Mouseless.
+- **Click configs win over actions.** In command mode, `modeClickConfig.normalMode[keyCode]` (defaults: Space, Q →
+  left click; E → right click) is consulted before the bound action — but only for keys that are also bound.
+- **Mouse events are in the active tap only for cache invalidation.** Trackpad scroll and drags therefore also pass
+  through the main thread ([Paket 06](docs/release-1.0/06-event-tap-threading.md)).
+- **Tap timeout recovery.** macOS sends `tapDisabledByTimeout` when a callback is too slow, `tapDisabledByUserInput`
+  when user input disabled it. Both cancel the active interaction (releasing any drag) and re-enable the tap.
+- **Mach-port invalidation** (tap destroyed by the system) goes through `EventTapInvalidationRelay` → `quiesce` →
+  `onUnexpectedStop` → `MouselessRuntime.stop(.eventTapFailure)`.
 
-`GridLayoutCache` is a synchronous `@MainActor` deep module because every production call site is in the AppKit/SwiftUI
-Grid presentation path. Its validated `GridLayoutCacheKey` contains the exact screen size in points, columns, and rows.
-The valid V1 domain is a finite positive size, 1...10 columns backed by Grid keys/colors, and 1...30 rows backed by Grid
-labels.
+### Mode state machine
 
-Get-or-insert and whole-cache invalidation are linearizable in MainActor execution order. A miss builds and inserts one
-immutable layout before returning; a hit performs one dictionary lookup; invalidation clears synchronously. There is no
-Dispatch queue, delayed write, suspension, lock, or unchecked Sendable escape. Concurrent caller tasks serialize at
-the owner, so the same key cannot build twice within one cache generation.
+```mermaid
+stateDiagram-v2
+    [*] --> inactive
+    inactive --> command: activation modifiers held
+    command --> inactive: modifiers released
+    command --> hint: hintMode key
+    command --> grid: gridMode key
+    command --> action: actionMode key
+    command --> scroll: scrollMode key
+    hint --> inactive: target selected / Esc / zero targets / app switch
+    grid --> inactive: click / Esc
+    action --> inactive: execute / Esc / focus lost
+    scroll --> inactive: Esc / Space / Enter / stale target / app switch
+```
 
-`GridOverlayWindow` receives the cache through its initializer, compares the complete key before recreating its hosting
-view, and passes immutable layout values into SwiftUI. Exact point sizes are not normalized: different point geometry
-gets a different key, while a backing-scale-only change reuses values that are identical in AppKit coordinates. Full
-contract and measurement limits: [Grid layout cache](docs/grid-layout-cache.md).
+Entering any special mode calls `prepareForModeEntry()`, which deactivates the previous mode, releases any active
+drag (`cleanup(.incompatibleModeChange)`) and pauses hint preparation. Drag variants (`hintModeDrag`, `gridModeDrag`) begin an `InteractionSession` drag at the current
+cursor before activating the mode. Exiting Grid or Hint resumes hint preparation.
 
-## Interaction lifecycle
+## 5. Accessibility layer
 
-`InteractionSession` owns the drag state machine on the MainActor. Hint and Grid publish selection/cancellation intent;
-they never post mouse down/up and retain no drag flag. Successful sessions are ordered `down, dragged*, up`. Begin, end,
-and cleanup are idempotent, and state survives a failed up-event creation so a later terminal callback can retry cleanup.
+The strongest part of the codebase. Contract: [docs/accessibility-scanning.md](docs/accessibility-scanning.md).
 
-App disable, event-tap failure/invalidation, Accessibility revocation, sleep, termination, incompatible mode entry, and
-owner deinitialization all converge on the same cleanup path. Full contract and trigger matrix:
-[Interaction session lifecycle](docs/interaction-lifecycle.md).
-
-`MouselessRuntime` is the enabled-resource owner above input, cache, and presentation. It activates the event tap last,
-quiesces all producers before awaiting AX-backed work, and publishes disabled only after observer/task drain. A failed
-drag release remains a non-running failed state with retry ownership. Full contract:
-[Runtime lifecycle](docs/runtime-lifecycle.md).
-
-VIM has a second gate inside the running input session. The controller factory is lazy. With the preference off, no VIM
-controller, focus monitor, recovery task, workspace observer, wake observer, or leader timer exists. A live opt-in
-creates and activates one set; disable synchronously removes observers/cancels work and asynchronously drains the retired
-controller through the runtime settings-change path.
-
-## Accessibility concurrency boundary
-
-### Before
+### 5.1 Shape
 
 ```text
-MainActor controller
-  -> Task / TaskGroup / Task.detached
-     -> scanner type implicitly MainActor because SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
-        -> synchronous recursive AX IPC
-        -> live AXUIElement references returned to UI/cache
+MainActor                                   AX executor (serial)
+─────────                                   ────────────────────
+WorkspaceApplicationProviding  ──once──►  RunningApplicationSnapshot (pid, bundle id)
+ScanRequestFactory.make        ──────────► ScanRequest  (pid, desktop frames, scope, limits,
+                                                         generation, 2 s deadline)
+LatestScanCoordinator.start    ──await──► AccessibilityScanner.scan / scanUpdates
+                                            └─ SystemAccessibilityTransport (AXUIElement*)
+                               ◄─values── ScanSnapshot { [TargetSnapshot], metrics, isComplete }
+commit only if pid + generation + task still current
 ```
 
-Task syntax did not create an isolation boundary. Calls to the implicitly isolated scanner could hop back to the
-MainActor, so blocking AX work competed with overlays and the global input path.
+- **`AccessibilityTransport` protocol** abstracts every AX operation (`application(pid:)`, `snapshot(of:using:)`,
+  hit-test, actions, windows, focus). Production uses `SystemAccessibilityTransport`; tests use in-memory fixtures
+  (`FixtureAXTransport`, `MutableAXFixture`). That is why the scanner has deterministic tests without a foreign
+  process.
+- **`SystemAXNode`** retains one `AXUIElement` and is deliberately non-`Sendable`. Its initializer calls
+  `AXUIElementSetMessagingTimeout(element, 0.1)` — **per handle, because child elements do not inherit the
+  application element's timeout.** A hung target costs ~100 ms per call instead of the much longer system default. This is a per-call bound, not an
+  end-to-end deadline; the 2-s request deadline and checkpoints cover the rest.
+- **Batch reads.** One `AXUIElementCopyMultipleAttributeValues` per visited node. `AXAttributePlan` selects only the
+  attributes the operation needs (1–14 instead of a fixed 19) —
+  [attribute profiles](docs/accessibility-attribute-profiles.md).
+- **Scopes:** `.hints`, `.actions(includeMenuBar:includeSystemMenu:)`, `.scrollAreas`. Limits from
+  `ScanRequestFactory`: Hint/Action depth = `hintScanningDepth` (default 30), max 300 results; Scroll depth 25, max
+  50; every request has a 2-second deadline.
+- **Traversal** prefers `AXVisibleChildren` (an explicitly empty list stops descent), walks frameless containers,
+  rejects cycles, treats Chromium wrapper depth specially inside `AXWebArea`, clips to the captured desktop,
+  deduplicates and assigns hint codes after traversal ([visible traversal](docs/ax-visible-traversal.md)).
 
-### After
+### 5.2 Latest wins
 
-```text
-MainActor
-  -> capture frontmost application once
-  -> construct immutable ScanRequest
-  -> LatestScanCoordinator
-     -> AccessibilityScanner custom SerialExecutor
-        -> all synchronous AX transport calls
-        -> ScanSnapshot values
-     -> PID + generation + cancellation validation
-  -> small value-only UI/cache state
+`LatestScanCoordinator` (MainActor) owns a generation counter. `start` increments it, cancels the previous task,
+builds a request stamped with that generation and only commits if task, PID and generation still match when the
+result arrives. Cancellation cannot interrupt an AX call already in flight (no system primitive exists); it stops at
+the next checkpoint and, more importantly, removes the commit capability immediately.
+
+### 5.3 Snapshots are observations, not capabilities
+
+A `TargetSnapshot` holds PID, role, optional identifier/label, frame and presentation data — never a handle. Before
+any effect, the mode sends a `TargetOperationRequest` (`.validate`, `.press`, `.showMenu`) with a 1-second deadline.
+The scanner looks up the exact registered node (retained for at most four scan sessions), re-reads its attributes,
+checks role/identifier/label and frame tolerance, hit-tests the new center and requires the same node (or a bounded
+parent chain). Mismatch → `.staleTarget`, and nothing is clicked. Click points come from the **freshly validated
+frame**.
+
+### 5.4 Hint lifecycle: key press to click
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant K as Keyboard
+    participant T as EventTapManager (main)
+    participant H as HintModeController (main)
+    participant P as HintPreparationController (main)
+    participant S as AccessibilityScanner (AX queue)
+    participant A as Frontmost app
+    participant M as MouseController (main)
+    Note over P,S: idle: 200 ms after the last invalidation,<br/>pre-scan frontmost app, keep a PreparedHintScan ticket (≤ 30 s)
+    K->>T: ⌃⌥ + F (keyDown)
+    T->>H: enterHintMode → activate()
+    H->>P: pause(); scan(request)
+    P->>S: refresh prepared candidates (or full discovery)
+    S->>A: batch attribute reads + hit-tests
+    S-->>P: ScanSnapshot (values)
+    P-->>H: commit if epoch + generation current
+    H->>H: zero targets → FeedbackHUD + cancel
+    H->>H: HintOverlayWindow.showHints
+    K->>T: label chars
+    T->>H: handleChar → HintMatcher exact match
+    H->>S: perform(.validate, deadline 1 s)
+    S->>A: re-read node, hit-test center
+    S-->>H: .valid(frame) | .staleTarget
+    H->>T: hintModeDidSelectElement(center)
+    T->>M: moveTo(center) · post .hintTargetSelected · click
+    T->>T: exitHintMode → resume preparation
 ```
 
-`AccessibilityScanner` is an actor whose `unownedExecutor` is a dedicated `DispatchSerialQueue`. The same queue
-confines observer setup and teardown. Live `AXUIElement`, `AXObserver`, `CFRunLoopSource`, and `Unmanaged`
-storage never cross that boundary.
+Preparation ([contract](docs/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
+(window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, display/Space change,
+sleep/wake and settings changes **revoke** the current ticket (plain key presses do not, except through the AX
+notifications they cause); 200 ms of quiet starts
+a new pre-scan. Epochs (`HintPreparationEpoch`, a `Mutex<UInt64>`) let an observer callback revoke commit authority
+synchronously, before its MainActor task runs. A ticket never authorizes a click; activation always refreshes the
+retained nodes and falls back to discovery on any mismatch.
 
-### Why one serial executor
+Action Mode streams instead: it shows the palette immediately and receives cumulative snapshots (first target, then
+every 32 targets or 40 ms) via `scanUpdates`. Screen results execute as `.validate` + synthesized click; menu
+results use `AXPress`/`AXShowMenu` ([ActionMode.md](mouseless/ActionMode/ActionMode.md)).
 
-AX calls are synchronous cross-process requests. The target app often must service them on its own UI thread.
-Parallel subtree workers can therefore increase queueing, target-app contention, cancellation complexity, and live
-handle ownership without guaranteeing throughput. One user-initiated serial executor provides:
+### 5.5 Electron/Chromium
 
-- deterministic ownership for non-Sendable AX handles;
-- no blocking work on the MainActor or Swift cooperative global executor;
-- one cancellation checkpoint sequence;
-- stable batching and traversal order;
-- shared back-pressure across Hint, Action, Scroll, focus, and observation work.
+With "Enable Electron App Support" (default **on**), the first scan of each `(pid, bundle id)` sets
+`AXManualAccessibility = true` **and** `AXEnhancedUserInterface = true` on the application element. They are never
+reset. `AXEnhancedUserInterface` is the VoiceOver signal; Chromium apps can get slower and window managers can
+misbehave while it is set ([Paket 07](docs/release-1.0/07-hint-feedback-typeahead.md),
+[electron-accessibility.md](docs/electron-accessibility.md)).
 
-Bounded parallelism should only be reconsidered after real application traces demonstrate independent target-side
-capacity. See [Accessibility scanning](docs/accessibility-scanning.md).
+## 6. Runtime lifecycle
 
-## Request, snapshot, and action ownership
+`MouselessRuntime` (`App/MouselessRuntime.swift`) is the only owner of "Mouseless is on". `AppDelegate` only
+translates application events into runtime calls. Contract: [docs/runtime-lifecycle.md](docs/runtime-lifecycle.md).
 
-`ScanRequest` binds:
+```mermaid
+stateDiagram-v2
+    [*] --> disabled
+    disabled --> starting: start()
+    starting --> running: tap created + enabled, presentation shown
+    starting --> disabled: tap creation failed → rollback (quiesce + drain)
+    running --> stopping: stop(reason)
+    stopping --> disabled: quiesce done, drain joined
+    stopping --> failed: drag release failed (mouse-up not posted)
+    failed --> stopping: stop() retry
+```
 
-- explicit target PID and optional bundle identifier;
-- immutable display frames and desktop union captured on the MainActor;
-- immutable scope and scan limits;
-- monotonically increasing generation;
-- optional monotonic deadline.
+- **Start is transactional:** new generation → `makeInput()` (a fresh `EventTapManager`) → `start()` creates the
+  tap, adds the run-loop source, enables the tap last, starts hint preparation → presentation → `running`. Any
+  failure rolls back to `disabled`.
+- **Stop has two phases.** *Quiesce* (synchronous, before the first `await`): disable and remove the tap, cancel
+  delayed effects, clear vectors and timers, deactivate every mode, deactivate VIM, then
+  `InteractionSession.cleanup` (one mouse-up if dragging), hide presentation. *Drain* (async): join every captured
+  task, including observer teardown on the AX executor. Only then `disabled`.
+- **Concurrent stops join** one stop task. A generation counter makes callbacks from an older generation inert.
+- **Termination** (`applicationWillTerminate`) runs only the synchronous quiesce — the app cannot await there.
+- **Sleep** (`NSWorkspace.willSleepNotification`) cancels the active interaction and invalidates preparation; the
+  tap stays installed.
+- **Permission revoked** (`com.apple.AXEnabledChanged`, `AXIsProcessTrusted() == false`) → `stop(.accessibilityPermissionRevoked)`
+  → setup guide opens on the Accessibility step. Re-grant restarts automatically unless the user paused Mouseless.
+- **`PermissionFlow`** (`App/PermissionFlow.swift`) decides "may we run": polls trust every second **only while the
+  setup window is visible**, starts the runtime as soon as trust appears, and shows Input Monitoring /
+  `tccutil reset` help only after two consecutive tap failures despite trust. No relaunch path exists
+  ([permissions.md](docs/permissions.md)).
+- **Drag safety** ([interaction-lifecycle.md](docs/interaction-lifecycle.md)): `InteractionSession` is the only
+  module that posts drag events. Every terminal path ends in `cleanup`, which posts exactly one `leftMouseUp` at the
+  last posted point; if the event cannot be created, ownership is kept so a retry can release it.
 
-The scanner never asks `NSWorkspace.frontmostApplication` itself. `ScanSnapshot` and `TargetSnapshot` contain
-only value data: PID, stable identity hints, role, optional identifier/frame, generated hint, and presentation
-metadata. No live AX reference enters a mode controller or cache.
+## 7. Coordinates
 
-`LatestScanCoordinator` permits a commit only when request PID, result PID, request generation, current generation,
-and cancellation state still agree. Cancellation cannot interrupt a synchronous AX call already executing because
-the system API has no cancellation primitive; it stops at the next boundary and always prevents a stale commit.
+Two systems, one bug class. Guide: [docs/engineering/coordinate-systems.md](docs/engineering/coordinate-systems.md).
 
-Immediately before a click, menu action, drag completion, or scroll selection, the scanner creates a fresh
-application element for the recorded PID, resolves the target by menu path or hit-test plus stable identity, validates
-role/identifier/frame, and only then performs the action or returns a current frame.
+| System | Origin | y | Used by |
+|---|---|---|---|
+| Global "CG/AX" | top-left of primary display | down | `CGEvent.location`, `CGWarpMouseCursorPosition`, AX frames, `ScanRequest.desktop` |
+| AppKit | bottom-left of primary display | up | `NSScreen.frame`, `NSEvent.mouseLocation`, `NSWindow.frame` |
 
-## Traversal invariants
+`ScreenGeometry.accessibilityFrame(for:primaryFrame:)` converts a screen frame (`y' = primary.maxY − frame.maxY`).
+Hint and Scroll overlays are one borderless window spanning the AppKit desktop union; their flipped content view maps
+AX rects relative to the AX desktop union — correct on all arrangements.
 
-- `AXVisibleChildren` is preferred whenever non-empty; no arbitrary first-50 child prefix exists.
-- A frameless container is traversed. Only the container itself is ineligible as a positioned target.
-- Cycles are rejected through an actor-confined visited set.
-- Operation-specific batch attribute plans populate internal node snapshots; the cache key is node plus plan and
-  actions are cached separately per node during a scan.
-- Web-area depth treats Chromium wrapper groups specially; native containers count normally.
-- Results are deduplicated, clipped to the captured display snapshot, bounded by scope, then assigned hints.
+**Known wrong today ([Paket 03](docs/release-1.0/03-multi-monitor-coordinates.md)):**
+`ScreenGeometry.clampToClosestScreen` (used by every `MouseController.moveTo`) clamps a CG point against AppKit
+`NSScreen.frame`s, and Grid builds `GridConfiguration(screenFrame: screen.frame)` in AppKit space and warps
+`cellCenter` as a CG point. Both coincide only on the primary display (origin 0,0). Displays above/below the primary or
+with a different height get wrong clamps and wrong Grid targets; hint clicks there can be clamped to the wrong edge.
 
-## Event-tap invariant
+## 8. Input synthesis: movement, clicks, scroll
 
-The event callback performs zero AX calls. When experimental VIM is explicitly enabled, secure-field detection is refreshed asynchronously on the shared
-Accessibility executor and exposed as a one-second MainActor cache. Missing or expired state fails safe to Insert
-mode. The AX observer callback only schedules a value-free notification; it does not inspect the callback element.
+- **Movement** (`Core/EventTapManager+Actions.swift`, `Core/MouseController.swift`): key down stores a unit vector
+  per key code; a 16-ms `DispatchSourceTimer` on main sums vectors and moves by `cursorSpeed` points per tick
+  (default 20 ≈ 1,250 pt/s). No acceleration, no precision modifier, diagonal not normalized (√2 faster). The cursor
+  moves with `CGWarpMouseCursorPosition` — **no `mouseMoved` event**, so hover effects and tooltips do not react.
+  An "intended position" survives clamping so repeated moves can cross display gaps. During a drag, movement becomes
+  `InteractionSession.updateDrag` (`leftMouseDragged`). Redesign: [Paket 05](docs/release-1.0/05-cursor-motion-engine.md).
+- **Clicks:** `click`/`rightClick` post down/up back-to-back at the current position. `performClick` (from click
+  configs) supports button × single/double/triple. Hint clicks immediately after validation; Grid waits 50 ms
+  (`scheduleDelayedEffect`).
+- **Scroll:** pixel-unit `CGEvent(scrollWheelEvent2Source:)` per tick; `scrollSpeed × 2` px/tick with an exponential
+  ramp after 0.3 s up to `scrollAccelerationMax` (default 3×). Scroll Mode posts at the validated target midpoint
+  (`scrollAt`), bursts for `d`/`u` (±500 px) and `G`/`gg` (±50,000 px).
+- **Sign convention (inconsistent, [Paket 08](docs/release-1.0/08-scroll-semantics-settings.md)):** Scroll Mode
+  treats positive `dy` as "up" (`k` = +1, `u` = +500, `gg` = +50,000). The `MouseAction.scrollUp` vector is
+  `dy −1`. `ScrollSettingsView` compensates by listing `.scrollDown` under "Scroll Up". The default `B` key is bound
+  to `.scrollUp` (label "Scroll Up") and posts the same sign as Scroll Mode's `j` ("down"). Which direction content
+  actually moves with natural scrolling on/off is **unverified** live.
 
-## SwiftUI and AppKit boundaries
+## 9. Settings
 
-SwiftUI owns settings and view composition. AppKit is limited to:
+`Core/UserSettings.swift` — `class UserSettings: ObservableObject, SettingsProviding`, singleton `UserSettings.shared`.
 
-- overlay and settings `NSWindow` hosts;
-- `NSStatusItem`, notifications, and app lifecycle;
-- `CGEventTap`;
-- the narrow Accessibility runtime;
-- launch-at-login integration.
+- **Persistence:** scalar settings are `@AppStorage` properties in `UserDefaults.standard` (domain
+  `com.phil.mouseless`). Structured settings are JSON blobs: `keyMapping` (`[UInt16: MouseAction]`, physical key
+  codes), `modeClickConfigData`, `vimModeConfigData` (through `VIMModeConfigStoring`), plus
+  `activationModifierFlags` (raw mask) with legacy `selectedModifier` fallback. These are `@Published` mirrors
+  saved by explicit `update…`/`save…` methods.
+- **Migration:** `SettingsMigration.run` executes at the start of `UserSettings.init`, keyed by
+  `settingsMigrationVersion` (current 1). v1: `showDebugOverlay = false` if never set; for existing installs mark
+  `onboardingCompleted` and add `F`/`G`/`S` mode bindings only where the key and the action are both unused.
+- **Change propagation — three channels:** SwiftUI observes the object; hot paths read properties live on next use;
+  two notifications reach the runtime: `.vimSettingsChanged` → `MouselessRuntime.settingsDidChange()` (VIM
+  controller reconcile + hint preparation invalidation) and `.debugOverlaySettingChanged` → presentation refresh.
+- **DI gaps:** modes receive `SettingsProviding`, but `MouseController` (per tick), `Logger`,
+  `MouselessRuntimePresentation`, `VIMIndicatorWindow` and the app delegate read `UserSettings.shared` directly.
+- `@AppStorage` outside SwiftUI views does not reliably publish changes; the target model (`@Observable` + typed
+  persistence) is [Paket 10](docs/release-1.0/10-codebase-hygiene-swift6.md) / [ADR 0007](docs/decisions/0007-settings-persistence.md).
 
-Pass value state into SwiftUI. Do not leak `NSWindow`, `NSStatusItem`, or AX handles across unrelated modules.
+## 10. Presentation
 
-## Permissions and security
+- **Hint/Action overlay:** one layer-backed `HintOverlayDrawingView` per `HintOverlayWindow` that draws CoreText
+  badges itself; no SwiftUI per hint ([hint-rendering.md](docs/hint-rendering.md),
+  [ADR 0006](docs/decisions/0006-appkit-hint-overlay.md)). The window is transparent, ignores mouse events and is
+  reused across activations.
+- **Action palette:** a nonactivating `NSPanel` that becomes key but never main; a native `NSTextField` owns query
+  editing (IME, dead keys, undo). The target app stays frontmost.
+- **Grid:** SwiftUI Liquid Glass cells with per-column tints; layouts cached by exact screen size × columns × rows
+  ([grid-layout-cache.md](docs/grid-layout-cache.md)).
+- **FeedbackHUD:** non-focusable glass HUD for "no clickable elements" / scan failure, announced to VoiceOver.
+- **Menu bar:** template SF Symbol per `MenuBarStatus` (active / paused / needs permission), text + symbol in the
+  popover, key hints only for bound actions.
+- **Debug overlay** (`UI/StatusOverlay.swift`): default off; shows mode and last actions when enabled.
 
-- Accessibility permission is required for event taps and AX IPC.
-- Input Monitoring is a separate TCC permission for global input.
-- App Sandbox remains disabled because Mouseless performs cross-process Accessibility IPC.
-- Secure Input can disable event interception; Mouseless cannot bypass that system restriction.
-- Logs and signposts expose counts and durations only—never labels, typed input, menu paths, or coordinates.
+## 11. VIM (experimental)
 
-## Project structure
+Default off (`VIMModeConfig.enabled = false`); a stored opt-in is preserved. When off, no VIM controller, observer,
+timer or focus read exists. When on, VIM routes before modes: Insert passes keys, `⌥Esc` (configurable modifier)
+enters Normal (blocked if focus is secure/unknown), `h j k l` move, Space-leader sequences enter modes.
+`SecureFocusMonitor` keeps a lock-backed, fail-closed "is focus a secure field?" cache so the tap never does AX.
+Known P0 risk COR-01: some leader actions run through both the delegate and the returned effect (duplicate actions).
+Policy and invariants: [docs/vim-mode.md](docs/vim-mode.md), [ADR 0005](docs/decisions/0005-vim-experimental-default-off.md).
+
+## 12. Permissions and distribution
+
+- **App Sandbox off** — cross-process AX fails with `AXErrorCannotComplete (-25211)` inside the sandbox
+  ([ADR 0001](docs/decisions/0001-app-sandbox-off.md)).
+- **Accessibility** is required for both the active event tap and AX. **Input Monitoring** is not preflighted; the
+  setup guide mentions it only if tap creation fails twice despite trust.
+- **Secure Input** (password fields, apps calling `EnableSecureEventInput`) stops keyboard events from reaching any
+  tap. Mouseless cannot and must not bypass it.
+- **Ad-hoc signing** (`codesign --sign -` in `scripts/release/package-release.sh`): the designated requirement is the
+  cdhash, so every build is a new TCC identity ([ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
+- **App Translocation:** launching from a quarantined location runs a randomized copy; the setup guide detects
+  `/AppTranslocation/` and asks the user to move the app.
+
+## 13. Dependency injection and tests
+
+Mode controllers and `EventTapManager` take protocols (`MouseControlling`, `SettingsProviding`,
+`*ModeControlling`, `AccessibilityAccessing`, `WorkspaceApplicationProviding`, `DragEventPosting`,
+`UserFeedbackPresenting`); production initializers default to the shared singletons. `MouselessRuntime` takes a
+`makeInput` factory and a `RuntimePresenting`. Tests use fakes from `mouselessTests/TestSupport/MockDependencies.swift`
+and AX fixtures; they never post global events or move the real cursor. Guide: [docs/engineering/testing.md](docs/engineering/testing.md).
+
+## 14. Invariants checklist
+
+Before merging a change that touches these areas, check:
+
+- [ ] No AX call reachable from `handleEvent` or any MainActor path (all through `AccessibilityAccessing`).
+- [ ] No live `AXUIElement`/`AXObserver`/`Unmanaged` outside `Accessibility/`; no new `@unchecked Sendable` around them.
+- [ ] Effects re-validate the target (`TargetOperationRequest`) and use the returned frame.
+- [ ] Scan commits go through `LatestScanCoordinator` (or the Action/preparation equivalents with generation guards).
+- [ ] Drag events only via `InteractionSession`; new terminal paths call `cleanup`.
+- [ ] New tasks/timers/observers are cancelled in `quiesce` and joined in `drain`.
+- [ ] No new main-thread work on the per-key-press path; no new mouse event types in the active tap.
+- [ ] Coordinates converted explicitly; no `NSScreen.main` as "current display".
+- [ ] Logs contain counts/durations only.
+- [ ] VIM-off state stays resource-free.
+
+## 15. Project layout
 
 ```text
 mouseless/
-├── Accessibility/            # Request/snapshot API, serial scanner, transport, observer, metrics, latest-wins
-├── App/                      # Lifecycle, notifications, launch at login, settings window
-├── Core/                     # Event tap, routing, mouse synthesis, settings, logging, DI protocols
-├── HintMode/                 # Value projections, cache, UI watcher, controller, overlay
-├── ActionMode/               # Value mapper, controller, fuzzy matcher, overlay
-├── ScrollMode/               # Common scanner consumer, selection/highlight UI
-├── GridMode/                 # Geometry-only grid state and overlay
-├── VIM/                      # Experimental V2 state, cached focus state, indicator; default off
-├── UI/                       # Settings and onboarding views
-└── Resources/                # Assets and Info.plist
+├── App/            runtime, permission flow, notifications, login item, settings window
+├── Core/           event tap + routing, mouse synthesis, drag session, settings + migration, geometry, logging, DI protocols
+├── Accessibility/  request/snapshot model, scanner actor + extensions, transport, observer, coordinators, metrics
+├── HintMode/       controller, preparation, AppKit/CoreText overlay, matcher
+├── GridMode/       geometry-only controller, Liquid Glass overlay, layout cache
+├── ActionMode/     palette controller, nonactivating panel, search worker/ranking  (contract: ActionMode.md)
+├── ScrollMode/     scroll-area selection, validation, highlight
+├── VIM/            experimental state machine, secure-focus monitor, indicator
+├── UI/             settings tabs, setup guide (Onboarding/), menu bar, feedback HUD, debug overlay
+├── Assets.xcassets placeholder app icon (docs/app-icon.md)
+└── Localizable.xcstrings  en + de
+mouselessTests/     unit + integration tests, TestSupport/
+tools/ax-dumper.swift   standalone AX tree dumper
+scripts/            release packaging, placeholder icon generator
+bin/check-doc-refs  doc link checker
 ```
-
-## Dependency injection
-
-Production uses `AccessibilityRuntime.shared`. Tests inject:
-
-- `AccessibilityTransport` for synchronous AX behavior;
-- `AXAttributePlan` for deterministic scope-/operation-specific materialization at that transport seam;
-- `AccessibilityScanClock` for monotonic time;
-- `AccessibilityAccessing` for async scans, focus reads, and actions;
-- `WorkspaceApplicationProviding` for a single frontmost-app snapshot;
-- existing mouse, settings, and mode protocols.
-
-Grid presentation separately injects `GridLayoutCache` into `GridOverlayWindow`; tests instantiate isolated cache
-owners and verify behavior through atomic layout/invalidation operations plus count-only metrics.
-
-The transport is internal. Mode code depends only on the small value-oriented async interface.
-
-## Swift concurrency status
-
-The Accessibility module is written for Swift 6 complete concurrency checking and introduces no
-`@unchecked Sendable` escape hatch. The project still compiles in Swift 5 mode with default MainActor isolation.
-Forcing Swift 6 complete checking currently exposes pre-existing debt in `Core/AccessibilityManager.swift` and
-some test conformances. That migration is separate; do not infer whole-project Swift 6 compliance.
-
-## References
-
-- [Accessibility scanning and measurement](docs/accessibility-scanning.md)
-- [Grid layout cache](docs/grid-layout-cache.md)
-- [Quartz Event Services](https://developer.apple.com/documentation/coregraphics/quartz-event-services)
-- [AXUIElement](https://developer.apple.com/documentation/applicationservices/axuielement)
-- [Swift SerialExecutor](https://developer.apple.com/documentation/swift/serialexecutor)
-- [AXUIElementCopyMultipleAttributeValues](https://developer.apple.com/documentation/applicationservices/1462051-axuielementcopymultipleattribute)

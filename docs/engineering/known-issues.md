@@ -1,0 +1,86 @@
+# Known issues and roadmap
+
+> read_when: planning work, triaging a bug report, deciding whether something is "by design" or "known broken".
+
+Verified against `f284bae` (2026-11-01). Each line names the cause in code and the work package that owns the fix.
+Package details (German, with acceptance criteria): [docs/release-1.0/](../release-1.0/README.md). Evidence lines are
+the review's (`7c4466e`) unless stated; symbols are given so they survive refactors.
+
+## P0 — blocks 1.0
+
+| Issue | Cause | Package |
+|---|---|---|
+| Accessibility grant stops working after every update | ad-hoc signature → designated requirement = cdhash (`scripts/release/package-release.sh`, `codesign --sign -`) | [01](../release-1.0/01-distribution-signing-updates.md) |
+| No notarization, no Hardened Runtime in the artifact, Gatekeeper "Open Anyway" required | no Developer ID; re-sign without `--options runtime` | 01 |
+| No update channel; every build reports `1.0 (1)` | Sparkle not integrated; `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` fixed, nothing injected from the tag | 01 |
+| Bundle id `com.phil.mouseless`, product `mouseless.app` not final | changing later resets TCC and all defaults | 01 |
+| Default activation `⌥` captures `€`, `@`, dead keys, `⌘⌥I` | `ActivationModifierSet.default = [.option]` + superset `matches` | [02](../release-1.0/02-activation-defaults-input-conflicts.md) (setup guide mitigates by selecting `⌃⌥`) |
+| Rebinding an action drops all its other keys and silently steals another action's key | `UserSettings.updateKeybinding` | 02 |
+| Cursor clamp and Grid targets wrong on displays above/below/different height | CG points clamped against AppKit frames (`ScreenGeometry.clampToClosestScreen`); Grid uses `NSScreen.frame` | [03](../release-1.0/03-multi-monitor-coordinates.md) |
+| CI is not a gate | `continue-on-error: true` on lint, format, test in `ci.yml` | [11](../release-1.0/11-ci-and-docs.md) |
+
+Fixed by Paket 04 (merged in `f284bae`): debug overlay default off + migration, F/G/S default bindings, relaunch-free
+permission flow, setup guide with practice step, placeholder app icon, feedback HUD for empty/failed hint scans,
+menu-bar status as symbol + text, no `fatalError` in product code, string catalog (en/de) for setup/menu/HUD.
+Still open from 04: final icon design; manual verification of real TCC grant → start ≤ 2 s; cheat-sheet on long
+modifier hold.
+
+## P1
+
+| Issue | Cause | Package |
+|---|---|---|
+| Linear cursor speed, no precision modifier, diagonal √2 faster | `MouseController.move(vector:)`: `cursorSpeed` × vector, not normalized | [05](../release-1.0/05-cursor-motion-engine.md) |
+| Timer not display-synchronized (16 ms on main, 8 ms leeway) | `EventTapManager.startTimerIfNeeded` | 05 |
+| No hover/tooltip on keyboard movement | `CGWarpMouseCursorPosition` posts no `mouseMoved` | 05 |
+| Click synthesis inconsistent (no explicit click state on single click, Grid 50 ms delay vs Hint 0 ms, duplicated double/triple code) | `MouseController.click/doubleClick/performClick`, `scheduleDelayedEffect` | 05 |
+| System-wide typing latency coupled to Mouseless's main thread | active tap on main run loop ([ADR 0002](../decisions/0002-session-event-tap-on-main.md)) | [06](../release-1.0/06-event-tap-threading.md) |
+| Trackpad scroll and drags pass through the active tap; each event re-arms a 200 ms preparation task | mouse mask in `EventTapManager.start`; `invalidatePreparation` per event | 06 |
+| Keys typed before the hint scan commits are lost | `routeHintMode` consumes; `handleChar` returns false while `matcher == nil` | [07](../release-1.0/07-hint-feedback-typeahead.md) |
+| No loading state; stale validation closes Hint silently | `HintModeController` (empty/failure have HUD since 04) | 07 |
+| `AXEnhancedUserInterface` set on every Electron-enabled app, never reset | `SystemAccessibilityTransport.enableBrowserAccessibility` | 07 |
+| No scan of Dock, menu-bar extras, Notification Center | scans the frontmost app only | 07 (V1.1) |
+| Scroll sign convention contradicts itself; Settings swaps labels | `scrollVector(for:)` vs `scrollVectorForScrollMode`; `ScrollSettingsView` | [08](../release-1.0/08-scroll-semantics-settings.md) |
+| Scroll bursts are pixel magic numbers (±500, ±50,000) | `handleScrollJumpKey` | 08 |
+| Activation must be held (no latch/toggle); no Sticky Keys story | command mode recomputed from flags per event | [09](../release-1.0/09-accessibility.md) |
+| Reduce Motion / Transparency, Increase Contrast, Differentiate Without Color ignored in overlays | no `accessibilityDisplayShould…` reads | 09 |
+| Settings window fixed 600×550 | `SettingsView` `.frame(width: 600, height: 550)` | 09 |
+
+## P2 — hygiene (Paket [10](../release-1.0/10-codebase-hygiene-swift6.md), after 02–08)
+
+- Dead code: `Core/KeyBindings.swift` (+ `KeyBindingsTests`, `ActionTests`), `HintMode/KnownElectronApps.swift`
+  (no references), `ContentView.swift` + `Item.swift` (SwiftData template, still linked), private
+  `UserSettings.keyCodeToString`, `HintModeController.handleKey`, tracked `default.profraw`.
+- Magic key codes (`0x35`, `0x33`, `0x31`, `0x24`, `0x05` …) across routing, Grid, Hint, Scroll.
+- VIM exit block copied four times in `EventTapManager+Modes`.
+- `UserSettings`: `ObservableObject` + `@AppStorage` + JSON + notifications ([ADR 0007](../decisions/0007-settings-persistence.md));
+  `UserSettings.shared` / `MouseController.shared` used despite DI.
+- Swift 5 language mode; per the earlier audits, Swift 6 complete checking fails in `Core/AccessibilityManager.swift`
+  and some test conformances (not re-run for these docs).
+- German comments/strings in code (`MouseController`, `UserSettings`, `ScrollSettingsView`).
+- `EventTapInvalidationRelay` is `@unchecked Sendable` with a `@MainActor weak var`.
+- `DispatchQueue.main.sync` branch in `HintModeController.deactivate` (unreachable, deadlock pattern).
+
+## Found while writing these docs (2026-11-01, code-read, not live-verified)
+
+- **Grid right-click modifier is dead with default settings.** `gridModeDidSelectPosition` / `gridModeDidClick`
+  prefer `modeClickConfig.gridMode[0x31]`, which `ModeClickConfig.default` sets, so `GridClickAction.rightClick`
+  (⇧ by default) never reaches the fallback.
+- **Grid cell-selected state:** movement-bound keys (`Y U I O`) nudge the pointer instead of selecting their
+  sub-positions, and `Space`/`Return` then click the cell center, discarding the nudge.
+- **AX observer delivery in `.defaultMode` only.** `SystemAccessibilityObserver` adds its run-loop source to the main
+  run loop in `.defaultMode`; notifications are delayed while Mouseless's own UI runs a tracking loop.
+- **Scroll Mode with zero areas ends silently** (no FeedbackHUD, unlike Hint).
+- **Xcode resources:** `README.md`, `ARCHITECTURE.md`, `IMPLEMENTATION.md` are copied into the app bundle
+  (`project.pbxproj` Resources phase). Pointless in the product; also why `IMPLEMENTATION.md` cannot simply be deleted.
+- **Historical docs** under `docs/release-1.0/` link the pre-move location of `OnboardingWindow.swift`
+  directly under `mouseless/UI/` (now in `UI/Onboarding/`).
+
+## VIM (V2)
+
+Experimental, default off ([ADR 0005](../decisions/0005-vim-experimental-default-off.md)). COR-01 — duplicate
+effects via delegate + returned result — is the release blocker for VIM itself.
+
+## Not planned
+
+- Mac App Store (needs sandbox → AX impossible, [ADR 0001](../decisions/0001-app-sandbox-off.md)).
+- Bypassing Secure Input.

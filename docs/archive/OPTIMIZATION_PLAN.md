@@ -1,5 +1,7 @@
 # Accessibility performance plan
 
+> **Archived (historical, 2026-11-01):** the workstreams below are done or tracked elsewhere. Wrong today: "Hint Mode intentionally has no result cache" (prepared hint scans exist since 2026-09-06) and "known app names are an optimization hint" (`KnownElectronApps` is unreferenced). Current contract: [accessibility-scanning.md](../accessibility-scanning.md), [hint-preparation-and-action-streaming.md](../hint-preparation-and-action-streaming.md); open work: [known-issues.md](../engineering/known-issues.md).
+
 > read_when: debugging scan latency, Xcode/native-app lag, changing AX attributes, or the shared
 > Accessibility runtime
 
@@ -24,7 +26,7 @@ provisional review targets, not measured achievements.
 | Native/Electron/Xcode p95 validation | Pending | opt-in harness exists; repeatable real-app dataset still required |
 | Whole-project Swift 6 migration | Pending | scanner seam clean; pre-existing Core/test debt remains |
 
-Implementation contract: [Accessibility scanning](accessibility-scanning.md).
+Implementation contract: [Accessibility scanning](../accessibility-scanning.md).
 
 ## Cost model
 
@@ -56,7 +58,7 @@ freezes PID, bundle identifier, screen frames, scan scope, limits, generation, a
 `SystemAccessibilityTransport.snapshot(of:using:)` accepts a semantic `AXAttributePlan`. Scan plans compose the
 seven-attribute traversal base with only Hint, Action, optional experimental, or Scroll fields. Menu discovery,
 Focus, and the two target-resolution paths use dedicated plans. The exact matrix is documented in
-[Accessibility attribute profiles](accessibility-attribute-profiles.md). Action names are still queried only when
+[Accessibility attribute profiles](../accessibility-attribute-profiles.md). Action names are still queried only when
 candidate logic needs them and cached for that node.
 
 Batching reduces API crossings; specialization reduces values requested and materialized within each batch. Metrics
@@ -87,7 +89,7 @@ retry policy behind a synchronous value-only decision. Stable Insert performs no
 Normal/Pending replaces the former 500-ms loop with a 30-second fail-closed watchdog, bounding lost-notification
 recovery to at most two health reads per minute. Observer events refresh immediately; registration failures back off
 to a one-minute cap. The current AX-01 path requests only the Role attribute. See
-[Secure focus monitoring](secure-focus-monitoring.md).
+[Secure focus monitoring](../secure-focus-monitoring.md).
 
 ### Electron
 
@@ -124,7 +126,7 @@ Before claiming or tuning a regression:
 5. inspect target-app state—open menus, large trees, and Electron accessibility warm-up matter;
 6. keep the workload real; do not optimize a synthetic tree at the expense of Finder, Electron, or Xcode.
 
-Detailed commands and Instruments procedure: [Accessibility scanning](accessibility-scanning.md).
+Detailed commands and Instruments procedure: [Accessibility scanning](../accessibility-scanning.md).
 
 ## Next work, in evidence order
 

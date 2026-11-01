@@ -4,8 +4,10 @@
 
 ## Hint activation
 
-The runtime starts `HintPreparationController` with the event tap. App/window/layout notifications, delivered key
-input, mouse buttons/dragging, scroll, display/Space changes and sleep/wake revoke its current ticket. After 200 ms
+The runtime starts `HintPreparationController` with the event tap. AX notifications of the frontmost app
+(window/layout/value/selection/focus/destroyed), app activation, mouse buttons/dragging, scroll, display/Space changes,
+sleep/wake and settings changes revoke its current ticket. Plain key presses are not an invalidation source themselves
+(only via the AX notifications they cause). After 200 ms
 without another invalidation, it observes the frontmost application and discovers candidates on the existing AX serial
 executor. No preparation is retained if observer registration fails. Other active modes pause speculative work.
 There is no periodic full-tree scan. Disable/termination stops monitors, cancels work and drains the executor.

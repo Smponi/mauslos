@@ -1,0 +1,110 @@
+# Modes
+
+Mouseless has one "always available" layer and four modes. Keys below are default bindings at US-layout positions;
+Mouseless binds *physical keys*, so on QWERTZ the key labelled `Z` sits where `Y` is listed here. The menu bar popover
+and the setup guide's last page show labels for your layout.
+
+## Command layer — hold the activation keys
+
+While you hold the activation keys (recommended `⌃⌥`), bound keys act instead of typing. Release them and the
+keyboard is normal again.
+
+| Key | Action |
+|---|---|
+| `I` `U` `Y` `O` (hold) | move pointer up / down / left / right; several at once = diagonal |
+| `Space` or `Q` | left click |
+| `E` | right click |
+| `B`, `V` (hold) | scroll actions (`scrollUp` / `scrollDown` internally — see note) |
+| `F` | Hint Mode |
+| `G` | Grid Mode |
+| `A` | Action Mode |
+| `S` | Scroll Mode |
+
+Not bound by default, available in **Settings → Controls**: double click, toggle drag, Hint Mode (drag), Grid Mode
+(drag), scroll left/right. **Settings → Clicks** maps keys to other buttons (middle, 4, 5), double/triple clicks and
+modifier clicks.
+
+- Pointer speed is constant (Settings → General → Cursor speed); there is no acceleration yet.
+- The pointer jumps rather than glides, so hover effects and tooltips may not react to keyboard movement.
+- Keys that are not bound still pass through while the activation keys are held, so other apps' shortcuts with
+  unbound keys keep working.
+- *Scroll direction note:* the action called "Scroll Up" moves content the same way as Scroll Mode's `j` ("down").
+  Settings → Scroll lists the keys under swapped labels to compensate. Try both keys and use what feels right; a fix
+  is planned.
+
+## Hint Mode — click anything by its label
+
+`⌃⌥ F`, release. Every clickable control of the frontmost app gets a 1–3 letter label from the home row
+(`a s d f g h j k l`, configurable).
+
+- Type a label → Mouseless re-checks that exact control is still there, moves the pointer to its center and clicks.
+  If it moved, disappeared or was replaced, nothing is clicked and the mode closes.
+- Typing a prefix narrows the labels to those that still match. `⌫` removes the last letter. A wrong letter resets the input.
+- `Esc` cancels. Switching apps cancels.
+- No clickable elements → a short notice suggests Grid Mode instead.
+- **Drag:** bind *Hint Mode (Drag)*. It presses the mouse button at the current pointer, you pick a label, it
+  releases there.
+- Type only after the labels appear: letters typed earlier are swallowed (known issue).
+- Only the frontmost app is scanned: Dock, menu bar extras and Notification Center need Grid Mode.
+
+## Grid Mode — any point on the screen
+
+`⌃⌥ G`. The display under the pointer is split into 10 columns × 30 rows.
+
+1. **Column:** `A S D F G H J K L ;` (left → right).
+2. **Row in that column:** 30 keys, top → bottom: `Q W E R T Y U I O P`, then `A S D F G H J K L ;`, then
+   `Z X C V B N M , . /`. The pointer jumps to the cell's center.
+3. **Click:** `Space` or `Return` clicks the cell center. Or press one of the 30 row keys again to click at that
+   sub-position inside the cell (the cell is split 10 × 3 like the keyboard).
+
+After step 2, keys bound to pointer movement (`Y U I O` by default) nudge the pointer instead of picking a
+sub-position — but `Space`/`Return` still clicks the cell *center*, not the nudged position (known quirk).
+
+`⌫` steps back (cell → column), `Esc` cancels. Bind *Grid Mode (Drag)* to drag from the pointer to a grid point.
+
+Grid knows nothing about apps — it works everywhere, including the Dock and the menu bar. Known limitation: on a
+second display above/below the main one, or with a different height, the grid point can be off.
+
+## Action Mode — search what you can click
+
+`⌃⌥ A`. A search panel opens immediately; results stream in while the front app is scanned.
+
+- Results are the app's visible controls (shown with their hint label) and, by default, its menu-bar commands with
+  their shortcuts. *Include System Menu Items* (Apple menu) is off by default.
+- Type to fuzzy-search titles, descriptions and menu paths. `↑` `↓` / `Tab` `⇧Tab` move the selection.
+- `Return` performs it: on-screen controls get a real click at their current position, menu commands are invoked
+  through Accessibility. `⇧Return` right-clicks a control or opens its context menu.
+- `Esc`, clicking elsewhere or switching apps closes the panel.
+- Full text editing works in the field (`⌘A`, copy/paste, undo, dead keys, input methods); the app you are working in
+  stays active.
+
+## Scroll Mode — pick an area, then scroll it
+
+`⌃⌥ S`. Mouseless finds scrollable areas (lists, tables, text views, web content).
+
+- One area → selected automatically. Several → each gets a label; type it.
+- Then, without holding anything:
+
+| Key | Scroll |
+|---|---|
+| `j` / `k` (hold) | down / up |
+| `h` / `l` (hold) | left / right |
+| `d` / `u` | half page down / up (jump) |
+| `G` (Shift+g) | to bottom |
+| `g g` (within 0.5 s) | to top |
+| your bound scroll keys | continuous |
+| `Esc`, `Space`, `Return` | leave Scroll Mode |
+
+Scrolling speeds up the longer you hold (Settings → Scroll). The selected area is re-checked every two seconds; if it
+disappears or you switch apps, the mode ends. Finding no area ends the mode silently.
+
+## VIM Mode — experimental, off by default
+
+Settings → VIM → *Enable Experimental VIM Mode*. Not ready for daily use: it can trigger actions twice.
+
+- Starts in **Insert**: keys type normally.
+- `⌥Esc` (modifier configurable) → **Normal**: `h j k l` move the pointer; `Space` is the leader key —
+  `Space h` Hint, `Space g` Grid, `Space a` Action (1 s timeout). `Esc` → Insert.
+- Mouseless stays in Insert while a password field (or an unknown focus state) is focused, and for listed apps such as
+  Terminal, iTerm2 and VS Code.
+- A small on-screen pill shows the current state.
