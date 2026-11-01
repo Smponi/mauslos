@@ -14,7 +14,6 @@ the review's (`7c4466e`) unless stated; symbols are given so they survive refact
 | No notarization, no Hardened Runtime in the artifact, Gatekeeper "Open Anyway" required | no Developer ID; re-sign without `--options runtime` | 01 |
 | No update channel; every build reports `1.0 (1)` | Sparkle not integrated; `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` fixed, nothing injected from the tag | 01 |
 | Bundle id `com.phil.mouseless`, product `mouseless.app` not final | changing later resets TCC and all defaults | 01 |
-| Cursor clamp and Grid targets wrong on displays above/below/different height | CG points clamped against AppKit frames (`ScreenGeometry.clampToClosestScreen`); Grid uses `NSScreen.frame` | [03](../release-1.0/03-multi-monitor-coordinates.md) |
 | CI is not a gate | `continue-on-error: true` on lint, format, test in `ci.yml` | [11](../release-1.0/11-ci-and-docs.md) |
 
 Fixed by Paket 04 (merged in `f284bae`): debug overlay default off + migration, F/G/S default bindings, relaunch-free
@@ -22,6 +21,11 @@ permission flow, setup guide with practice step, placeholder app icon, feedback 
 menu-bar status as symbol + text, no `fatalError` in product code, string catalog (en/de) for setup/menu/HUD.
 Still open from 04: final icon design; manual verification of real TCC grant → start ≤ 2 s; cheat-sheet on long
 modifier hold.
+
+Fixed by Paket [03](../release-1.0/03-multi-monitor-coordinates.md) (branch `claude/pointer-multimonitor-motion-59cc72`):
+typed coordinate spaces (`GlobalPoint`/`AppKitPoint`), clamping and edge transitions in global space
+(`DisplayGeometry`), Grid on the display under the cursor with local cells, per-display Hint/Scroll overlay windows,
+mode cancellation on display changes. Remaining: the manual multi-display checklist in Paket 03.
 
 Fixed by Paket [02](../release-1.0/02-activation-defaults-input-conflicts.md) (branch
 `claude/activation-input-conflicts-be8145`, [ADR 0008](../decisions/0008-activation-model.md)): exact, side-aware

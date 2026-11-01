@@ -260,7 +260,7 @@ sequenceDiagram
     S-->>P: ScanSnapshot (values)
     P-->>H: commit if epoch + generation current
     H->>H: zero targets → FeedbackHUD + cancel
-    H->>H: HintOverlayWindow.showHints
+    H->>H: HintOverlay.showHints (one window per display)
     K->>T: label chars
     T->>H: handleChar → HintMatcher exact match
     H->>S: perform(.validate, deadline 1 s)
@@ -335,18 +335,16 @@ Two systems, one bug class. Guide: [docs/engineering/coordinate-systems.md](docs
 
 | System | Origin | y | Used by |
 |---|---|---|---|
-| Global "CG/AX" | top-left of primary display | down | `CGEvent.location`, `CGWarpMouseCursorPosition`, AX frames, `ScanRequest.desktop` |
-| AppKit | bottom-left of primary display | up | `NSScreen.frame`, `NSEvent.mouseLocation`, `NSWindow.frame` |
+| Global "CG/AX" | top-left of primary display | down | `GlobalPoint`/`GlobalRect`: `CGEvent.location`, posted events, AX frames, `ScanRequest.desktop` |
+| AppKit | bottom-left of primary display | up | `AppKitPoint`/`AppKitRect`: `NSScreen.frame`, `NSEvent.mouseLocation`, `NSWindow.frame` |
 
-`ScreenGeometry.accessibilityFrame(for:primaryFrame:)` converts a screen frame (`y' = primary.maxY − frame.maxY`).
-Hint and Scroll overlays are one borderless window spanning the AppKit desktop union; their flipped content view maps
-AX rects relative to the AX desktop union — correct on all arrangements.
-
-**Known wrong today ([Paket 03](docs/release-1.0/03-multi-monitor-coordinates.md)):**
-`ScreenGeometry.clampToClosestScreen` (used by every `MouseController.moveTo`) clamps a CG point against AppKit
-`NSScreen.frame`s, and Grid builds `GridConfiguration(screenFrame: screen.frame)` in AppKit space and warps
-`cellCenter` as a CG point. Both coincide only on the primary display (origin 0,0). Displays above/below the primary or
-with a different height get wrong clamps and wrong Grid targets; hint clicks there can be clamped to the wrong edge.
+The space is part of the type (`Core/GlobalGeometry.swift`); `DisplayGeometry` is the only converter and holds the
+pure display rules: `clamp` (absolute targets → nearest display), `step` (relative movement crosses shared edges and
+corners, slides along edges that border nothing), `localRects` (overlay content per display).
+`ScreenGeometry.current` caches the snapshot until `didChangeScreenParametersNotification`.
+Grid computes cells in the target display's local top-left space and converts once. Hint, Action-hint and Scroll
+overlays use one window per display (`DisplayOverlayPool`). A display change cancels an active mode
+(`EventTapManager+Displays`). Details: [multi-monitor.md](docs/multi-monitor.md).
 
 ## 8. Input synthesis: movement, clicks, scroll
 
@@ -354,7 +352,7 @@ with a different height get wrong clamps and wrong Grid targets; hint clicks the
   per key code; a 16-ms `DispatchSourceTimer` on main sums vectors and moves by `cursorSpeed` points per tick
   (default 20 ≈ 1,250 pt/s). No acceleration, no precision modifier, diagonal not normalized (√2 faster). The cursor
   moves with `CGWarpMouseCursorPosition` — **no `mouseMoved` event**, so hover effects and tooltips do not react.
-  An "intended position" survives clamping so repeated moves can cross display gaps. During a drag, movement becomes
+  Steps go through `DisplayGeometry.step` (crosses shared edges, slides along open ones). During a drag, movement becomes
   `InteractionSession.updateDrag` (`leftMouseDragged`). Redesign: [Paket 05](docs/release-1.0/05-cursor-motion-engine.md).
 - **Clicks:** `click`/`rightClick` post down/up back-to-back at the current position. `performClick` (from click
   configs) supports button × single/double/triple. Hint clicks immediately after validation; Grid waits 50 ms
@@ -397,10 +395,10 @@ with a different height get wrong clamps and wrong Grid targets; hint clicks the
 
 ## 10. Presentation
 
-- **Hint/Action overlay:** one layer-backed `HintOverlayDrawingView` per `HintOverlayWindow` that draws CoreText
-  badges itself; no SwiftUI per hint ([hint-rendering.md](docs/hint-rendering.md),
-  [ADR 0006](docs/decisions/0006-appkit-hint-overlay.md)). The window is transparent, ignores mouse events and is
-  reused across activations.
+- **Hint/Action overlay:** `HintOverlay` keeps one `HintOverlayWindow` per display (`DisplayOverlayPool`), each with
+  a layer-backed `HintOverlayDrawingView` that draws CoreText badges itself; no SwiftUI per hint
+  ([hint-rendering.md](docs/hint-rendering.md), [ADR 0006](docs/decisions/0006-appkit-hint-overlay.md)). Windows are
+  transparent, ignore mouse events, are reused across activations, and are ordered out on displays without targets.
 - **Action palette:** a nonactivating `NSPanel` that becomes key but never main; a native `NSTextField` owns query
   editing (IME, dead keys, undo). The target app stays frontmost.
 - **Grid:** SwiftUI Liquid Glass cells with per-column tints; layouts cached by exact screen size × columns × rows

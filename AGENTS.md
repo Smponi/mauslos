@@ -95,7 +95,10 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Core/KeyMapEditor.swift`, `Core/KeyBindingAdvisor.swift` | pure key-map edits (multi-key, conflicts, reset); binding warnings |
 | | ★ `Core/UserSettings.swift` | `ObservableObject` settings singleton (`@AppStorage` + JSON blobs) |
 | | `Core/SettingsMigration.swift` | versioned one-time defaults migration (v1, v2), runs inside `UserSettings.init` — never log there |
-| | `Core/ScreenGeometry.swift` | screen frames, AppKit↔AX frame conversion, clamping (**known bug**, see below) |
+| | ★ `Core/GlobalGeometry.swift` | `GlobalPoint`/`GlobalRect` (CG/AX, top-left) vs `AppKitPoint`/`AppKitRect` — the space is the type |
+| | ★ `Core/DisplayGeometry.swift` | pure display snapshot: the **only** global↔AppKit conversion, clamp, edge-aware `step`, per-display rects |
+| | `Core/ScreenGeometry.swift` | live `NSScreen` access: cached `current` snapshot (rebuilt on display change), display under cursor |
+| | `Core/EventTapManager+Displays.swift` | display-change observer: cancels an active mode on plug/unplug/resolution |
 | | `Core/AccessibilityManager.swift` | `AXIsProcessTrusted`, prompts, Settings deep links, translocation check |
 | | `Core/KeyboardLayout.swift`, `Core/KeyCodeHelper.swift` | injectable layout (UCKeyTranslate ± modifiers), live layout monitor, key labels |
 | | `Core/SystemKeyboardLayout.swift` | Grid's physical key rows + characters |
@@ -136,7 +139,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (50 Swift files, 318 test methods after Paket 02); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (51 Swift files, 333 test methods after Paket 03); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-placeholder-icon.swift`,
 `scripts/release/*.sh`.
@@ -158,8 +161,10 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-p
    *every key press system-wide* (Paket 06).
 7. **Never report `running` before the tap is enabled**, and never `disabled` before drain completed
    (`MouselessRuntime`).
-8. **Never mix coordinate systems silently.** AX/CG = top-left origin, y down; AppKit `NSScreen.frame` = bottom-left,
-   y up. Convert with `ScreenGeometry.accessibilityFrame(for:primaryFrame:)`. See
+8. **Never pass a raw `CGPoint`/`CGRect` across the AX/CG ↔ AppKit boundary.** Global (CG/AX, top-left, y down) values
+   are `GlobalPoint`/`GlobalRect`, AppKit (bottom-left, y up) values `AppKitPoint`/`AppKitRect`; raw values enter only via
+   `init(global:)`/`init(appKit:)`, and converting exists only in `DisplayGeometry`. Pointer APIs (`MouseControlling`,
+   `InteractionSession`, mode delegates) take `GlobalPoint` only. Never `NSScreen.main` as "current display". See
    [coordinate guide](docs/engineering/coordinate-systems.md).
 9. **Never log UI content.** No labels, typed text, menu paths, identifiers or coordinates. Counts/durations only.
 10. **VIM stays default-off and resource-free when off.** No controller, observer, timer when the preference is off.
@@ -176,9 +181,8 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-p
   without them never match `left`/`right`. Tap-to-hint ignores taps while Secure Event Input is on. ADR 0008.
 - **Test runs migrate your real defaults:** the test host runs `SettingsMigration` on `com.phil.mouseless` (v2 moves
   a stored plain ⌥ to right ⌥ and queues `activationChangeNotice`).
-- **Multi-monitor:** `ScreenGeometry.clampToClosestScreen` clamps CG points against AppKit `NSScreen.frame`s;
-  Grid computes cell centers in AppKit space and warps them as CG points. Wrong on displays above/below or of
-  different height than the primary. Paket 03.
+- **Overlays are per display.** Hint/Action-hint/Scroll overlays are one window per display (`DisplayOverlayPool`);
+  a display change cancels the active mode. Don't reintroduce a desktop-union window. [multi-monitor.md](docs/multi-monitor.md).
 - **Scroll sign:** Scroll Mode `k`/`u`/`gg` post positive deltas ("up"); action `.scrollUp` posts `dy −1`.
   `ScrollSettingsView` therefore shows `.scrollDown` under the label "Scroll Up". Default `B` = `.scrollUp`. Paket 08.
 - **Grid right-click modifier is ignored with default click config:** `gridModeDidSelectPosition` prefers

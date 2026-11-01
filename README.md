@@ -70,8 +70,6 @@ Full statement: [docs/user/privacy.md](docs/user/privacy.md).
 
 ## Known issues
 
-- **Multiple displays:** cursor clamping and Grid targeting mix two coordinate systems; on a display above/below the
-  main one, or with a different height, the cursor can land in the wrong place.
 - **Right ⌥ + a bound letter acts instead of typing** that letter's ⌥-character — type those with the left ⌥.
 - **Scroll direction naming** for the `B`/`V` actions and the Settings labels disagree.
 - **Accessibility grant breaks after each update** (ad-hoc signing). Notarized Developer ID builds are planned.

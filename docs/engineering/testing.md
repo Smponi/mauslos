@@ -20,7 +20,7 @@ xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALL
 
 List methods with `grep -n "func test" mouselessTests/<File>.swift`.
 
-After Paket 02: 50 Swift files, 318 test methods, of which 12 are opt-in and skip by default.
+After Paket 03: 51 Swift files, 333 test methods, of which 12 are opt-in and skip by default.
 
 ### Things to know before you run
 
@@ -50,7 +50,8 @@ After Paket 02: 50 Swift files, 318 test methods, of which 12 are opt-in and ski
 | Runtime & permissions | `MouselessRuntimeTests`, `PermissionFlowTests`, `SettingsMigrationTests`, `MenuBarStatusTests`, `OnboardingModelTests` |
 | Hint | `HintMatcherTests`, `HintModeFreshnessTests`, `HintOverlayDrawingTests`, `HintPreparationTests`, `HintPreparationLifecycleTests`, `PreparedHintFreshnessTests`, `TargetSelectionRegressionTests` |
 | Action | `ActionSearchPipelineTests`, `ActionStreamingTests`, `ActionModeTaskDrainTests`, `ActionOverlayWindowTests` |
-| Grid / Scroll | `GridModeControllerTests`, `GridLayoutCacheTests`, `ScrollModeTargetValidationTests`, `ScreenGeometryTests` |
+| Grid / Scroll | `GridModeControllerTests`, `GridModeMultiDisplayTests`, `GridLayoutCacheTests`, `ScrollModeTargetValidationTests` |
+| Displays / coordinates | `DisplayGeometryTests` (`DisplayArrangement` fixtures: beside, above, below, diagonal, negative origin, mixed scale) |
 | Mouse / clicks | `MouseControllerTests`, `ClickConfigTests`, `ClickIntegrationTests` |
 | VIM | `SecureFocusMonitorTests`, `VIMProductPolicyTests` |
 | Dead code (to delete with it, Paket 10) | `KeyBindingsTests`, `ActionTests` |

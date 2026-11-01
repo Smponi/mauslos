@@ -69,8 +69,8 @@ sub-position — but `Space`/`Return` still clicks the cell *center*, not the nu
 
 `⌫` steps back (cell → column), `Esc` cancels. Bind *Grid Mode (Drag)* to drag from the pointer to a grid point.
 
-Grid knows nothing about apps — it works everywhere, including the Dock and the menu bar. Known limitation: on a
-second display above/below the main one, or with a different height, the grid point can be off.
+Grid knows nothing about apps — it works everywhere, including the Dock and the menu bar, on whichever display the
+pointer is on. To grid another display, move the pointer there first.
 
 ## Action Mode — search what you can click
 

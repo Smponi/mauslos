@@ -1,12 +1,12 @@
 # Coordinate systems
 
-> read_when: touching anything with a `CGPoint`/`CGRect` that crosses AX, CGEvent, NSScreen or NSWindow — cursor
+> read_when: touching anything with a point or rect that crosses AX, CGEvent, NSScreen or NSWindow — cursor
 > movement, clamping, overlays, Grid, hit-tests, multi-display.
 
 ## The two systems
 
 ```text
-      Global "CG / AX"                         AppKit
+      Global (CG / AX)                         AppKit
  (0,0) ┌──────────────┐ x →            y ↑ ┌──────────────┐
        │   primary    │                    │   primary    │
    y ↓ │   display    │                    │   display    │
@@ -18,44 +18,65 @@
 | Origin | top-left of the **primary** display (the one with the menu bar in Displays settings) | bottom-left of the primary display |
 | y grows | down | up |
 | APIs | `CGEvent.location`, `CGEvent(mouseEventSource:…mouseCursorPosition:)`, `CGWarpMouseCursorPosition`, `CGDisplayBounds`, AX `AXPosition`/`AXFrame`, AX hit-test | `NSScreen.frame`/`visibleFrame`, `NSEvent.mouseLocation`, `NSWindow.frame`, `setFrame` |
-| In Mouseless | `ScanRequest.desktop`, `TargetSnapshot.frame`, validated frames, everything posted to `MouseController` | `ScreenGeometry.screenFrames()`, overlay window frames, Grid configuration (today) |
+| Swift type in Mouseless | `GlobalPoint`, `GlobalRect` | `AppKitPoint`, `AppKitRect` |
 
-Both share x. Converting a screen rect: `y_global = primary.maxY − rect.maxY` (and back the same way).
-`ScreenGeometry.accessibilityFrame(for:primaryFrame:)` does exactly that; `accessibilityScreenFrames()` /
-`accessibilityDesktopFrame()` give the converted screen list and union.
+Both use points (not pixels) and share x. Converting a rect: `y_global = primaryHeight − rect.maxY`; a point:
+`y_global = primaryHeight − y`. Backing scale matters only for drawing.
 
-Points are in **points**, not pixels, in both systems. Backing scale matters only for drawing.
+## The rule: the space is part of the type
 
-## Where Mouseless converts correctly
+`Core/GlobalGeometry.swift` defines the four wrappers. A raw `CGPoint`/`CGRect` becomes one only through a labelled
+initializer that names the source's contract — `GlobalPoint(global: event.location)`, `GlobalRect(global: axFrame)`,
+`AppKitPoint(appKit: NSEvent.mouseLocation)`. Converting **between** the spaces exists in exactly one type:
+`DisplayGeometry` (`Core/DisplayGeometry.swift`), which knows the primary display's height.
 
-- **Scan requests** capture `ScreenGeometry.accessibilityScreenFrames()` → AX targets are clipped against global frames.
-- **Hint and Scroll overlays:** one borderless window at the AppKit desktop union (`desktopFrame()`); the content
-  view is flipped and places each AX rect via `localRect(rect, in: accessibilityDesktopFrame())`. Because both unions
-  describe the same physical area, this is correct for every arrangement.
-- **Validation and clicks** use AX frames from `TargetOperationResult.valid(frame:)` → center → `MouseController`.
+- `MouseControlling`, `InteractionSession` (`DragMouseEvent.point`), the Hint/Grid delegates and
+  `ScrollModeControlling.scrollTargetPoint` take `GlobalPoint` only. Passing AppKit coordinates does not compile.
+- AX frames stay `CGRect` inside the scanner and its value types (`TargetSnapshot`, `HintableElement`); they are
+  global by contract and are wrapped (`GlobalRect(global:)`) where they leave AX code for pointer or overlay code.
+- `.cgPoint` / `.cgRect` unwrap only at the system API (`CGEvent`, `NSWindow.setFrame`, drawing).
 
-## Where it is wrong today (Paket 03)
+## DisplayGeometry
 
-1. **Clamping.** `MouseController.moveTo` → `ScreenGeometry.clampToClosestScreen(point)` → `clamp(point, to:
-   screenFrames())`, i.e. a **global** point clamped against **AppKit** frames. Only the primary display has the same
-   rect in both systems. A display above the primary has negative global y but positive AppKit y → the cursor cannot
-   reach it by keyboard or gets pulled to the wrong edge; a display below behaves inversely; displays of different
-   height side by side are offset by the height difference. Hint/Action/Grid clicks pass through the same clamp.
-2. **Grid.** `GridModeController.activate` uses `ScreenGeometry.activeScreen()` (correctly found with
-   `NSEvent.mouseLocation`, AppKit) and stores `screen.frame` (AppKit) in `GridConfiguration`. `cellCenter` /
-   `positionInCell` are computed from that frame and sent to `moveTo` as global points. Example from the review:
-   MacBook 1512×982 primary + 2560×1440 external bottom-aligned → Grid target off by 458 pt.
-3. **Grid window bootstrap** uses `NSScreen.main` (screen with the key window, not the one under the cursor) as its
-   initial frame; corrected on `updateOverlay`, but don't copy the pattern.
-4. **One window over the desktop union** for Hint/Scroll means large transparent areas on L-shaped layouts and one
-   backing store across displays with different scale/HDR. Per-display windows are the planned fix.
+An immutable, `Sendable` snapshot of all displays, primary first, each with its global frame, AppKit frame, id,
+backing scale and maximum refresh rate. Pure — tests build it from frame fixtures (`DisplayGeometryTests`).
 
-Tests: `ScreenGeometryTests` cover the conversion with pure frame arrays (negative origins included) but not the
-clamp-in-wrong-space bug. Write new geometry tests the same way — arrays of frames, no real `NSScreen`.
+| Need | API |
+|---|---|
+| live snapshot | `ScreenGeometry.current` (cached; rebuilt lazily after `NSApplication.didChangeScreenParametersNotification`) |
+| display under the cursor | `ScreenGeometry.displayUnderCursor()` (`NSEvent.mouseLocation` → `AppKitPoint`) |
+| absolute target onto a display | `clamp(_:)` — nearest display, full frame (menu bar and notch area included) |
+| relative pointer step | `step(from:by:)` — see below |
+| convert | `globalPoint(_:)`, `appKitPoint(_:)`, `globalRect(_:)`, `appKitRect(_:)` |
+| overlay content per display | `localRects(_:on:margin:)` → rects in the display's local top-left space |
+| scan request clipping | `globalFrames` |
+
+### Pointer steps across display edges
+
+`step(from:by:)` behaves like a hardware mouse: a step that lands on any display stays there (shared edges and
+corners are crossed); a step into the void slides along the edge of the display it started on. It never "jumps" to
+whichever display happens to be nearest — the old unclamped "intended position" did. Sub-point seams (scaled modes)
+up to `seamTolerance` (2 pt) still reach the neighbour. Clamping excludes the far edges (`maxX − 1`), so the hot spot
+stays on a pixel of its display.
+
+Menu bar and notch: macOS lets the cursor into both, so clamping uses the full frame. Grid covers the full frame too
+(menu bar items are targets); cells under a notch are drawn but hidden by the hardware.
+
+## Where each module converts
+
+| Module | In | Out |
+|---|---|---|
+| Scan requests | `ScreenGeometry.accessibilityScreenFrames()` (= `current.globalFrames`) | AX targets clipped in global space |
+| Hint / Action / Scroll overlays | AX rects (global) | `DisplayOverlayPool`: one window per display at its AppKit frame; content drawn at `display.frame.localRect(of:)` |
+| Grid | `displayUnderCursor()` | `GridConfiguration` computes cells in the display's local top-left space and returns `GlobalPoint`s via `displayFrame.globalPoint(atLocal:)`; the window uses the display's AppKit frame |
+| Clicks / validation | `TargetOperationResult.valid(frame:)` | `GlobalRect(global: frame).center` → `MouseController` |
+| AppKit-only UI (HUD, Action panel, VIM pill, debug overlay) | `NSScreen` | AppKit frames only — no global coordinates involved |
 
 ## Rules
 
-- Name the space in variable names when it is not obvious (`axFrame`, `appKitFrame`, `globalPoint`).
-- Never use `NSScreen.main` as "the current display"; use the screen under the cursor or the target's screen.
-- Convert once at the boundary; keep one space inside a module.
-- Planned: distinct wrapper types (`GlobalPoint`/`AppKitPoint`) so the compiler rejects mixing.
+- Never use `NSScreen.main` as "the current display"; use `ScreenGeometry.displayUnderCursor()` or the target's
+  display.
+- Convert once at the boundary, through `DisplayGeometry`. If you need a new conversion, add it there with a fixture
+  test.
+- Name the space in variable names when a raw `CGRect` is unavoidable (`axFrame`, `appKitFrame`).
+- Geometry tests use `DisplayGeometry(appKitFrames:)` / `DisplayArrangement` fixtures, never real `NSScreen`s.

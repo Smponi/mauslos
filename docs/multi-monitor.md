@@ -1,37 +1,49 @@
 # Multi-Monitor
 
-> read_when: touching cursor clamping, overlay windows, grid targeting, or anything that maps global AX/UI coordinates
-> into on-screen UI. The coordinate rules themselves: [engineering/coordinate-systems.md](engineering/coordinate-systems.md).
+> read_when: touching cursor clamping, overlay windows, grid targeting, display changes, or anything that maps global
+> AX/UI coordinates into on-screen UI. The coordinate rules themselves:
+> [engineering/coordinate-systems.md](engineering/coordinate-systems.md).
 
-Key files: `Core/ScreenGeometry.swift`, `Core/MouseController.swift`, `HintMode/HintOverlayWindow.swift`,
-`GridMode/GridModeController.swift`, `GridMode/GridLayoutCache.swift`, `GridMode/GridOverlayWindow.swift`,
+Key files: `Core/GlobalGeometry.swift`, `Core/DisplayGeometry.swift`, `Core/ScreenGeometry.swift`,
+`Core/MouseController.swift`, `Core/EventTapManager+Displays.swift`, `UI/DisplayOverlayPool.swift`,
+`HintMode/HintOverlayWindow.swift`, `GridMode/GridModeController.swift`, `GridMode/GridTypes.swift`,
 `ScrollMode/ScrollHighlightOverlay.swift`.
 
-## Current behavior
+## Behavior
 
-- **Hint and Scroll overlays** are one borderless window over the AppKit desktop union; targets are placed relative to
-  the AX desktop union, so labels/highlights land correctly on every display.
-- **Scan requests** capture all displays in AX coordinates (`ScreenGeometry.accessibilityScreenFrames()`); targets
-  outside every display are dropped.
-- **Grid** targets the display under the cursor at activation (`ScreenGeometry.activeScreen()`), cached by exact
-  local size in points × columns × rows. Moving to an equal-size display reuses the immutable layout with a new origin.
-- **Cursor movement** keeps an "intended" point so repeated moves can cross gaps between displays, and clamps the
-  warped point to the nearest display.
+- **Pointer:** every position is a `GlobalPoint`. Absolute targets (hint, Grid, Action) are clamped onto the nearest
+  display; keyboard movement steps across shared edges and corners and slides along edges that border nothing
+  (`DisplayGeometry.step`). Displays above, below, left (negative origin), diagonal and of different heights are
+  covered by `DisplayGeometryTests`.
+- **Grid** targets the display under the cursor at activation (`ScreenGeometry.displayUnderCursor()`), computes cells
+  in that display's local top-left space and converts each target once. Layouts are cached by exact local size ×
+  columns × rows ([grid-layout-cache.md](grid-layout-cache.md)).
+- **Hint, Action-hint and Scroll overlays** use one borderless, click-through window per display
+  (`DisplayOverlayPool`, reused by display id). Each window draws only the targets touching its display, in local
+  coordinates, with its own backing scale. A display without targets has its window ordered out. A target that
+  straddles an edge is drawn by both windows.
+- **Scan requests** capture all displays in global coordinates; targets outside every display are dropped.
 
-## Known issue: clamping and Grid mix coordinate systems (Paket 03)
+## Display changes
 
-`ScreenGeometry.clampToClosestScreen` clamps a **global (CG/AX, top-left)** point against **AppKit (bottom-left)**
-`NSScreen.frame`s, and Grid computes `cellCenter` in AppKit space before warping it as a CG point. Both are only
-equivalent on the primary display. Consequences on displays above/below the primary or with a different height:
-the cursor cannot reach (or is pulled away from) those displays by keyboard, Grid clicks miss (458 pt in the review's
-1512×982 + 2560×1440 example), and hint clicks there can be clamped to the wrong edge.
-Plan and acceptance criteria: [release-1.0/03](release-1.0/03-multi-monitor-coordinates.md).
+`ScreenGeometry.current` is rebuilt lazily after `NSApplication.didChangeScreenParametersNotification` (plug, unplug,
+resolution, arrangement, mirroring, clamshell). The event-tap manager observes the same notification while running:
+
+- An active Hint, Grid, Action or Scroll mode is cancelled like Escape (`CleanupReason.displayReconfiguration`); a
+  drag that mode started is released at its last point. Overlays, Grid layout and scanned frames belonged to the old
+  arrangement.
+- Command-layer movement continues; the next step uses the new geometry.
+- Overlay pools reconcile on their next show: windows of vanished displays close, new displays get a window.
+- With no display at all (clamshell transition), Grid activation cancels, clamping is a no-op and overlays show
+  nothing; nothing force-unwraps a screen.
 
 ## Gotchas
 
-- `NSScreen.main` is the screen with the key window, not the "current" display. `GridOverlayWindow` still uses it
-  for its initial frame (corrected on update) — don't copy that.
-- A window whose frame starts at a negative origin still gets local SwiftUI coordinates starting at `(0, 0)`.
-- One union-sized window means large transparent areas on L-shaped layouts and a shared backing store across displays
-  with different scale/HDR; per-display windows are planned.
-- Tests should use pure frame arrays (`ScreenGeometryTests`) rather than real `NSScreen` instances.
+- `NSScreen.main` is the screen with the key window, not the "current" display.
+- `NSScreen.screens.first` is the primary display (AppKit origin, menu bar); `DisplayGeometry` relies on that order.
+- A window at a negative AppKit origin still gets local coordinates starting at `(0, 0)`.
+- Tests use `DisplayArrangement` / `DisplayGeometry(appKitFrames:)` fixtures rather than real `NSScreen` instances.
+
+## Manual verification
+
+Checklist (laptop + external display beside/above, mixed scale): [Paket 03](release-1.0/03-multi-monitor-coordinates.md).

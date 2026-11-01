@@ -52,6 +52,7 @@ synthetic move; it releases at the last successfully posted point.
 | Event-tap invalidation | Mach-port invalidation callback | input quiesced; runtime performs full cache/UI drain |
 | Accessibility revoked | AppDelegate AX observer | runtime stop completes before paused UI is shown |
 | System sleep | workspace `willSleep` observer | interaction released; tap may resume after wake |
+| Display change during a mode | `EventTapManager.displayConfigurationDidChange` | mode cancelled, its drag released (`displayReconfiguration`); command-layer drags continue |
 | Application termination | `applicationWillTerminate` | synchronous runtime quiesce before process exit |
 | Owner deinitialization | EventTapManager fallback | idempotent final cleanup retry |
 
