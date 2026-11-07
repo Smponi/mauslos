@@ -29,16 +29,19 @@ nonisolated enum InputPipelineInstrumentation {
         }
     }
 
-    /// Main applied `count` effects; `enqueuedAt` is when the oldest was queued (uptime ns).
-    static func effectsApplied(count: Int, enqueuedAt: UInt64?) {
+    /// Main applied `count` effects; `enqueuedAt` is when the oldest was queued (uptime ns). Returns that
+    /// effect's latency in ns (decision → main).
+    @discardableResult
+    static func effectsApplied(count: Int, enqueuedAt: UInt64?) -> UInt64? {
         guard let enqueuedAt else {
-            return
+            return nil
         }
         let latency = DispatchTime.now().uptimeNanoseconds &- enqueuedAt
         signposter.emitEvent(
             "Effects Applied",
             "count=\(count) latency_us=\(latency / 1000)"
         )
+        return latency
     }
 
     /// An effect decided for a mode main had already left (the race ADR 0011 models): dropped on purpose.

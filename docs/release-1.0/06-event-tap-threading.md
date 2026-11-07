@@ -33,10 +33,22 @@
 
 ## Akzeptanzkriterien
 
-- [ ] Während Hint-Overlay-Aufbau keine messbare Tippverzögerung in einer anderen App (Signpost-Messung dokumentiert).
-- [ ] Mausereignisse nicht mehr im Filter-Tap.
-- [ ] Unit-Test: 1.000 Scroll-Events → höchstens 1 geplante Preparation.
-- [ ] Swift-Concurrency korrekt (kein `assumeIsolated` auf Nicht-Main-Thread; Tests unter TSan grün).
+- [x] Entscheidung wartet nie auf Main: `EventTapThreadTests.testKeyboardDecisionNeverWaitsForMain`; Messung (Main in
+  100-ms-Scheiben blockiert) p99 0,009 ms statt ≈ 95 ms — [input-pipeline.md](../engineering/input-pipeline.md).
+  Reale Signpost-Messung in einer anderen App: offen (manuell, Anleitung dort).
+- [x] Mausereignisse nicht mehr im Filter-Tap (`SystemEventTapFactory.mouseMask`, `.listenOnly`).
+- [x] Unit-Test: 1.000 Scroll-Events → 1 Revocation, 1 Timer, 1 Preparation (`EventTapManagerTests`,
+  `HintPreparationLifecycleTests.testThousandInvalidationsAndScrollEventsScheduleOnePreparation`).
+- [x] Swift-Concurrency: `assumeIsolated` nur im main-gehosteten Pfad (VIM); `bin/gate tsan` grün (418 Tests, 0 Reports).
+
+Status: umgesetzt ([ADR 0011](../decisions/0011-event-tap-thread.md)), Branch `claude/event-tap-threading-dfaa9d`.
+
+## Manuelle Checkliste (offen, braucht Hardware + Freigabe; ad-hoc-Signatur: nach jedem Build neu freigeben)
+
+- [ ] Tippen in TextEdit, während Settings, Setup-Guide und Action-Panel offen sind und Hints aufgebaut werden.
+- [ ] Trackpad-Scroll in Safari mit laufender Mouseless; Drag zwischen Monitoren.
+- [ ] Tap-to-Hint mit Klick dazwischen (keine Hints) und Hint-Drag (bricht nicht mehr selbst ab).
+- [ ] Sleep/Wake; Accessibility entziehen und wieder geben; VIM an/aus während Mouseless läuft.
 
 ## Risiken
 

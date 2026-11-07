@@ -21,7 +21,10 @@ extension EventTapManager {
             guard !effectBatch.isEmpty else {
                 break
             }
-            InputPipelineInstrumentation.effectsApplied(count: effectBatch.count, enqueuedAt: enqueuedAt)
+            let latency = InputPipelineInstrumentation.effectsApplied(count: effectBatch.count, enqueuedAt: enqueuedAt)
+            if let latency {
+                onEffectsApplied?(latency)
+            }
             for stamped in effectBatch {
                 apply(stamped)
             }

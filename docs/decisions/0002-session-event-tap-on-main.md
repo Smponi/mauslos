@@ -1,6 +1,6 @@
 # 0002 · Active session-level event tap on the main run loop
 
-Status: Accepted, revisit planned ([Paket 06](../release-1.0/06-event-tap-threading.md)) · Date: 2025-12
+Status: Superseded by [0011](0011-event-tap-thread.md) (2026-11-07) · Date: 2025-12
 
 ## Context
 

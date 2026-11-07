@@ -161,6 +161,8 @@ class EventTapManager {
     var modeTransactionDepth = 0
     var isDrainingEffects = false
     var effectBatch: [StampedEffect] = []
+    /// Diagnostics: router → main latency (ns) of each applied batch. Nil in production.
+    var onEffectsApplied: ((UInt64) -> Void)?
 
     /// Unit vectors of held motion keys; the frame clock sums them (no settings lookup per frame).
     var movementVectors: [UInt16: CGVector] = [:]

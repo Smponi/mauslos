@@ -33,6 +33,13 @@ Separate, always-on, count-only loggers (not gated by the setting): `os.Logger` 
 | `Cancellation Requested`, `Scan Cancelled`, `Stale Result Discarded` | same | latest-wins at work |
 | `Hint Activation Requested`, `Hint Overlay Submitted` | `HintActivationInstrumentation` | activation → overlay ordered front (prepared flag) |
 | `Action Search` (interval) | `ActionSearchInstrumentation` | one fuzzy query on the search worker |
+| `Tap Callback` (interval, category `InputPipeline`) | `InputPipelineInstrumentation` | keyboard event arrives on the tap thread → decision returned (`consumed=`); goal p99 < 1 ms |
+| `Effects Applied` (event) | same | main applied a batch of router effects; `count`, `latency_us` since the oldest was queued |
+| `Stale Effect Dropped`, `Mode Adoption Rejected` (events) | same | the main/router races of [input-pipeline.md](input-pipeline.md) resolved as designed |
+| `Tap Disabled` (event) | same | macOS disabled a tap (`reason=timeout\|userInput`); it was re-enabled |
+
+Callbacks slower than 5 ms also log `Slow event-tap callback duration_us=…` (category `InputPipeline`, always on, numbers
+only). Typing-latency recipe with Instruments: [input-pipeline.md § Real measurement](input-pipeline.md#real-measurement-with-instruments-needs-you-at-the-keyboard).
 
 Measure a release-like build. Protocol for latency work (cold/warm, ≥ 20 samples, native/Electron/Xcode, check that no
 AX frames appear on the main thread): [accessibility-scanning.md § Instruments protocol](../accessibility-scanning.md#instruments-protocol).
@@ -59,7 +66,8 @@ use. Mouseless itself never logs that content.
 | Symptom | Look at |
 |---|---|
 | Keys do nothing | menu bar status; `EventTap` logs ("CGEvent tap creation failed…"); setup guide stage; [permissions.md](../permissions.md) |
-| System-wide typing lag | Time Profiler on the main thread while typing; anything long in `handleEvent`, overlay layout, SwiftUI updates ([ADR 0002](../decisions/0002-session-event-tap-on-main.md)) |
+| System-wide typing lag | `Tap Callback` signpost durations and `Slow event-tap callback` warnings; is VIM opted in (main-hosted tap)? Time Profiler on the `com.phil.mouseless.event-tap` thread ([ADR 0011](../decisions/0011-event-tap-thread.md)) |
+| Mouseless reacts late (overlay, pointer) but typing is fine | `Effects Applied` `latency_us` = main is busy; Time Profiler on the main thread |
 | Hint shows nothing in an app | `AccessibilityScan` metrics (visited nodes, results); `tools/ax-dumper.swift`; Electron toggle; scan depth |
 | Click went to the wrong place | multi-display arrangement ([coordinate-systems.md](coordinate-systems.md)); was the target validated (`HintMode` "Hint target selected")? |
 | Mode closes immediately | stale validation (`.staleTarget` → cancel), app switch observer, zero results |
