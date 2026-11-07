@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Select the Xcode pinned in tools/versions.env on a CI runner (`/Applications/Xcode_<version>*.app`).
+# Fails with the list of installed versions instead of silently picking another one.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../tools/versions.env
+source "$root/tools/versions.env"
+
+candidates=()
+for app in "/Applications/Xcode_${XCODE_VERSION}.app" /Applications/Xcode_"${XCODE_VERSION}".*.app; do
+    [[ -d "$app" ]] && candidates+=("$app")
+done
+
+if [[ ${#candidates[@]} -eq 0 ]]; then
+    echo "error: Xcode ${XCODE_VERSION} is not installed on this runner. Installed:" >&2
+    ls -d /Applications/Xcode*.app >&2 || true
+    echo "Update XCODE_VERSION in tools/versions.env (and say why in the commit)." >&2
+    exit 1
+fi
+
+# Xcode_27.2.app before Xcode_27.2.1.app: the plain name is the image's default patch level.
+selected="${candidates[0]}"
+sudo xcode-select --switch "$selected/Contents/Developer"
+xcodebuild -version

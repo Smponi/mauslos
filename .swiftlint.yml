@@ -10,6 +10,8 @@ included:
 
 excluded:
   - landing
+  - build
+  - .tools
   - .build
   - DerivedData
   - Pods
@@ -208,6 +210,15 @@ custom_rules:
     regex: '\.init\(red:|\.init\(hue:|UIColor\(red:|NSColor\(red:'
     message: "Consider using semantic colors from asset catalog"
     severity: warning
+
+  # Settings live in `UserDefaults.mouseless` (App/LaunchContext.swift): the real domain for the app, a private
+  # suite for the test host. Reaching `.standard` directly would let test runs write a user's real settings.
+  mouseless_defaults_store:
+    name: "Mouseless Defaults Store"
+    excluded: "/mouselessTests/"
+    regex: 'UserDefaults\.standard|UserDefaults = \.standard|@AppStorage\([^,()]+\)'
+    message: "Use UserDefaults.mouseless / @AppStorage(key, store: .mouseless) (ADR 0010)"
+    severity: error
 
   # Mark deprecated patterns
   deprecated_cgfloat_random:

@@ -4,7 +4,7 @@
 # ============================================
 # FILE OPTIONS
 # ============================================
---exclude landing,.build,DerivedData,Pods,Carthage
+--exclude landing,build,.build,.tools,DerivedData,Pods,Carthage
 
 # ============================================
 # FORMAT OPTIONS

@@ -210,7 +210,7 @@ final class EventTapManagerTests: XCTestCase {
         await Task.detached {
             relay.receiveInvalidation()
         }.value
-        await fulfillment(of: [callback], timeout: 1)
+        await fulfillment(of: [callback], timeout: 30) // hang guard, not a timing expectation
 
         XCTAssertFalse(fixture.manager.isRunning)
     }

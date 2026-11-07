@@ -264,7 +264,7 @@ class HintModeController: HintModeControlling {
     private var elements: [HintableElement] = []
     private var currentSelectionTaskID: UUID?
     private var selectionTasks: [UUID: Task<Void, Never>] = [:]
-    private var appSwitchObserver: NSObjectProtocol?
+    private var appSwitchObserver: WorkspaceObservation?
 
     /// "⌥ G" when Grid is enabled and bound; suggested as the fallback in feedback.
     private var gridKeyLabel: String? {
@@ -343,11 +343,7 @@ class HintModeController: HintModeControlling {
 
     private func setupAppSwitchObserver() {
         removeAppSwitchObserver()
-        appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
+        appSwitchObserver = workspace.observeApplicationActivation { [weak self] in
             guard let self, isActive || !selectionTasks.isEmpty else {
                 return
             }
@@ -356,10 +352,8 @@ class HintModeController: HintModeControlling {
     }
 
     private func removeAppSwitchObserver() {
-        if let appSwitchObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(appSwitchObserver)
-            self.appSwitchObserver = nil
-        }
+        appSwitchObserver?.cancel()
+        appSwitchObserver = nil
     }
 
     private func performDeactivation() {

@@ -10,11 +10,10 @@ proper 1.0 is [Paket 01](release-1.0/01-distribution-signing-updates.md). The ta
 ## Pre-release checklist
 
 - [ ] Release-relevant work merged to `master`.
-- [ ] `swiftlint lint --strict` — 0 violations.
-- [ ] `swiftformat . --lint` — 0 files to change.
-- [ ] `xcodebuild build -scheme mouseless -destination 'platform=macOS'` and `xcodebuild test …` green **locally** —
-      `ci.yml` does not fail on lint/format/test today ([AGENTS.md § CI reality](../AGENTS.md#ci-reality-read-before-trusting-a-green-check)).
-- [ ] `bin/check-doc-refs` green; docs updated for every behavior change.
+- [ ] `bin/gate` green locally and the `CI` workflow green on the release commit (lint, format, docs, scripts,
+      workflows, Debug tests, Release build — [AGENTS.md § CI reality](../AGENTS.md#ci-reality)).
+- [ ] Recent `Sanitizers` run (TSan/ASan) green, or start one via *Run workflow*.
+- [ ] Docs updated for every behavior change.
 - [ ] Release notes exist: `landing/src/data/releases/vX.Y.Z.md` (the workflow fails without it).
 
 ## Version
@@ -42,7 +41,7 @@ git tag -a vX.Y.Z -m "Release vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-1. SwiftLint `--strict`, SwiftFormat `--lint`, Debug build, tests — real gates here.
+1. Pinned Xcode (`bin/select-xcode`), pinned tools (`bin/install-tools`), then `bin/gate` — the same gate as CI.
 2. Extract release notes.
 3. `scripts/release/package-release.sh vX.Y.Z`: Release build with `CODE_SIGNING_ALLOWED=NO`, then
    `codesign --force --deep --sign -` (ad hoc), `ditto` zip `Mouseless-X.Y.Z.zip` + `.sha256`.

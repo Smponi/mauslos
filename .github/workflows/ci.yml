@@ -1,3 +1,6 @@
+# The gate (ADR 0010). Every job runs `bin/gate <steps>` — the same command a developer runs before pushing — so
+# a red check is a real failure and a green one means lint, format, docs, scripts, Debug tests and a Release build
+# are clean. Tool versions: tools/versions.env. Required checks for branch protection: docs/engineering/testing.md.
 name: CI
 
 on:
@@ -5,254 +8,61 @@ on:
     branches: [master, main]
   pull_request:
     branches: [master, main]
+  workflow_dispatch:
 
-env:
-  SCHEME: mouseless
-  DESTINATION: 'platform=macOS'
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Superseded pushes to a PR branch are cancelled; every master commit keeps its own result.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/main' }}
 
 jobs:
-  # ============================================
-  # LINT - SwiftLint with inline annotations
-  # ============================================
-  lint:
-    name: SwiftLint
-    runs-on: macos-26
+  static:
+    name: Docs, scripts, workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Install pinned tools
+        run: bin/install-tools shellcheck actionlint
+      - name: Gate (docs, shell, actions)
+        run: bin/gate docs shell actions
 
-      - name: Install SwiftLint
-        run: brew install swiftlint
-
-      - name: Run SwiftLint
-        run: |
-          swiftlint lint --reporter github-actions-logging --strict
-        continue-on-error: true
-
-      - name: SwiftLint Report
-        if: always()
-        run: |
-          echo "## SwiftLint Report" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          swiftlint lint --reporter markdown >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "No issues found!" >> $GITHUB_STEP_SUMMARY
-
-  # ============================================
-  # FORMAT - SwiftFormat check
-  # ============================================
-  format:
-    name: SwiftFormat
+  swift-style:
+    name: SwiftLint, SwiftFormat
     runs-on: macos-26
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Select pinned Xcode
+        run: bin/select-xcode
+      - name: Install pinned tools
+        run: bin/install-tools swiftlint swiftformat
+      - name: Gate (tools, lint, format)
+        run: bin/gate tools lint format
 
-      - name: Install SwiftFormat
-        run: brew install swiftformat
-
-      - name: Check Formatting
-        id: format-check
-        run: |
-          # Run swiftformat in lint mode (check only, no changes)
-          swiftformat . --lint 2>&1 | tee format-output.txt
-          if [ ${PIPESTATUS[0]} -ne 0 ]; then
-            echo "has_issues=true" >> $GITHUB_OUTPUT
-          else
-            echo "has_issues=false" >> $GITHUB_OUTPUT
-          fi
-        continue-on-error: true
-
-      - name: Format Report
-        if: always()
-        run: |
-          echo "## SwiftFormat Report" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -s format-output.txt ]; then
-            echo "### Files needing formatting:" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            cat format-output.txt >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Run \`swiftformat .\` locally to fix these issues." >> $GITHUB_STEP_SUMMARY
-          else
-            echo "All files are properly formatted!" >> $GITHUB_STEP_SUMMARY
-          fi
-
-  # ============================================
-  # BUILD - Compile the project
-  # ============================================
-  build:
-    name: Build
+  build-test:
+    name: Build, test, Release build
+    needs: [static, swift-style]
     runs-on: macos-26
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
-      - name: Select latest Xcode
-        run: |
-          # Find and select the latest available Xcode version
-          LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
-          echo "Available Xcode versions:"
-          ls -d /Applications/Xcode*.app 2>/dev/null || echo "None found"
-          echo "Using: $LATEST_XCODE"
-          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      - name: Install xcbeautify
-        run: brew install xcbeautify
-
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -scheme "$SCHEME" \
-            -destination "$DESTINATION" \
-            -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | xcbeautify --renderer github-actions
-
-      - name: Build Report
-        if: always()
-        run: |
-          echo "## Build Report" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ $? -eq 0 ]; then
-            echo "Build succeeded!" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "Build failed. Check the logs above for details." >> $GITHUB_STEP_SUMMARY
-          fi
-
-  # ============================================
-  # TEST - Run unit tests
-  # ============================================
-  test:
-    name: Test
-    runs-on: macos-26
-    needs: build
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Select latest Xcode
-        run: |
-          LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
-          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
-
-      - name: Install xcbeautify
-        run: brew install xcbeautify
-
-      - name: Run Tests
-        run: |
-          set -o pipefail
-          xcodebuild test \
-            -scheme "$SCHEME" \
-            -destination "$DESTINATION" \
-            -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | xcbeautify --renderer github-actions
-        continue-on-error: true
-
-      - name: Test Report
-        if: always()
-        run: |
-          echo "## Test Report" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          # Parse test results if available
-          if [ -d "TestResults.xcresult" ]; then
-            echo "### Test Results" >> $GITHUB_STEP_SUMMARY
-            xcrun xcresulttool get --format json --path TestResults.xcresult 2>/dev/null | \
-              python3 -c "
-          import json, sys
-          try:
-              data = json.load(sys.stdin)
-              # Try to extract test counts
-              print('| Status | Count |')
-              print('|--------|-------|')
-              print('| Passed | - |')
-              print('| Failed | - |')
-          except:
-              print('Could not parse test results')
-          " >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Test results parsing not available" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No test results bundle found" >> $GITHUB_STEP_SUMMARY
-          fi
-
-      - name: Upload Test Results
-        if: always()
+      - name: Select pinned Xcode
+        run: bin/select-xcode
+      - name: Install pinned tools
+        run: bin/install-tools swiftlint swiftformat
+      - name: Gate (tools, test, release)
+        run: bin/gate tools test release
+      - name: Upload results on failure
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
-          path: TestResults.xcresult
-          retention-days: 7
-
-  # ============================================
-  # DOC REFS - Markdown links/paths must exist (hard gate)
-  # ============================================
-  doc-refs:
-    name: Doc References
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check Markdown references
-        run: bin/check-doc-refs --verbose
-
-  # ============================================
-  # CODE ANALYSIS - Additional checks
-  # ============================================
-  analyze:
-    name: Code Analysis
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check for TODO/FIXME
-        run: |
-          echo "## Code Quality Notes" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### TODOs and FIXMEs" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          # Find TODOs and FIXMEs
-          TODO_COUNT=$(grep -r "TODO:" --include="*.swift" . 2>/dev/null | wc -l | tr -d ' ')
-          FIXME_COUNT=$(grep -r "FIXME:" --include="*.swift" . 2>/dev/null | wc -l | tr -d ' ')
-
-          echo "| Type | Count |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| TODO | $TODO_COUNT |" >> $GITHUB_STEP_SUMMARY
-          echo "| FIXME | $FIXME_COUNT |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          if [ "$FIXME_COUNT" -gt 0 ]; then
-            echo "### FIXME Details" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            grep -rn "FIXME:" --include="*.swift" . 2>/dev/null | head -20 >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          fi
-
-      - name: Check File Sizes
-        run: |
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Large Files (>500 LOC)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| File | Lines |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|-------|" >> $GITHUB_STEP_SUMMARY
-
-          find . -name "*.swift" -not -path "*/.*" -not -path "*/landing/*" | while read file; do
-            lines=$(wc -l < "$file" | tr -d ' ')
-            if [ "$lines" -gt 500 ]; then
-              echo "| ${file#./} | $lines |" >> $GITHUB_STEP_SUMMARY
-            fi
-          done
-
-      - name: Check for Force Unwraps
-        run: |
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Force Unwraps (!)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          FORCE_UNWRAP_COUNT=$(grep -r "![^=]" --include="*.swift" . 2>/dev/null | grep -v "//\|/\*\|!=\|!=" | wc -l | tr -d ' ')
-
-          if [ "$FORCE_UNWRAP_COUNT" -gt 0 ]; then
-            echo "Found approximately $FORCE_UNWRAP_COUNT potential force unwraps. Consider using safe unwrapping." >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No obvious force unwraps found." >> $GITHUB_STEP_SUMMARY
-          fi
+          name: gate-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/gate/*.xcresult
+            build/gate/*.log
+          retention-days: 14
+          if-no-files-found: ignore

@@ -7,22 +7,30 @@ final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
     // MARK: - Lifecycle
 
     /// Returns nil when no screen is attached (display reconfiguration, clamshell without external display).
+    /// - Parameters:
+    ///   - screenFrame: AppKit frame of the screen to center on.
+    ///   - presenter: takes keyboard focus on `show()`.
+    ///   - fieldEditor: replaces AppKit's shared field editor (tests: a private pasteboard).
     init?(
         controller: ActionModeController,
-        screen candidate: NSScreen? = ScreenGeometry.activeScreen() ?? ScreenGeometry.primaryScreen()
+        screenFrame: CGRect? = ActionOverlayWindow.liveScreenFrame(),
+        presenter: any OverlayPresenting = SystemOverlayPresenter(),
+        fieldEditor: NSTextView? = nil
     ) {
         // Centered overlay, not full screen
         let width: CGFloat = 580
         let height: CGFloat = 420
-        guard let screen = candidate else {
+        guard let screenFrame else {
             logWarn(.eventTap, "Action overlay not created: no screen available")
             return nil
         }
         self.controller = controller
+        self.presenter = presenter
+        customFieldEditor = fieldEditor
         // NSWindow uses bottom-left origin, so midY + offset moves UP
         let origin = CGPoint(
-            x: screen.frame.midX - width / 2,
-            y: screen.frame.midY - height / 2 + 100
+            x: screenFrame.midX - width / 2,
+            y: screenFrame.midY - height / 2 + 100
         )
 
         super.init(
@@ -64,7 +72,7 @@ final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
     }
 
     override func fieldEditor(_ create: Bool, for object: Any?) -> NSText? {
-        let editor = super.fieldEditor(create, for: object)
+        let editor = customFieldEditor ?? super.fieldEditor(create, for: object)
         // Enable before the first insertion; didBeginEditing arrives too late to register its undo.
         (editor as? NSTextView)?.allowsUndo = true
         return editor
@@ -90,9 +98,14 @@ final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
         return super.performKeyEquivalent(with: event)
     }
 
+    /// The screen under the cursor, else the primary one.
+    static func liveScreenFrame() -> CGRect? {
+        (ScreenGeometry.activeScreen() ?? ScreenGeometry.primaryScreen())?.frame
+    }
+
     func show() {
         contentView?.layoutSubtreeIfNeeded()
-        makeKeyAndOrderFront(nil)
+        presenter.presentAsKey(self)
         makeFirstResponder(initialFirstResponder)
     }
 
@@ -111,6 +124,8 @@ final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
     // MARK: - Private
 
     private weak var controller: ActionModeController?
+    private let presenter: any OverlayPresenting
+    private let customFieldEditor: NSTextView?
     private let editingMenu: NSMenu = {
         let menu = NSMenu(title: "Edit")
         menu.addItem(withTitle: "Undo", action: #selector(UndoManager.undo), keyEquivalent: "z")

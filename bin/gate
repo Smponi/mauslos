@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# Step functions are dispatched by name (step_$step), which shellcheck cannot see.
+# shellcheck disable=SC2329
+# The gate: exactly the checks CI runs (ADR 0010). Green here = green in CI, apart from the runner's Xcode.
+#
+# Usage: bin/gate [step ...]
+#   (no step)  tools lint format docs shell actions test release      — the full gate, CI order
+#   tools      SwiftLint/SwiftFormat versions match tools/versions.env (Xcode: warning locally, error in CI)
+#   lint       swiftlint lint --strict
+#   format     swiftformat . --lint
+#   docs       bin/check-doc-refs
+#   shell      shellcheck for bin/ and scripts/ shell scripts
+#   actions    actionlint for .github/workflows
+#   test       Debug build + all tests → $GATE_OUT/Test.xcresult; fails if the real prefs file changed
+#   release    Release (-O) build
+#   tsan|asan  all tests with Thread/Address Sanitizer (nightly workflow; not part of the default gate)
+#
+# Every requested step runs; the exit status is 1 if any failed. Missing tools: `bin/install-tools`.
+# Env: GATE_OUT (default build/gate). In GitHub Actions: annotations + job summary.
+
+set -uo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root" || exit 1
+# shellcheck source=../tools/versions.env
+source tools/versions.env
+
+export PATH="$root/.tools/bin:$PATH"
+out="${GATE_OUT:-$root/build/gate}"
+derived_data="$out/DerivedData"
+in_ci="${GITHUB_ACTIONS:-false}"
+prefs_file="$HOME/Library/Preferences/com.phil.mouseless.plist"
+xcodebuild_common=(
+    -scheme mouseless
+    -destination 'platform=macOS'
+    -derivedDataPath "$derived_data"
+    CODE_SIGNING_ALLOWED=NO
+)
+# A hung test fails after its allowance instead of eating the job timeout.
+test_timeouts=(
+    -test-timeouts-enabled YES
+    -default-test-execution-time-allowance 60
+    -maximum-test-execution-time-allowance 120
+)
+
+mkdir -p "$out"
+results=()
+failed=0
+
+summary() {
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"
+    fi
+}
+
+need() {
+    command -v "$1" >/dev/null 2>&1 && return 0
+    echo "error: $1 not found — run bin/install-tools $1" >&2
+    return 1
+}
+
+# run_step <name> <function>
+run_step() {
+    local name="$1" started status
+    started=$(date +%s)
+    printf '\n━━ %s ━━\n' "$name"
+    if "$2"; then status=pass; else status=FAIL; failed=1; fi
+    results+=("$name|$status|$(($(date +%s) - started))s")
+    [[ "$status" == pass ]] && echo "✔ $name" || echo "✘ $name"
+}
+
+step_tools() {
+    local ok=0 lint_version format_version xcode_version
+    need swiftlint || return 1
+    need swiftformat || return 1
+    lint_version="$(swiftlint version)"
+    format_version="$(swiftformat --version)"
+    if [[ "$lint_version" != "$SWIFTLINT_VERSION" ]]; then
+        echo "error: swiftlint $lint_version ≠ pinned $SWIFTLINT_VERSION ($(command -v swiftlint)) — bin/install-tools" >&2
+        ok=1
+    fi
+    if [[ "$format_version" != "$SWIFTFORMAT_VERSION" ]]; then
+        echo "error: swiftformat $format_version ≠ pinned $SWIFTFORMAT_VERSION ($(command -v swiftformat)) — bin/install-tools" >&2
+        ok=1
+    fi
+    xcode_version="$(xcodebuild -version 2>/dev/null | awk '/^Xcode/ { print $2 }')"
+    echo "swiftlint $lint_version · swiftformat $format_version · Xcode ${xcode_version:-none} (pinned $XCODE_VERSION)"
+    if [[ "$xcode_version" != "$XCODE_VERSION" && "$xcode_version" != "$XCODE_VERSION".* ]]; then
+        if [[ "$in_ci" == true ]]; then
+            echo "error: Xcode $xcode_version ≠ pinned $XCODE_VERSION" >&2
+            ok=1
+        else
+            echo "warning: local Xcode $xcode_version ≠ CI's $XCODE_VERSION — results may differ from CI" >&2
+        fi
+    fi
+    return "$ok"
+}
+
+step_lint() {
+    need swiftlint || return 1
+    if [[ "$in_ci" == true ]]; then
+        swiftlint lint --strict --quiet --reporter github-actions-logging
+    else
+        swiftlint lint --strict --quiet
+    fi
+}
+
+step_format() {
+    need swiftformat || return 1
+    if [[ "$in_ci" == true ]]; then
+        swiftformat . --lint --reporter github-actions-log
+    else
+        swiftformat . --lint
+    fi
+}
+
+step_docs() {
+    bin/check-doc-refs
+}
+
+shell_scripts() {
+    # Shell scripts by shebang; bin/ also holds Python tools.
+    local file
+    for file in bin/* scripts/release/*.sh; do
+        head -n 1 "$file" | grep -Eq '^#!.*(ba)?sh' && printf '%s\n' "$file"
+    done
+}
+
+step_shell() {
+    need shellcheck || return 1
+    local scripts=()
+    while IFS= read -r file; do scripts+=("$file"); done < <(shell_scripts)
+    echo "shellcheck ${scripts[*]}"
+    shellcheck --external-sources "${scripts[@]}"
+}
+
+step_actions() {
+    need actionlint || return 1
+    actionlint -shellcheck "$(command -v shellcheck || true)"
+}
+
+# xcodebuild_logged <log-name> <xcodebuild args...>: full log to $out, readable output to the console.
+xcodebuild_logged() {
+    local log="$out/$1.log" status
+    shift
+    echo "xcodebuild $* (log: $log)"
+    if command -v xcbeautify >/dev/null 2>&1; then
+        local renderer=()
+        [[ "$in_ci" == true ]] && renderer=(--renderer github-actions)
+        xcodebuild "$@" 2>&1 | tee "$log" | xcbeautify --quiet ${renderer[@]+"${renderer[@]}"}
+        status="${PIPESTATUS[0]}"
+    else
+        xcodebuild "$@" > "$log" 2>&1
+        status=$?
+        grep -E ' error: |\*\* (BUILD|TEST) ' "$log" | head -50
+    fi
+    return "$status"
+}
+
+prefs_fingerprint() {
+    if [[ -f "$prefs_file" ]]; then shasum -a 256 "$prefs_file" | awk '{ print $1 }'; else echo absent; fi
+}
+
+# run_tests <name> [extra xcodebuild args...]
+run_tests() {
+    local name="$1" bundle="$out/$1.xcresult" status before after other_app
+    shift
+    rm -rf "$bundle"
+    other_app="$(pgrep -x mouseless || true)"
+    before="$(prefs_fingerprint)"
+    xcodebuild_logged "$name" test "${xcodebuild_common[@]}" -configuration Debug -resultBundlePath "$bundle" \
+        "${test_timeouts[@]}" "$@"
+    status=$?
+    after="$(prefs_fingerprint)"
+
+    local report
+    report="$(bin/xcresult-summary "$bundle" --title "$name")" || status=1
+    printf '%s\n' "$report"
+    summary "$report"
+    [[ $status -ne 0 ]] && grep -E ' error: ' "$out/$name.log" | sort -u | head -20
+
+    # The test host must never touch the user's real settings (TestHostIsolationTests checks from inside).
+    if [[ "$before" != "$after" ]]; then
+        if [[ -n "$other_app" ]]; then
+            echo "warning: $prefs_file changed, but an installed Mouseless (pid $other_app) was running — inconclusive" >&2
+        else
+            echo "error: the test run changed $prefs_file (real defaults domain)" >&2
+            summary "**❌ The test run changed the real defaults domain \`com.phil.mouseless\`.**"
+            status=1
+        fi
+    fi
+    return "$status"
+}
+
+step_test() {
+    run_tests Test
+}
+
+step_release() {
+    xcodebuild_logged Release build "${xcodebuild_common[@]}" -configuration Release
+}
+
+step_tsan() {
+    run_tests TSan -enableThreadSanitizer YES
+}
+
+step_asan() {
+    run_tests ASan -enableAddressSanitizer YES
+}
+
+steps=("$@")
+if [[ ${#steps[@]} -eq 0 ]]; then
+    steps=(tools lint format docs shell actions test release)
+fi
+for step in "${steps[@]}"; do
+    case "$step" in
+        tools | lint | format | docs | shell | actions | test | release | tsan | asan) run_step "$step" "step_$step" ;;
+        *)
+            echo "Unknown step: $step (see bin/gate header)" >&2
+            exit 64
+            ;;
+    esac
+done
+
+printf '\n━━ gate ━━\n'
+summary "| Step | Result | Time |" "|---|---|---:|"
+for row in "${results[@]}"; do
+    IFS='|' read -r name status seconds <<< "$row"
+    printf '%-8s %-5s %s\n' "$name" "$status" "$seconds"
+    summary "| $name | $([[ "$status" == pass ]] && echo ✅ || echo ❌) | $seconds |"
+done
+exit "$failed"

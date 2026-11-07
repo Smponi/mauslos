@@ -67,7 +67,7 @@ private final class ScrollDrainState {
 // MARK: - FixedWorkspaceApplicationProvider
 
 @MainActor
-private struct FixedWorkspaceApplicationProvider: WorkspaceApplicationProviding {
+private struct FixedWorkspaceApplicationProvider: HermeticWorkspace {
     let pid: pid_t
 
     func frontmostApplication() -> RunningApplicationSnapshot? {

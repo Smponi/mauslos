@@ -117,9 +117,7 @@ final class PermissionFlowTests: XCTestCase {
         XCTAssertTrue(flow.isPolling)
 
         fake.trusted = true
-        for _ in 0..<200 where flow.isPolling {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntil { !flow.isPolling }
 
         XCTAssertEqual(flow.stage, .ready)
         XCTAssertFalse(flow.isPolling)
