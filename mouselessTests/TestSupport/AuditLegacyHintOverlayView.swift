@@ -45,7 +45,8 @@ struct AuditLegacyHintOverlayView: View {
         let selectedLower = state.selectedHint?.lowercased()
         ZStack(alignment: .topLeading) {
             ForEach(state.elements.filter { $0.hint.hasPrefix(state.typedChars) }) { element in
-                let localFrame = ScreenGeometry.localRect(element.frame, in: state.containerFrame)
+                let localFrame = GlobalRect(global: state.containerFrame)
+                    .localRect(of: GlobalRect(global: element.frame))
                 let isSelected = element.hint.lowercased() == selectedLower
                 let showTextHighlight = isSelected && state.selectedIsTextElement && element.isTextElement
 

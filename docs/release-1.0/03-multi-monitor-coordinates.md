@@ -41,10 +41,47 @@ Befunde:
 
 ## Akzeptanzkriterien
 
-- [ ] Pure Tests mit Frame-Fixtures: nebeneinander (gleiche/unterschiedliche Höhe), übereinander, links-oberhalb, negativ-origin.
+- [x] Pure Tests mit Frame-Fixtures: nebeneinander (gleiche/unterschiedliche Höhe), übereinander, links-oberhalb, negativ-origin.
       Für jede Anordnung: Clamp, Grid-Zellmitte, Hint-Ziel → korrekter CG-Punkt.
+      Beleg: `DisplayGeometryTests` (7 Anordnungen in `DisplayArrangement`: rechts gleich hoch, rechts höher unten/oben
+      bündig, oberhalb, unterhalb, diagonal links-oberhalb, links mit negativem Ursprung + Skalierung 1×; je Clamp,
+      Kantenübergang per `step`, Grid-Zellmitte/-Subposition, Hint-Zielpunkt + lokales Overlay-Rect),
+      `GridModeMultiDisplayTests` (Controller-Pfad bis zum Delegate-`GlobalPoint`), `HintOverlayDrawingTests`
+      (ein Fenster je Display, Wiederverwendung, Neuaufbau nach Abstecken), `EventTapManagerTests`
+      (Display-Wechsel bricht Mode + Drag ab).
 - [ ] Manuell: Laptop + externer Monitor oben und daneben: Bewegung über alle Kanten, Grid-Klick auf beiden Displays, Hint-Klick.
-- [ ] `docs/multi-monitor.md` + README-Limitation aktualisiert (Limitation entfernen, wenn erfüllt).
+      Offen — braucht echte Hardware, siehe Checkliste unten.
+- [x] `docs/multi-monitor.md` + README-Limitation aktualisiert (Limitation entfernt).
+
+## Umgesetzt (Branch `claude/pointer-multimonitor-motion-59cc72`)
+
+- `Core/GlobalGeometry.swift`: `GlobalPoint`/`GlobalRect` (CG/AX) und `AppKitPoint`/`AppKitRect`. Rohwerte nur über
+  `init(global:)`/`init(appKit:)`. `MouseControlling`, `InteractionSession`, Hint-/Grid-Delegates und
+  `ScrollModeControlling.scrollTargetPoint` nehmen nur `GlobalPoint`. Harte Invariante 8 in `AGENTS.md`.
+- `Core/DisplayGeometry.swift`: reiner Snapshot (Primärdisplay zuerst), einzige Konvertierung, `clamp`, kantenbewusstes
+  `step` (ersetzt die alte `intendedPosition`: kein Springen zum „nächsten“ Display mehr, Gleiten an offenen Kanten,
+  Naht-Toleranz 2 pt), `localRects` für Overlays. `ScreenGeometry.current` cached ihn bis
+  `didChangeScreenParametersNotification`.
+- Grid: Zielbildschirm = Display unter dem Zeiger (`displayUnderCursor`, injizierbar), Zellen lokal (oben-links),
+  genau eine Konvertierung in `cellCenter`/`positionInCell`; `GridOverlayWindow` ohne `NSScreen.main`.
+- `UI/DisplayOverlayPool.swift`: ein Fenster je Display, nach Display-ID wiederverwendet; `HintOverlay`,
+  `ScrollHintOverlay`, `ScrollHighlightOverlay` nutzen ihn. Displays ohne Ziele: Fenster ausgeblendet. Renderer
+  unverändert (gleiche `HintOverlayDrawingView`, Elemente pro Display vorgefiltert).
+- `Core/EventTapManager+Displays.swift`: Display-Wechsel während Hint/Grid/Action/Scroll → Abbruch wie Escape,
+  Drag losgelassen (`CleanupReason.displayReconfiguration`); Command-Layer-Bewegung läuft weiter.
+
+## Manuelle Verifikation (Checkliste)
+
+Nach jedem Build Accessibility-Freigabe neu setzen (ad-hoc-Signatur, ADR 0004).
+
+- [ ] MacBook + externer Monitor **rechts daneben, unten bündig** (höher als das MacBook): Zeiger per Tastatur über die
+      gemeinsame Kante hin und zurück; nach oben über dem MacBook stoppt er an der Oberkante (kein Sprung).
+- [ ] Externer Monitor **oberhalb**: Zeiger erreicht den oberen Monitor per Tastatur, über die ganze Breite.
+- [ ] Grid auf beiden Displays: Zelle oben links und unten rechts klicken — Klick trifft die Zellmitte.
+- [ ] Hint auf beiden Displays: Badges sitzen an den Zielen, Klick trifft; ein Ziel an der Displaykante zeigt sein Badge.
+- [ ] Gemischte Skalierung (Retina + Nicht-Retina): Badges scharf auf beiden Displays.
+- [ ] Display abstecken während Hint aktiv: Hints verschwinden, Mode beendet, nächster Hint-Aufruf funktioniert.
+- [ ] Clamshell zu/auf mit externem Monitor während Grid aktiv: kein Hänger, kein Crash.
 
 ## Nicht-Ziele
 

@@ -19,7 +19,7 @@ class StatusOverlay {
 
     func setActive(_ active: Bool) {
         stateObject.isActive = active
-        stateObject.cursorPosition = MouseController.shared.currentPosition
+        stateObject.cursorPosition = MouseController.shared.currentPosition.cgPoint
 
         if active {
             showWindow()
@@ -29,7 +29,7 @@ class StatusOverlay {
     func logAction(_ action: String, keyCode: UInt16) {
         stateObject.lastAction = action
         stateObject.lastKeyCode = keyCode
-        stateObject.cursorPosition = MouseController.shared.currentPosition
+        stateObject.cursorPosition = MouseController.shared.currentPosition.cgPoint
         // @Observable triggers SwiftUI update automatically - no view recreation needed
     }
 

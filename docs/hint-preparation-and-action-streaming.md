@@ -48,7 +48,8 @@ non-empty text is not required. Authority comes from the registered node and fre
 Action UI results now use `.validate` followed by a mouse move and left-click (Enter) or right-click (Shift+Enter) at
 the returned frame center. This matches Hint's screen interaction, including outline rows where AXPress can select a
 row without opening its file. Unsupported or stale validation produces no click; menu failure never retries as a mouse
-click. Hint's former fixed 50 ms move-to-click delay is removed. Both operations remain adjacent on MainActor.
+click. Hint, Grid and Action share one click policy (ADR 0009): move (a real `mouseMoved`), then click after the
+20 ms hover lead.
 The Action overlay is a nonactivating `NSPanel` that becomes key, never main, without activating Mouseless. Its native
 `NSTextField` owns query editing; the event tap passes keyboard events through. The hosting view accepts the first mouse
 click. The target application is captured before showing the panel and remains active; dismissal releases keyboard

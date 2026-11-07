@@ -11,10 +11,10 @@ import Cocoa
 
 protocol HintModeDelegate: AnyObject {
     /// Called when cursor should move to element position (no click yet)
-    func hintModeDidMoveCursor(to point: CGPoint)
+    func hintModeDidMoveCursor(to point: GlobalPoint)
 
     /// Called when element is selected and click should be performed
-    func hintModeDidSelectElement(at point: CGPoint)
+    func hintModeDidSelectElement(at point: GlobalPoint)
 
     /// Called when hint mode is cancelled (ESC pressed)
     func hintModeDidCancel()
@@ -46,7 +46,7 @@ class HintModeController: HintModeControlling {
                 return
             }
             if overlayWindow == nil {
-                overlayWindow = HintOverlayWindow()
+                overlayWindow = HintOverlay()
             }
             overlayWindow?.showHints(
                 snapshot.targets.compactMap(HintableElement.init(target:)),
@@ -259,7 +259,7 @@ class HintModeController: HintModeControlling {
     private let workspace: any WorkspaceApplicationProviding
     private let scanCoordinator = LatestScanCoordinator()
 
-    private var overlayWindow: HintOverlayWindow?
+    private var overlayWindow: HintOverlay?
     private var matcher: HintMatcher?
     private var elements: [HintableElement] = []
     private var currentSelectionTaskID: UUID?
@@ -307,8 +307,8 @@ class HintModeController: HintModeControlling {
                 return
             }
 
-            let point = CGPoint(x: frame.midX, y: frame.midY)
-            delegate?.hintModeDidSelectElement(at: point)
+            // The validated AX frame is global by contract.
+            delegate?.hintModeDidSelectElement(at: GlobalRect(global: frame).center)
         }
         selectionTasks[taskID] = task
         currentSelectionTaskID = taskID
@@ -326,7 +326,7 @@ class HintModeController: HintModeControlling {
 
         matcher = HintMatcher(elements: elements)
         if overlayWindow == nil {
-            overlayWindow = HintOverlayWindow()
+            overlayWindow = HintOverlay()
         }
         overlayWindow?.showHints(elements, hintLabelScale: CGFloat(settings.hintLabelScale))
         if let activationStarted {

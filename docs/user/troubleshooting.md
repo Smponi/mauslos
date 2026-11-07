@@ -89,11 +89,13 @@ With Electron support on, Mouseless switches the app's accessibility mode on (`A
 can animate differently. Quit and reopen that app to reset it; turn off Electron App Support if it keeps bothering
 you.
 
-## The pointer lands in the wrong place on a second display
+## Multiple displays
 
-Known limitation with displays arranged above/below the main display, or with a different height: clamping and
-Grid targets mix two coordinate systems. Hint and Action clicks on the main display are not affected. A fix is
-planned before 1.0.
+Hints, Grid and pointer movement work on every display in any arrangement (beside, above, below, different sizes).
+The pointer crosses to another display where the two touch in *System Settings → Displays → Arrange*; along an edge
+that borders nothing it stops, like a mouse. Plugging or unplugging a display, changing resolution or closing the lid
+ends an open Hint/Grid/Action/Scroll mode — just open it again. If a click still lands beside its target, check the
+arrangement in System Settings matches how the displays physically stand.
 
 ## Letters I type right after activating Hint Mode get lost
 

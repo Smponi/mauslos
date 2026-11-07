@@ -36,7 +36,7 @@ final class EventTapActivationRoutingTests: XCTestCase {
             XCTAssertTrue(fixture.key(keyCode, down: false, flags: TestFlags.leftOption))
         }
         XCTAssertEqual(fixture.manager.mode, .inactive)
-        XCTAssertEqual(fixture.mouse.performClickCallCount + fixture.mouse.clickCallCount, 0)
+        XCTAssertTrue(fixture.mouse.clicks.isEmpty)
         XCTAssertTrue(fixture.manager.movementVectors.isEmpty)
     }
 
@@ -75,14 +75,14 @@ final class EventTapActivationRoutingTests: XCTestCase {
     func testCommandAfterEntryLeavesLayerAndStopsMotion() {
         fixture.flags(TestFlags.rightOption)
         fixture.key(Key.u, down: true, flags: TestFlags.rightOption)
-        XCTAssertNotNil(fixture.manager.displayTimer)
+        XCTAssertTrue(fixture.frames.isRunning)
 
         let commandOption: CGEventFlags = [TestFlags.rightOption, TestFlags.leftCommand]
         fixture.flags(commandOption)
 
         XCTAssertEqual(fixture.manager.mode, .inactive)
         XCTAssertTrue(fixture.manager.movementVectors.isEmpty)
-        XCTAssertNil(fixture.manager.displayTimer)
+        XCTAssertFalse(fixture.frames.isRunning)
         XCTAssertTrue(fixture.key(Key.i, down: true, flags: commandOption), "⌘⌥I reaches the app")
         XCTAssertFalse(fixture.key(Key.u, down: false, flags: commandOption), "paired key-up stays consumed")
     }
@@ -266,6 +266,7 @@ private final class RoutingFixture {
             gridController: MockGridController(),
             actionController: TestActionModeController(),
             scrollController: TestScrollModeController(),
+            frameDriver: frames,
             clock: { clockBox.value },
             isSecureInputEnabled: { secureBox.value }
         )
@@ -277,6 +278,7 @@ private final class RoutingFixture {
     let settings = MockSettings()
     let mouse = MockMouseController()
     let hint = MockHintController()
+    let frames = ManualFrameDriver()
     var manager: EventTapManager
 
     var now: CFTimeInterval {

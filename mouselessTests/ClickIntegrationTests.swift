@@ -19,35 +19,6 @@ final class ClickIntegrationTests: XCTestCase {
         mockSettings = MockSettings()
     }
 
-    func testClickWithEmptyModifiers() {
-        mockMouse.click(modifiers: [])
-
-        XCTAssertEqual(mockMouse.clickCallCount, 1)
-        XCTAssertEqual(mockMouse.clickCalledWithModifiers.first, [])
-    }
-
-    func testClickWithCommandModifier() {
-        mockMouse.click(modifiers: .maskCommand)
-
-        XCTAssertEqual(mockMouse.clickCallCount, 1)
-        XCTAssertTrue(mockMouse.clickCalledWithModifiers.first?.contains(.maskCommand) ?? false)
-    }
-
-    func testPerformClickCalled() {
-        mockMouse.performClick(button: .middle, clickType: .double, modifiers: .maskShift)
-
-        XCTAssertEqual(mockMouse.performClickCallCount, 1)
-        XCTAssertEqual(mockMouse.performClickCalledWith.first?.button, .middle)
-        XCTAssertEqual(mockMouse.performClickCalledWith.first?.clickType, .double)
-        XCTAssertTrue(mockMouse.performClickCalledWith.first?.modifiers.contains(.maskShift) ?? false)
-    }
-
-    func testStopScrollingCalled() {
-        mockMouse.stopScrolling()
-
-        XCTAssertEqual(mockMouse.stopScrollingCallCount, 1)
-    }
-
     func testMockSettingsClickConfig() {
         XCTAssertFalse(mockSettings.modeClickConfig.normalMode.isEmpty)
 

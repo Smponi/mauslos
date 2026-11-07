@@ -11,7 +11,7 @@ struct DragMouseEvent: Equatable {
     }
 
     let phase: Phase
-    let point: CGPoint
+    let point: GlobalPoint
     let modifiers: CGEventFlags
 }
 
@@ -34,7 +34,7 @@ final class SystemDragEventPoster: DragEventPosting {
               let mouseEvent = CGEvent(
                   mouseEventSource: source,
                   mouseType: event.phase.cgEventType,
-                  mouseCursorPosition: event.point,
+                  mouseCursorPosition: event.point.cgPoint,
                   mouseButton: .left
               )
         else {
@@ -90,6 +90,7 @@ final class InteractionSession {
         case eventTapFailure
         case accessibilityPermissionRevoked
         case systemSleep
+        case displayReconfiguration
         case appTermination
         case ownerDeinitialized
     }
@@ -104,7 +105,7 @@ final class InteractionSession {
 
     /// Starts a drag if inactive. Returns whether a new down event was posted.
     @discardableResult
-    func beginDrag(at point: CGPoint, modifiers: CGEventFlags) -> Bool {
+    func beginDrag(at point: GlobalPoint, modifiers: CGEventFlags) -> Bool {
         guard state == nil else {
             return false
         }
@@ -119,7 +120,7 @@ final class InteractionSession {
 
     /// Posts a drag update using the modifiers captured by begin. Inactive sessions ignore updates.
     @discardableResult
-    func updateDrag(to point: CGPoint) -> Bool {
+    func updateDrag(to point: GlobalPoint) -> Bool {
         guard var state else {
             return false
         }
@@ -134,7 +135,7 @@ final class InteractionSession {
 
     /// Ends an active drag at the supplied final point. State remains active if event creation fails, allowing retry.
     @discardableResult
-    func endDrag(at point: CGPoint, modifiers: CGEventFlags) -> Bool {
+    func endDrag(at point: GlobalPoint, modifiers: CGEventFlags) -> Bool {
         guard state != nil else {
             return false
         }
@@ -161,7 +162,7 @@ final class InteractionSession {
     // MARK: - Private
 
     private struct DragState {
-        var point: CGPoint
+        var point: GlobalPoint
         let modifiers: CGEventFlags
 
         func event(phase: DragMouseEvent.Phase) -> DragMouseEvent {

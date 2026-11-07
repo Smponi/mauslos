@@ -146,6 +146,24 @@ final class SettingsMigrationTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.activationChangeNotice))
     }
 
+    func testStoredCursorSpeedBecomesPointsPerSecond() {
+        defaults.set(2, forKey: SettingsMigration.Key.version)
+        defaults.set(32.0, forKey: SettingsMigration.Key.legacyCursorSpeed)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(defaults.double(forKey: SettingsMigration.Key.pointerSpeed), 2000)
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.legacyCursorSpeed))
+    }
+
+    func testUntouchedCursorSpeedPicksUpTheNewDefault() {
+        defaults.set(2, forKey: SettingsMigration.Key.version)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertNil(defaults.object(forKey: SettingsMigration.Key.pointerSpeed))
+    }
+
     func testExplicitSideIsNeverOverwritten() throws {
         try store([0x10: .moveLeft])
         defaults.set(ModifierKey.option.rawValue, forKey: SettingsMigration.Key.activationFlags)

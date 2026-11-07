@@ -14,7 +14,6 @@ the review's (`7c4466e`) unless stated; symbols are given so they survive refact
 | No notarization, no Hardened Runtime in the artifact, Gatekeeper "Open Anyway" required | no Developer ID; re-sign without `--options runtime` | 01 |
 | No update channel; every build reports `1.0 (1)` | Sparkle not integrated; `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` fixed, nothing injected from the tag | 01 |
 | Bundle id `com.phil.mouseless`, product `mouseless.app` not final | changing later resets TCC and all defaults | 01 |
-| Cursor clamp and Grid targets wrong on displays above/below/different height | CG points clamped against AppKit frames (`ScreenGeometry.clampToClosestScreen`); Grid uses `NSScreen.frame` | [03](../release-1.0/03-multi-monitor-coordinates.md) |
 | CI is not a gate | `continue-on-error: true` on lint, format, test in `ci.yml` | [11](../release-1.0/11-ci-and-docs.md) |
 
 Fixed by Paket 04 (merged in `f284bae`): debug overlay default off + migration, F/G/S default bindings, relaunch-free
@@ -22,6 +21,17 @@ permission flow, setup guide with practice step, placeholder app icon, feedback 
 menu-bar status as symbol + text, no `fatalError` in product code, string catalog (en/de) for setup/menu/HUD.
 Still open from 04: final icon design; manual verification of real TCC grant → start ≤ 2 s; cheat-sheet on long
 modifier hold.
+
+Fixed by Paket [05](../release-1.0/05-cursor-motion-engine.md) (same branch, [ADR 0009](../decisions/0009-pointer-geometry-and-motion.md)):
+time-based pointer model with acceleration ramp and ⇧ precision, normalized diagonals, display-link clock (idle = no
+wakeups), `mouseMoved` instead of warp, one click engine with explicit click state and a shared 20-ms hover lead,
+scroll on the same clock, settings snapshot per hold. Remaining: the manual checklist in Paket 05 (hover in Safari,
+Finder tooltip, 120-Hz feel).
+
+Fixed by Paket [03](../release-1.0/03-multi-monitor-coordinates.md) (branch `claude/pointer-multimonitor-motion-59cc72`):
+typed coordinate spaces (`GlobalPoint`/`AppKitPoint`), clamping and edge transitions in global space
+(`DisplayGeometry`), Grid on the display under the cursor with local cells, per-display Hint/Scroll overlay windows,
+mode cancellation on display changes. Remaining: the manual multi-display checklist in Paket 03.
 
 Fixed by Paket [02](../release-1.0/02-activation-defaults-input-conflicts.md) (branch
 `claude/activation-input-conflicts-be8145`, [ADR 0008](../decisions/0008-activation-model.md)): exact, side-aware
@@ -34,10 +44,6 @@ of *bound* keys are taken by design (left ⌥ types them).
 
 | Issue | Cause | Package |
 |---|---|---|
-| Linear cursor speed, no precision modifier, diagonal √2 faster | `MouseController.move(vector:)`: `cursorSpeed` × vector, not normalized | [05](../release-1.0/05-cursor-motion-engine.md) |
-| Timer not display-synchronized (16 ms on main, 8 ms leeway) | `EventTapManager.startTimerIfNeeded` | 05 |
-| No hover/tooltip on keyboard movement | `CGWarpMouseCursorPosition` posts no `mouseMoved` | 05 |
-| Click synthesis inconsistent (no explicit click state on single click, Grid 50 ms delay vs Hint 0 ms, duplicated double/triple code) | `MouseController.click/doubleClick/performClick`, `scheduleDelayedEffect` | 05 |
 | System-wide typing latency coupled to Mouseless's main thread | active tap on main run loop ([ADR 0002](../decisions/0002-session-event-tap-on-main.md)) | [06](../release-1.0/06-event-tap-threading.md) |
 | Trackpad scroll and drags pass through the active tap; each event re-arms a 200 ms preparation task | mouse mask in `EventTapManager.start`; `invalidatePreparation` per event | 06 |
 | Keys typed before the hint scan commits are lost | `routeHintMode` consumes; `handleChar` returns false while `matcher == nil` | [07](../release-1.0/07-hint-feedback-typeahead.md) |

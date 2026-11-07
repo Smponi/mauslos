@@ -40,8 +40,10 @@ final class ActionModeController: ActionModeControlling {
         workspace: (any WorkspaceApplicationProviding)? = nil,
         searchCoordinator: LatestActionSearchCoordinator? = nil,
         queryDebounce: @escaping QueryDebounce = {},
-        mouse: (any MouseControlling)? = nil
+        mouse: (any MouseControlling)? = nil,
+        clickPolicy: ClickPolicy = .standard
     ) {
+        self.clickPolicy = clickPolicy
         self.settings = settings
         self.access = access ?? AccessibilityRuntime.shared.access
         self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
@@ -255,9 +257,10 @@ final class ActionModeController: ActionModeControlling {
     private var committedQuery: String?
     private var hasNavigatedResults = false
     private let mouse: any MouseControlling
+    private let clickPolicy: ClickPolicy
 
     private var overlayWindow: ActionOverlayWindow?
-    private var hintOverlayWindow: HintOverlayWindow? // Shows hints on screen
+    private var hintOverlayWindow: HintOverlay? // Shows hints on every display
     private let access: any AccessibilityAccessing
     private let workspace: any WorkspaceApplicationProviding
     private let settings: SettingsProviding
@@ -285,7 +288,7 @@ final class ActionModeController: ActionModeControlling {
         }
         let item = filteredItems[selectedIndex].item
         deactivate()
-        startEffect { [access, mouse, workspace] in
+        startEffect { [access, mouse, workspace, clickPolicy] in
             let operation: TargetOperation = item.source == .hint ? .validate : (contextMenu ? .showMenu : .press)
             let result = await access.perform(TargetOperationRequest(
                 target: item.target, operation: operation,
@@ -295,12 +298,16 @@ final class ActionModeController: ActionModeControlling {
                 return
             }
             if item.source == .hint, case let .valid(frame) = result {
-                mouse.moveTo(CGPoint(x: frame.midX, y: frame.midY))
-                if contextMenu {
-                    mouse.rightClick(modifiers: [])
-                } else {
-                    mouse.click(modifiers: [])
+                // Same hover-then-click policy as Hint and Grid.
+                let target = GlobalRect(global: frame).center
+                mouse.moveTo(target)
+                if clickPolicy.hoverLead > .zero {
+                    try? await Task.sleep(for: clickPolicy.hoverLead)
+                    guard !Task.isCancelled else {
+                        return
+                    }
                 }
+                mouse.click(contextMenu ? .right : .left, at: nil)
             }
         }
         delegate?.actionModeDidExecute(action: item)
@@ -338,7 +345,7 @@ extension ActionModeController {
 
         if settings.actionModeShowHintLabels {
             if hintOverlayWindow == nil, !hintElements.isEmpty {
-                hintOverlayWindow = HintOverlayWindow()
+                hintOverlayWindow = HintOverlay()
             }
             lastHintQuery = nil
             lastSelectedHintCode = nil

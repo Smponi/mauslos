@@ -12,117 +12,103 @@ import Foundation
 // MARK: - MockMouseController
 
 final class MockMouseController: MouseControlling {
-    var currentPosition = CGPoint(x: 500, y: 500)
+    var currentPosition = GlobalPoint(x: 500, y: 500)
 
     // Call tracking
-    var moveToCallCount = 0
-    var moveToCalledWith: [CGPoint] = []
+    var moveToCalledWith: [GlobalPoint] = []
+    var moveByCalledWith: [CGVector] = []
+    var adoptedPositions: [GlobalPoint] = []
+    var clicks: [(click: MouseClick, location: GlobalPoint?)] = []
+    var scrolls: [(dx: Int32, dy: Int32, location: GlobalPoint?)] = []
+    var scrollBurstAtCalledWith: [(dy: Int32, location: GlobalPoint)] = []
+    var invalidatePositionCacheCallCount = 0
 
-    var moveCallCount = 0
-    var moveCalledWith: [(vector: CGVector, speed: CGFloat)] = []
+    var moveToCallCount: Int {
+        moveToCalledWith.count
+    }
 
-    var clickCallCount = 0
-    var clickCalledWithModifiers: [CGEventFlags] = []
-    var rightClickCallCount = 0
-    var rightClickCalledWithModifiers: [CGEventFlags] = []
-    var doubleClickCallCount = 0
-    var doubleClickCalledWithModifiers: [CGEventFlags] = []
-    var scrollCallCount = 0
-    var scrollCalledWith: [CGVector] = []
-    var performClickCallCount = 0
-    var performClickCalledWith: [(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags)] = []
-    var stopScrollingCallCount = 0
+    var clickCallCount: Int {
+        clicks.count { $0.click.button == .left }
+    }
 
-    var scrollAtCallCount = 0
-    var scrollAtCalledWith: [(vector: CGVector, location: CGPoint)] = []
+    var rightClickCallCount: Int {
+        clicks.count { $0.click.button == .right }
+    }
 
-    var scrollBurstAtCallCount = 0
-    var scrollBurstAtCalledWith: [(dy: Int32, location: CGPoint)] = []
-
-    func moveTo(_ point: CGPoint) {
-        moveToCallCount += 1
+    func moveTo(_ point: GlobalPoint) {
         moveToCalledWith.append(point)
         currentPosition = point
     }
 
-    func move(vector: CGVector, speedMultiplier: CGFloat = 1.0) {
-        moveCallCount += 1
-        moveCalledWith.append((vector, speedMultiplier))
-        currentPosition = CGPoint(
-            x: currentPosition.x + vector.dx * speedMultiplier,
-            y: currentPosition.y + vector.dy * speedMultiplier
-        )
+    func move(by delta: CGVector) {
+        moveByCalledWith.append(delta)
+        currentPosition = currentPosition.offset(by: delta)
     }
 
-    func click(modifiers: CGEventFlags) {
-        clickCallCount += 1
-        clickCalledWithModifiers.append(modifiers)
+    func adoptPosition(_ point: GlobalPoint) {
+        adoptedPositions.append(point)
+        currentPosition = point
     }
 
-    func rightClick(modifiers: CGEventFlags) {
-        rightClickCallCount += 1
-        rightClickCalledWithModifiers.append(modifiers)
+    func click(_ click: MouseClick, at location: GlobalPoint?) {
+        clicks.append((click, location))
     }
 
-    func doubleClick(modifiers: CGEventFlags) {
-        doubleClickCallCount += 1
-        doubleClickCalledWithModifiers.append(modifiers)
+    func scroll(dx: Int32, dy: Int32, at location: GlobalPoint?) {
+        scrolls.append((dx, dy, location))
     }
 
-    func scroll(vector: CGVector) {
-        scrollCallCount += 1
-        scrollCalledWith.append(vector)
-    }
-
-    func scrollAt(vector: CGVector, location: CGPoint) {
-        scrollAtCallCount += 1
-        scrollAtCalledWith.append((vector, location))
-    }
-
-    func scrollBurstAt(dy: Int32, location: CGPoint) {
-        scrollBurstAtCallCount += 1
+    func scrollBurstAt(dy: Int32, location: GlobalPoint) {
         scrollBurstAtCalledWith.append((dy, location))
     }
 
-    func performClick(button: MouseButton, clickType: ClickType, modifiers: CGEventFlags) {
-        performClickCallCount += 1
-        performClickCalledWith.append((button, clickType, modifiers))
-    }
-
-    func stopScrolling() {
-        stopScrollingCallCount += 1
-    }
-
     func invalidatePositionCache() {
-        // No-op for mock
+        invalidatePositionCacheCallCount += 1
+    }
+}
+
+// MARK: - ManualFrameDriver
+
+/// Frame clock driven by the test: `fire(at:)` delivers one frame.
+final class ManualFrameDriver: FrameDriving {
+    var onFrame: ((FrameTick) -> Void)?
+    private(set) var displayID: CGDirectDisplayID?
+    private(set) var isRunning = false
+    private(set) var startCount = 0
+    private(set) var retargets: [CGDirectDisplayID?] = []
+
+    func start(on displayID: CGDirectDisplayID?) {
+        if isRunning {
+            guard displayID != self.displayID else {
+                return
+            }
+            retargets.append(displayID)
+        } else {
+            startCount += 1
+        }
+        isRunning = true
+        self.displayID = displayID
     }
 
-    func reset() {
-        currentPosition = CGPoint(x: 500, y: 500)
-        moveToCallCount = 0
-        moveToCalledWith = []
-        moveCallCount = 0
-        moveCalledWith = []
-        clickCallCount = 0
-        clickCalledWithModifiers = []
-        rightClickCallCount = 0
-        rightClickCalledWithModifiers = []
-        doubleClickCallCount = 0
-        doubleClickCalledWithModifiers = []
-        scrollCallCount = 0
-        scrollCalledWith = []
-        performClickCallCount = 0
-        performClickCalledWith = []
-        stopScrollingCallCount = 0
-        scrollBurstAtCallCount = 0
-        scrollBurstAtCalledWith = []
+    func stop() {
+        isRunning = false
+        displayID = nil
+    }
+
+    /// One frame whose pixels appear at `time` after a vsync `interval` earlier.
+    func fire(at time: CFTimeInterval, interval: CFTimeInterval = 1.0 / 120) {
+        guard isRunning else {
+            return
+        }
+        onFrame?(FrameTick(timestamp: time - interval, targetTimestamp: time))
     }
 }
 
 // MARK: - MockSettings
 
 final class MockSettings: SettingsProviding {
-    var cursorSpeed = 20.0
+    var pointerSpeed = PointerSpeed.defaultValue
+    var pointerAcceleration = true
     var activationModifiers: ActivationModifierSet = .default
     var activationMatchPolicy: ActivationMatchPolicy = .exact
     var tapToShowHints = true

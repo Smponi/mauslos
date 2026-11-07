@@ -31,8 +31,15 @@ Not bound by default, available in **Settings → Controls**: double click, togg
 (drag), scroll left/right. **Settings → Clicks** maps keys to other buttons (middle, 4, 5), double/triple clicks and
 modifier clicks.
 
-- Pointer speed is constant (Settings → General → Cursor speed); there is no acceleration yet.
-- The pointer jumps rather than glides, so hover effects and tooltips may not react to keyboard movement.
+- The pointer starts slowly for precise placement and speeds up the longer you hold a movement key — a short tap
+  nudges it, a long hold crosses a large display in about a second. It glides in step with your display (60 or
+  120 Hz), and hover effects and tooltips react as with a mouse.
+- **Precision:** while moving, add `⇧` (after the activation keys) for slow, fine movement — about one point per
+  frame. Release `⇧` to speed up again.
+- Settings → General → Pointer: speed (Slow…Fast) and Acceleration (off = constant speed).
+- Hint, Grid and Action move the pointer onto the target first and click a moment (20 ms) later, so menus and
+  buttons that react to hovering are ready.
+- *Reduce Motion* does not change pointer movement: it is your input, not an animation.
 - Keys that are not bound still pass through while the activation keys are held, so other apps' shortcuts with
   unbound keys keep working.
 - *Scroll direction note:* the action called "Scroll Up" moves content the same way as Scroll Mode's `j` ("down").
@@ -69,8 +76,8 @@ sub-position — but `Space`/`Return` still clicks the cell *center*, not the nu
 
 `⌫` steps back (cell → column), `Esc` cancels. Bind *Grid Mode (Drag)* to drag from the pointer to a grid point.
 
-Grid knows nothing about apps — it works everywhere, including the Dock and the menu bar. Known limitation: on a
-second display above/below the main one, or with a different height, the grid point can be off.
+Grid knows nothing about apps — it works everywhere, including the Dock and the menu bar, on whichever display the
+pointer is on. To grid another display, move the pointer there first.
 
 ## Action Mode — search what you can click
 

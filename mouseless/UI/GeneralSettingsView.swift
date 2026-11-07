@@ -37,12 +37,7 @@ struct GeneralSettingsView: View {
                     .foregroundColor(.secondary)
             }
 
-            Section("Cursor") {
-                Slider(value: $settings.cursorSpeed, in: 5...50) {
-                    Text("Speed")
-                }
-                .accessibilityLabel("Cursor Speed")
-            }
+            PointerSettingsSection(settings: settings)
 
             Section("Hint Mode") {
                 HintKeyboardPickerView(characters: $settings.hintCharacters)

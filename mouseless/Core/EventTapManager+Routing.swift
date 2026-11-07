@@ -21,6 +21,7 @@ extension EventTapManager {
 
         let flags = event.flags
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+        updatePrecisionModifier(type: type, flags: flags)
 
         let pairedDecision = routeConsumedKeyCompletion(type: type, event: event, keyCode: keyCode)
         guard pairedDecision == .continueRouting else {
@@ -134,9 +135,6 @@ extension EventTapManager {
             updateVector(&movementVectors, keyCode: keyCode, vector: vector, isKeyDown: isKeyDown)
         case let .scroll(vector):
             updateVector(&scrollVectors, keyCode: keyCode, vector: vector, isKeyDown: isKeyDown)
-            if !isKeyDown, movementVectors.isEmpty, scrollVectors.isEmpty {
-                mouseController.stopScrolling()
-            }
         case let .action(action):
             handleVIMAction(action)
         }
@@ -210,8 +208,7 @@ extension EventTapManager {
         if type == .keyUp, scrollVectors[keyCode] != nil {
             scrollVectors.removeValue(forKey: keyCode)
             if scrollVectors.isEmpty {
-                stopTimer()
-                mouseController.stopScrolling()
+                stopMotion()
             }
             return .consume
         }
@@ -244,18 +241,18 @@ extension EventTapManager {
         }
         if let vector = scrollVectorForScrollMode(keyCode: keyCode) {
             scrollVectors[keyCode] = vector
-            startTimerIfNeeded()
+            startMotionIfNeeded()
             return true
         }
         if let action = settings.action(for: keyCode), let vector = scrollVector(for: action) {
             scrollVectors[keyCode] = vector
-            startTimerIfNeeded()
+            startMotionIfNeeded()
             return true
         }
         return false
     }
 
-    func handleScrollJumpKey(keyCode: UInt16, flags: CGEventFlags, targetPoint: CGPoint) -> Bool {
+    func handleScrollJumpKey(keyCode: UInt16, flags: CGEventFlags, targetPoint: GlobalPoint) -> Bool {
         let hasShift = flags.contains(.maskShift)
         if keyCode == 0x05, hasShift {
             pendingG = false
@@ -311,11 +308,11 @@ extension EventTapManager {
     ) {
         if isKeyDown {
             vectors[keyCode] = vector
-            startTimerIfNeeded()
+            startMotionIfNeeded()
         } else {
             vectors.removeValue(forKey: keyCode)
             if movementVectors.isEmpty, scrollVectors.isEmpty {
-                stopTimer()
+                stopMotion()
             }
         }
     }

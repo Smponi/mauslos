@@ -5,31 +5,21 @@ import CoreGraphics
 
 /// Delegate conformance for EventTapManager
 extension EventTapManager: HintModeDelegate {
-    func hintModeDidMoveCursor(to point: CGPoint) {
+    func hintModeDidMoveCursor(to point: GlobalPoint) {
         movePointer(to: point)
     }
 
-    func hintModeDidSelectElement(at point: CGPoint) {
+    func hintModeDidSelectElement(at point: GlobalPoint) {
         if interactionSession.isDragging {
             movePointer(to: point)
             interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)
-            mouseController.invalidatePositionCache()
             exitHintMode()
             return
         }
-        mouseController.moveTo(point)
         NotificationCenter.default.post(name: .hintTargetSelected, object: nil)
-
-        // Validation has just completed. Keep move and click adjacent on the MainActor.
-        if let clickConfig = settings.modeClickConfig.hintMode[0x31] {
-            mouseController.performClick(
-                button: clickConfig.mouseButton, clickType: clickConfig.clickType,
-                modifiers: clickConfig.modifierFlags
-            )
-        } else {
-            mouseController.click(modifiers: [])
-        }
+        let clickConfig = settings.modeClickConfig.hintMode[0x31]
         exitHintMode()
+        performClick(clickConfig.map { MouseClick($0) } ?? .left, at: point)
     }
 
     func hintModeDidCancel() {
@@ -41,77 +31,40 @@ extension EventTapManager: HintModeDelegate {
 
 /// Grid Mode Delegate Conformance
 extension EventTapManager: GridModeDelegate {
-    func gridModeDidMoveCursor(to point: CGPoint) {
+    func gridModeDidMoveCursor(to point: GlobalPoint) {
         movePointer(to: point)
     }
 
-    func gridModeDidSelectPosition(_ point: CGPoint, action: GridClickAction) {
+    func gridModeDidSelectPosition(_ point: GlobalPoint, action: GridClickAction) {
         if interactionSession.isDragging {
             movePointer(to: point)
             interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)
-            mouseController.invalidatePositionCache()
             exitGridMode()
             return
         }
-        mouseController.moveTo(point)
-
-        // Try config first (Space = 0x31)
-        if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
-            scheduleDelayedEffect { [self] in
-                mouseController.performClick(
-                    button: clickConfig.mouseButton,
-                    clickType: clickConfig.clickType,
-                    modifiers: clickConfig.modifierFlags
-                )
-                exitGridMode()
-            }
-            return
-        }
-
-        // Legacy fallback
-        scheduleDelayedEffect { [self] in
-            switch action {
-            case .leftClick:
-                mouseController.click(modifiers: [])
-            case .rightClick:
-                mouseController.rightClick(modifiers: [])
-            }
-            exitGridMode()
-        }
+        let click = gridClick(for: action)
+        exitGridMode()
+        performClick(click, at: point)
     }
 
     func gridModeDidClick(action: GridClickAction) {
         logDebug(.gridMode, "didClick: \(action)")
-
-        // Try config first (Space = 0x31)
-        if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
-            scheduleDelayedEffect { [self] in
-                mouseController.performClick(
-                    button: clickConfig.mouseButton,
-                    clickType: clickConfig.clickType,
-                    modifiers: clickConfig.modifierFlags
-                )
-                exitGridMode()
-            }
-            return
-        }
-
-        // Legacy fallback
-        scheduleDelayedEffect { [self] in
-            switch action {
-            case .leftClick:
-                logDebug(.mouse, "Click: left")
-                mouseController.click(modifiers: [])
-            case .rightClick:
-                logDebug(.mouse, "Click: right")
-                mouseController.rightClick(modifiers: [])
-            }
-            exitGridMode()
-        }
+        let click = gridClick(for: action)
+        exitGridMode()
+        mouseController.click(click, at: nil)
     }
 
     func gridModeDidCancel() {
         exitGridMode(reason: .cancellation)
+    }
+
+    /// The Space click config (0x31) wins over the legacy right-click modifier when set (known quirk, see
+    /// known-issues.md).
+    private func gridClick(for action: GridClickAction) -> MouseClick {
+        if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
+            return MouseClick(clickConfig)
+        }
+        return action == .rightClick ? .right : .left
     }
 }
 
@@ -158,13 +111,14 @@ extension EventTapManager: VIMModeDelegate {
 }
 
 extension EventTapManager {
-    func scheduleDelayedEffect(_ effect: @escaping @MainActor () -> Void) {
+    /// Runs `effect` after `delay` unless the runtime stops first; drained by `drain()`.
+    func scheduleDelayedEffect(after delay: Duration, _ effect: @escaping @MainActor () -> Void) {
         pendingEffectTask?.cancel()
         if let pendingEffectTask {
             drainingEffectTasks.append(pendingEffectTask)
         }
         pendingEffectTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled, self?.isRunning == true else {
                 return
             }

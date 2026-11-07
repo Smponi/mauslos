@@ -10,8 +10,13 @@ import Cocoa
 class GridModeController: GridModeControlling {
     // MARK: - Lifecycle
 
-    init(settings: SettingsProviding = UserSettings.shared) {
+    /// `displayUnderCursor` picks the target display at activation (injected for multi-display fixtures).
+    init(
+        settings: SettingsProviding = UserSettings.shared,
+        displayUnderCursor: @escaping () -> DisplayGeometry.Display? = { ScreenGeometry.displayUnderCursor() }
+    ) {
         self.settings = settings
+        self.displayUnderCursor = displayUnderCursor
     }
 
     // MARK: - Internal
@@ -40,13 +45,14 @@ class GridModeController: GridModeControlling {
         }
         isActive = true
 
-        guard let screen = ScreenGeometry.activeScreen() else {
+        // The display under the cursor, not `NSScreen.main` (the one with the key window).
+        guard let display = displayUnderCursor() else {
             deactivate()
             delegate?.gridModeDidCancel()
             return
         }
 
-        config = GridConfiguration(screenFrame: screen.frame)
+        config = GridConfiguration(display: display)
         state = .selectingColumn
         selectedColumn = nil
         selectedRow = nil
@@ -128,6 +134,7 @@ class GridModeController: GridModeControlling {
     // MARK: - Private
 
     private let settings: SettingsProviding
+    private let displayUnderCursor: () -> DisplayGeometry.Display?
 
     /// Reusable overlay window, created only after Grid mode activates.
     private var overlayWindow: GridOverlayWindow?

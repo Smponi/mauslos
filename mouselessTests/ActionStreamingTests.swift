@@ -70,12 +70,15 @@ final class ActionStreamingTests: XCTestCase {
         let target = actionTarget("Editor", text: true)
         await access.emit([target], complete: false)
         try await waitUntil { controller.filteredItems.count == 1 }
+        let frame = try XCTUnwrap(target.frame)
+        let display = try XCTUnwrap(ScreenGeometry.current.nearestDisplay(to: GlobalRect(global: frame).center))
+        // One overlay window per display: sample the one covering the target.
         let window = try XCTUnwrap(NSApplication.shared.windows.first {
             $0 is HintOverlayWindow && !previousWindows.contains($0.windowNumber)
+                && $0.frame == display.appKitFrame.cgRect
         })
         let view = try XCTUnwrap(window.contentView)
-        let frame = try XCTUnwrap(target.frame)
-        let localFrame = ScreenGeometry.localRect(frame, in: ScreenGeometry.accessibilityDesktopFrame())
+        let localFrame = display.frame.localRect(of: GlobalRect(global: frame))
         let sample = CGRect(x: localFrame.maxX - 8, y: localFrame.midY, width: 2, height: 2)
         func hasHighlight() throws -> Bool {
             let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: sample))
@@ -139,8 +142,9 @@ final class ActionStreamingTests: XCTestCase {
             } else {
                 controller.executeSelected()
             }
-            try await waitUntil { mouse.moveToCallCount == 1 }
-            XCTAssertEqual(mouse.moveToCalledWith, [CGPoint(x: 60, y: 35)])
+            // Hover first, click after the policy's hover lead.
+            try await waitUntil { mouse.clicks.count == 1 }
+            XCTAssertEqual(mouse.moveToCalledWith, [GlobalPoint(x: 60, y: 35)])
             XCTAssertEqual(mouse.clickCallCount, contextMenu ? 0 : 1)
             XCTAssertEqual(mouse.rightClickCallCount, contextMenu ? 1 : 0)
             let operations = await access.operations

@@ -33,8 +33,7 @@ extension EventTapManager {
         }
         movementVectors.removeAll()
         scrollVectors.removeAll()
-        stopTimer()
-        mouseController.stopScrolling()
+        stopMotion()
     }
 
     func routeCommandMode(type: CGEventType, keyCode: UInt16) -> EventRoutingDecision {
@@ -126,7 +125,6 @@ extension EventTapManager {
         guard stoppedMovement || stoppedScroll, movementVectors.isEmpty, scrollVectors.isEmpty else {
             return
         }
-        stopTimer()
-        mouseController.stopScrolling()
+        stopMotion()
     }
 }
