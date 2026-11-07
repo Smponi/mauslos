@@ -2,10 +2,20 @@ import Carbon.HIToolbox
 import Cocoa
 import CoreGraphics
 
-// MARK: - EventTapInvalidationRelay
+// MARK: - EventTapMainRelay
 
-/// Keeps the C invalidation callback Sendable and moves AppKit/controller teardown onto MainActor.
-nonisolated final class EventTapInvalidationRelay: @unchecked Sendable {
+/// The router's way back to the MainActor: effect drains and Mach-port invalidation are hopped onto main here.
+/// `@unchecked Sendable` because of the MainActor-isolated weak `manager` (only touched on main) and the scheduler
+/// (itself Sendable).
+nonisolated final class EventTapMainRelay: @unchecked Sendable {
+    // MARK: - Lifecycle
+
+    init(scheduler: any InputEffectScheduling) {
+        self.scheduler = scheduler
+    }
+
+    // MARK: - Internal
+
     @MainActor weak var manager: EventTapManager?
 
     func receiveInvalidation() {
@@ -13,10 +23,42 @@ nonisolated final class EventTapInvalidationRelay: @unchecked Sendable {
             self?.manager?.eventTapDidInvalidate()
         }
     }
+
+    /// Called by the effect queue on the producing thread; one main hop drains everything queued by then.
+    func effectsReady() {
+        scheduler.schedule { [weak self] in
+            MainActor.assumeIsolated {
+                self?.manager?.drainInputEffects()
+            }
+        }
+    }
+
+    // MARK: - Private
+
+    private let scheduler: any InputEffectScheduling
+}
+
+// MARK: - InputEffectScheduling
+
+/// How effect drains reach the main thread. Production: `DispatchQueue.main.async`; race tests: a manual queue.
+nonisolated protocol InputEffectScheduling: Sendable {
+    /// `work` must run on the main thread.
+    func schedule(_ work: @escaping @Sendable () -> Void)
+}
+
+// MARK: - MainQueueEffectScheduler
+
+nonisolated struct MainQueueEffectScheduler: InputEffectScheduling {
+    func schedule(_ work: @escaping @Sendable () -> Void) {
+        DispatchQueue.main.async(execute: work)
+    }
 }
 
 // MARK: - EventTapManager
 
+/// Main-side owner of the input pipeline: tap lifecycle, mode controllers, motion and drags. The consume/pass
+/// decision itself lives in `InputRoutingCore` (ADR 0011); this class applies its effects and tells it when a
+/// mode ends on main.
 class EventTapManager {
     // MARK: - Lifecycle
 
@@ -59,8 +101,10 @@ class EventTapManager {
         frameDriver: (any FrameDriving)? = nil,
         clickPolicy: ClickPolicy = .standard,
         displayGeometry: @escaping () -> DisplayGeometry = { ScreenGeometry.current },
-        clock: @escaping () -> CFTimeInterval = CACurrentMediaTime,
-        isSecureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
+        clock: @escaping @Sendable () -> CFTimeInterval = CACurrentMediaTime,
+        isSecureInputEnabled: @escaping @Sendable () -> Bool = { IsSecureEventInputEnabled() },
+        effectScheduler: any InputEffectScheduling = MainQueueEffectScheduler(),
+        settingsStore: UserDefaults = .mouseless,
         onActionExecuted: ((String, UInt16) -> Void)? = nil,
         onUnexpectedStop: (() -> Void)? = nil
     ) {
@@ -76,54 +120,45 @@ class EventTapManager {
         self.frameDriver = frameDriver ?? DisplayLinkFrameDriver()
         self.clickPolicy = clickPolicy
         self.displayGeometry = displayGeometry
-        self.clock = clock
-        self.isSecureInputEnabled = isSecureInputEnabled
+        self.settingsStore = settingsStore
         self.onActionExecuted = onActionExecuted
         self.onUnexpectedStop = onUnexpectedStop
-        invalidationRelay = EventTapInvalidationRelay()
+        let relay = EventTapMainRelay(scheduler: effectScheduler)
+        mainRelay = relay
+        router = InputRoutingCore(
+            effects: InputEffectQueue { relay.effectsReady() },
+            clock: clock,
+            isSecureInputEnabled: isSecureInputEnabled
+        )
+        effectBatch.reserveCapacity(16)
 
         self.hintController.delegate = self
         self.gridController.delegate = self
         self.vimController?.delegate = self
         self.actionController.delegate = self
         self.scrollController.delegate = self
-        invalidationRelay.manager = self
+        relay.manager = self
     }
 
     // MARK: - Internal
 
-    /// States
-    enum AppMode {
-        case inactive
-        case command // Modifier held
-        case hint // Hint Mode active (modifier irrelevant)
-        case grid // Grid Mode active
-        case action // Action Mode active (Spotlight-style overlay)
-        case scroll // Scroll Mode active (target scroll area)
-    }
+    typealias AppMode = InputMode
 
-    enum EventRoutingDecision: Equatable {
-        case continueRouting
-        case consume
-        case passThrough
+    /// The router owns the consume/pass decision; main follows it through effects.
+    let router: InputRoutingCore
+    let mainRelay: EventTapMainRelay
 
-        // MARK: - Internal
-
-        func output(for event: CGEvent) -> Unmanaged<CGEvent>? {
-            switch self {
-            case .continueRouting:
-                Unmanaged.passUnretained(event)
-            case .consume:
-                nil
-            case .passThrough:
-                Unmanaged.passUnretained(event)
-            }
-        }
-    }
-
-    var isRunning = false
-
+    /// Main's mode: what the controllers and overlays currently show. Follows the router (effects) and is adopted
+    /// by it when main ends a mode on its own (`reconcileRouterMode`).
     var mode: AppMode = .inactive
+    /// Router generation of the mode main is in; mode-bound effects from older generations are dropped.
+    var appliedGeneration: UInt64 = 0
+    /// The router's mode as main last learned it.
+    var routerMode: InputMode = .inactive
+    var modeTransactionDepth = 0
+    var isDrainingEffects = false
+    var effectBatch: [StampedEffect] = []
+
     /// Unit vectors of held motion keys; the frame clock sums them (no settings lookup per frame).
     var movementVectors: [UInt16: CGVector] = [:]
     var scrollVectors: [UInt16: CGVector] = [:]
@@ -135,18 +170,8 @@ class EventTapManager {
     var pointerMotion = PointerMotionModel(profile: PointerMotionProfile(cruiseSpeed: 1250, accelerates: true))
     var scrollMotion = ScrollMotionModel(profile: ScrollMotionProfile(speed: 625, accelerates: true, maxFactor: 3))
     var lastFrameTimestamp: CFTimeInterval?
-    /// ⇧ currently held (precision speed).
+    /// ⇧ currently held (precision speed); set by the router's `.precisionChanged`.
     var isPrecisionHeld = false
-
-    /// Key-downs the command layer consumed; their key-ups (and auto-repeats) are consumed too, whatever happened
-    /// to the modifiers or the mode in between.
-    var consumedKeyDowns = KeyCodeSet()
-    var activationGesture = ActivationGestureDetector()
-    /// Injected for tap-vs-hold tests; `CACurrentMediaTime` in production (CGEvent timestamps are 0 for
-    /// synthesized events and not reliably nanoseconds).
-    let clock: () -> CFTimeInterval
-    /// Carbon `IsSecureEventInputEnabled`: password fields hide key-downs from the tap, so a "tap" is untrustworthy.
-    let isSecureInputEnabled: () -> Bool
 
     // gg sequence state for scroll mode (scroll-to-top)
     var pendingG = false
@@ -155,6 +180,7 @@ class EventTapManager {
     // Injected dependencies
     let mouseController: MouseControlling
     let settings: SettingsProviding
+    let settingsStore: UserDefaults
     let hintController: HintModeControlling
     let gridController: GridModeControlling
     var vimController: VIMModeControlling?
@@ -164,16 +190,43 @@ class EventTapManager {
     let actionController: ActionModeControlling
     let scrollController: ScrollModeControlling
     let interactionSession: InteractionSession
-    let invalidationRelay: EventTapInvalidationRelay
 
     var eventTap: CFMachPort?
     var runLoopSource: CFRunLoopSource?
     var displayObserver: NSObjectProtocol?
+    var settingsObserver: NSObjectProtocol?
+    var isSnapshotRefreshScheduled = false
 
     let onActionExecuted: ((String, UInt16) -> Void)?
     let onUnexpectedStop: (() -> Void)?
     var pendingEffectTask: Task<Void, Never>?
     var drainingEffectTasks: [Task<Void, Never>] = []
+
+    /// Mirrors into the router: a running router routes, a stopped one passes everything.
+    var isRunning = false {
+        didSet {
+            guard isRunning != oldValue else {
+                return
+            }
+            if isRunning {
+                refreshRoutingSnapshot()
+                appliedGeneration = router.start()
+                routerMode = .inactive
+            } else {
+                router.stop()
+            }
+        }
+    }
+
+    /// Router state, for diagnostics and tests.
+    var consumedKeyDowns: KeyCodeSet {
+        get { router.read(\.consumedKeyDowns) }
+        set { router.modify { $0.consumedKeyDowns = newValue } }
+    }
+
+    var activationGesture: ActivationGestureDetector {
+        router.read(\.gesture)
+    }
 
     @discardableResult
     func start() -> Bool {
@@ -195,7 +248,7 @@ class EventTapManager {
                 guard let refcon else {
                     return Unmanaged.passUnretained(event)
                 }
-                let relay = Unmanaged<EventTapInvalidationRelay>.fromOpaque(refcon).takeUnretainedValue()
+                let relay = Unmanaged<EventTapMainRelay>.fromOpaque(refcon).takeUnretainedValue()
                 return MainActor.assumeIsolated {
                     guard let manager = relay.manager else {
                         return Unmanaged.passUnretained(event)
@@ -203,7 +256,7 @@ class EventTapManager {
                     return manager.handleEvent(type: type, event: event)
                 }
             },
-            userInfo: Unmanaged.passUnretained(invalidationRelay).toOpaque()
+            userInfo: Unmanaged.passUnretained(mainRelay).toOpaque()
         )
 
         guard let tap = eventTap else {
@@ -218,13 +271,14 @@ class EventTapManager {
             guard let info else {
                 return
             }
-            Unmanaged<EventTapInvalidationRelay>.fromOpaque(info).takeUnretainedValue().receiveInvalidation()
+            Unmanaged<EventTapMainRelay>.fromOpaque(info).takeUnretainedValue().receiveInvalidation()
         }
         runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         synchronizeVIMController()
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
+        observeSettingsChanges()
         observeDisplayChanges()
         hintController.startPreparation()
         return true
@@ -246,7 +300,9 @@ class EventTapManager {
         eventTap = nil
         runLoopSource = nil
         stopObservingDisplayChanges()
+        stopObservingSettingsChanges()
         isRunning = false
+        router.stop()
         pendingEffectTask?.cancel()
         if let pendingEffectTask {
             drainingEffectTasks.append(pendingEffectTask)
@@ -260,10 +316,10 @@ class EventTapManager {
         vimController?.deactivate()
         isVIMControllerActive = false
         mode = .inactive
+        routerMode = .inactive
         movementVectors.removeAll()
         scrollVectors.removeAll()
-        consumedKeyDowns.removeAll()
-        activationGesture.reset()
+        isPrecisionHeld = false
         pendingG = false
         stopMotion()
         mouseController.invalidatePositionCache()
@@ -313,6 +369,7 @@ extension EventTapManager: MouselessInputControlling {
     }
 
     func settingsDidChange() async {
+        refreshRoutingSnapshot()
         hintController.invalidatePreparation()
         synchronizeVIMController()
         let retiredVIMControllers = drainingVIMControllers

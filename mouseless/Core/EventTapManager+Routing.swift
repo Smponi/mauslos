@@ -3,67 +3,26 @@ import CoreGraphics
 
 // MARK: - EventTapManager + Routing
 
+/// The main-thread entry into the router: used when the tap is hosted on the main run loop (VIM opted in) and by
+/// tests. Same router as the tap thread, plus the VIM stage, with effects applied before returning.
 extension EventTapManager {
     func handleEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
-        guard isRunning else {
-            return Unmanaged.passUnretained(event)
-        }
-        guard !reenableTapIfNeeded(type: type) else {
-            return Unmanaged.passUnretained(event)
-        }
-
-        if type == .scrollWheel || type == .leftMouseDown || type == .leftMouseUp ||
-            type == .leftMouseDragged || type == .rightMouseDown || type == .otherMouseDown {
-            activationGesture.reset()
-            hintController.invalidatePreparation()
-            return Unmanaged.passUnretained(event)
-        }
-
-        let flags = event.flags
-        let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-        updatePrecisionModifier(type: type, flags: flags)
-
-        let pairedDecision = routeConsumedKeyCompletion(type: type, event: event, keyCode: keyCode)
-        guard pairedDecision == .continueRouting else {
-            return pairedDecision.output(for: event)
-        }
-
-        let gestureDecision = routeActivationGesture(type: type, flags: flags)
-        guard gestureDecision == .continueRouting else {
-            return gestureDecision.output(for: event)
-        }
-
-        synchronizeVIMController()
-
-        let vimDecision = routeVIMEvent(type: type, keyCode: keyCode, flags: flags)
-        guard vimDecision == .continueRouting else {
-            return vimDecision.output(for: event)
-        }
-
-        let modeDecision = routeSpecialMode(type: type, event: event, keyCode: keyCode, flags: flags)
-        guard modeDecision == .continueRouting else {
-            return modeDecision.output(for: event)
-        }
-
-        updateCommandLayer(flags: flags)
-
-        let commandDecision = routeCommandMode(type: type, keyCode: keyCode)
-        guard commandDecision == .continueRouting else {
-            return commandDecision.output(for: event)
-        }
-
-        return Unmanaged.passUnretained(event)
+        let decision = routeOnMain(type: type, event: event)
+        drainInputEffects()
+        return decision == .consume ? nil : Unmanaged.passUnretained(event)
     }
 
+    /// macOS disabled the tap: enable it again and tell the router. Returns false for other event types.
+    @discardableResult
     func reenableTapIfNeeded(type: CGEventType) -> Bool {
-        guard type == .tapDisabledByTimeout || type == .tapDisabledByUserInput else {
+        guard let reason = TapDisableReason(type) else {
             return false
         }
-        activationGesture.reset()
-        cancelActiveInteraction(reason: .eventTapFailure)
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: true)
         }
+        router.tapWasDisabled(reason)
+        drainInputEffects()
         return true
     }
 
@@ -88,216 +47,8 @@ extension EventTapManager {
         }
     }
 
-    func routeVIMEvent(type: CGEventType, keyCode: UInt16, flags: CGEventFlags) -> EventRoutingDecision {
-        guard let vimController, settings.vimModeEnabled, !isSpecialMode else {
-            return .continueRouting
-        }
-        if vimController.isActive && vimController.checkSecureFieldFocus() {
-            vimController.enterInsert()
-        }
-        if type == .keyDown || type == .keyUp {
-            return handleVIMResult(
-                vimController.handleKeyEvent(keyCode: keyCode, flags: flags, isKeyDown: type == .keyDown),
-                keyCode: keyCode,
-                isKeyDown: type == .keyDown
-            )
-        }
-        if case .insert = vimController.state {
-            return .continueRouting
-        }
-        return .consume
-    }
-
-    func handleVIMResult(
-        _ result: VIMEventResult,
-        keyCode: UInt16,
-        isKeyDown: Bool
-    )
-        -> EventRoutingDecision {
-        switch result {
-        case .consumed:
-            return .consume
-        case .passThrough:
-            return .continueRouting
-        case .enterHint:
-            enterHintMode(inDragMode: false)
-        case .enterGrid:
-            enterGridMode(inDragMode: false)
-        case .enterAction:
-            enterActionMode()
-        case .enterHintDrag:
-            enterHintMode(inDragMode: true)
-        case .enterGridDrag:
-            enterGridMode(inDragMode: true)
-        case .enterScroll:
-            enterScrollMode()
-        case let .movement(vector):
-            updateVector(&movementVectors, keyCode: keyCode, vector: vector, isKeyDown: isKeyDown)
-        case let .scroll(vector):
-            updateVector(&scrollVectors, keyCode: keyCode, vector: vector, isKeyDown: isKeyDown)
-        case let .action(action):
-            handleVIMAction(action)
-        }
-        return .consume
-    }
-
-    func routeSpecialMode(
-        type: CGEventType,
-        event: CGEvent,
-        keyCode: UInt16,
-        flags: CGEventFlags
-    )
-        -> EventRoutingDecision {
-        switch mode {
-        case .hint:
-            routeHintMode(type: type, event: event, keyCode: keyCode)
-        case .grid:
-            routeGridMode(type: type, keyCode: keyCode, flags: flags)
-        case .action:
-            // The nonactivating Action panel owns keyboard focus and native text interpretation.
-            .passThrough
-        case .scroll:
-            routeScrollMode(type: type, event: event, keyCode: keyCode, flags: flags)
-        case .command,
-             .inactive:
-            .continueRouting
-        }
-    }
-
-    func routeHintMode(type: CGEventType, event: CGEvent, keyCode: UInt16) -> EventRoutingDecision {
-        guard type == .keyDown else {
-            return .consume
-        }
-        if keyCode == 0x35 {
-            exitHintMode(reason: .cancellation)
-        } else if keyCode == 0x33 {
-            _ = hintController.handleBackspace()
-        } else if let char = firstCharacter(from: event), settings.hintCharacters.lowercased().contains(char) {
-            _ = hintController.handleChar(char)
-        }
-        return .consume
-    }
-
-    func routeGridMode(type: CGEventType, keyCode: UInt16, flags: CGEventFlags) -> EventRoutingDecision {
-        if gridController.allowsMovement,
-           let action = settings.action(for: keyCode),
-           let vector = movementVector(for: action) {
-            updateVector(&movementVectors, keyCode: keyCode, vector: vector, isKeyDown: type == .keyDown)
-            return .consume
-        }
-        guard type == .keyDown else {
-            return .consume
-        }
-        if keyCode == 0x35 {
-            exitGridMode(reason: .cancellation)
-        } else if keyCode == 0x33 {
-            _ = gridController.handleBackspace()
-        } else {
-            _ = gridController.handleKeyCode(keyCode, modifiers: flags)
-        }
-        return .consume
-    }
-
-    func routeScrollMode(
-        type: CGEventType,
-        event: CGEvent,
-        keyCode: UInt16,
-        flags: CGEventFlags
-    )
-        -> EventRoutingDecision {
-        if type == .keyUp, scrollVectors[keyCode] != nil {
-            scrollVectors.removeValue(forKey: keyCode)
-            if scrollVectors.isEmpty {
-                stopMotion()
-            }
-            return .consume
-        }
-        guard type == .keyDown else {
-            return .consume
-        }
-        if handleScrollModeExitKey(keyCode) ||
-            handleScrollTargetKey(keyCode: keyCode, flags: flags) ||
-            handleScrollSelectionKey(event: event, keyCode: keyCode) {
-            return .consume
-        }
-        return .consume
-    }
-
-    func handleScrollModeExitKey(_ keyCode: UInt16) -> Bool {
-        guard keyCode == 0x35 || keyCode == 0x31 || keyCode == 0x24 else {
-            return false
-        }
-        pendingG = false
-        exitScrollMode()
-        return true
-    }
-
-    func handleScrollTargetKey(keyCode: UInt16, flags: CGEventFlags) -> Bool {
-        guard let targetPoint = scrollController.scrollTargetPoint else {
-            return false
-        }
-        if handleScrollJumpKey(keyCode: keyCode, flags: flags, targetPoint: targetPoint) {
-            return true
-        }
-        if let vector = scrollVectorForScrollMode(keyCode: keyCode) {
-            scrollVectors[keyCode] = vector
-            startMotionIfNeeded()
-            return true
-        }
-        if let action = settings.action(for: keyCode), let vector = scrollVector(for: action) {
-            scrollVectors[keyCode] = vector
-            startMotionIfNeeded()
-            return true
-        }
-        return false
-    }
-
-    func handleScrollJumpKey(keyCode: UInt16, flags: CGEventFlags, targetPoint: GlobalPoint) -> Bool {
-        let hasShift = flags.contains(.maskShift)
-        if keyCode == 0x05, hasShift {
-            pendingG = false
-            mouseController.scrollBurstAt(dy: -50_000, location: targetPoint)
-            return true
-        }
-        if keyCode == 0x05 {
-            let now = CACurrentMediaTime()
-            if pendingG && (now - pendingGTime) < 0.5 {
-                pendingG = false
-                mouseController.scrollBurstAt(dy: 50_000, location: targetPoint)
-            } else {
-                pendingG = true
-                pendingGTime = now
-            }
-            return true
-        }
-        pendingG = false
-        if keyCode == 0x02 {
-            mouseController.scrollBurstAt(dy: -500, location: targetPoint)
-            return true
-        }
-        if keyCode == 0x20 {
-            mouseController.scrollBurstAt(dy: 500, location: targetPoint)
-            return true
-        }
-        return false
-    }
-
-    func handleScrollSelectionKey(event: CGEvent, keyCode: UInt16) -> Bool {
-        if keyCode == 0x33 {
-            return scrollController.handleBackspace()
-        }
-        guard let char = firstCharacter(from: event), settings.hintCharacters.lowercased().contains(char) else {
-            return false
-        }
-        return scrollController.handleChar(char)
-    }
-
     var isSpecialMode: Bool {
-        mode == .hint || mode == .grid || mode == .action || mode == .scroll
-    }
-
-    func firstCharacter(from event: CGEvent) -> Character? {
-        NSEvent(cgEvent: event)?.characters?.lowercased().first
+        mode.isSpecial
     }
 
     func updateVector(
@@ -347,18 +98,108 @@ extension EventTapManager {
         }
     }
 
-    func scrollVectorForScrollMode(keyCode: UInt16) -> CGVector? {
-        switch keyCode {
-        case 0x26:
-            CGVector(dx: 0, dy: -1)
-        case 0x28:
-            CGVector(dx: 0, dy: 1)
-        case 0x04:
-            CGVector(dx: 1, dy: 0)
-        case 0x25:
-            CGVector(dx: -1, dy: 0)
-        default:
-            nil
+    // MARK: - Private
+
+    private func routeOnMain(type: CGEventType, event: CGEvent) -> RoutingDecision {
+        guard isRunning else {
+            return .passThrough
+        }
+        guard !reenableTapIfNeeded(type: type) else {
+            return .passThrough
+        }
+        if EventTapMasks.isMouse(type) {
+            noteMouseInput(MouseInput(event: event))
+            return .passThrough
+        }
+        guard let input = KeyInput(type: type, event: event) else {
+            return .passThrough
+        }
+        if let decision = router.routePrefix(input) {
+            return decision
+        }
+        // VIM reads main state (mode, controllers): bring main up to date with the prefix's effects first.
+        drainInputEffects()
+        synchronizeVIMController()
+        if routeVIMEvent(input) == .consume {
+            return .consume
+        }
+        return router.routeSuffix(input)
+    }
+
+    /// VIM runs only on the main-hosted tap: its state machine, leader timer and secure-focus cache are MainActor.
+    /// Nil = continue routing.
+    private func routeVIMEvent(_ input: KeyInput) -> RoutingDecision? {
+        guard let vimController, settings.vimModeEnabled, !isSpecialMode else {
+            return nil
+        }
+        if vimController.isActive && vimController.checkSecureFieldFocus() {
+            vimController.enterInsert()
+        }
+        if input.isKey {
+            let isKeyDown = input.kind == .keyDown
+            return handleVIMResult(
+                vimController.handleKeyEvent(keyCode: input.keyCode, flags: input.flags, isKeyDown: isKeyDown),
+                keyCode: input.keyCode,
+                isKeyDown: isKeyDown
+            )
+        }
+        if case .insert = vimController.state {
+            return nil
+        }
+        return .consume
+    }
+
+    private func handleVIMResult(_ result: VIMEventResult, keyCode: UInt16, isKeyDown: Bool) -> RoutingDecision? {
+        switch result {
+        case .consumed:
+            return .consume
+        case .passThrough:
+            return nil
+        case .enterHint:
+            enterHintMode(inDragMode: false)
+        case .enterGrid:
+            enterGridMode(inDragMode: false)
+        case .enterAction:
+            enterActionMode()
+        case .enterHintDrag:
+            enterHintMode(inDragMode: true)
+        case .enterGridDrag:
+            enterGridMode(inDragMode: true)
+        case .enterScroll:
+            enterScrollMode()
+        case let .movement(vector):
+            updateVector(&movementVectors, keyCode: keyCode, vector: vector, isKeyDown: isKeyDown)
+        case let .scroll(vector):
+            updateVector(&scrollVectors, keyCode: keyCode, vector: vector, isKeyDown: isKeyDown)
+        case let .action(action):
+            handleVIMAction(action)
+        }
+        return .consume
+    }
+}
+
+// MARK: - EventTapMasks
+
+nonisolated enum EventTapMasks {
+    static func isMouse(_ type: CGEventType) -> Bool {
+        switch type {
+        case .scrollWheel,
+             .leftMouseDown,
+             .leftMouseUp,
+             .leftMouseDragged,
+             .rightMouseDown,
+             .otherMouseDown: true
+        default: false
+        }
+    }
+}
+
+extension TapDisableReason {
+    nonisolated init?(_ type: CGEventType) {
+        switch type {
+        case .tapDisabledByTimeout: self = .timeout
+        case .tapDisabledByUserInput: self = .userInput
+        default: return nil
         }
     }
 }

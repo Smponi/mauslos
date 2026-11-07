@@ -205,7 +205,7 @@ final class EventTapManagerTests: XCTestCase {
             MainActor.preconditionIsolated()
             callback.fulfill()
         }
-        let relay = fixture.manager.invalidationRelay
+        let relay = fixture.manager.mainRelay
 
         await Task.detached {
             relay.receiveInvalidation()
@@ -252,6 +252,7 @@ final class EventTapManagerTests: XCTestCase {
 
     func testEventTapFailureDuringDragEndsSession() {
         let fixture = makeFixture()
+        fixture.manager.isRunning = true // timeouts only arrive from a running tap
         fixture.manager.enterHintMode(inDragMode: true)
 
         XCTAssertTrue(fixture.manager.reenableTapIfNeeded(type: .tapDisabledByTimeout))

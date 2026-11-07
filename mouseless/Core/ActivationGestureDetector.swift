@@ -13,7 +13,7 @@ import Foundation
 /// Recognizes a *tap* of the activation modifiers: pressed exactly, nothing else in between, all released within
 /// `tapThreshold`. Holding is the command layer and needs no recognition. Pure value type: the router classifies
 /// each event and passes a timestamp from an injected clock. No timers, no I/O.
-struct ActivationGestureDetector: Equatable {
+nonisolated struct ActivationGestureDetector: Equatable {
     enum Input: Equatable {
         /// Flags now satisfy the exact entry rule.
         case engaged
@@ -75,7 +75,17 @@ struct ActivationGestureDetector: Equatable {
 
 /// Allocation-free set of virtual key codes 0–255 (larger codes are ignored). Used on the event-tap path to pair
 /// every consumed key-down with its key-up.
-struct KeyCodeSet: Equatable {
+nonisolated struct KeyCodeSet: Equatable {
+    // MARK: - Lifecycle
+
+    init() {}
+
+    init(_ keyCodes: some Sequence<UInt16>) {
+        for keyCode in keyCodes {
+            insert(keyCode)
+        }
+    }
+
     // MARK: - Internal
 
     var isEmpty: Bool {

@@ -4,7 +4,8 @@ import CoreGraphics
 // MARK: - EventTapManager + Actions
 
 extension EventTapManager {
-    func handleKeyDown(action: MouseAction, keyCode: UInt16) {
+    /// A bound key went down in the command layer. Mode entries are the router's `.entered` effect, not this.
+    func applyCommandAction(_ action: MouseAction, keyCode: UInt16) {
         DispatchQueue.main.async {
             self.onActionExecuted?(action.label, keyCode)
         }
@@ -41,37 +42,13 @@ extension EventTapManager {
         case .rightClick: mouseController.click(.right, at: nil)
         case .doubleClick: mouseController.click(.double, at: nil)
         case .dragToggle: handleDragCommand(modifiers: [])
-        case .hintMode:
-            guard settings.hintModeEnabled else {
-                return
-            }
-            enterHintMode(inDragMode: false)
-        case .gridMode:
-            guard settings.gridModeEnabled else {
-                return
-            }
-            enterGridMode(inDragMode: false)
-        case .hintModeDrag:
-            guard settings.hintModeEnabled else {
-                return
-            }
-            enterHintMode(inDragMode: true)
-        case .gridModeDrag:
-            guard settings.gridModeEnabled else {
-                return
-            }
-            enterGridMode(inDragMode: true)
-        case .actionMode:
-            guard settings.actionModeEnabled else {
-                return
-            }
-            enterActionMode()
-        case .scrollMode:
-            guard settings.scrollModeEnabled else {
-                return
-            }
-            enterScrollMode()
-        case .moveUp,
+        case .hintMode,
+             .gridMode,
+             .hintModeDrag,
+             .gridModeDrag,
+             .actionMode,
+             .scrollMode,
+             .moveUp,
              .moveDown,
              .moveLeft,
              .moveRight,

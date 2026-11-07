@@ -300,6 +300,7 @@ private final class RoutingFixture {
             return false
         }
         event.flags = flags
+        manager.refreshRoutingSnapshot() // settings may have changed since the last event
         return manager.handleEvent(type: .flagsChanged, event: event) != nil
     }
 
@@ -311,6 +312,7 @@ private final class RoutingFixture {
         }
         event.flags = flags
         event.setIntegerValueField(.keyboardEventAutorepeat, value: autorepeat ? 1 : 0)
+        manager.refreshRoutingSnapshot() // settings may have changed since the last event
         return manager.handleEvent(type: down ? .keyDown : .keyUp, event: event) != nil
     }
 
@@ -318,6 +320,7 @@ private final class RoutingFixture {
         guard let event = CGEvent(source: nil) else {
             return XCTFail("event")
         }
+        manager.refreshRoutingSnapshot() // settings may have changed since the last event
         _ = manager.handleEvent(type: type, event: event)
     }
 

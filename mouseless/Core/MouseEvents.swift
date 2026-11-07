@@ -87,6 +87,23 @@ nonisolated struct SyntheticScrollEvent: Equatable, Sendable {
     let location: GlobalPoint?
 }
 
+// MARK: - MouselessEventMarker
+
+/// Tags every event Mouseless posts (`eventSourceUserData`), so its own taps can tell output from user input: a
+/// synthesized click or drag frame must never cancel the activation tap gesture (ADR 0011). The value is arbitrary
+/// but fixed ("MLS" + 1); other apps' taps ignore the field.
+nonisolated enum MouselessEventMarker {
+    static let value: Int64 = 0x4D_4C_53_01
+
+    static func mark(_ event: CGEvent) {
+        event.setIntegerValueField(.eventSourceUserData, value: value)
+    }
+
+    static func isMarked(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUserData) == value
+    }
+}
+
 // MARK: - MouseEventPosting
 
 /// Seam between `MouseController` and Quartz Event Services; tests record instead of posting.
@@ -115,6 +132,7 @@ final class SystemMouseEventPoster: MouseEventPosting {
                 }
                 continue
             }
+            MouselessEventMarker.mark(cgEvent)
             cgEvent.post(tap: .cghidEventTap)
         }
     }
@@ -128,10 +146,14 @@ final class SystemMouseEventPoster: MouseEventPosting {
             wheel2: scroll.dx,
             wheel3: 0
         )
-        if let location = scroll.location {
-            event?.location = location.cgPoint
+        guard let event else {
+            return
         }
-        event?.post(tap: .cghidEventTap)
+        if let location = scroll.location {
+            event.location = location.cgPoint
+        }
+        MouselessEventMarker.mark(event)
+        event.post(tap: .cghidEventTap)
     }
 
     func cursorLocation() -> GlobalPoint {

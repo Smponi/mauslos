@@ -11,7 +11,7 @@ import Foundation
 // MARK: - MouseAction
 
 /// Alle verfügbaren Aktionen
-enum MouseAction: String, CaseIterable, Codable, Identifiable {
+nonisolated enum MouseAction: String, CaseIterable, Codable, Identifiable {
     case moveUp
     case moveDown
     case moveLeft
@@ -63,7 +63,7 @@ enum MouseAction: String, CaseIterable, Codable, Identifiable {
 
 // MARK: - ModifierKey
 
-enum ModifierKey: Int, CaseIterable, Identifiable {
+nonisolated enum ModifierKey: Int, CaseIterable, Identifiable {
     case option = 524_288 // maskAlternate
     case command = 1_048_576 // maskCommand
     case control = 262_144 // maskControl

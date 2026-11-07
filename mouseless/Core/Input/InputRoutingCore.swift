@@ -1,0 +1,196 @@
+//
+//  InputRoutingCore.swift
+//  mouseless
+//
+//  The thread-safe boundary around `InputRouter`: one short lock per event, effects out through a FIFO queue.
+//
+
+import CoreFoundation
+import Dispatch
+import Synchronization
+
+// MARK: - InputRoutingCore
+
+/// Owns the router state behind a `Mutex`. The event-tap thread calls `route`/`noteMouse`; the MainActor calls
+/// `update(_:)`, `adopt(_:basedOn:)`, `start()`/`stop()`. The lock is held only for the pure routing step and the
+/// append to the effect queue — never across I/O, never while waiting for main (ADR 0011).
+///
+/// Why a `Mutex` and not an actor or a serial executor: the C callback must answer synchronously, and an actor
+/// cannot be entered synchronously from a non-async context. The only contention is main's rare snapshot/mode
+/// updates (settings change, mode exit), each a few hundred nanoseconds.
+nonisolated final class InputRoutingCore: Sendable {
+    // MARK: - Lifecycle
+
+    init(
+        effects: InputEffectQueue,
+        clock: @escaping @Sendable () -> CFTimeInterval,
+        isSecureInputEnabled: @escaping @Sendable () -> Bool
+    ) {
+        self.effects = effects
+        self.clock = clock
+        self.isSecureInputEnabled = isSecureInputEnabled
+    }
+
+    // MARK: - Internal
+
+    let effects: InputEffectQueue
+
+    // MARK: Event-tap thread (or main when VIM hosts the tap there)
+
+    func route(_ input: KeyInput) -> RoutingDecision {
+        let now = clock()
+        return withRouter { $0.route(input, now: now, isSecureInput: isSecureInputEnabled) }
+    }
+
+    func routePrefix(_ input: KeyInput) -> RoutingDecision? {
+        let now = clock()
+        return withRouter { $0.routePrefix(input, now: now, isSecureInput: isSecureInputEnabled) }
+    }
+
+    func routeSuffix(_ input: KeyInput) -> RoutingDecision {
+        withRouter { $0.routeSuffix(input) }
+    }
+
+    func noteMouse(_ input: MouseInput) {
+        withRouter { $0.noteMouse(input) }
+    }
+
+    func tapWasDisabled(_ reason: TapDisableReason) {
+        withRouter { $0.tapWasDisabled(reason) }
+    }
+
+    /// Queues an effect that is not a routing decision (coalesced preparation invalidation).
+    func post(_ effect: InputEffect) {
+        withRouter { $0.emit(effect) }
+    }
+
+    // MARK: MainActor
+
+    @discardableResult
+    func start() -> UInt64 {
+        effects.discardAll()
+        return withRouter { $0.start() }
+    }
+
+    func stop() {
+        withRouter { $0.stop() }
+        effects.discardAll()
+    }
+
+    func update(_ snapshot: RoutingSnapshot) {
+        withRouter { router in
+            if router.snapshot != snapshot {
+                router.snapshot = snapshot
+            }
+        }
+    }
+
+    func adopt(_ mode: InputMode, basedOn generation: UInt64) -> UInt64? {
+        withRouter { $0.adopt(mode, basedOn: generation) }
+    }
+
+    /// Read-only view for diagnostics and tests.
+    func read<Value>(_ body: (InputRouter) -> Value) -> Value {
+        state.withLock { body($0) }
+    }
+
+    /// Test seam: edits router state directly (for example a lost key-up). Effects it emits are queued as usual.
+    func modify(_ body: (inout InputRouter) -> Void) {
+        withRouter(body)
+    }
+
+    // MARK: - Private
+
+    private let state = Mutex(InputRouter())
+    private let clock: @Sendable () -> CFTimeInterval
+    private let isSecureInputEnabled: @Sendable () -> Bool
+
+    /// Runs one routing step and moves its effects into the queue *inside* the lock, so effects of concurrent
+    /// producers keep decision order. Lock order is always router → queue.
+    private func withRouter<Value>(_ body: (inout InputRouter) -> Value) -> Value {
+        let (value, needsDrain) = state.withLock { router -> (Value, Bool) in
+            let value = body(&router)
+            guard !router.outbox.isEmpty else {
+                return (value, false)
+            }
+            let needsDrain = effects.enqueue(&router.outbox)
+            return (value, needsDrain)
+        }
+        if needsDrain {
+            effects.requestDrain()
+        }
+        return value
+    }
+}
+
+// MARK: - InputEffectQueue
+
+/// FIFO from the router to the MainActor. Producers append under a short lock; the first append after a drain
+/// asks the scheduler for one main hop, so a burst of events under main load costs one hop, not one per event.
+nonisolated final class InputEffectQueue: Sendable {
+    // MARK: - Lifecycle
+
+    /// `onReady` runs on the producer's thread, outside every lock, when main should drain.
+    init(onReady: @escaping @Sendable () -> Void) {
+        self.onReady = onReady
+    }
+
+    // MARK: - Internal
+
+    var isEmpty: Bool {
+        buffer.withLock { $0.pending.isEmpty }
+    }
+
+    /// Moves `effects` into the queue (keeps the caller's capacity). True when the caller must `requestDrain()`.
+    func enqueue(_ effects: inout [StampedEffect]) -> Bool {
+        let enqueuedAt = DispatchTime.now().uptimeNanoseconds
+        let needsDrain = buffer.withLock { buffer -> Bool in
+            buffer.pending.append(contentsOf: effects)
+            if buffer.oldestEnqueuedAt == nil {
+                buffer.oldestEnqueuedAt = enqueuedAt
+            }
+            guard !buffer.drainRequested else {
+                return false
+            }
+            buffer.drainRequested = true
+            return true
+        }
+        effects.removeAll(keepingCapacity: true)
+        return needsDrain
+    }
+
+    func requestDrain() {
+        onReady()
+    }
+
+    /// Main: swaps everything queued into `batch` (whose old contents are discarded). Returns when the oldest
+    /// effect was queued (uptime ns), for the effect-latency signpost.
+    @discardableResult
+    func take(into batch: inout [StampedEffect]) -> UInt64? {
+        batch.removeAll(keepingCapacity: true)
+        return buffer.withLock { buffer -> UInt64? in
+            swap(&buffer.pending, &batch)
+            buffer.drainRequested = false
+            defer { buffer.oldestEnqueuedAt = nil }
+            return buffer.oldestEnqueuedAt
+        }
+    }
+
+    func discardAll() {
+        buffer.withLock { buffer in
+            buffer.pending.removeAll(keepingCapacity: true)
+            buffer.oldestEnqueuedAt = nil
+        }
+    }
+
+    // MARK: - Private
+
+    private struct Buffer {
+        var pending: [StampedEffect] = []
+        var drainRequested = false
+        var oldestEnqueuedAt: UInt64?
+    }
+
+    private let buffer = Mutex(Buffer())
+    private let onReady: @Sendable () -> Void
+}
