@@ -13,7 +13,7 @@ import Foundation
 
 /// Which physical key of a modifier pair counts. macOS reports the side in the device-dependent flag bits
 /// (`NX_DEVICE*KEYMASK`, IOKit/hidsystem/IOLLEvent.h).
-enum ModifierSide: String, Codable, CaseIterable, Identifiable {
+nonisolated enum ModifierSide: String, Codable, CaseIterable, Identifiable {
     case either
     case left
     case right
@@ -27,7 +27,7 @@ enum ModifierSide: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - ActivationMatchPolicy
 
-enum ActivationMatchPolicy: String, Codable, CaseIterable, Identifiable {
+nonisolated enum ActivationMatchPolicy: String, Codable, CaseIterable, Identifiable {
     /// Only the configured modifiers may be held to enter (default): ⌘⌥I, ⇧⌥ characters and ⌃⌥ window shortcuts pass.
     case exact
     /// Expert option and pre-v2 behavior: any combination that contains the configured modifiers enters.
@@ -44,7 +44,7 @@ enum ActivationMatchPolicy: String, Codable, CaseIterable, Identifiable {
 
 /// Raw `CGEventFlags` bits the activation rules look at. Caps Lock, Fn, numeric pad, help and non-coalesced bits
 /// are deliberately absent: arrow keys carry Fn + numeric pad, and Caps Lock must never change routing.
-enum ModifierFlagMask {
+nonisolated enum ModifierFlagMask {
     /// ⇧ ⌃ ⌥ ⌘ (device-independent).
     static let generic: UInt64 = 0x1E_00_00
     /// Modifiers that may be added *after* entering without leaving the command layer (reserved for a precision
@@ -52,7 +52,7 @@ enum ModifierFlagMask {
     static let toleratedInLayer: UInt64 = ModifierKey.shift.flag.rawValue
 }
 
-extension ModifierKey {
+nonisolated extension ModifierKey {
     /// Cached `allCases`; the routing path must not allocate.
     static let all: [ModifierKey] = allCases
 
@@ -81,7 +81,7 @@ extension ModifierKey {
 
 /// 1–3 modifier keys plus the side that counts. Persisted as the generic mask (`activationModifierFlags`) and the
 /// side (`activationModifierSide`) — see `SettingsMigration` v2.
-struct ActivationModifierSet: Codable, Equatable {
+nonisolated struct ActivationModifierSet: Codable, Equatable {
     // MARK: - Lifecycle
 
     init(rawValue: UInt64, side: ModifierSide = .either) {

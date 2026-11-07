@@ -29,7 +29,7 @@ xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALL
 
 List methods with `grep -n "func test" mouselessTests/<File>.swift`.
 
-After Paket 11: 57 Swift files, 374 test methods, of which 18 are opt-in and skip by default.
+After Paket 06: 62 Swift files, 419 test methods, of which 19 are opt-in and skip by default.
 
 ### Things to know before you run
 
@@ -63,6 +63,9 @@ headless runner, another app's window, display arrangement, what the user does m
 | pasteboard | a private `NSPasteboard(name:)` (see `ActionOverlayWindowTests`) | `NSPasteboard.general` |
 | settings | `MockSettings`, an isolated `UserDefaults(suiteName:)` | `UserDefaults.standard` (lint error in app code) |
 | asynchronous work | `await controller.drain()`, fakes that signal, `waitUntil { … }` (30 s hang guard) | `Task.sleep` budgets, short time-outs |
+| event taps | `EventTapManager(…, tapFactory: FakeEventTapFactory())` (plain Mach ports; call the C callbacks directly) | `SystemEventTapFactory`, `manager.start()` with the default factory |
+| router vs. late main | `InputRouter` directly; `ManualEffectScheduler` (main runs when the test says) | real `DispatchQueue.main` timing |
+| preparation quiet period | `HintPreparationController(…, activity:, sleep:)` with a virtual clock | real 250-ms sleeps |
 
 Fakes live in `mouselessTests/TestSupport/HermeticDesktop.swift` and `TestSupport/MockDependencies.swift`.
 Behaviour that only the real window server shows goes into an opt-in integration suite, and the logic around it keeps
@@ -115,7 +118,7 @@ two macOS jobs.
 | Area | Test files |
 |---|---|
 | Accessibility scanner | `AccessibilityScannerTests`, `AccessibilityScannerConcurrencyTests`, `AccessibilityAttributePlanTests`, `AccessibilityAttributeSelectionTests`, `AccessibilityVisibleTraversalTests`, `AccessibilityTargetResolutionTests`, `AccessibilityStreamingTests`, `LatestScanCoordinatorTests` |
-| Event tap & routing | `EventTapManagerTests`, `EventTapActivationRoutingTests`, `EventTapAccessibilityIsolationTests`, `ActivationModifierSetTests`, `ActivationGestureDetectorTests`, `InteractionSessionTests` |
+| Event tap & routing | `InputRouterTests` (pure), `InputPipelineRaceTests` (late main), `EventTapHostTests`, `EventTapThreadTests` (lifecycle, never waits for main), `EventTapManagerTests`, `EventTapActivationRoutingTests`, `EventTapAccessibilityIsolationTests`, `ActivationModifierSetTests`, `ActivationGestureDetectorTests`, `InteractionSessionTests` |
 | Key bindings & layouts | `KeyBindingEditingTests` (uses installed `com.apple.keylayout.German`/`US` via `KeyboardLayout.installed(id:)`) |
 | Runtime & permissions | `MouselessRuntimeTests`, `PermissionFlowTests`, `SettingsMigrationTests`, `MenuBarStatusTests`, `OnboardingModelTests` |
 | Hint | `HintMatcherTests`, `HintModeFreshnessTests`, `HintOverlayDrawingTests`, `HintPreparationTests`, `HintPreparationLifecycleTests`, `PreparedHintFreshnessTests`, `TargetSelectionRegressionTests` |

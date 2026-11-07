@@ -3,8 +3,7 @@
 > read_when: any change that crosses a module boundary — routing, modes, Accessibility scanning, overlays, settings,
 > permissions, runtime lifecycle, threading.
 
-This document explains how Mouseless works, why it is built this way, and what you must not break. It is verified
-against `f284bae`. Subsystem contracts with more depth are linked per section; decisions are recorded in
+This document explains how Mouseless works, why it is built this way, and what you must not break. It is verified against `f284bae`; §3–4 and §6 against Paket 06 (2026-11-07). Subsystem contracts with more depth are linked per section; decisions are recorded in
 [docs/decisions/](docs/decisions/README.md); vocabulary in the [glossary](docs/engineering/glossary.md).
 
 ## 1. The problem in one paragraph
@@ -29,7 +28,7 @@ flowchart LR
         AD["AppDelegate<br/>menu bar · permission + sleep observers · setup guide"]
         RT["MouselessRuntime<br/>start · stop · quiesce · drain"]
         PF["PermissionFlow"]
-        ETM["EventTapManager<br/>routing + mode glue"]
+        ETM["Tap thread: InputRouter<br/>EventTapManager (main): effects + mode glue"]
         Modes["Hint · Grid · Action · Scroll<br/>(+ VIM, opt-in)"]
         IS["InteractionSession<br/>drag owner"]
         MC["MouseController"]
@@ -49,22 +48,30 @@ flowchart LR
 ```
 
 **Code tour order:** `AppDelegate.swift` → `App/MouselessRuntime.swift` → `Core/EventTapManager.swift` →
-`Core/EventTapManager+Routing.swift` → `HintMode/HintModeDelegate.swift` → `Accessibility/AccessibilityScanner.swift`
+`Core/Input/InputRouter.swift` → `Core/EventTapManager+Effects.swift` → `HintMode/HintModeDelegate.swift` → `Accessibility/AccessibilityScanner.swift`
 → `Accessibility/AccessibilityScanner+TargetResolution.swift`.
 
 ## 3. Threading and isolation
 
 The app target compiles with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (Swift 5 language mode). Anything without
-an explicit annotation runs on the main actor. Off-main work is opt-in and lives in exactly two actors with custom
-serial executors.
+an explicit annotation runs on the main actor. Off-main work is opt-in: the event-tap thread ([ADR
+0011](docs/decisions/0011-event-tap-thread.md)) and two actors with custom serial executors.
 
 ```mermaid
 flowchart TB
+    subgraph TapT["Thread com.phil.mouseless.event-tap (.userInteractive, own CFRunLoop)"]
+        direction TB
+        KT["keyboard tap (.defaultTap, keys + flags)<br/>KeyInput → InputRoutingCore.route → consume/pass"]
+        MT["mouse tap (.listenOnly: scroll, buttons, drags)<br/>noteMouse → gesture cancel · PreparationActivity"]
+        RC["InputRoutingCore: Mutex&lt;InputRouter&gt;<br/>mode · generation · consumedKeyDowns · tap gesture"]
+        KT --> RC
+        MT --> RC
+    end
     subgraph Main["Main thread / MainActor (default for all app code)"]
         direction TB
-        T["CGEventTap callback<br/>MainActor.assumeIsolated → handleEvent"]
+        Eff["EventTapManager.drainInputEffects<br/>apply effects FIFO · reconcile → router.adopt"]
         Tick["NSScreen display link (only while a motion key is held)<br/>movement + scroll frames"]
-        Ctl["EventTapManager · mode controllers · overlays<br/>InteractionSession · MouseController · UserSettings"]
+        Ctl["mode controllers · overlays · InteractionSession<br/>MouseController · UserSettings"]
         Co["LatestScanCoordinator · HintPreparationController<br/>LatestActionSearchCoordinator · PermissionFlow · MouselessRuntime"]
         Obs["AXObserver run-loop sources<br/>(added to main run loop, default mode)"]
     end
@@ -75,22 +82,25 @@ flowchart TB
     subgraph SQ["DispatchSerialQueue com.phil.mouseless.action-search"]
         W["ActionSearchWorker actor"]
     end
+    RC -- "InputEffectQueue (StampedEffect FIFO, one hop per burst)" --> Eff
+    Eff -- "update(snapshot) · adopt(mode, generation)" --> RC
     Co -- "await scan / perform (values in, values out)" --> Scan
     Co -- "await search" --> W
     Obs -- "value-only change signal" --> Co
-    Shared["Cross-thread value state:<br/>HintPreparationEpoch (Mutex) · SecureFocusStateStore (lock)<br/>EventTapInvalidationRelay (C callback → Task @MainActor)"]
+    Shared["Cross-thread value state:<br/>router Mutex · InputEffectQueue · PreparationActivity · HintPreparationEpoch (Mutex)<br/>SecureFocusStateStore (lock) · EventTapMainRelay (→ main)"]
     Obs -.-> Shared
-    T -.reads.-> Shared
+    RC -.-> Shared
 ```
 
 What runs where, and why:
 
-- **Event tap on the main run loop.** `CGEvent.tapCreate(.cgSessionEventTap, .headInsertEventTap, .defaultTap)` is
-  added to `CFRunLoopGetCurrent()` during `start()` — the main run loop. The C callback jumps into
-  `MainActor.assumeIsolated`. Consequence: **every key press in every app waits for Mouseless's main thread.** Long
-  SwiftUI layout, overlay construction or a blocked main thread is felt as system-wide typing lag. This is the
-  biggest latent performance risk ([Paket 06](docs/release-1.0/06-event-tap-threading.md),
-  [ADR 0002](docs/decisions/0002-session-event-tap-on-main.md)).
+- **Event taps on their own thread.** `EventTapHost` installs a keyboard filter and a listen-only mouse tap on
+  `EventTapThread`'s run loop. The keyboard callback copies the event into a `KeyInput` and asks the pure router
+  (`InputRouter` behind a `Mutex`) — no main hop, no AppKit, no settings read. Measured with main blocked in 100-ms
+  slices: decision p99 0.009 ms (was ≈ 95 ms on main) — [input-pipeline.md](docs/engineering/input-pipeline.md).
+  Effects (mode changes, controller keys, clicks, motion) go FIFO to main; main may be late, other apps' keys are not.
+  While experimental VIM is opted in, the same tap pair runs on the main run loop instead (VIM is a MainActor state
+  machine that decides inside the pipeline).
 - **Accessibility on one serial executor.** `AccessibilityScanner` and `SystemAccessibilityObserver` are actors whose
   `unownedExecutor` is the same `DispatchSerialQueue`. Blocking AX IPC therefore never touches the main thread or
   Swift's cooperative pool, and all live AX handles have exactly one owner
@@ -101,26 +111,28 @@ What runs where, and why:
   a menu or resize.)
 - **Search off main.** `ActionSearchWorker` owns the normalized index on its own serial executor.
 - **Clocks on main.** Movement/scroll frames from a display link on the display under the pointer, only while a
-  motion key is held ([ADR 0009](docs/decisions/0009-pointer-geometry-and-motion.md)); Scroll Mode revalidation (2 s);
-  the 20-ms hover lead before Hint/Grid/Action clicks.
+  motion key is held ([ADR 0009](docs/decisions/0009-pointer-geometry-and-motion.md)); they stay on main because the
+  motion and drag state is MainActor, and a main stall delays only Mouseless's own pointer (ADR 0011 § 12). Also on
+  main: Scroll Mode revalidation (2 s), the 20-ms hover lead before Hint/Grid/Action clicks, the 250-ms preparation
+  quiet timer.
 
-Rules that follow: no AX call on main; no blocking work in the tap path; anything shared with a C callback or the
-tap is a lock-protected value, never a live object.
+Rules that follow: no AX on main or on the tap thread; nothing on the tap path waits for main; anything shared with a
+C callback or the tap thread is a lock-protected value, never a live object.
 
 ## 4. Event routing
 
-`EventTapManager.handleEvent` (`Core/EventTapManager+Routing.swift`) is a fixed pipeline. The first stage that
-returns something other than `continueRouting` decides the event's fate.
+`InputRouter.route` (`Core/Input/InputRouter.swift`, on the tap thread) is a fixed pipeline. The first stage that
+decides wins; every stage changes router state at once and queues effects for main
+(`EventTapManager+Effects`/`+ModeKeys`). The main-hosted path (VIM on, tests) is `EventTapManager.handleEvent`:
+same router, VIM between prefix and suffix, effects drained before it returns.
 
 ```mermaid
 flowchart TD
     E["CGEvent"] --> R{"running?"}
     R -- no --> P1["pass"]
     R -- yes --> D{"tapDisabledBy<br/>Timeout / UserInput?"}
-    D -- yes --> RE["reset tap gesture · cancel interaction<br/>re-enable tap · pass"]
-    D -- no --> M{"mouse event?"}
-    M -- yes --> INV["reset tap gesture<br/>hintController.invalidatePreparation()<br/>pass"]
-    M -- no --> PK{"key-up / auto-repeat of a<br/>key-down the layer consumed?"}
+    D -- yes --> RE["re-enable tap · reset tap gesture<br/>timeout: end interaction · pass"]
+    D -- no --> PK{"key-up / auto-repeat of a<br/>key-down the layer consumed?"}
     PK -- yes --> C0["consume (stop that key's motion)"]
     PK -- no --> TG{"flagsChanged completes<br/>an activation tap?"}
     TG -- "yes, inactive/command" --> TH["enter hint mode · pass"]
@@ -157,11 +169,17 @@ Things that surprise newcomers:
   not bound in Mouseless.
 - **Click configs win over actions.** In command mode, `modeClickConfig.normalMode[keyCode]` (defaults: Space, Q →
   left click; E → right click) is consulted before the bound action — but only for keys that are also bound.
-- **Mouse events are in the active tap only for cache invalidation.** Trackpad scroll and drags therefore also pass
-  through the main thread ([Paket 06](docs/release-1.0/06-event-tap-threading.md)).
+- **Mouse events never enter the filter.** A separate listen-only tap on the same thread cancels an armed activation
+  tap (user events only, ordered by event timestamps) and records activity for coalesced preparation revocation; it
+  never changes or delays an event ([ADR 0011](docs/decisions/0011-event-tap-thread.md)).
+- **Router first, main follows.** Mode changes decided by a key (bound mode key, tap, Esc, Scroll's Space/Enter,
+  layer closing) happen in the router immediately; main applies the matching effect later. Mode changes that start on
+  main (selection, zero hints, app switch, display change, sleep, VIM) are adopted by the router through a generation
+  check; effects decided for a mode main has already left are dropped ([input-pipeline.md](docs/engineering/input-pipeline.md)).
 - **Tap timeout recovery.** macOS sends `tapDisabledByTimeout` when a callback is too slow, `tapDisabledByUserInput`
-  when user input disabled it. Both cancel the active interaction (releasing any drag) and re-enable the tap.
-- **Mach-port invalidation** (tap destroyed by the system) goes through `EventTapInvalidationRelay` → `quiesce` →
+  when user input disabled it. Both re-enable the tap and emit a signpost; a timeout also ends the active interaction
+  (releasing any drag), user-input keeps it.
+- **Mach-port invalidation** (tap destroyed by the system) goes through `EventTapMainRelay` → `quiesce` →
   `onUnexpectedStop` → `MouselessRuntime.stop(.eventTapFailure)`.
 
 ### Mode state machine
@@ -252,7 +270,7 @@ sequenceDiagram
     participant S as AccessibilityScanner (AX queue)
     participant A as Frontmost app
     participant M as MouseController (main)
-    Note over P,S: idle: 200 ms after the last invalidation,<br/>pre-scan frontmost app, keep a PreparedHintScan ticket (≤ 30 s)
+    Note over P,S: idle: 250 ms of quiet (coalesced invalidation),<br/>pre-scan frontmost app, keep a PreparedHintScan ticket (≤ 30 s)
     K->>T: tap right ⌥ (flagsChanged down/up) — or hold + F
     T->>H: enterHintMode → activate()
     H->>P: pause(); scan(request)
@@ -275,7 +293,7 @@ sequenceDiagram
 Preparation ([contract](docs/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
 (window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, display/Space change,
 sleep/wake and settings changes **revoke** the current ticket (plain key presses do not, except through the AX
-notifications they cause); 200 ms of quiet starts
+notifications they cause); 250 ms of quiet (no invalidation, no mouse activity; coalesced, one timer) starts
 a new pre-scan. Epochs (`HintPreparationEpoch`, a `Mutex<UInt64>`) let an observer callback revoke commit authority
 synchronously, before its MainActor task runs. A ticket never authorizes a click; activation always refreshes the
 retained nodes and falls back to discovery on any mismatch.
@@ -310,12 +328,13 @@ stateDiagram-v2
 ```
 
 - **Start is transactional:** new generation → `makeInput()` (a fresh `EventTapManager`) → `start()` creates the
-  tap, adds the run-loop source, enables the tap last, starts hint preparation → presentation → `running`. Any
-  failure rolls back to `disabled`.
-- **Stop has two phases.** *Quiesce* (synchronous, before the first `await`): disable and remove the tap, cancel
+  tap pair disabled, starts the tap thread (one bounded handshake), enables the taps last, starts hint preparation →
+  presentation → `running`. Any failure rolls back to `disabled`.
+- **Stop has two phases.** *Quiesce* (synchronous, before the first `await`): disable and invalidate the taps, stop the router (queued effects
+  discarded) and the tap thread's run loop, cancel
   delayed effects, clear vectors and timers, deactivate every mode, deactivate VIM, then
   `InteractionSession.cleanup` (one mouse-up if dragging), hide presentation. *Drain* (async): join every captured
-  task, including observer teardown on the AX executor. Only then `disabled`.
+  task, the tap thread's exit and observer teardown on the AX executor. Only then `disabled`.
 - **Concurrent stops join** one stop task. A generation counter makes callbacks from an older generation inert.
 - **Termination** (`applicationWillTerminate`) runs only the synchronous quiesce — the app cannot await there.
 - **Sleep** (`NSWorkspace.willSleepNotification`) cancels the active interaction and invalidates preparation; the
@@ -451,13 +470,16 @@ and AX fixtures; they never post global events or move the real cursor. Guide: [
 
 Before merging a change that touches these areas, check:
 
-- [ ] No AX call reachable from `handleEvent` or any MainActor path (all through `AccessibilityAccessing`).
+- [ ] No AX call reachable from the tap callbacks, `handleEvent` or any MainActor path (all through
+  `AccessibilityAccessing`).
 - [ ] No live `AXUIElement`/`AXObserver`/`Unmanaged` outside `Accessibility/`; no new `@unchecked Sendable` around them.
 - [ ] Effects re-validate the target (`TargetOperationRequest`) and use the returned frame.
 - [ ] Scan commits go through `LatestScanCoordinator` (or the Action/preparation equivalents with generation guards).
 - [ ] Drag events only via `InteractionSession`; new terminal paths call `cleanup`.
 - [ ] New tasks/timers/observers are cancelled in `quiesce` and joined in `drain`.
-- [ ] No new main-thread work on the per-key-press path; no new mouse event types in the active tap.
+- [ ] The tap callbacks never wait for main and never read `UserSettings`; new routing state lives in `InputRouter`,
+  new settings it needs in `RoutingSnapshot`; main-initiated mode changes run inside `withModeTransaction`; mouse
+  events stay in the listen-only tap.
 - [ ] Every consumed key-down goes through `consumedKeyDowns`, so its key-up/auto-repeat never leaks to apps.
 - [ ] Activation changes keep entry rule and in-layer rule separate (`allowsEntry`/`allowsStaying`) and tap
   detection timer-free.

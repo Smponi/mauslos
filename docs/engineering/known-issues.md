@@ -15,6 +15,10 @@ the review's (`7c4466e`) unless stated; symbols are given so they survive refact
 | No update channel; every build reports `1.0 (1)` | Sparkle not integrated; `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` fixed, nothing injected from the tag | 01 |
 | Bundle id `com.phil.mouseless`, product `mouseless.app` not final | changing later resets TCC and all defaults | 01 |
 
+Fixed by Paket [06](../release-1.0/06-event-tap-threading.md) ([ADR 0011](../decisions/0011-event-tap-thread.md)):
+keyboard decision on its own tap thread (p99 0.009 ms with main blocked, was ≈ 95 ms); mouse in a listen-only tap;
+coalesced preparation invalidation; timeout vs. user-input disable told apart. Remaining: manual checklist in Paket 06.
+
 Fixed by Paket [11](../release-1.0/11-ci-and-docs.md) CI part ([ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)):
 CI is a gate (`bin/gate`, pinned tools, no `continue-on-error`), Release build + weekly TSan/ASan, deterministic tests
 (inert test host, private defaults suite, no desktop state in gate tests). Remaining: verify red/green on the real
@@ -48,8 +52,7 @@ of *bound* keys are taken by design (left ⌥ types them).
 
 | Issue | Cause | Package |
 |---|---|---|
-| System-wide typing latency coupled to Mouseless's main thread | active tap on main run loop ([ADR 0002](../decisions/0002-session-event-tap-on-main.md)) | [06](../release-1.0/06-event-tap-threading.md) |
-| Trackpad scroll and drags pass through the active tap; each event re-arms a 200 ms preparation task | mouse mask in `EventTapManager.start`; `invalidatePreparation` per event | 06 |
+| With VIM opted in, typing latency is still coupled to the main thread | VIM keeps the main-hosted tap ([ADR 0011](../decisions/0011-event-tap-thread.md) § 11) | [10](../release-1.0/10-codebase-hygiene-swift6.md) (pure VIM core) |
 | Keys typed before the hint scan commits are lost | `routeHintMode` consumes; `handleChar` returns false while `matcher == nil` | [07](../release-1.0/07-hint-feedback-typeahead.md) |
 | No loading state; stale validation closes Hint silently | `HintModeController` (empty/failure have HUD since 04) | 07 |
 | `AXEnhancedUserInterface` set on every Electron-enabled app, never reset | `SystemAccessibilityTransport.enableBrowserAccessibility` | 07 |
@@ -72,7 +75,9 @@ of *bound* keys are taken by design (left ⌥ types them).
 - Swift 5 language mode; per the earlier audits, Swift 6 complete checking fails in `Core/AccessibilityManager.swift`
   and some test conformances (not re-run for these docs).
 - German comments/strings in code (`MouseController`, `UserSettings`, `ScrollSettingsView`).
-- `EventTapInvalidationRelay` is `@unchecked Sendable` with a `@MainActor weak var`.
+- `EventTapMainRelay` is `@unchecked Sendable` with a `@MainActor weak var` (pattern kept from the invalidation relay).
+- `EventTapManager` mode functions are main-side glue around a router that decides first; the four VIM exit blocks and
+  the `EventTapMasks` mouse branch in the main path (tests, VIM hosting) are candidates for cleanup.
 - `DispatchQueue.main.sync` branch in `HintModeController.deactivate` (unreachable, deadlock pattern).
 
 ## Found while writing these docs (2026-11-01, code-read, not live-verified)

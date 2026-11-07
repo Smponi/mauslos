@@ -62,16 +62,21 @@ swiftformat .                # fix formatting
 ## Event flow (one key press)
 
 ```
-CGEventTap (.cgSessionEventTap, .headInsertEventTap, .defaultTap) on MAIN run loop
-  → EventTapManager.handleEvent                         Core/EventTapManager+Routing.swift
-     1. tapDisabledByTimeout/UserInput → reset tap gesture, cancel interaction, re-enable tap, pass
-     2. mouse events (scroll, L down/up/drag, R down, other down) → reset tap gesture, invalidate hint prep, pass
-     3. key-up / auto-repeat of a key-down the command layer consumed → consume     +Activation.swift
-     4. flagsChanged completing an activation tap → hints on (pass) / off (consume)
-     5. VIM (only if opted in, not in a special mode)
-     6. special mode: hint | grid | scroll consume keys; action → passThrough (panel owns focus)
-     7. command layer: entry rule opens, in-layer rule keeps (ADR 0008) → bound key-down → remember + consume
-  → MouseController / InteractionSession post CGEvents (.cghidEventTap)
+Tap thread com.phil.mouseless.event-tap (own CFRunLoop, .userInteractive)            ADR 0011, docs/engineering/input-pipeline.md
+  keyboard CGEventTap (.cgSessionEventTap, .headInsertEventTap, .defaultTap; keys + flags only)
+  → EventTapContext → KeyInput (from CGEvent fields) → InputRoutingCore (Mutex<InputRouter>)   Core/Input/
+     0. tapDisabledByTimeout/UserInput → re-enable; timeout also ends the interaction; pass
+     1. key-up / auto-repeat of a key-down the command layer consumed → consume
+     2. flagsChanged completing an activation tap → hints on (pass) / off (consume)
+     3. [VIM — only when opted in; then the taps run on the MAIN run loop instead, handleEvent]
+     4. special mode: hint | grid | scroll consume keys (Esc etc. switch the router at once); action → pass
+     5. command layer: entry rule opens, in-layer rule keeps (ADR 0008) → bound key-down → pair + consume
+  → decision returned; effects (StampedEffect) appended to InputEffectQueue → one main hop per burst
+  mouse CGEventTap (.listenOnly: scroll, buttons, drags) → noteMouse: cancel armed tap gesture (user events,
+     timestamp-ordered); first event of a burst → .invalidatePreparation (PreparationActivity)
+Main: EventTapManager.drainInputEffects → apply FIFO (modes, controller keys, clicks, motion); main-initiated
+  mode changes → withModeTransaction → router.adopt (generation check)
+  → MouseController / InteractionSession post CGEvents (.cghidEventTap, tagged MouselessEventMarker)
 ```
 
 Details + diagrams: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -90,7 +95,11 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `App/PermissionFlow.swift` | relaunch-free permission state machine (`PermissionStage`) |
 | | `App/Notifications.swift` | `Notification.Name`s: settings changes, VIM state, `hintTargetSelected` |
 | | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window; `SMAppService` login item |
-| Core | ★ `Core/EventTapManager.swift` (+`Routing`, `+Activation`, `+Modes`, `+Actions`, `+Delegates`) | tap lifecycle, routing, command layer + tap + key pairing, mode entry/exit, movement timer, delegate glue |
+| Core | ★ `Core/Input/InputRouter.swift`, `InputRoutingTypes.swift` | **pure** consume/pass state machine (mode, generation, pairing, tap gesture) on a `RoutingSnapshot`; effects as values |
+| | ★ `Core/Input/InputRoutingCore.swift` | `Mutex` boundary + `InputEffectQueue` (FIFO to main, one hop per burst) |
+| | `Core/Input/EventTapContext.swift`, `EventTapHost.swift`, `EventTapThread.swift` | C callbacks, tap pair (keyboard filter + mouse listen-only), `EventTapFactory` seam, tap thread |
+| | `Core/Input/InputPipelineInstrumentation.swift` | signposts: tap-callback interval, effect latency, slow-callback warning |
+| | ★ `Core/EventTapManager.swift` (+`Effects`, `+ModeKeys`, `+Hosting`, `+Routing`, `+Activation`, `+Modes`, `+Actions`, `+Delegates`) | main side: tap lifecycle, effect application, router sync, main-hosted path (VIM), mode entry/exit, delegate glue |
 | | ★ `Core/ActivationModifiers.swift` | `ActivationModifierSet` (keys + `ModifierSide`), `ActivationMatchPolicy`, entry/in-layer rules |
 | | `Core/ActivationGestureDetector.swift` | pure tap-vs-hold state machine; `KeyCodeSet` (allocation-free key pairing) |
 | | `Core/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`) |
@@ -124,7 +133,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Accessibility/AccessibilityScanStream.swift`, `PreparedHintScan.swift` | streaming snapshots; prepared-hint ticket |
 | | `Accessibility/AccessibilityScanInstrumentation.swift` | signposts + count-only logs |
 | HintMode | ★ `HintMode/HintModeDelegate.swift` | `HintModeController` + `HintModeDelegate` |
-| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, 200 ms debounce, epochs |
+| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, coalesced 250 ms quiet period (`PreparationActivity`), epochs |
 | | `HintMode/HintOverlayWindow.swift`, `HintOverlayDrawingView.swift`, `HintBadgeDrawing.swift` | AppKit/CoreText overlay (shared with Action) |
 | | `HintMode/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
 | | `HintMode/HintActivationInstrumentation.swift` | activation signposts |
@@ -147,7 +156,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (57 Swift files, 374 test methods after Paket 11); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (62 Swift files, 419 test methods after Paket 06); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
@@ -156,9 +165,9 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
 
 ## Hard invariants (never X without Y)
 
-1. **Never call AX from the event-tap callback or MainActor.** All `AXUIElement*` calls go through
-   `AccessibilityScanner` on its serial executor. Tap callback reads cached values only
-   (`EventTapAccessibilityIsolationTests`).
+1. **Never call AX from the event-tap callbacks or MainActor.** All `AXUIElement*` calls go through
+   `AccessibilityScanner` on its serial executor. The tap callbacks touch only the router, `CGEvent` fields and
+   lock-protected values (`EventTapAccessibilityIsolationTests`).
 2. **Never let a live `AXUIElement`/`Unmanaged`/observer leave the scanner.** Modes, caches, overlays hold
    `TargetSnapshot` values. No new `@unchecked Sendable` around CF/AX handles.
 3. **Never click/press from a snapshot.** Re-resolve first: `TargetOperationRequest(.validate|.press|.showMenu)` with
@@ -167,8 +176,9 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
    cancellation). Latest request wins; stale results are dropped, not merged.
 5. **Never post mouse down/up for drags outside `InteractionSession`.** Every terminal path (disable, sleep, revoke,
    tap failure, quit, deinit) converges on `InteractionSession.cleanup` → exactly one `leftMouseUp`.
-6. **Never block the main thread.** The active event tap runs there: every millisecond of main-thread work delays
-   *every key press system-wide* (Paket 06).
+6. **Never make the tap path wait for main, and never block main.** The keyboard decision runs on the tap thread
+   from router state alone (ADR 0011); no `DispatchQueue.main.sync`, no `assumeIsolated` off main. Main stalls still
+   delay Mouseless's own effects (overlays, pointer) and, with VIM opted in, every key (VIM keeps the main-hosted tap).
 7. **Never report `running` before the tap is enabled**, and never `disabled` before drain completed
    (`MouselessRuntime`).
 8. **Never pass a raw `CGPoint`/`CGRect` across the AX/CG ↔ AppKit boundary.** Global (CG/AX, top-left, y down) values
@@ -186,6 +196,10 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
 13. **Motion is time-based on the display clock.** Displacement comes from `PointerMotionModel`/`ScrollMotionModel` with
     the frame interval — never pixels per tick, never a `DispatchSourceTimer`. The clock runs only while a motion key
     is held. Pointer moves post events (`mouseMoved`/`leftMouseDragged`), not warps. ADR 0009.
+14. **The router reads only its snapshot.** `InputRouter` never reads `UserSettings`/AppKit/controllers; settings
+    arrive as `RoutingSnapshot` (start, `settingsDidChange`, defaults-change refresh). State the next decision needs
+    changes in the router at once; main-initiated mode changes go through `withModeTransaction` → `adopt`
+    (`InputPipelineRaceTests`). [ADR 0011](docs/decisions/0011-event-tap-thread.md).
 
 ## Pitfalls (known, real)
 

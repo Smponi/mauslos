@@ -20,6 +20,66 @@ nonisolated final class HintPreparationEpoch: Sendable {
     private let storage = Mutex<UInt64>(0)
 }
 
+// MARK: - PreparationActivity
+
+/// Mouse activity as one value shared by the event-tap thread and preparation's quiet timer. The tap records every
+/// event without a main hop; only the first event of a burst returns true, and the caller revokes preparation
+/// once. The quiet timer closes the burst when nothing happened for the quiet period (ADR 0011).
+nonisolated final class PreparationActivity: Sendable {
+    // MARK: - Lifecycle
+
+    init(now: @escaping @Sendable () -> UInt64 = { DispatchTime.now().uptimeNanoseconds }) {
+        self.now = now
+    }
+
+    // MARK: - Internal
+
+    let now: @Sendable () -> UInt64
+
+    /// Uptime ns of the latest recorded event (0 = never).
+    var lastActivity: UInt64 {
+        state.withLock { $0.last }
+    }
+
+    /// Records one event. True when it opens a burst (the caller revokes preparation, once per burst).
+    func record() -> Bool {
+        let time = now()
+        return state.withLock { state in
+            state.last = time
+            guard !state.isBurstOpen else {
+                return false
+            }
+            state.isBurstOpen = true
+            return true
+        }
+    }
+
+    /// Closes the burst if nothing was recorded for `quietPeriod` ns up to `time`. Atomic with `record`.
+    func settleIfQuiet(quietPeriod: UInt64, at time: UInt64) -> Bool {
+        state.withLock { state in
+            guard time >= state.last &+ quietPeriod else {
+                return false
+            }
+            state.isBurstOpen = false
+            return true
+        }
+    }
+
+    /// Hint activation pauses preparation: the next event must revoke again (it cancels visible hints).
+    func endBurst() {
+        state.withLock { $0.isBurstOpen = false }
+    }
+
+    // MARK: - Private
+
+    private struct State {
+        var last: UInt64 = 0
+        var isBurstOpen = false
+    }
+
+    private let state = Mutex(State())
+}
+
 // MARK: - HintPreparationController
 
 @MainActor
@@ -32,7 +92,9 @@ final class HintPreparationController {
         settings: any SettingsProviding,
         observer: any AccessibilityChangeObserving,
         monitor: (any HintPreparationMonitoring)? = nil,
-        delay: Duration = .milliseconds(200)
+        delay: Duration = .milliseconds(250),
+        activity: PreparationActivity = PreparationActivity(),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.access = access
         self.workspace = workspace
@@ -40,14 +102,23 @@ final class HintPreparationController {
         self.observer = observer
         self.monitor = monitor ?? SystemHintPreparationMonitor()
         self.delay = delay
+        self.activity = activity
+        self.sleep = sleep
+        let components = delay.components
+        quietPeriod = UInt64(max(0, components.seconds)) * 1_000_000_000 +
+            UInt64(max(0, components.attoseconds) / 1_000_000_000)
     }
 
     // MARK: - Internal
 
+    /// Shared with the event tap (mouse input feeds it without a main hop).
+    let activity: PreparationActivity
     var onPrepared: ((ScanSnapshot) -> Void)?
     var onInvalidated: ((AccessibilityChange) -> Void)?
     private(set) var lastActivationUsedPreparation = false
     private(set) var ticket: PreparedHintScan?
+    /// Timers started: one per quiet period, however many invalidations arrive meanwhile.
+    private(set) var scheduledPreparationCount = 0
 
     var activationIsCurrent: Bool {
         activationEpoch == interactionEpoch.value
@@ -80,12 +151,18 @@ final class HintPreparationController {
         }
     }
 
+    /// Revokes the current ticket at once; the next preparation starts after `delay` of quiet (no further
+    /// invalidation, no mouse activity). Invalidations during the wait only move the deadline — no task churn.
     func invalidate(_ change: AccessibilityChange = .context) {
         epoch.advance()
         if change == .context {
             interactionEpoch.advance()
         }
-        cancelPending()
+        if !isPendingWaiting {
+            // A preparation already past its quiet wait is stale now; start over.
+            cancelPending()
+        }
+        lastInvalidation = activity.now()
         discardTicket()
         onInvalidated?(change)
         schedule()
@@ -95,6 +172,7 @@ final class HintPreparationController {
         activationEpoch = interactionEpoch.value
         paused = true
         cancelPending()
+        activity.endBurst()
     }
 
     func resume() {
@@ -137,6 +215,8 @@ final class HintPreparationController {
     private let observer: any AccessibilityChangeObserving
     private let monitor: any HintPreparationMonitoring
     private let delay: Duration
+    private let quietPeriod: UInt64
+    private let sleep: @Sendable (Duration) async throws -> Void
     private let epoch = HintPreparationEpoch()
     private let interactionEpoch = HintPreparationEpoch()
     private let observationToken = UUID()
@@ -146,43 +226,74 @@ final class HintPreparationController {
     private var running = false
     private var paused = false
     private var pendingTask: Task<Void, Never>?
+    private var pendingToken: UInt64 = 0
+    private var isPendingWaiting = false
+    private var lastInvalidation: UInt64 = 0
     private var tasks: [UUID: Task<Void, Never>] = [:]
 
     private func schedule() {
-        guard running, !paused, settings.hintModeEnabled else {
+        guard running, !paused, settings.hintModeEnabled, pendingTask == nil else {
             return
         }
-        let expectedEpoch = epoch.value
-        pendingTask = launch { [weak self, delay] in
+        scheduledPreparationCount += 1
+        pendingToken &+= 1
+        let token = pendingToken
+        isPendingWaiting = true
+        pendingTask = launch { [weak self] in
             do {
-                try await Task.sleep(for: delay)
-                guard let self else {
-                    return
-                }
-                try checkEpoch(expectedEpoch)
-                guard let app = workspace.frontmostApplication(), app.pid != ProcessInfo.processInfo.processIdentifier,
-                      await observe(app.pid)
-                else {
-                    return
-                }
-                try checkEpoch(expectedEpoch)
-                let request = ScanRequestFactory.make(
-                    application: app, scope: .hints, settings: settings, generation: expectedEpoch,
-                    timeout: .seconds(2)
-                )
-                guard let prepared = try await access.prepareHints(request) else {
-                    return
-                }
-                guard !Task.isCancelled, epoch.value == expectedEpoch, running, !paused,
-                      workspace.frontmostApplication() == app
-                else {
-                    await access.discardPreparedHints(prepared.token)
-                    return
-                }
-                ticket = prepared
-                onPrepared?(prepared.preview)
+                try await self?.waitForQuiet()
+                self?.isPendingWaiting = false
+                try await self?.prepare()
             } catch { /* A failed speculative preparation leaves activation on the fresh-scan path. */ }
+            self?.finishPending(token)
         }
+    }
+
+    /// Sleeps until neither an invalidation nor mouse activity happened for the quiet period, then closes the
+    /// mouse burst atomically (a later event opens a new one and revokes again).
+    private func waitForQuiet() async throws {
+        while true {
+            try Task.checkCancellation()
+            let deadline = max(lastInvalidation, activity.lastActivity) &+ quietPeriod
+            let time = activity.now()
+            if time >= deadline, activity.settleIfQuiet(quietPeriod: quietPeriod, at: time) {
+                return
+            }
+            try await sleep(.nanoseconds(Int64(clamping: deadline > time ? deadline - time : 1)))
+        }
+    }
+
+    private func prepare() async throws {
+        let expectedEpoch = epoch.value
+        guard let app = workspace.frontmostApplication(), app.pid != ProcessInfo.processInfo.processIdentifier,
+              await observe(app.pid)
+        else {
+            return
+        }
+        try checkEpoch(expectedEpoch)
+        let request = ScanRequestFactory.make(
+            application: app, scope: .hints, settings: settings, generation: expectedEpoch,
+            timeout: .seconds(2)
+        )
+        guard let prepared = try await access.prepareHints(request) else {
+            return
+        }
+        guard !Task.isCancelled, epoch.value == expectedEpoch, running, !paused,
+              workspace.frontmostApplication() == app
+        else {
+            await access.discardPreparedHints(prepared.token)
+            return
+        }
+        ticket = prepared
+        onPrepared?(prepared.preview)
+    }
+
+    private func finishPending(_ token: UInt64) {
+        guard token == pendingToken else {
+            return
+        }
+        pendingTask = nil
+        isPendingWaiting = false
     }
 
     private func observe(_ pid: pid_t) async -> Bool {
@@ -229,6 +340,8 @@ final class HintPreparationController {
     private func cancelPending() {
         pendingTask?.cancel()
         pendingTask = nil
+        pendingToken &+= 1
+        isPendingWaiting = false
     }
 
     @discardableResult

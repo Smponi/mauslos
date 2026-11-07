@@ -1,6 +1,7 @@
 import ApplicationServices
 import CoreGraphics
 @testable import mouseless
+import Synchronization
 import XCTest
 
 // MARK: - HintPreparationLifecycleTests
@@ -117,6 +118,44 @@ final class HintPreparationLifecycleTests: XCTestCase {
         await controller.drain()
         XCTAssertNil(controller.ticket)
         XCTAssertNil(monitor.change)
+    }
+
+    @MainActor
+    func testThousandInvalidationsAndScrollEventsScheduleOnePreparation() async {
+        // Virtual time: every sleep advances the clock by exactly what was asked.
+        let clock = PreparationVirtualClock()
+        let activity = PreparationActivity { clock.now }
+        let controller = HintPreparationController(
+            access: makeScanner(), workspace: PreparationTestWorkspace(), settings: MockSettings(),
+            observer: PreparationTestObserver(), monitor: PreparationTestMonitor(), delay: .milliseconds(250),
+            activity: activity
+        ) { clock.advance(by: $0) }
+        var publications = 0
+        controller.onPrepared = { _ in publications += 1 }
+        controller.start()
+        for _ in 0..<1000 {
+            controller.invalidate()
+            _ = activity.record()
+        }
+        await controller.drain()
+
+        XCTAssertEqual(controller.scheduledPreparationCount, 1)
+        XCTAssertEqual(publications, 1)
+        XCTAssertGreaterThanOrEqual(clock.now, 250_000_000, "prepared only after the quiet period")
+        controller.stop()
+        await controller.drain()
+    }
+
+    func testActivityOpensOneBurstUntilQuiet() {
+        let clock = PreparationVirtualClock()
+        let activity = PreparationActivity { clock.now }
+        XCTAssertTrue(activity.record())
+        XCTAssertFalse(activity.record())
+        XCTAssertFalse(activity.settleIfQuiet(quietPeriod: 250, at: clock.now + 100))
+        XCTAssertTrue(activity.settleIfQuiet(quietPeriod: 250, at: clock.now + 250))
+        XCTAssertTrue(activity.record(), "a new burst revokes again")
+        activity.endBurst()
+        XCTAssertTrue(activity.record(), "hint activation ends the burst")
     }
 
     @MainActor
@@ -413,4 +452,24 @@ private actor PreparationValidationAccess: AccessibilityAccessing {
 
     private var pending: CheckedContinuation<TargetOperationResult, Never>?
     private var ready: CheckedContinuation<Void, Never>?
+}
+
+// MARK: - PreparationVirtualClock
+
+private final class PreparationVirtualClock: Sendable {
+    // MARK: - Internal
+
+    var now: UInt64 {
+        storage.withLock { $0 }
+    }
+
+    func advance(by duration: Duration) {
+        let components = duration.components
+        let nanoseconds = UInt64(components.seconds) * 1_000_000_000 + UInt64(components.attoseconds / 1_000_000_000)
+        storage.withLock { $0 += max(nanoseconds, 1) }
+    }
+
+    // MARK: - Private
+
+    private let storage = Mutex<UInt64>(1)
 }

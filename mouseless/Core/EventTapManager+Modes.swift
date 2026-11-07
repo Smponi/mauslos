@@ -5,33 +5,37 @@ import CoreGraphics
 
 extension EventTapManager {
     func enterHintMode(inDragMode: Bool = false) {
-        prepareForModeEntry()
-        mode = .hint
-        movementVectors.removeAll() // Stop movement
-        stopMotion()
+        withModeTransaction {
+            prepareForModeEntry()
+            mode = .hint
+            movementVectors.removeAll() // Stop movement
+            stopMotion()
 
-        if inDragMode {
-            interactionSession.beginDrag(
-                at: mouseController.currentPosition,
-                modifiers: settings.dragModeModifierFlags
-            )
+            if inDragMode {
+                interactionSession.beginDrag(
+                    at: mouseController.currentPosition,
+                    modifiers: settings.dragModeModifierFlags
+                )
+            }
+
+            hintController.activate()
         }
-
-        hintController.activate()
     }
 
     func exitHintMode(reason: InteractionSession.CleanupReason = .normalCompletion) {
-        hintController.deactivate()
-        mode = .inactive
-        interactionSession.cleanup(reason: reason)
+        withModeTransaction {
+            hintController.deactivate()
+            mode = .inactive
+            interactionSession.cleanup(reason: reason)
 
-        // VIM mode: respect exit target setting
-        if let vimController, settings.vimModeEnabled {
-            switch settings.vimModeConfig.exitModeTarget {
-            case .normal:
-                vimController.enterNormal()
-            case .insert:
-                vimController.enterInsert()
+            // VIM mode: respect exit target setting
+            if let vimController, settings.vimModeEnabled {
+                switch settings.vimModeConfig.exitModeTarget {
+                case .normal:
+                    vimController.enterNormal()
+                case .insert:
+                    vimController.enterInsert()
+                }
             }
         }
     }
@@ -39,34 +43,38 @@ extension EventTapManager {
     // MARK: - Grid Mode
 
     func enterGridMode(inDragMode: Bool = false) {
-        prepareForModeEntry()
-        mode = .grid
-        movementVectors.removeAll()
-        stopMotion()
+        withModeTransaction {
+            prepareForModeEntry()
+            mode = .grid
+            movementVectors.removeAll()
+            stopMotion()
 
-        if inDragMode {
-            interactionSession.beginDrag(
-                at: mouseController.currentPosition,
-                modifiers: settings.dragModeModifierFlags
-            )
+            if inDragMode {
+                interactionSession.beginDrag(
+                    at: mouseController.currentPosition,
+                    modifiers: settings.dragModeModifierFlags
+                )
+            }
+
+            gridController.activate()
         }
-
-        gridController.activate()
     }
 
     func exitGridMode(reason: InteractionSession.CleanupReason = .normalCompletion) {
-        gridController.deactivate()
-        mode = .inactive
-        hintController.resumePreparation()
-        interactionSession.cleanup(reason: reason)
+        withModeTransaction {
+            gridController.deactivate()
+            mode = .inactive
+            hintController.resumePreparation()
+            interactionSession.cleanup(reason: reason)
 
-        // VIM mode: respect exit target setting
-        if let vimController, settings.vimModeEnabled {
-            switch settings.vimModeConfig.exitModeTarget {
-            case .normal:
-                vimController.enterNormal()
-            case .insert:
-                vimController.enterInsert()
+            // VIM mode: respect exit target setting
+            if let vimController, settings.vimModeEnabled {
+                switch settings.vimModeConfig.exitModeTarget {
+                case .normal:
+                    vimController.enterNormal()
+                case .insert:
+                    vimController.enterInsert()
+                }
             }
         }
     }
@@ -74,26 +82,30 @@ extension EventTapManager {
     // MARK: - Action Mode
 
     func enterActionMode() {
-        prepareForModeEntry()
-        mode = .action
-        movementVectors.removeAll()
-        stopMotion()
-        actionController.activate()
+        withModeTransaction {
+            prepareForModeEntry()
+            mode = .action
+            movementVectors.removeAll()
+            stopMotion()
+            actionController.activate()
+        }
     }
 
     func exitActionMode() {
-        actionController.deactivate()
-        mode = .inactive
-        hintController.resumePreparation()
-        interactionSession.cleanup(reason: .normalCompletion)
+        withModeTransaction {
+            actionController.deactivate()
+            mode = .inactive
+            hintController.resumePreparation()
+            interactionSession.cleanup(reason: .normalCompletion)
 
-        // VIM mode: respect exit target setting
-        if let vimController, settings.vimModeEnabled {
-            switch settings.vimModeConfig.exitModeTarget {
-            case .normal:
-                vimController.enterNormal()
-            case .insert:
-                vimController.enterInsert()
+            // VIM mode: respect exit target setting
+            if let vimController, settings.vimModeEnabled {
+                switch settings.vimModeConfig.exitModeTarget {
+                case .normal:
+                    vimController.enterNormal()
+                case .insert:
+                    vimController.enterInsert()
+                }
             }
         }
     }
@@ -101,44 +113,50 @@ extension EventTapManager {
     // MARK: - Scroll Mode
 
     func enterScrollMode() {
-        prepareForModeEntry()
-        mode = .scroll
-        movementVectors.removeAll()
-        scrollVectors.removeAll()
-        stopMotion()
-        scrollController.activate()
+        withModeTransaction {
+            prepareForModeEntry()
+            mode = .scroll
+            movementVectors.removeAll()
+            scrollVectors.removeAll()
+            stopMotion()
+            scrollController.activate()
+        }
     }
 
     func exitScrollMode() {
-        scrollVectors.removeAll()
-        pendingG = false
-        stopMotion()
-        scrollController.deactivate()
-        mode = .inactive
-        hintController.resumePreparation()
-        interactionSession.cleanup(reason: .normalCompletion)
+        withModeTransaction {
+            scrollVectors.removeAll()
+            pendingG = false
+            stopMotion()
+            scrollController.deactivate()
+            mode = .inactive
+            hintController.resumePreparation()
+            interactionSession.cleanup(reason: .normalCompletion)
 
-        // VIM mode: respect exit target setting
-        if let vimController, settings.vimModeEnabled {
-            switch settings.vimModeConfig.exitModeTarget {
-            case .normal:
-                vimController.enterNormal()
-            case .insert:
-                vimController.enterInsert()
+            // VIM mode: respect exit target setting
+            if let vimController, settings.vimModeEnabled {
+                switch settings.vimModeConfig.exitModeTarget {
+                case .normal:
+                    vimController.enterNormal()
+                case .insert:
+                    vimController.enterInsert()
+                }
             }
         }
     }
 
     func cancelActiveInteraction(reason: InteractionSession.CleanupReason) {
-        deactivateCurrentMode()
-        if reason != .incompatibleModeChange {
-            hintController.resumePreparation()
+        withModeTransaction {
+            deactivateCurrentMode()
+            if reason != .incompatibleModeChange {
+                hintController.resumePreparation()
+            }
+            movementVectors.removeAll()
+            scrollVectors.removeAll()
+            pendingG = false
+            stopMotion()
+            interactionSession.cleanup(reason: reason)
         }
-        movementVectors.removeAll()
-        scrollVectors.removeAll()
-        pendingG = false
-        stopMotion()
-        interactionSession.cleanup(reason: reason)
     }
 
     private func prepareForModeEntry() {

@@ -74,6 +74,10 @@ class HintModeController: HintModeControlling {
     private(set) var lastActivationDuration: Duration?
     var onPresented: (() -> Void)?
 
+    var preparationActivity: PreparationActivity? {
+        preparation?.activity
+    }
+
     func startPreparation() {
         preparation?.start()
     }

@@ -43,6 +43,7 @@ final class SystemDragEventPoster: DragEventPosting {
         }
 
         mouseEvent.flags = event.modifiers
+        MouselessEventMarker.mark(mouseEvent)
         mouseEvent.post(tap: .cghidEventTap)
         return true
     }

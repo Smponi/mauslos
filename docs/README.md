@@ -24,14 +24,15 @@ Language: evergreen docs are English; reviews and the 1.0 work packages are Germ
 | [debugging.md](engineering/debugging.md) | logs, signposts, debug overlay, AX dumper, resetting state | current |
 | [coordinate-systems.md](engineering/coordinate-systems.md) | anything mixing AX/CG and AppKit geometry, multi-display | current |
 | [pointer-motion.md](engineering/pointer-motion.md) | keyboard pointer speed/acceleration, motion clock, scroll ticks, click timing, measurements | current |
+| [input-pipeline.md](engineering/input-pipeline.md) | tap thread, router, effects, races, typing-latency measurement | current |
 | [glossary.md](engineering/glossary.md) | a term is unclear | current |
 | [known-issues.md](engineering/known-issues.md) | triage, planning; maps issues → packages | current |
 
 ## Decisions — `docs/decisions/`
 
-[Index](decisions/README.md): 0001 sandbox off · 0002 event tap on main · 0003 AX actor + custom executor ·
+[Index](decisions/README.md): 0001 sandbox off · 0002 event tap on main (superseded) · 0003 AX actor + custom executor ·
 0004 ad-hoc signing · 0005 VIM default-off · 0006 AppKit hint overlay · 0007 settings persistence ·
-0008 activation model · 0009 pointer geometry and motion · 0010 CI gate and test hermeticity. Status: current.
+0008 activation model · 0009 pointer geometry and motion · 0010 CI gate and test hermeticity · 0011 event-tap thread. Status: current.
 
 ## Subsystem contracts
 

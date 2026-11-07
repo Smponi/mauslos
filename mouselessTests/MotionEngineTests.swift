@@ -185,6 +185,7 @@ private final class MotionFixture {
             return XCTFail("event")
         }
         event.flags = flags
+        manager.refreshRoutingSnapshot() // settings may have changed since the last event
         _ = manager.handleEvent(type: .flagsChanged, event: event)
         currentFlags = flags
     }
@@ -194,6 +195,7 @@ private final class MotionFixture {
             return XCTFail("event")
         }
         event.flags = currentFlags
+        manager.refreshRoutingSnapshot() // settings may have changed since the last event
         _ = manager.handleEvent(type: down ? .keyDown : .keyUp, event: event)
     }
 
