@@ -38,10 +38,18 @@ struct MouselessApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        // Empty Settings scene - actual settings use SettingsWindowManager
-        // This avoids layout recursion warnings from SwiftUI's Settings scene
+        // Empty Settings scene: the real window is `SettingsWindowManager` (resizable, sidebar, ADR 0012).
         Settings {
             EmptyView()
+        }
+        .commands {
+            // ⌘, (from the popover or any Mouseless window) opens our window, not the empty scene.
+            CommandGroup(replacing: .appSettings) {
+                Button(String(localized: "Settings…")) {
+                    SettingsWindowManager.shared.showSettings()
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
         }
     }
 }

@@ -21,8 +21,8 @@ Produktkern, nicht Kür.
 ## Belege
 
 - [EventTapManager+Routing.swift:35](../../mouseless/Core/EventTapManager+Routing.swift) — Command-Mode nur bei gehaltenem Modifier
-- [MenuBarView.swift:40](../../mouseless/UI/MenuBarView.swift) — Status nur Farbe
-- [SettingsView.swift:28](../../mouseless/UI/SettingsView.swift) — fixe Fenstergröße
+- ~~MenuBarView.swift:40 — Status nur Farbe~~ (behoben, siehe Stand)
+- ~~SettingsView.swift:28 — fixe Fenstergröße~~ (behoben, siehe Stand)
 - [GridOverlayView.swift](../../mouseless/GridMode/GridOverlayView.swift) — Regenbogen-Tints
 - `grep -rn accessibilityDisplayShould mouseless/` → leer
 
@@ -42,3 +42,24 @@ Produktkern, nicht Kür.
 - [ ] Jede der vier Systempräferenzen ändert das Overlay-Verhalten sichtbar (Screenshots im PR).
 - [ ] VoiceOver kündigt Mode-Wechsel und Fehler an (manuell).
 - [ ] Accessibility Inspector Audit für Settings + Onboarding ohne Fehler.
+
+## Stand Settings & Menüleiste (2026-11-07, [ADR 0012](../decisions/0012-settings-and-menu-bar-design.md))
+
+Erledigt für die Settings-/Menüleisten-Punkte aus Problem 5 und Leitplanke 4 (Overlays, Latch, Systempräferenzen in
+Overlays bleiben offen):
+
+- [x] **Settings resizable**: `NSWindow` mit `.resizable`, Mindestgröße 640×440, Größe/Position/letzte Seite werden
+  gemerkt (`SettingsWindowState`, `SettingsModelTests.testWindowStateRemembersSectionAndFrame`).
+- [x] **Keine fixen Frames, die bei großer Schrift abschneiden**: Seiten sind `Form`s mit Systemschrift-Stilen in einer
+  ScrollView; das Popover misst seine Höhe am Inhalt (`MenuBarPopoverIntegrationTests`).
+- [x] **Redundante `accessibilityLabel`s entfernt**: Toggles/Slider tragen ihren sichtbaren Titel als Label; Slider
+  melden ihren Wert (`accessibilityValue`: „220 ms“, „85 %“, „1250 Punkte pro Sekunde“).
+- [x] **Status mit Text + Symbol**: `StatusLabel` (Symbol + Wort, Farbe nur unterstützend) im Popover und unter
+  Allgemein; die Menüleisten-Symbole unterscheiden aktiv/pausiert/Problem (`MenuBarStatusTests`).
+- [x] **Keine `.caption2`/`.caption` für Kerninfo** im Popover; Hilfetexte als System-Untertitel bzw. `.callout`.
+- [x] **Tastatur**: Popover mit ↑/↓/Return/Space, ⌘, und ⌘Q; Settings vollständig über Tab/Pfeile (native
+  Controls), Suche im Seitenleisten-Suchfeld; Fokusrückgabe an die vorherige App beim Schließen des Popovers.
+- [x] **Reduce Motion** in den Settings: Pointer-Vorschau ohne Animation, Such-Sprung ohne Scroll-Animation.
+- [ ] Accessibility-Inspector-Audit für Settings + Popover (manuell, nicht gelaufen).
+- [ ] VoiceOver-Durchgang am echten Gerät (manuell).
+

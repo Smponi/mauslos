@@ -57,11 +57,13 @@ of *bound* keys are taken by design (left ⌥ types them).
 | No loading state; stale validation closes Hint silently | `HintModeController` (empty/failure have HUD since 04) | 07 |
 | `AXEnhancedUserInterface` set on every Electron-enabled app, never reset | `SystemAccessibilityTransport.enableBrowserAccessibility` | 07 |
 | No scan of Dock, menu-bar extras, Notification Center | scans the frontmost app only | 07 (V1.1) |
-| Scroll sign convention contradicts itself; Settings swaps labels | `scrollVector(for:)` vs `scrollVectorForScrollMode`; `ScrollSettingsView` | [08](../release-1.0/08-scroll-semantics-settings.md) |
+| Scroll sign convention contradicts itself; Settings swaps labels | `scrollVector(for:)` vs `scrollVectorForScrollMode`; `KeyboardSettingsPage` | [08](../release-1.0/08-scroll-semantics-settings.md) |
 | Scroll bursts are pixel magic numbers (±500, ±50,000) | `handleScrollJumpKey` | 08 |
 | Command layer must be held (no latch/toggle); no Sticky Keys story (tap only opens hints) | `EventTapManager.updateCommandLayer` follows held flags | [09](../release-1.0/09-accessibility.md) |
 | Reduce Motion / Transparency, Increase Contrast, Differentiate Without Color ignored in overlays | no `accessibilityDisplayShould…` reads | 09 |
-| Settings window fixed 600×550 | `SettingsView` `.frame(width: 600, height: 550)` | 09 |
+| Settings page switch takes 40–120 ms on first build (target < 16 ms) | AppKit-backed controls cost 2–8 ms each to build; options in [settings-performance.md](settings-performance.md) | open decision (ADR 0012) |
+| "Overlay Animations" only ever affected the Scroll Mode highlight; now named for that on Settings → Scrolling | `ScrollModeController` is the only reader of `animationsEnabled` | 09 (Reduce Motion for all overlays) |
+| VIM picker names and the Action Palette's own strings are English only | `VIMTypes.displayName`, `ActionOverlayView` not in the String Catalog | 10 |
 
 ## P2 — hygiene (Paket [10](../release-1.0/10-codebase-hygiene-swift6.md), after 02–08)
 
@@ -74,7 +76,7 @@ of *bound* keys are taken by design (left ⌥ types them).
   `UserSettings.shared` / `MouseController.shared` used despite DI.
 - Swift 5 language mode; per the earlier audits, Swift 6 complete checking fails in `Core/AccessibilityManager.swift`
   and some test conformances (not re-run for these docs).
-- German comments/strings in code (`MouseController`, `UserSettings`, `ScrollSettingsView`).
+- German comments/strings in code (`MouseController`, `UserSettings`).
 - `EventTapMainRelay` is `@unchecked Sendable` with a `@MainActor weak var` (pattern kept from the invalidation relay).
 - `EventTapManager` mode functions are main-side glue around a router that decides first; the four VIM exit blocks and
   the `EventTapMasks` mouse branch in the main path (tests, VIM hosting) are candidates for cleanup.

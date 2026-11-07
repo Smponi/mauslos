@@ -388,7 +388,7 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   and `G`/`gg` (±50,000 px).
 - **Sign convention (inconsistent, [Paket 08](docs/release-1.0/08-scroll-semantics-settings.md)):** Scroll Mode
   treats positive `dy` as "up" (`k` = +1, `u` = +500, `gg` = +50,000). The `MouseAction.scrollUp` vector is
-  `dy −1`. `ScrollSettingsView` compensates by listing `.scrollDown` under "Scroll Up". The default `B` key is bound
+  `dy −1`. Settings → Keys compensates by listing `.scrollDown` under "Scroll Up". The default `B` key is bound
   to `.scrollUp` (label "Scroll Up") and posts the same sign as Scroll Mode's `j` ("down"). Which direction content
   actually moves with natural scrolling on/off is **unverified** live.
 
@@ -418,6 +418,8 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   controller reconcile + hint preparation invalidation) and `.debugOverlaySettingChanged` → presentation refresh.
 - **DI gaps:** modes receive `SettingsProviding`, but `Logger`,
   `MouselessRuntimePresentation`, `VIMIndicatorWindow` and the app delegate read `UserSettings.shared` directly.
+- **Settings UI facade:** `SettingsStore` (ADR 0012) mirrors values into `@Observable` properties for the Settings
+  window and re-reads on `objectWillChange`. Fresh-install values live once in `UserSettings.Default`.
 - `@AppStorage` outside SwiftUI views does not reliably publish changes; the target model (`@Observable` + typed
   persistence) is [Paket 10](docs/release-1.0/10-codebase-hygiene-swift6.md) / [ADR 0007](docs/decisions/0007-settings-persistence.md).
 
@@ -432,8 +434,13 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
 - **Grid:** SwiftUI Liquid Glass cells with per-column tints; layouts cached by exact screen size × columns × rows
   ([grid-layout-cache.md](docs/grid-layout-cache.md)).
 - **FeedbackHUD:** non-focusable glass HUD for "no clickable elements" / scan failure, announced to VoiceOver.
-- **Menu bar:** template SF Symbol per `MenuBarStatus` (active / paused / needs permission), text + symbol in the
-  popover, key hints only for bound actions.
+- **Menu bar:** template SF Symbol per `MenuBarStatus` (active / paused / needs permission / failed), following
+  `MouselessStatusModel` through observation. `MenuBarPopoverController` builds the popover's hosting controller on
+  open and releases it on close; the content sizes the popover and updates in place (switch, cards, key caps,
+  menu-style commands). [ADR 0012](docs/decisions/0012-settings-and-menu-bar-design.md).
+- **Settings window** (`App/SettingsWindowManager.swift`, `UI/Settings/`): `NavigationSplitView` with task-based pages
+  and search, one page built at a time, resizable, frame + last page restored. Views read `SettingsStore`
+  (`@Observable` facade, write-through to `UserSettings`). Exists only while open.
 - **Debug overlay** (`UI/StatusOverlay.swift`): default off; shows mode and last actions when enabled.
 
 ## 11. VIM (experimental)
@@ -499,7 +506,7 @@ mouseless/
 ├── ActionMode/     palette controller, nonactivating panel, search worker/ranking  (contract: ActionMode.md)
 ├── ScrollMode/     scroll-area selection, validation, highlight
 ├── VIM/            experimental state machine, secure-focus monitor, indicator
-├── UI/             settings tabs, setup guide (Onboarding/), menu bar, feedback HUD, debug overlay
+├── UI/             Settings/ (window pages, store, search), MenuBar/ (popover), setup guide (Onboarding/), feedback HUD, debug overlay
 ├── Assets.xcassets placeholder app icon (docs/app-icon.md)
 └── Localizable.xcstrings  en + de
 mouselessTests/     unit + integration tests, TestSupport/

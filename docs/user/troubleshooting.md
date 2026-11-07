@@ -39,16 +39,16 @@ Mouseless reacts only when exactly the activation keys are held. With the defaul
   instead — by design.
 - `⌘⌥I`, `⌘⌥V`, `⌃⌥←` (Rectangle, Magnet) always reach their app, because ⌘ or ⌃ is held too.
 - Using **Control + Option**? Window managers (Rectangle, Magnet) and VoiceOver share it; their `⌃⌥` + bound letter
-  goes to Mouseless. Switch to right ⌥ or **Control + Shift** in Settings → General → Activation.
+  goes to Mouseless. Switch to right ⌥ or **Control + Shift** in Settings → Activation.
 - Turned on *Activate even when other modifiers are held*? Then `⌘⌥I` and friends are captured again — turn it off.
-- Settings → Controls marks a binding with ⚠︎ when, with an either-side activation, it would type a character or dead
+- Settings → Keys marks a binding with ⚠︎ when, with an either-side activation, it would type a character or dead
   key in your layout or is a common shortcut.
 
 ## Tapping ⌥ does not show hints
 
 - Use the **right** ⌥ (the left one never counts with the default). The setup guide's key check shows which key it
   sees.
-- Tap quickly (under ~0.2 s, adjustable in Settings → General → Activation → *Tap length*) and press nothing else.
+- Tap quickly (under ~0.2 s, adjustable in Settings → Activation → *Tap Length*) and press nothing else.
 - A password field or Terminal with *Secure Keyboard Entry* blocks taps (see below).
 - Keyboard without a right ⌥, or a remapping tool that sends modifiers without left/right information: choose
   *Either side* or another combination.
@@ -57,7 +57,7 @@ Mouseless reacts only when exactly the activation keys are held. With the defaul
 
 This version switched to exact matching. If you used plain ⌥ before, it is now the right ⌥ only; any other
 combination you chose is kept. A one-time notice appears at launch and in the menu bar. To get the old behavior back:
-Settings → General → Activation → Side *Either side* and/or *Activate even when other modifiers are held*.
+Settings → Activation → *Which Side*: *Either Side*, and/or *Activate Even With Other Modifiers*.
 
 ## Nothing happens in a password field or Terminal
 
@@ -76,10 +76,10 @@ The `kCGSSessionSecureInputPID` value is the process ID; look it up in Activity 
 ## Hint Mode shows no labels, or too few
 
 - A short notice "no clickable elements" means the app exposed nothing usable. Use **Grid Mode** (hold right `⌥`, press `G`) there.
-- **Electron / Chromium apps** (VS Code, Slack, Discord, Obsidian, Chrome): keep *Settings → General → Enable
-  Electron App Support* on. The first scan wakes the app's accessibility tree; try again after a second.
-  *Experimental Heuristics* finds more targets in poorly labelled apps, with possible false positives.
-- Very deep UIs: raise *Scan Depth* (Settings → General → Hint Mode).
+- **Electron / Chromium apps** (VS Code, Slack, Discord, Obsidian, Chrome): keep *Settings → Advanced → Electron
+  App Support* on. The first scan wakes the app's accessibility tree; try again after a second.
+  *Find Hidden Buttons* (experimental, same page) finds more targets in poorly labelled apps, with possible false positives.
+- Very deep UIs: raise *Scan Depth* (Settings → Advanced).
 - Dock, menu bar extras, Notification Center and the desktop are not scanned — Grid Mode works there.
 
 ## An Electron/Chromium app got slower or window snapping behaves oddly
@@ -114,7 +114,7 @@ and resume from the menu. A physical click also releases the button.
 
 ## Collecting logs
 
-Settings → General → Developer → **Enable Debug Logging**, pick a level, reproduce, then open Console.app and filter for
+Settings → Advanced → **Debug Logging**, pick a level, reproduce, then open Console.app and filter for
 `com.phil.mouseless`. Logs never contain UI text, typed keys or coordinates. *Show Debug Overlay* displays on screen
 whether Mouseless is active, the last action, its key code and the pointer position.
 

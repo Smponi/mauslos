@@ -25,6 +25,7 @@ Language: evergreen docs are English; reviews and the 1.0 work packages are Germ
 | [coordinate-systems.md](engineering/coordinate-systems.md) | anything mixing AX/CG and AppKit geometry, multi-display | current |
 | [pointer-motion.md](engineering/pointer-motion.md) | keyboard pointer speed/acceleration, motion clock, scroll ticks, click timing, measurements | current |
 | [input-pipeline.md](engineering/input-pipeline.md) | tap thread, router, effects, races, typing-latency measurement | current |
+| [settings-performance.md](engineering/settings-performance.md) | Settings window / menu bar popover build times, `SettingsStore`, measurement | current |
 | [glossary.md](engineering/glossary.md) | a term is unclear | current |
 | [known-issues.md](engineering/known-issues.md) | triage, planning; maps issues → packages | current |
 

@@ -92,7 +92,27 @@ struct KeyboardLayout {
     }
 
     /// Upper-cased base character of a key, or nil when it types nothing visible (space, return, F-keys…).
+    /// Cached per layout snapshot: Settings and the menu bar ask for the same few dozen keys on every render.
     func label(for keyCode: UInt16) -> String? {
+        if let cached = labelCache.labels[keyCode] {
+            return cached
+        }
+        let label = uncachedLabel(for: keyCode)
+        labelCache.labels[keyCode] = .some(label)
+        return label
+    }
+
+    // MARK: - Private
+
+    /// Shared by copies of one snapshot; a new layout (input source switch) starts empty.
+    private final class LabelCache {
+        var labels: [UInt16: String?] = [:]
+    }
+
+    private let data: CFData
+    private let labelCache = LabelCache()
+
+    private func uncachedLabel(for keyCode: UInt16) -> String? {
         guard case let .character(string) = translate(keyCode, forDisplay: true),
               !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else {
@@ -100,10 +120,6 @@ struct KeyboardLayout {
         }
         return string.uppercased()
     }
-
-    // MARK: - Private
-
-    private let data: CFData
 
     private func withLayout(_ body: (UnsafePointer<UCKeyboardLayout>) -> OSStatus) -> OSStatus {
         guard let bytes = CFDataGetBytePtr(data) else {

@@ -70,6 +70,34 @@ class UserSettings: ObservableObject, SettingsProviding {
         }
     }
 
+    /// Fresh-install values. The `@AppStorage` declarations below and Settings → "Restore Defaults" both read
+    /// them, so a default is written down once.
+    enum Default {
+        static let pointerSpeed = PointerSpeed.defaultValue
+        static let pointerAcceleration = true
+        static let hintCharacters = "asdfghjkl"
+        /// 30, not lower: Electron apps nest deeply.
+        static let hintScanningDepth = 30
+        static let gridRightClickModifier = ModifierKey.shift
+        static let loggingEnabled = false
+        static let loggingLevel = LogLevel.info.rawValue
+        static let showDebugOverlay = false
+        static let scrollSpeed = 5.0
+        static let scrollAcceleration = true
+        static let scrollAccelerationMax = 3.0
+        static let actionModeIncludeSystemMenu = false
+        static let actionModeShowHintLabels = true
+        static let actionModeIncludeMenuBar = true
+        static let hintLabelScale = 0.85
+        static let modeEnabled = true
+        static let electronAccessibilityEnabled = true
+        static let experimentalHeuristicsEnabled = false
+        static let animationsEnabled = true
+        static let activationMatchPolicy = ActivationMatchPolicy.exact
+        static let tapToShowHints = true
+        static let activationTapThreshold = ActivationGestureDetector.defaultTapThreshold
+    }
+
     static let shared = UserSettings()
 
     /// Fresh-install key mapping (physical key codes; labels follow the active layout via `KeyCodeHelper`).
@@ -86,61 +114,65 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     // --- Einstellungen ---
     /// Points per second (ADR 0009). Migration v3 converts the old `cursorSpeed` (points per 16-ms tick).
-    @AppStorage("pointerSpeed", store: .mouseless) var pointerSpeed = PointerSpeed.defaultValue
-    @AppStorage("pointerAcceleration", store: .mouseless) var pointerAcceleration = true
-    @AppStorage("hintCharacters", store: .mouseless) var hintCharacters = "asdfghjkl"
+    @AppStorage("pointerSpeed", store: .mouseless) var pointerSpeed = Default.pointerSpeed
+    @AppStorage("pointerAcceleration", store: .mouseless) var pointerAcceleration = Default.pointerAcceleration
+    @AppStorage("hintCharacters", store: .mouseless) var hintCharacters = Default.hintCharacters
 
-    /// Hint Tiefe (30 default wegen Electron-Apps mit tiefer Verschachtelung)
-    @AppStorage("hintScanningDepth", store: .mouseless) var hintScanningDepth = 30
+    @AppStorage("hintScanningDepth", store: .mouseless) var hintScanningDepth = Default.hintScanningDepth
 
     /// Grid Mode Settings
-    @AppStorage("gridRightClickModifier", store: .mouseless) var gridRightClickModifierRaw: Int = ModifierKey.shift
-        .rawValue
+    @AppStorage("gridRightClickModifier", store: .mouseless) var gridRightClickModifierRaw: Int = Default
+        .gridRightClickModifier.rawValue
 
     // Logging Settings (opt-in)
-    @AppStorage("loggingEnabled", store: .mouseless) var loggingEnabled = false
-    @AppStorage("loggingLevel", store: .mouseless) var loggingLevel: Int = LogLevel.info.rawValue
-    @AppStorage("showDebugOverlay", store: .mouseless) var showDebugOverlay = false
+    @AppStorage("loggingEnabled", store: .mouseless) var loggingEnabled = Default.loggingEnabled
+    @AppStorage("loggingLevel", store: .mouseless) var loggingLevel: Int = Default.loggingLevel
+    @AppStorage("showDebugOverlay", store: .mouseless) var showDebugOverlay = Default.showDebugOverlay
 
     // Scroll Settings
-    @AppStorage("scrollSpeed", store: .mouseless) var scrollSpeed = 5.0
-    @AppStorage("scrollAcceleration", store: .mouseless) var scrollAcceleration = true
-    @AppStorage("scrollAccelerationMax", store: .mouseless) var scrollAccelerationMax = 3.0
+    @AppStorage("scrollSpeed", store: .mouseless) var scrollSpeed = Default.scrollSpeed
+    @AppStorage("scrollAcceleration", store: .mouseless) var scrollAcceleration = Default.scrollAcceleration
+    @AppStorage("scrollAccelerationMax", store: .mouseless) var scrollAccelerationMax = Default.scrollAccelerationMax
 
-    // Action Mode Settings
-    @AppStorage("actionModeIncludeSystemMenu", store: .mouseless) var actionModeIncludeSystemMenu = false
-    @AppStorage("actionModeShowHintLabels", store: .mouseless) var actionModeShowHintLabels = true
-    @AppStorage("actionModeIncludeMenuBar", store: .mouseless) var actionModeIncludeMenuBar = true
+    /// Action Mode Settings
+    @AppStorage("actionModeIncludeSystemMenu", store: .mouseless) var actionModeIncludeSystemMenu = Default
+        .actionModeIncludeSystemMenu
+    @AppStorage("actionModeShowHintLabels", store: .mouseless) var actionModeShowHintLabels = Default
+        .actionModeShowHintLabels
+    @AppStorage("actionModeIncludeMenuBar", store: .mouseless) var actionModeIncludeMenuBar = Default
+        .actionModeIncludeMenuBar
 
     /// Hint Label Settings
-    @AppStorage("hintLabelScale", store: .mouseless) var hintLabelScale = 0.85
+    @AppStorage("hintLabelScale", store: .mouseless) var hintLabelScale = Default.hintLabelScale
 
     // Mode Enable/Disable
-    @AppStorage("hintModeEnabled", store: .mouseless) var hintModeEnabled = true
-    @AppStorage("gridModeEnabled", store: .mouseless) var gridModeEnabled = true
-    @AppStorage("actionModeEnabled", store: .mouseless) var actionModeEnabled = true
-    @AppStorage("scrollModeEnabled", store: .mouseless) var scrollModeEnabled = true
+    @AppStorage("hintModeEnabled", store: .mouseless) var hintModeEnabled = Default.modeEnabled
+    @AppStorage("gridModeEnabled", store: .mouseless) var gridModeEnabled = Default.modeEnabled
+    @AppStorage("actionModeEnabled", store: .mouseless) var actionModeEnabled = Default.modeEnabled
+    @AppStorage("scrollModeEnabled", store: .mouseless) var scrollModeEnabled = Default.modeEnabled
 
     // Electron/Chromium Support
     // Enables AXManualAccessibility for Electron apps (VS Code, Discord, etc.)
     // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
-    @AppStorage("electronAccessibilityEnabled", store: .mouseless) var electronAccessibilityEnabled = true
+    @AppStorage("electronAccessibilityEnabled", store: .mouseless) var electronAccessibilityEnabled = Default
+        .electronAccessibilityEnabled
 
     /// Experimental Heuristics for poorly-accessible apps (Obsidian, etc.)
     /// Detects clickable elements via size/DOM patterns when standard AX fails
-    @AppStorage("experimentalHeuristicsEnabled", store: .mouseless) var experimentalHeuristicsEnabled = false
+    @AppStorage("experimentalHeuristicsEnabled", store: .mouseless) var experimentalHeuristicsEnabled = Default
+        .experimentalHeuristicsEnabled
 
     /// Animations
-    @AppStorage("animationsEnabled", store: .mouseless) var animationsEnabled = true
+    @AppStorage("animationsEnabled", store: .mouseless) var animationsEnabled = Default.animationsEnabled
 
     // Activation (ADR 0008)
     @AppStorage(
         SettingsMigration.Key.activationMatchPolicy,
         store: .mouseless
-    ) var activationMatchPolicy: ActivationMatchPolicy = .exact
-    @AppStorage("tapActivationShowsHints", store: .mouseless) var tapToShowHints = true
-    @AppStorage("activationTapThreshold", store: .mouseless) var activationTapThreshold = ActivationGestureDetector
-        .defaultTapThreshold
+    ) var activationMatchPolicy: ActivationMatchPolicy = Default.activationMatchPolicy
+    @AppStorage("tapActivationShowsHints", store: .mouseless) var tapToShowHints = Default.tapToShowHints
+    @AppStorage("activationTapThreshold", store: .mouseless) var activationTapThreshold = Default
+        .activationTapThreshold
     /// One-time "activation changed" notice for upgraded installs (`SettingsMigration` v2); empty when none.
     @AppStorage(SettingsMigration.Key.activationChangeNotice, store: .mouseless) var activationChangeNoticeRaw = ""
 

@@ -52,26 +52,24 @@ struct KeyRecorder: View {
     let label: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        LabeledContent {
             HStack(spacing: 6) {
-                Text(label)
-                Spacer()
                 ForEach(keys, id: \.self) { keyCode in
                     BoundKeyChip(
                         label: KeyCodeHelper.character(for: keyCode, in: layoutMonitor.layout),
                         warning: warning(for: keyCode)
                     ) {
-                        settings.removeKey(keyCode)
+                        store.removeKey(keyCode)
                     }
                 }
                 addButton
                 resetButton
             }
+        } label: {
+            Text(label)
             if let warning = keys.lazy.compactMap(warning(for:)).first {
                 Label(warning.message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
                     .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .confirmationDialog(
@@ -83,13 +81,13 @@ struct KeyRecorder: View {
             }),
             titleVisibility: .visible
         ) {
-            Button("Replace") {
+            Button(String(localized: "Replace")) {
                 if let pendingConflict {
-                    settings.assignKey(pendingConflict.keyCode, to: action)
+                    store.assignKey(pendingConflict.keyCode, to: action)
                 }
                 pendingConflict = nil
             }
-            Button("Cancel", role: .cancel) {
+            Button(String(localized: "Cancel"), role: .cancel) {
                 pendingConflict = nil
             }
         } message: {
@@ -100,10 +98,10 @@ struct KeyRecorder: View {
             isPresented: $confirmingReset,
             titleVisibility: .visible
         ) {
-            Button("Restore Default") {
-                settings.resetKeybindings(for: action)
+            Button(String(localized: "Restore Default")) {
+                store.resetKeybindings(for: action)
             }
-            Button("Cancel", role: .cancel) {}
+            Button(String(localized: "Cancel"), role: .cancel) {}
         }
         .onDisappear {
             if isRecording {
@@ -119,26 +117,18 @@ struct KeyRecorder: View {
         let owner: MouseAction
     }
 
-    @ObservedObject private var settings = UserSettings.shared
+    @Environment(SettingsStore.self) private var store
     @ObservedObject private var layoutMonitor = KeyboardLayoutMonitor.shared
     @ObservedObject private var recorder = KeyRecordingCoordinator.shared
     @State private var pendingConflict: PendingConflict?
     @State private var confirmingReset = false
 
     private var keys: [UInt16] {
-        settings.keys(for: action)
+        store.keys(for: action)
     }
 
     private var isRecording: Bool {
         recorder.recordingAction == action
-    }
-
-    private var isDefault: Bool {
-        KeyMapEditor.isDefault(action, in: settings.keyMapping, defaults: UserSettings.defaultKeyMapping)
-    }
-
-    private var resetConflicts: [UInt16: MouseAction] {
-        KeyMapEditor.resetConflicts(for: action, in: settings.keyMapping, defaults: UserSettings.defaultKeyMapping)
     }
 
     private var conflictTitle: String {
@@ -146,13 +136,15 @@ struct KeyRecorder: View {
             return ""
         }
         let key = KeyCodeHelper.character(for: pendingConflict.keyCode, in: layoutMonitor.layout)
-        return String(localized: "“\(key)” is assigned to “\(pendingConflict.owner.label)”. Use it for “\(label)”?")
+        return String(
+            localized: "“\(key)” is assigned to “\(pendingConflict.owner.localizedName)”. Use it for “\(label)”?"
+        )
     }
 
     private var resetTitle: String {
-        let taken = resetConflicts
+        let taken = store.resetConflicts(for: action)
             .sorted { $0.key < $1.key }
-            .map { "\(KeyCodeHelper.character(for: $0.key, in: layoutMonitor.layout)) (\($0.value.label))" }
+            .map { "\(KeyCodeHelper.character(for: $0.key, in: layoutMonitor.layout)) (\($0.value.localizedName))" }
             .joined(separator: ", ")
         return String(localized: "Restoring the default also takes \(taken).")
     }
@@ -171,73 +163,131 @@ struct KeyRecorder: View {
                 Image(systemName: "plus")
             }
         }
-        .buttonStyle(.bordered)
-        .tint(isRecording ? .accentColor : nil)
-        .help(keys.isEmpty ? "Add a key" : "Add another key")
-        .accessibilityLabel(isRecording ? "Recording key for \(label). Press Escape to cancel." :
-            "Add key for \(label)")
+        .buttonStyle(KeyRecorderButtonStyle(isActive: isRecording))
+        .help(keys.isEmpty ? String(localized: "Add a key") : String(localized: "Add another key"))
+        .accessibilityLabel(isRecording
+            ? String(localized: "Recording key for \(label). Press Escape to cancel.")
+            : String(localized: "Add key for \(label)"))
     }
 
     @ViewBuilder private var resetButton: some View {
-        if !isDefault {
+        if !store.isDefault(action) {
             Button {
-                if resetConflicts.isEmpty {
-                    settings.resetKeybindings(for: action)
+                if store.resetConflicts(for: action).isEmpty {
+                    store.resetKeybindings(for: action)
                 } else {
                     confirmingReset = true
                 }
             } label: {
                 Image(systemName: "arrow.uturn.backward")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 22)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .help("Restore default keys")
-            .accessibilityLabel("Restore default keys for \(label)")
+            .buttonStyle(.plain)
+            .help(String(localized: "Restore default keys"))
+            .accessibilityLabel(String(localized: "Restore default keys for \(label)"))
         }
     }
 
     private func warning(for keyCode: UInt16) -> KeyBindingWarning? {
-        KeyBindingAdvisor.warning(for: keyCode, activation: settings.activationModifiers, layout: layoutMonitor.layout)
+        KeyBindingAdvisor.warning(for: keyCode, activation: store.activationModifiers, layout: layoutMonitor.layout)
     }
 
     private func record(_ keyCode: UInt16) {
-        if let owner = KeyMapEditor.conflict(assigning: keyCode, to: action, in: settings.keyMapping) {
+        if let owner = store.conflict(assigning: keyCode, to: action) {
             pendingConflict = PendingConflict(keyCode: keyCode, owner: owner)
         } else {
-            settings.assignKey(keyCode, to: action)
+            store.assignKey(keyCode, to: action)
         }
+    }
+}
+
+// MARK: - KeyRecorderButtonStyle
+
+/// Drawn in SwiftUI instead of an AppKit bordered button: the Keys page has one per action, and each `NSButton`
+/// adds about a millisecond to building the page.
+private struct KeyRecorderButtonStyle: ButtonStyle {
+    let isActive: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.medium))
+            .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .frame(minWidth: 22, minHeight: 22)
+            .padding(.horizontal, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.secondary))
+            )
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Rectangle())
     }
 }
 
 // MARK: - BoundKeyChip
 
+/// A bound key drawn as a key cap, with a remove button.
 private struct BoundKeyChip: View {
     let label: String
     let warning: KeyBindingWarning?
     let remove: () -> Void
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             if warning != nil {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .imageScale(.small)
+                    .accessibilityHidden(true)
             }
             Text(label)
-                .font(.system(.body, design: .rounded).weight(.semibold))
-                .monospacedDigit()
+                .font(.system(.body, design: .rounded).weight(.medium))
             Button(action: remove) {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.secondary)
                     .imageScale(.small)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Remove \(label)")
+            .accessibilityLabel(String(localized: "Remove \(label)"))
         }
-        .padding(.horizontal, 8)
+        .frame(minWidth: 26)
+        .padding(.horizontal, 7)
         .padding(.vertical, 3)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+        .background(.background, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+        .shadow(color: .primary.opacity(0.12), radius: 0, y: 1)
         .help(warning?.message ?? "")
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+}
+
+// MARK: - MouseAction + localizedName
+
+extension MouseAction {
+    /// User-facing name in Settings and dialogs.
+    var localizedName: String {
+        switch self {
+        case .moveUp: String(localized: "Move Up")
+        case .moveDown: String(localized: "Move Down")
+        case .moveLeft: String(localized: "Move Left")
+        case .moveRight: String(localized: "Move Right")
+        case .click: String(localized: "Click")
+        case .rightClick: String(localized: "Right Click")
+        case .doubleClick: String(localized: "Double Click")
+        // Scroll Mode semantics: `.scrollDown` moves content toward the top (Paket 08). Names match the Keys page.
+        case .scrollUp: String(localized: "Scroll Down")
+        case .scrollDown: String(localized: "Scroll Up")
+        case .scrollLeft: String(localized: "Scroll Left")
+        case .scrollRight: String(localized: "Scroll Right")
+        case .dragToggle: String(localized: "Toggle Drag")
+        case .hintMode: String(localized: "Hint Mode")
+        case .gridMode: String(localized: "Grid Mode")
+        case .actionMode: String(localized: "Action Palette")
+        case .scrollMode: String(localized: "Scroll Mode")
+        case .hintModeDrag: String(localized: "Hint Mode (Drag)")
+        case .gridModeDrag: String(localized: "Grid Mode (Drag)")
+        }
     }
 }

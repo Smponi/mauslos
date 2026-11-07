@@ -48,7 +48,7 @@ deep links and Finder. (Downloading the app and macOS's own Gatekeeper/notarizat
 
 ## Logs
 
-- **Debug logging is off by default.** When you enable it (Settings → General → Developer), messages go to the macOS
+- **Debug logging is off by default.** When you enable it (Settings → Advanced → Diagnostics), messages go to the macOS
   unified log (Console.app) on your Mac. They contain mode changes, counts and durations — never UI text, typed
   characters, menu paths, identifiers or coordinates.
 - Independent of that switch, Mouseless emits performance markers (signposts) and count-only scan metrics to the unified

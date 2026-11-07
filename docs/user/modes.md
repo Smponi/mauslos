@@ -13,8 +13,8 @@ again to hide them.
 - Only the configured keys on their own open the layer: the left ⌥ types `€` `@` and accents, `⌘⌥I` / `⌃⌥←` reach
   their apps. Adding ⌘ or ⌃ while holding ends the layer (motion stops); adding ⇧ keeps it.
 - A key the layer used never "leaks": releasing ⌥ before the letter does not type the letter afterwards.
-- Settings → General → Activation: keys, side (either/left/right), tap on/off and tap length, and an expert switch
-  "Activate even when other modifiers are held" (the old behavior).
+- Settings → Activation: keys, side (either/left/right), tap on/off and tap length, and an expert switch
+  *Activate Even With Other Modifiers* (the old behavior).
 
 | Key | Action |
 |---|---|
@@ -27,7 +27,7 @@ again to hide them.
 | `A` | Action Mode |
 | `S` | Scroll Mode |
 
-Not bound by default, available in **Settings → Controls**: double click, toggle drag, Hint Mode (drag), Grid Mode
+Not bound by default, available in **Settings → Keys**: double click, toggle drag, Hint Mode (drag), Grid Mode
 (drag), scroll left/right. **Settings → Clicks** maps keys to other buttons (middle, 4, 5), double/triple clicks and
 modifier clicks.
 
@@ -36,14 +36,14 @@ modifier clicks.
   120 Hz), and hover effects and tooltips react as with a mouse.
 - **Precision:** while moving, add `⇧` (after the activation keys) for slow, fine movement — about one point per
   frame. Release `⇧` to speed up again.
-- Settings → General → Pointer: speed (Slow…Fast) and Acceleration (off = constant speed).
+- Settings → Pointer: speed (Slow…Fast) and Acceleration (off = constant speed).
 - Hint, Grid and Action move the pointer onto the target first and click a moment (20 ms) later, so menus and
   buttons that react to hovering are ready.
 - *Reduce Motion* does not change pointer movement: it is your input, not an animation.
 - Keys that are not bound still pass through while the activation keys are held, so other apps' shortcuts with
   unbound keys keep working.
 - *Scroll direction note:* the action called "Scroll Up" moves content the same way as Scroll Mode's `j` ("down").
-  Settings → Scroll lists the keys under swapped labels to compensate. Try both keys and use what feels right; a fix
+  Settings → Keys lists the scroll keys under swapped labels to compensate. Try both keys and use what feels right; a fix
   is planned.
 
 ## Hint Mode — click anything by its label
@@ -109,12 +109,12 @@ Hold right `⌥`, press `S`. Mouseless finds scrollable areas (lists, tables, te
 | your bound scroll keys | continuous |
 | `Esc`, `Space`, `Return` | leave Scroll Mode |
 
-Scrolling speeds up the longer you hold (Settings → Scroll). The selected area is re-checked every two seconds; if it
+Scrolling speeds up the longer you hold (Settings → Scrolling). The selected area is re-checked every two seconds; if it
 disappears or you switch apps, the mode ends. Finding no area ends the mode silently.
 
 ## VIM Mode — experimental, off by default
 
-Settings → VIM → *Enable Experimental VIM Mode*. Not ready for daily use: it can trigger actions twice.
+Settings → VIM Mode → *Enable Experimental VIM Mode*. Not ready for daily use: it can trigger actions twice.
 
 - Starts in **Insert**: keys type normally.
 - `⌥Esc` (modifier configurable) → **Normal**: `h j k l` move the pointer; `Space` is the leader key —
