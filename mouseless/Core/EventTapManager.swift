@@ -104,6 +104,7 @@ class EventTapManager {
         clock: @escaping @Sendable () -> CFTimeInterval = CACurrentMediaTime,
         isSecureInputEnabled: @escaping @Sendable () -> Bool = { IsSecureEventInputEnabled() },
         effectScheduler: any InputEffectScheduling = MainQueueEffectScheduler(),
+        tapFactory: any EventTapFactory = SystemEventTapFactory(),
         settingsStore: UserDefaults = .mouseless,
         onActionExecuted: ((String, UInt16) -> Void)? = nil,
         onUnexpectedStop: (() -> Void)? = nil
@@ -121,6 +122,7 @@ class EventTapManager {
         self.clickPolicy = clickPolicy
         self.displayGeometry = displayGeometry
         self.settingsStore = settingsStore
+        self.tapFactory = tapFactory
         self.onActionExecuted = onActionExecuted
         self.onUnexpectedStop = onUnexpectedStop
         let relay = EventTapMainRelay(scheduler: effectScheduler)
@@ -192,8 +194,10 @@ class EventTapManager {
     let scrollController: ScrollModeControlling
     let interactionSession: InteractionSession
 
-    var eventTap: CFMachPort?
-    var runLoopSource: CFRunLoopSource?
+    let tapFactory: any EventTapFactory
+    var tapHost: EventTapHost?
+    /// Stopped hosts whose tap thread may still be winding down; joined by `drain()`.
+    var retiredTapHosts: [EventTapHost] = []
     var displayObserver: NSObjectProtocol?
     var settingsObserver: NSObjectProtocol?
     var isSnapshotRefreshScheduled = false
@@ -229,38 +233,15 @@ class EventTapManager {
         router.read(\.gesture)
     }
 
+    /// Installs the tap pair, enables it last, then reports running (Invariant 7).
     @discardableResult
     func start() -> Bool {
         guard !isRunning else {
             return true
         }
         synchronizeVIMController(allowActivation: false)
-        let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) |
-            (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.scrollWheel.rawValue) |
-            (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue) |
-            (1 << CGEventType.leftMouseDragged.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) |
-            (1 << CGEventType.otherMouseDown.rawValue)
-        eventTap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: eventMask,
-            callback: { _, type, event, refcon in
-                guard let refcon else {
-                    return Unmanaged.passUnretained(event)
-                }
-                let relay = Unmanaged<EventTapMainRelay>.fromOpaque(refcon).takeUnretainedValue()
-                return MainActor.assumeIsolated {
-                    guard let manager = relay.manager else {
-                        return Unmanaged.passUnretained(event)
-                    }
-                    return manager.handleEvent(type: type, event: event)
-                }
-            },
-            userInfo: Unmanaged.passUnretained(mainRelay).toOpaque()
-        )
-
-        guard let tap = eventTap else {
+        refreshRoutingSnapshot()
+        guard installTapHost(hosting: preferredHosting) else {
             logError(
                 .eventTap,
                 "CGEvent tap creation failed — check Accessibility + Input Monitoring in System Settings"
@@ -268,16 +249,7 @@ class EventTapManager {
             quiesce(reason: InteractionSession.CleanupReason.eventTapFailure)
             return false
         }
-        CFMachPortSetInvalidationCallBack(tap) { _, info in
-            guard let info else {
-                return
-            }
-            Unmanaged<EventTapMainRelay>.fromOpaque(info).takeUnretainedValue().receiveInvalidation()
-        }
-        runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), runLoopSource, .commonModes)
         synchronizeVIMController()
-        CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
         observeSettingsChanges()
         observeDisplayChanges()
@@ -291,15 +263,7 @@ class EventTapManager {
 
     @discardableResult
     func quiesce(reason: InteractionSession.CleanupReason) -> MouselessInputQuiesceResult {
-        if let tap = eventTap {
-            CFMachPortSetInvalidationCallBack(tap, nil)
-            CGEvent.tapEnable(tap: tap, enable: false)
-        }
-        if let src = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), src, .commonModes)
-        }
-        eventTap = nil
-        runLoopSource = nil
+        removeTapHost()
         stopObservingDisplayChanges()
         stopObservingSettingsChanges()
         isRunning = false
@@ -334,6 +298,11 @@ class EventTapManager {
     }
 
     func drain() async {
+        let hosts = retiredTapHosts
+        retiredTapHosts = []
+        for host in hosts {
+            await host.waitUntilStopped()
+        }
         let effects = drainingEffectTasks
         drainingEffectTasks = []
         for task in effects {
@@ -371,6 +340,7 @@ extension EventTapManager: MouselessInputControlling {
 
     func settingsDidChange() async {
         refreshRoutingSnapshot()
+        rehostTapIfNeeded()
         hintController.invalidatePreparation()
         synchronizeVIMController()
         let retiredVIMControllers = drainingVIMControllers

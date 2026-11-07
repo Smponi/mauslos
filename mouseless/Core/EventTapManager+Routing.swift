@@ -18,9 +18,7 @@ extension EventTapManager {
         guard let reason = TapDisableReason(type) else {
             return false
         }
-        if let tap = eventTap {
-            CGEvent.tapEnable(tap: tap, enable: true)
-        }
+        tapHost?.context.reenableKeyboardTap()
         router.tapWasDisabled(reason)
         drainInputEffects()
         return true
@@ -41,7 +39,7 @@ extension EventTapManager {
             vimController = makeVIMController()
             vimController?.delegate = self
         }
-        if allowActivation, isRunning || eventTap != nil, !isVIMControllerActive, let vimController {
+        if allowActivation, isRunning || tapHost != nil, !isVIMControllerActive, let vimController {
             vimController.activate()
             isVIMControllerActive = true
         }
