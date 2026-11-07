@@ -220,6 +220,16 @@ custom_rules:
     message: "Use UserDefaults.mouseless / @AppStorage(key, store: .mouseless) (ADR 0010)"
     severity: error
 
+  # Gate tests run on whatever displays the machine has; reading them makes a test pass or fail with the monitor
+  # setup (ADR 0010). Use ActionModeDesktop.fixture / DisplayGeometry(appKitFrames:). Opt-in measurements may.
+  hermetic_test_displays:
+    name: "Hermetic Test Displays"
+    included: "/mouselessTests/"
+    excluded: "/mouselessTests/PerformanceAuditTests"
+    regex: 'ScreenGeometry\.current|NSScreen\.(screens|main)\b'
+    message: "Gate tests must not read real displays; use ActionModeDesktop.fixture or DisplayGeometry(appKitFrames:)"
+    severity: error
+
   # Mark deprecated patterns
   deprecated_cgfloat_random:
     name: "Deprecated CGFloat Random"

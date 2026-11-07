@@ -69,11 +69,12 @@ final class ActionStreamingTests: XCTestCase {
     func testOpeningAndStreamingDoNotHighlightUntilUserSearchesOrNavigates() async throws {
         let previousWindows = Set(NSApplication.shared.windows.map(\.windowNumber))
         let access = StreamingActionAccess()
+        let desktop = ActionModeDesktop.fixture
         let controller = ActionModeController(
             settings: MockSettings(),
             access: access,
             workspace: StreamingWorkspace(),
-            desktop: .fixture
+            desktop: desktop
         )
         controller.activate()
         defer { controller.shutdown() }
@@ -81,7 +82,9 @@ final class ActionStreamingTests: XCTestCase {
         await access.emit([target], complete: false)
         try await waitUntil { controller.filteredItems.count == 1 }
         let frame = try XCTUnwrap(target.frame)
-        let display = try XCTUnwrap(ScreenGeometry.current.nearestDisplay(to: GlobalRect(global: frame).center))
+        // The controller lays its overlays out on the fixture desktop, so look the display up there too — the real
+        // screens would only match while the main display happens to be fixture-sized.
+        let display = try XCTUnwrap(desktop.displays().nearestDisplay(to: GlobalRect(global: frame).center))
         // One overlay window per display: sample the one covering the target.
         let window = try XCTUnwrap(NSApplication.shared.windows.first {
             $0 is HintOverlayWindow && !previousWindows.contains($0.windowNumber)
