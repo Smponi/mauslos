@@ -14,7 +14,8 @@ final class ActionModeTaskDrainTests: XCTestCase {
             settings: UserSettings.shared,
             access: access,
             workspace: NoApplicationProvider(),
-            searchCoordinator: search
+            searchCoordinator: search,
+            desktop: .fixture
         )
         let drainState = ActionDrainState()
 
@@ -120,7 +121,7 @@ private final class ActionDrainState {
 // MARK: - NoApplicationProvider
 
 @MainActor
-private struct NoApplicationProvider: WorkspaceApplicationProviding {
+private struct NoApplicationProvider: HermeticWorkspace {
     func frontmostApplication() -> RunningApplicationSnapshot? {
         nil
     }

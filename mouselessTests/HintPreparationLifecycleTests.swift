@@ -297,7 +297,7 @@ private final class PreparationTestMonitor: HintPreparationMonitoring {
 // MARK: - PreparationTestWorkspace
 
 @MainActor
-private struct PreparationTestWorkspace: WorkspaceApplicationProviding {
+private struct PreparationTestWorkspace: HermeticWorkspace {
     func frontmostApplication() -> RunningApplicationSnapshot? {
         RunningApplicationSnapshot(pid: 42, bundleIdentifier: "test.preparation")
     }

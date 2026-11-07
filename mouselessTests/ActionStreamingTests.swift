@@ -12,12 +12,17 @@ final class ActionStreamingTests: XCTestCase {
         for (keyCode, contextMenu) in [(UInt16(36), false), (36, true), (76, false), (76, true)] {
             let access = StreamingActionAccess()
             let mouse = MockMouseController()
-            let controller = ActionModeController(access: access, workspace: StreamingWorkspace(), mouse: mouse)
+            let controller = ActionModeController(
+                access: access,
+                workspace: StreamingWorkspace(),
+                mouse: mouse,
+                desktop: .fixture
+            )
             controller.activate()
             defer { controller.shutdown() }
             await access.emit([actionTarget("File.swift")], complete: true)
             await controller.drain()
-            let window = try XCTUnwrap(NSApp.keyWindow as? ActionOverlayWindow)
+            let window = try XCTUnwrap(controller.overlayWindow)
             let characters = keyCode == 76 ? "\u{3}" : "\r"
             let event = try XCTUnwrap(NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: contextMenu ? .shift : [], timestamp: 0,
@@ -40,12 +45,12 @@ final class ActionStreamingTests: XCTestCase {
     @MainActor
     func testNativeNavigationAndEscape() async throws {
         let access = StreamingActionAccess()
-        let controller = ActionModeController(access: access, workspace: StreamingWorkspace())
+        let controller = ActionModeController(access: access, workspace: StreamingWorkspace(), desktop: .fixture)
         controller.activate()
         defer { controller.shutdown() }
         await access.emit([actionTarget("First"), actionTarget("Second")], complete: true)
         await controller.drain()
-        let window = try XCTUnwrap(NSApp.keyWindow as? ActionOverlayWindow)
+        let window = try XCTUnwrap(controller.overlayWindow)
         let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
         editor.doCommand(by: #selector(NSResponder.moveDown(_:)))
         XCTAssertEqual(controller.selectedIndex, 1)
@@ -64,7 +69,12 @@ final class ActionStreamingTests: XCTestCase {
     func testOpeningAndStreamingDoNotHighlightUntilUserSearchesOrNavigates() async throws {
         let previousWindows = Set(NSApplication.shared.windows.map(\.windowNumber))
         let access = StreamingActionAccess()
-        let controller = ActionModeController(settings: MockSettings(), access: access, workspace: StreamingWorkspace())
+        let controller = ActionModeController(
+            settings: MockSettings(),
+            access: access,
+            workspace: StreamingWorkspace(),
+            desktop: .fixture
+        )
         controller.activate()
         defer { controller.shutdown() }
         let target = actionTarget("Editor", text: true)
@@ -106,7 +116,8 @@ final class ActionStreamingTests: XCTestCase {
         let controller = ActionModeController(
             access: access,
             workspace: StreamingWorkspace(),
-            searchCoordinator: search
+            searchCoordinator: search,
+            desktop: .fixture
         )
         controller.activate()
         controller.updateQuery("file")
@@ -132,7 +143,12 @@ final class ActionStreamingTests: XCTestCase {
         for contextMenu in [false, true] {
             let access = StreamingActionAccess()
             let mouse = MockMouseController()
-            let controller = ActionModeController(access: access, workspace: StreamingWorkspace(), mouse: mouse)
+            let controller = ActionModeController(
+                access: access,
+                workspace: StreamingWorkspace(),
+                mouse: mouse,
+                desktop: .fixture
+            )
             controller.activate()
             await access.emit([actionTarget("File.swift")], complete: false)
             try await waitUntil { controller.filteredItems.count == 1 }
@@ -161,7 +177,8 @@ final class ActionStreamingTests: XCTestCase {
         let controller = ActionModeController(
             access: access,
             workspace: StreamingWorkspace(),
-            searchCoordinator: search
+            searchCoordinator: search,
+            desktop: .fixture
         )
         controller.activate()
         await access.emit([actionTarget("File.swift")], complete: false)
@@ -188,7 +205,12 @@ final class ActionStreamingTests: XCTestCase {
         for menu in [false, true] {
             let access = StreamingActionAccess(result: .staleTarget)
             let mouse = MockMouseController()
-            let controller = ActionModeController(access: access, workspace: StreamingWorkspace(), mouse: mouse)
+            let controller = ActionModeController(
+                access: access,
+                workspace: StreamingWorkspace(),
+                mouse: mouse,
+                desktop: .fixture
+            )
             controller.activate()
             await access.emit([actionTarget("Open", menu: menu)], complete: true)
             await controller.drain()
@@ -207,7 +229,8 @@ final class ActionStreamingTests: XCTestCase {
         let controller = ActionModeController(
             access: access,
             workspace: StreamingWorkspace(),
-            mouse: MockMouseController()
+            mouse: MockMouseController(),
+            desktop: .fixture
         )
         controller.activate()
         let file = actionTarget("File.swift")
@@ -230,7 +253,8 @@ final class ActionStreamingTests: XCTestCase {
         let controller = ActionModeController(
             access: access,
             workspace: StreamingWorkspace(),
-            mouse: MockMouseController()
+            mouse: MockMouseController(),
+            desktop: .fixture
         )
         controller.activate()
         await access.emit([actionTarget("File.swift")], complete: false)
@@ -253,7 +277,8 @@ final class ActionStreamingTests: XCTestCase {
         let controller = ActionModeController(
             access: access,
             workspace: StreamingWorkspace(),
-            mouse: MockMouseController()
+            mouse: MockMouseController(),
+            desktop: .fixture
         )
         controller.activate()
         await access.emit([actionTarget("File.swift")], complete: true)
@@ -272,18 +297,6 @@ final class ActionStreamingTests: XCTestCase {
     }
 
     // MARK: - Private
-
-    @MainActor
-    private func waitUntil(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock().now.advanced(by: .seconds(2))
-        while !condition(), ContinuousClock().now < deadline {
-            try await Task.sleep(for: .milliseconds(1))
-        }
-        XCTAssertTrue(condition())
-        if !condition() {
-            throw AccessibilityScanError.deadlineExceeded
-        }
-    }
 
     private func actionTarget(
         _ label: String, hint: String = "aaa", menu: Bool = false, text: Bool = false
@@ -309,7 +322,7 @@ final class ActionStreamingTests: XCTestCase {
 // MARK: - StreamingWorkspace
 
 @MainActor
-private struct StreamingWorkspace: WorkspaceApplicationProviding {
+private struct StreamingWorkspace: HermeticWorkspace {
     func frontmostApplication() -> RunningApplicationSnapshot? {
         RunningApplicationSnapshot(pid: 42, bundleIdentifier: "test.streaming")
     }

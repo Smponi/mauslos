@@ -156,8 +156,10 @@ final class ActionSearchPipelineTests: XCTestCase {
             settings: UserSettings.shared,
             access: ActionSearchSnapshotAccess(),
             workspace: ActionSearchApplicationProvider(),
-            searchCoordinator: coordinator
-        ) {}
+            searchCoordinator: coordinator,
+            queryDebounce: {},
+            desktop: .fixture
+        )
         defer { controller.deactivate() }
 
         controller.activate()
@@ -356,7 +358,7 @@ private actor ActionSearchSnapshotAccess: AccessibilityAccessing {
 // MARK: - ActionSearchApplicationProvider
 
 @MainActor
-private struct ActionSearchApplicationProvider: WorkspaceApplicationProviding {
+private struct ActionSearchApplicationProvider: HermeticWorkspace {
     func frontmostApplication() -> RunningApplicationSnapshot? {
         RunningApplicationSnapshot(pid: 7, bundleIdentifier: "test.actions")
     }

@@ -31,7 +31,8 @@ final class TargetSelectionRegressionTests: XCTestCase {
                 settings: MockSettings(),
                 access: scanner,
                 workspace: workspace,
-                mouse: mouse
+                mouse: mouse,
+                desktop: .fixture
             )
             action.activate()
             await action.drain()
@@ -113,7 +114,7 @@ final class TargetSelectionRegressionTests: XCTestCase {
 // MARK: - SelectionWorkspace
 
 @MainActor
-private struct SelectionWorkspace: WorkspaceApplicationProviding {
+private struct SelectionWorkspace: HermeticWorkspace {
     func frontmostApplication() -> RunningApplicationSnapshot? {
         RunningApplicationSnapshot(pid: 42, bundleIdentifier: "test.selection")
     }

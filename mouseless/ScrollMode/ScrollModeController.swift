@@ -203,7 +203,7 @@ final class ScrollModeController: ScrollModeControlling {
     private var validationTasks: [UUID: Task<Void, Never>] = [:]
 
     // Observers
-    private var appSwitchObserver: NSObjectProtocol?
+    private var appSwitchObserver: WorkspaceObservation?
     private var validationTimer: DispatchSourceTimer?
 
     // MARK: - Scan Results
@@ -340,11 +340,7 @@ final class ScrollModeController: ScrollModeControlling {
     // MARK: - App Switch Observer
 
     private func setupAppSwitchObserver() {
-        appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
+        appSwitchObserver = workspace.observeApplicationActivation { [weak self] in
             guard let self, isActive else {
                 return
             }
@@ -356,10 +352,8 @@ final class ScrollModeController: ScrollModeControlling {
     // MARK: - Cleanup
 
     private func teardownObservers() {
-        if let observer = appSwitchObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-            appSwitchObserver = nil
-        }
+        appSwitchObserver?.cancel()
+        appSwitchObserver = nil
         validationTimer?.cancel()
         validationTimer = nil
     }

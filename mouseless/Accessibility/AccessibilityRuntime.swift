@@ -14,6 +14,36 @@ nonisolated struct RunningApplicationSnapshot: Equatable {
 @MainActor
 protocol WorkspaceApplicationProviding {
     func frontmostApplication() -> RunningApplicationSnapshot?
+    /// Calls `handler` on the main actor whenever an application becomes active, until the observation is cancelled.
+    /// Modes cancel themselves on app switches; fakes decide when (or whether) that happens, so another app's
+    /// activation on a developer's desktop or a runner can never end a mode inside a test (ADR 0010).
+    func observeApplicationActivation(_ handler: @escaping @MainActor () -> Void) -> WorkspaceObservation
+}
+
+// MARK: - WorkspaceObservation
+
+/// Ends a workspace observation on `cancel()` or release.
+nonisolated final class WorkspaceObservation {
+    // MARK: - Lifecycle
+
+    init(onCancel: @escaping () -> Void = {}) {
+        self.onCancel = onCancel
+    }
+
+    deinit {
+        cancel()
+    }
+
+    // MARK: - Internal
+
+    func cancel() {
+        onCancel?()
+        onCancel = nil
+    }
+
+    // MARK: - Private
+
+    private var onCancel: (() -> Void)?
 }
 
 // MARK: - SystemWorkspaceApplicationProvider
@@ -28,6 +58,18 @@ struct SystemWorkspaceApplicationProvider: WorkspaceApplicationProviding {
             pid: application.processIdentifier,
             bundleIdentifier: application.bundleIdentifier
         )
+    }
+
+    func observeApplicationActivation(_ handler: @escaping @MainActor () -> Void) -> WorkspaceObservation {
+        let center = NSWorkspace.shared.notificationCenter
+        let token = center.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { handler() }
+        }
+        return WorkspaceObservation { center.removeObserver(token) }
     }
 }
 

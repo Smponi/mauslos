@@ -28,6 +28,26 @@ protocol ActionModeDelegate: AnyObject {
     func actionModeDidCancel()
 }
 
+// MARK: - ActionModeDesktop
+
+/// What Action Mode reads from the live desktop to place its windows. Tests pass a fixed desktop so results never
+/// depend on the attached displays or on which window holds keyboard focus (ADR 0010).
+struct ActionModeDesktop {
+    static var live: ActionModeDesktop {
+        ActionModeDesktop(
+            screenFrame: { ActionOverlayWindow.liveScreenFrame() },
+            displays: { ScreenGeometry.current },
+            presenter: SystemOverlayPresenter()
+        )
+    }
+
+    /// AppKit frame of the screen the search panel centers on; nil = no screen.
+    var screenFrame: () -> CGRect?
+    /// Display arrangement for the per-display hint overlays.
+    var displays: () -> DisplayGeometry
+    var presenter: any OverlayPresenting
+}
+
 // MARK: - ActionModeController
 
 @Observable
@@ -41,9 +61,11 @@ final class ActionModeController: ActionModeControlling {
         searchCoordinator: LatestActionSearchCoordinator? = nil,
         queryDebounce: @escaping QueryDebounce = {},
         mouse: (any MouseControlling)? = nil,
-        clickPolicy: ClickPolicy = .standard
+        clickPolicy: ClickPolicy = .standard,
+        desktop: ActionModeDesktop = .live
     ) {
         self.clickPolicy = clickPolicy
+        self.desktop = desktop
         self.settings = settings
         self.access = access ?? AccessibilityRuntime.shared.access
         self.workspace = workspace ?? AccessibilityRuntime.shared.workspace
@@ -67,6 +89,9 @@ final class ActionModeController: ActionModeControlling {
     var isLoading = true
     var scanMessage: String?
 
+    /// The search panel while the mode is active.
+    private(set) var overlayWindow: ActionOverlayWindow?
+
     func activate() {
         guard !isActive else {
             return
@@ -86,7 +111,10 @@ final class ActionModeController: ActionModeControlling {
         let application = workspace.frontmostApplication()
 
         // Show action overlay immediately with loading state
-        guard let window = ActionOverlayWindow(controller: self) else {
+        guard let window = ActionOverlayWindow(
+            controller: self, screenFrame: desktop.screenFrame(), presenter: desktop.presenter
+        )
+        else {
             // No display to present on: end the mode cleanly instead of crashing.
             cancel()
             return
@@ -259,7 +287,7 @@ final class ActionModeController: ActionModeControlling {
     private let mouse: any MouseControlling
     private let clickPolicy: ClickPolicy
 
-    private var overlayWindow: ActionOverlayWindow?
+    private let desktop: ActionModeDesktop
     private var hintOverlayWindow: HintOverlay? // Shows hints on every display
     private let access: any AccessibilityAccessing
     private let workspace: any WorkspaceApplicationProviding
@@ -270,7 +298,7 @@ final class ActionModeController: ActionModeControlling {
     private var debounceTask: Task<Void, Never>?
     private var effectTasks: [UUID: Task<Void, Never>] = [:]
     private var drainingTasks: [Task<Void, Never>] = []
-    private var appSwitchObserver: NSObjectProtocol?
+    private var appSwitchObserver: WorkspaceObservation?
     private var hintElements: [HintableElement] = []
     /// Pre-computed lowercased hint codes — avoids per-frame lowercased() calls
     private var hintLowerCodes: [String] = []
@@ -345,7 +373,7 @@ extension ActionModeController {
 
         if settings.actionModeShowHintLabels {
             if hintOverlayWindow == nil, !hintElements.isEmpty {
-                hintOverlayWindow = HintOverlay()
+                hintOverlayWindow = HintOverlay(geometry: desktop.displays)
             }
             lastHintQuery = nil
             lastSelectedHintCode = nil
@@ -423,21 +451,15 @@ extension ActionModeController {
     // MARK: - App Switch Observer
 
     private func setupAppSwitchObserver() {
-        appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
+        appSwitchObserver = workspace.observeApplicationActivation { [weak self] in
             // Auto-cancel when user switches apps
             self?.cancel()
         }
     }
 
     private func removeAppSwitchObserver() {
-        if let observer = appSwitchObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-            appSwitchObserver = nil
-        }
+        appSwitchObserver?.cancel()
+        appSwitchObserver = nil
     }
 }
 

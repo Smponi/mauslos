@@ -93,7 +93,7 @@ private actor FailingHintAccess: AccessibilityAccessing {
 // MARK: - HintWorkspace
 
 @MainActor
-private struct HintWorkspace: WorkspaceApplicationProviding {
+private struct HintWorkspace: HermeticWorkspace {
     let pid: pid_t
 
     func frontmostApplication() -> RunningApplicationSnapshot? {
