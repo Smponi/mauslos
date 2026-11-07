@@ -32,7 +32,7 @@ jobs:
 
   swift-style:
     name: SwiftLint, SwiftFormat
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +46,7 @@ jobs:
   build-test:
     name: Build, test, Release build
     needs: [static, swift-style]
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

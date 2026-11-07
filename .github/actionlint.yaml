@@ -1,0 +1,7 @@
+# actionlint configuration (read automatically by `bin/gate actions`).
+self-hosted-runner:
+  # GitHub-hosted, not self-hosted: the Xcode 27 image (macOS 27, Apple Silicon, GA 2026-10-15) is newer than the
+  # label list built into the pinned actionlint. Remove once ACTIONLINT_VERSION knows it.
+  labels:
+    - xcode-27
+    - xcode-27-xlarge

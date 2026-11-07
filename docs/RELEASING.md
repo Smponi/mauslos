@@ -34,7 +34,7 @@ turns it into GitHub release notes. The landing site itself is parked; only this
 
 ## Automated GitHub release
 
-Pushing a `v*` tag runs `.github/workflows/release.yml` on `macos-26`:
+Pushing a `v*` tag runs `.github/workflows/release.yml` on the `xcode-27` runner image:
 
 ```bash
 git tag -a vX.Y.Z -m "Release vX.Y.Z"

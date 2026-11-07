@@ -18,7 +18,7 @@ the review's (`7c4466e`) unless stated; symbols are given so they survive refact
 Fixed by Paket [11](../release-1.0/11-ci-and-docs.md) CI part ([ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)):
 CI is a gate (`bin/gate`, pinned tools, no `continue-on-error`), Release build + weekly TSan/ASan, deterministic tests
 (inert test host, private defaults suite, no desktop state in gate tests). Remaining: verify red/green on the real
-runner (testing guide § CI acceptance), set branch protection, pinned Xcode must exist on `macos-26`.
+runner (testing guide § CI acceptance), set branch protection, pinned Xcode must exist on the `xcode-27` runner image.
 
 Fixed by Paket 04 (merged in `f284bae`): debug overlay default off + migration, F/G/S default bindings, relaunch-free
 permission flow, setup guide with practice step, placeholder app icon, feedback HUD for empty/failed hint scans,

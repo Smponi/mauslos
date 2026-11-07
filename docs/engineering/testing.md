@@ -102,8 +102,10 @@ date". Sanitizers stay advisory (weekly, not per PR).
 (b) a test with `XCTFail("probe")` → `Build, test, Release build` red, the job summary lists the test, the
 `gate-results-*` artifact contains `Test.xcresult`. Revert both → all green. Then delete the branch.
 
-**Runner peculiarities (macos-26):** the pinned Xcode must be installed on the image — `bin/select-xcode` fails with
-the installed list otherwise (update `XCODE_VERSION`). Runners have a logged-in GUI session but no real user focus;
+**Runner peculiarities (`xcode-27` image, macOS 27, Apple Silicon):** since Xcode 27, GitHub keys macOS images by
+Xcode major (`runs-on: xcode-27`); `macos-26` only carries Xcode 26.x. When `XCODE_VERSION` moves to a new major, move
+`runs-on` in all three workflows with it. The pinned Xcode must be installed on the image — `bin/select-xcode` fails
+with the installed list otherwise (update `XCODE_VERSION`). Runners have a logged-in GUI session but no real user focus;
 gate tests do not need either. `ActionPanelFocusIntegrationTests` stays off in CI. No DerivedData cache: clean builds
 are cheap and a cache would cost as much as it saves. In a private repository macOS minutes count 10×: one push ≈
 two macOS jobs.
