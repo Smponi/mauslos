@@ -127,6 +127,7 @@ class EventTapManager {
         mainRelay = relay
         router = InputRoutingCore(
             effects: InputEffectQueue { relay.effectsReady() },
+            preparationActivity: hintController.preparationActivity ?? PreparationActivity(),
             clock: clock,
             isSecureInputEnabled: isSecureInputEnabled
         )

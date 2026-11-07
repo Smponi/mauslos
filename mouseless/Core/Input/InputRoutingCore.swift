@@ -23,10 +23,12 @@ nonisolated final class InputRoutingCore: Sendable {
 
     init(
         effects: InputEffectQueue,
+        preparationActivity: PreparationActivity = PreparationActivity(),
         clock: @escaping @Sendable () -> CFTimeInterval,
         isSecureInputEnabled: @escaping @Sendable () -> Bool
     ) {
         self.effects = effects
+        self.preparationActivity = preparationActivity
         self.clock = clock
         self.isSecureInputEnabled = isSecureInputEnabled
     }
@@ -34,6 +36,7 @@ nonisolated final class InputRoutingCore: Sendable {
     // MARK: - Internal
 
     let effects: InputEffectQueue
+    let preparationActivity: PreparationActivity
 
     // MARK: Event-tap thread (or main when VIM hosts the tap there)
 
@@ -51,17 +54,19 @@ nonisolated final class InputRoutingCore: Sendable {
         withRouter { $0.routeSuffix(input) }
     }
 
+    /// Gesture cancellation plus coalesced preparation revocation: only the first event of a burst queues
+    /// `.invalidatePreparation`; 1,000 scroll events cost one main hop and one preparation (ADR 0011).
     func noteMouse(_ input: MouseInput) {
-        withRouter { $0.noteMouse(input) }
+        withRouter { router in
+            router.noteMouse(input)
+            if input.changesTargets, preparationActivity.record() {
+                router.emit(.invalidatePreparation)
+            }
+        }
     }
 
     func tapWasDisabled(_ reason: TapDisableReason) {
         withRouter { $0.tapWasDisabled(reason) }
-    }
-
-    /// Queues an effect that is not a routing decision (coalesced preparation invalidation).
-    func post(_ effect: InputEffect) {
-        withRouter { $0.emit(effect) }
     }
 
     // MARK: MainActor

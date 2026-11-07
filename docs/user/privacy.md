@@ -22,7 +22,7 @@ Through the macOS Accessibility API, from the **frontmost app only**:
 When:
 
 - When you activate Hint, Action or Scroll Mode.
-- **In the background while Mouseless is active**: about 200 ms after you switch apps, a window or its content changes
+- **In the background while Mouseless is active**: about a quarter of a second after you switch apps, a window or its content changes
   (typing usually changes content), or you click or scroll, Mouseless pre-scans the frontmost app so Hint Mode opens instantly. The result stays in memory and
   is discarded on the next change or after 30 seconds.
 - Right before a click, to confirm the control is still there.

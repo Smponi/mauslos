@@ -252,7 +252,7 @@ sequenceDiagram
     participant S as AccessibilityScanner (AX queue)
     participant A as Frontmost app
     participant M as MouseController (main)
-    Note over P,S: idle: 200 ms after the last invalidation,<br/>pre-scan frontmost app, keep a PreparedHintScan ticket (≤ 30 s)
+    Note over P,S: idle: 250 ms of quiet (coalesced invalidation),<br/>pre-scan frontmost app, keep a PreparedHintScan ticket (≤ 30 s)
     K->>T: tap right ⌥ (flagsChanged down/up) — or hold + F
     T->>H: enterHintMode → activate()
     H->>P: pause(); scan(request)
@@ -275,7 +275,7 @@ sequenceDiagram
 Preparation ([contract](docs/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
 (window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, display/Space change,
 sleep/wake and settings changes **revoke** the current ticket (plain key presses do not, except through the AX
-notifications they cause); 200 ms of quiet starts
+notifications they cause); 250 ms of quiet (no invalidation, no mouse activity; coalesced, one timer) starts
 a new pre-scan. Epochs (`HintPreparationEpoch`, a `Mutex<UInt64>`) let an observer callback revoke commit authority
 synchronously, before its MainActor task runs. A ticket never authorizes a click; activation always refreshes the
 retained nodes and falls back to discovery on any mismatch.

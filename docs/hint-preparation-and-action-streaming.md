@@ -7,9 +7,16 @@
 The runtime starts `HintPreparationController` with the event tap. AX notifications of the frontmost app
 (window/layout/value/selection/focus/destroyed), app activation, mouse buttons/dragging, scroll, display/Space changes,
 sleep/wake and settings changes revoke its current ticket. Plain key presses are not an invalidation source themselves
-(only via the AX notifications they cause). After 200 ms
-without another invalidation, it observes the frontmost application and discovers candidates on the existing AX serial
-executor. No preparation is retained if observer registration fails. Other active modes pause speculative work.
+(only via the AX notifications they cause). After 250 ms of quiet — no invalidation and no mouse activity — it
+observes the frontmost application and discovers candidates on the existing AX serial executor.
+
+Invalidation is coalesced (Paket 06, [ADR 0011](decisions/0011-event-tap-thread.md)): every invalidation revokes the
+ticket at once (epochs), but only one quiet timer exists at a time; later invalidations just move its deadline.
+Mouse input never hops to main per event: the event-tap thread records it in `PreparationActivity` (a `Mutex`), and
+only the first event of a burst queues one `invalidatePreparation` effect. The quiet timer closes the burst. 1,000
+scroll events therefore cost one main hop and at most one preparation. Mouseless's own events
+(`MouselessEventMarker`) count only when they scroll; its own clicks and drag frames do not (a Hint-drag's own
+mouse-down must not cancel it). Pausing for an activation ends the burst, so the next mouse event revokes again. No preparation is retained if observer registration fails. Other active modes pause speculative work.
 There is no periodic full-tree scan. Disable/termination stops monitors, cancels work and drains the executor.
 
 `PreparedHintScan` exposes only an opaque UUID and a value preview. Live AX handles stay inside the scanner. One

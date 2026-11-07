@@ -29,10 +29,9 @@ extension EventTapManager {
         effectBatch.removeAll(keepingCapacity: true)
     }
 
-    /// Mouse input seen by the tap: the router may cancel the activation tap; hint preparation is revoked.
+    /// Mouse input seen by the tap: the router may cancel the activation tap and revoke preparation (coalesced).
     func noteMouseInput(_ input: MouseInput) {
         router.noteMouse(input)
-        router.post(.invalidatePreparation)
     }
 
     /// Runs `body` as one mode change: nested mode functions (entering Hint passes through `.inactive`) do not

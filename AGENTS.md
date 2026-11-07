@@ -124,7 +124,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Accessibility/AccessibilityScanStream.swift`, `PreparedHintScan.swift` | streaming snapshots; prepared-hint ticket |
 | | `Accessibility/AccessibilityScanInstrumentation.swift` | signposts + count-only logs |
 | HintMode | ★ `HintMode/HintModeDelegate.swift` | `HintModeController` + `HintModeDelegate` |
-| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, 200 ms debounce, epochs |
+| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, coalesced 250 ms quiet period (`PreparationActivity`), epochs |
 | | `HintMode/HintOverlayWindow.swift`, `HintOverlayDrawingView.swift`, `HintBadgeDrawing.swift` | AppKit/CoreText overlay (shared with Action) |
 | | `HintMode/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
 | | `HintMode/HintActivationInstrumentation.swift` | activation signposts |

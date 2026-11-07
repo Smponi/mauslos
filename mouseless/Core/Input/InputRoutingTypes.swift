@@ -123,20 +123,41 @@ nonisolated struct KeyInput: Equatable, Sendable {
 nonisolated struct MouseInput: Equatable, Sendable {
     // MARK: - Lifecycle
 
-    init(isSynthetic: Bool, timestamp: UInt64 = 0) {
+    init(kind: Kind = .button, isSynthetic: Bool, timestamp: UInt64 = 0) {
+        self.kind = kind
         self.isSynthetic = isSynthetic
         self.timestamp = timestamp
     }
 
-    init(event: CGEvent) {
-        self.init(isSynthetic: MouselessEventMarker.isMarked(event), timestamp: event.timestamp)
+    init(type: CGEventType, event: CGEvent) {
+        let kind: Kind =
+            switch type {
+            case .scrollWheel: .scroll
+            case .leftMouseDragged: .drag
+            default: .button
+            }
+        self.init(kind: kind, isSynthetic: MouselessEventMarker.isMarked(event), timestamp: event.timestamp)
     }
 
     // MARK: - Internal
 
+    enum Kind: Equatable, Sendable {
+        case button
+        case drag
+        case scroll
+    }
+
+    var kind: Kind
     /// Posted by Mouseless itself (`MouselessEventMarker`): output, not user input.
     var isSynthetic: Bool
     var timestamp: UInt64
+
+    /// Revokes hint preparation. User input always; own output only when it scrolls content — own clicks and
+    /// drag frames end in a mode exit (which resumes preparation) or AX notifications, and an own mouse-down
+    /// must not cancel the Hint-drag that posted it.
+    var changesTargets: Bool {
+        !isSynthetic || kind == .scroll
+    }
 }
 
 // MARK: - TapDisableReason

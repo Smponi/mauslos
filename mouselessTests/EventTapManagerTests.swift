@@ -41,7 +41,7 @@ final class EventTapManagerTests: XCTestCase {
         XCTAssertEqual(fixture.hint.resumePreparationCallCount, 1)
     }
 
-    func testMouseInputInvalidatesHintsWithoutConsumingTheEvent() throws {
+    func testMouseInputInvalidatesHintsOncePerBurstWithoutConsumingTheEvent() throws {
         let fixture = makeFixture()
         fixture.manager.isRunning = true
         let event = try XCTUnwrap(CGEvent(source: nil))
@@ -55,7 +55,7 @@ final class EventTapManagerTests: XCTestCase {
         ] {
             XCTAssertNotNil(fixture.manager.handleEvent(type: type, event: event))
         }
-        XCTAssertEqual(fixture.hint.invalidatePreparationCallCount, 6)
+        XCTAssertEqual(fixture.hint.invalidatePreparationCallCount, 1, "one burst, one revocation")
     }
 
     func testModifierKeyFlagsAreCorrect() {
@@ -473,5 +473,38 @@ extension EventTapManagerTests {
         XCTAssertEqual(fixture.manager.mode, .command)
         XCTAssertEqual(fixture.manager.movementVectors.count, 1)
         fixture.manager.stopMotion()
+    }
+}
+
+// MARK: - Mouse input coalescing
+
+extension EventTapManagerTests {
+    func testThousandScrollEventsRevokePreparationOnce() throws {
+        let fixture = makeFixture()
+        fixture.manager.isRunning = true
+        let event = try XCTUnwrap(CGEvent(source: nil))
+        for _ in 0..<1000 {
+            XCTAssertNotNil(fixture.manager.handleEvent(type: .scrollWheel, event: event))
+        }
+        XCTAssertEqual(fixture.hint.invalidatePreparationCallCount, 1)
+
+        // The quiet timer closes the burst; the next event revokes again.
+        let activity = fixture.manager.router.preparationActivity
+        XCTAssertTrue(activity.settleIfQuiet(quietPeriod: 0, at: .max))
+        _ = fixture.manager.handleEvent(type: .scrollWheel, event: event)
+        XCTAssertEqual(fixture.hint.invalidatePreparationCallCount, 2)
+    }
+
+    func testOwnClicksAndDragFramesNeverRevokeButOwnScrollDoes() throws {
+        let fixture = makeFixture()
+        fixture.manager.isRunning = true
+        let event = try XCTUnwrap(CGEvent(source: nil))
+        MouselessEventMarker.mark(event)
+        for type in [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp] {
+            _ = fixture.manager.handleEvent(type: type, event: event)
+        }
+        XCTAssertEqual(fixture.hint.invalidatePreparationCallCount, 0, "a Hint-drag must not cancel itself")
+        _ = fixture.manager.handleEvent(type: .scrollWheel, event: event)
+        XCTAssertEqual(fixture.hint.invalidatePreparationCallCount, 1, "own scrolling moves the targets")
     }
 }

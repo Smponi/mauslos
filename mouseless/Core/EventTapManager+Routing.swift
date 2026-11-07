@@ -108,7 +108,7 @@ extension EventTapManager {
             return .passThrough
         }
         if EventTapMasks.isMouse(type) {
-            noteMouseInput(MouseInput(event: event))
+            noteMouseInput(MouseInput(type: type, event: event))
             return .passThrough
         }
         guard let input = KeyInput(type: type, event: event) else {

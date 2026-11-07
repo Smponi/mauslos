@@ -20,6 +20,8 @@ protocol HintModeControlling: AnyObject {
     func pausePreparation()
     func resumePreparation()
     func invalidatePreparation()
+    /// Mouse activity the event tap records off main; nil = the manager keeps its own (tests).
+    var preparationActivity: PreparationActivity? { get }
     func handleChar(_ char: Character) -> Bool
     func handleBackspace() -> Bool
     func handleActionKey() -> Bool
@@ -49,4 +51,8 @@ extension HintModeControlling {
     func resumePreparation() {}
     func invalidatePreparation() {}
     func drain() async {}
+
+    var preparationActivity: PreparationActivity? {
+        nil
+    }
 }
