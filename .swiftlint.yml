@@ -10,6 +10,8 @@ included:
 
 excluded:
   - landing
+  - build
+  - .tools
   - .build
   - DerivedData
   - Pods

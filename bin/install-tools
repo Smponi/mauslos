@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Install the pinned gate tools (tools/versions.env) into .tools/bin of this checkout. Nothing global.
+# Every download is checked against its pinned SHA-256; a mismatch aborts.
+#
+# Usage: bin/install-tools [swiftlint] [swiftformat] [shellcheck] [actionlint]   (default: all for this OS)
+# Afterwards bin/gate uses .tools/bin automatically. In GitHub Actions the directory is added to GITHUB_PATH.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=../tools/versions.env
+source "$root/tools/versions.env"
+
+tools_dir="$root/.tools"
+bin_dir="$tools_dir/bin"
+mkdir -p "$bin_dir"
+
+os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+arch="$(uname -m)"
+case "$arch" in
+    arm64 | aarch64) arch_key=arm64 ;;
+    x86_64 | amd64) arch_key=x86_64 ;;
+    *)
+        echo "Unsupported architecture: $arch" >&2
+        exit 1
+        ;;
+esac
+platform="${os}_${arch_key}"
+
+log() { printf '==> %s\n' "$*"; }
+
+sha256_of() {
+    if command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{ print $1 }'
+    else
+        sha256sum "$1" | awk '{ print $1 }'
+    fi
+}
+
+# download <url> <sha256> <destination>
+download() {
+    local url="$1" expected="$2" destination="$3"
+    if [[ -z "$expected" ]]; then
+        echo "No pinned SHA-256 for $url (tools/versions.env)" >&2
+        exit 1
+    fi
+    curl --fail --silent --show-error --location --retry 3 --output "$destination" "$url"
+    local actual
+    actual="$(sha256_of "$destination")"
+    if [[ "$actual" != "$expected" ]]; then
+        echo "Checksum mismatch for $url" >&2
+        echo "  expected $expected" >&2
+        echo "  actual   $actual" >&2
+        rm -f "$destination"
+        exit 1
+    fi
+}
+
+# installed <binary> <version-substring>: true when .tools/bin already has that version
+installed() {
+    [[ -x "$bin_dir/$1" ]] && "$bin_dir/$1" "${@:3}" 2>/dev/null | grep -qF "$2"
+}
+
+install_swiftlint() {
+    [[ "$os" == darwin ]] || { log "swiftlint: macOS only, skipped"; return; }
+    if installed swiftlint "$SWIFTLINT_VERSION" version; then
+        log "swiftlint $SWIFTLINT_VERSION already installed"
+        return
+    fi
+    local work
+    work="$(mktemp -d)"
+    download "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip" \
+        "$SWIFTLINT_SHA256" "$work/swiftlint.zip"
+    unzip -q -o "$work/swiftlint.zip" -d "$work/out"
+    install -m 0755 "$work/out/swiftlint" "$bin_dir/swiftlint"
+    rm -rf "$work"
+    log "swiftlint $("$bin_dir/swiftlint" version)"
+}
+
+install_swiftformat() {
+    [[ "$os" == darwin ]] || { log "swiftformat: macOS only, skipped"; return; }
+    if installed swiftformat "$SWIFTFORMAT_VERSION" --version; then
+        log "swiftformat $SWIFTFORMAT_VERSION already installed"
+        return
+    fi
+    local work
+    work="$(mktemp -d)"
+    download "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat.zip" \
+        "$SWIFTFORMAT_SHA256" "$work/swiftformat.zip"
+    unzip -q -o "$work/swiftformat.zip" -d "$work/out"
+    install -m 0755 "$work/out/swiftformat" "$bin_dir/swiftformat"
+    rm -rf "$work"
+    log "swiftformat $("$bin_dir/swiftformat" --version)"
+}
+
+install_shellcheck() {
+    if installed shellcheck "$SHELLCHECK_VERSION" --version; then
+        log "shellcheck $SHELLCHECK_VERSION already installed"
+        return
+    fi
+    local sha_var="SHELLCHECK_SHA256_${platform}" asset_arch work
+    asset_arch="$([[ "$arch_key" == arm64 ]] && echo aarch64 || echo x86_64)"
+    work="$(mktemp -d)"
+    download "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.${os}.${asset_arch}.tar.xz" \
+        "${!sha_var:-}" "$work/shellcheck.tar.xz"
+    tar -xJf "$work/shellcheck.tar.xz" -C "$work"
+    install -m 0755 "$work/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" "$bin_dir/shellcheck"
+    rm -rf "$work"
+    log "shellcheck $SHELLCHECK_VERSION"
+}
+
+install_actionlint() {
+    if installed actionlint "$ACTIONLINT_VERSION" -version; then
+        log "actionlint $ACTIONLINT_VERSION already installed"
+        return
+    fi
+    local sha_var="ACTIONLINT_SHA256_${platform}" asset_arch work
+    asset_arch="$([[ "$arch_key" == arm64 ]] && echo arm64 || echo amd64)"
+    work="$(mktemp -d)"
+    download "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_${os}_${asset_arch}.tar.gz" \
+        "${!sha_var:-}" "$work/actionlint.tar.gz"
+    tar -xzf "$work/actionlint.tar.gz" -C "$work"
+    install -m 0755 "$work/actionlint" "$bin_dir/actionlint"
+    rm -rf "$work"
+    log "actionlint $ACTIONLINT_VERSION"
+}
+
+tools=("$@")
+if [[ ${#tools[@]} -eq 0 ]]; then
+    tools=(swiftlint swiftformat shellcheck actionlint)
+fi
+for tool in "${tools[@]}"; do
+    case "$tool" in
+        swiftlint | swiftformat | shellcheck | actionlint) "install_$tool" ;;
+        *)
+            echo "Unknown tool: $tool" >&2
+            exit 64
+            ;;
+    esac
+done
+
+if [[ -n "${GITHUB_PATH:-}" ]]; then
+    echo "$bin_dir" >> "$GITHUB_PATH"
+fi

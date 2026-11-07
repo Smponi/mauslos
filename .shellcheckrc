@@ -1,0 +1,4 @@
+# shellcheck config for bin/gate shell step and actionlint (ADR 0010)
+# Resolve `# shellcheck source=` directives relative to the script, follow sourced files.
+source-path=SCRIPTDIR
+external-sources=true

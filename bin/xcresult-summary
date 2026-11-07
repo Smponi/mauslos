@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Summarize an .xcresult bundle: real counts, every failure, every skip (Markdown).
+
+Usage: bin/xcresult-summary <bundle.xcresult> [--title TITLE]
+Exit status: 0 = tests ran and none failed; 1 = failures, no tests executed, or unreadable bundle.
+Reads only `xcrun xcresulttool get test-results summary|tests` (Xcode 16+ JSON).
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+
+
+def xcresult(kind: str, path: str) -> dict:
+    output = subprocess.run(
+        ["xcrun", "xcresulttool", "get", "test-results", kind, "--path", path],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return json.loads(output)
+
+
+def skipped_tests(tree: dict) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+
+    def walk(node: dict) -> None:
+        if node.get("nodeType") == "Test Case" and node.get("result") == "Skipped":
+            reasons = [child.get("name", "") for child in node.get("children", [])]
+            found.append((node.get("nodeIdentifier", node.get("name", "?")), reasons[0] if reasons else ""))
+        for child in node.get("children", []):
+            walk(child)
+
+    for node in tree.get("testNodes", []):
+        walk(node)
+    return found
+
+
+def one_line(text: str, limit: int = 300) -> str:
+    text = " ".join(text.split()).replace("|", "\\|")
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args:
+        print(__doc__, file=sys.stderr)
+        return 64
+    path = args[0]
+    title = args[args.index("--title") + 1] if "--title" in args else "Tests"
+
+    try:
+        summary = xcresult("summary", path)
+    except (subprocess.CalledProcessError, json.JSONDecodeError, FileNotFoundError) as error:
+        print(f"### {title}: ❌ no readable results\n\n`{path}`: {error}")
+        return 1
+
+    total = summary.get("totalTestCount", 0)
+    passed = summary.get("passedTests", 0)
+    failed = summary.get("failedTests", 0)
+    skipped = summary.get("skippedTests", 0)
+    expected_failures = summary.get("expectedFailures", 0)
+    ok = summary.get("result") == "Passed" and failed == 0 and total > 0
+
+    print(f"### {title}: {'✅ passed' if ok else '❌ failed'}\n")
+    print("| Total | Passed | Failed | Skipped | Expected failures |")
+    print("|---:|---:|---:|---:|---:|")
+    print(f"| {total} | {passed} | {failed} | {skipped} | {expected_failures} |\n")
+    if total == 0:
+        print("**No tests executed** — the test bundle did not load or nothing was selected.\n")
+
+    failures = summary.get("testFailures", [])
+    if failures:
+        print("#### Failures\n")
+        print("| Test | Message |")
+        print("|---|---|")
+        for failure in failures:
+            name = failure.get("testIdentifierString") or failure.get("testName", "?")
+            print(f"| `{name}` | {one_line(failure.get('failureText', ''))} |")
+        print()
+
+    if skipped:
+        try:
+            skips = skipped_tests(xcresult("tests", path))
+        except (subprocess.CalledProcessError, json.JSONDecodeError):
+            skips = []
+        if skips:
+            print(f"<details><summary>Skipped (opt-in) — {len(skips)}</summary>\n")
+            for name, reason in skips:
+                print(f"- `{name}` — {one_line(reason, 160)}")
+            print("\n</details>\n")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
