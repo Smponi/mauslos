@@ -1,0 +1,41 @@
+# Thread and Address Sanitizer runs of the full test suite (ADR 0010). Not per push: each run costs two macOS jobs
+# (billed at 10× Linux minutes in private repositories). Weekly on the default branch, or on demand.
+name: Sanitizers
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanitizers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sanitizer:
+    name: ${{ matrix.step }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [tsan, asan]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select pinned Xcode
+        run: bin/select-xcode
+      - name: Gate (${{ matrix.step }})
+        run: bin/gate ${{ matrix.step }}
+      - name: Upload results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.step }}-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/gate/*.xcresult
+            build/gate/*.log
+          retention-days: 14
+          if-no-files-found: ignore
