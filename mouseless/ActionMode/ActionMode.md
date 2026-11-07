@@ -109,9 +109,12 @@ The text delegate handles only palette commands (Return, Shift+Return, navigatio
 Marked text retains priority for candidate navigation and confirmation. Losing key focus or switching apps cancels the
 palette. Closing it releases keyboard focus before validated target execution.
 
-Regression coverage: native Cmd+A and replacement, Unicode editing, undo/redo, selection and marked-text preservation,
-Return/Shift+Return execution, navigation/cancellation, and event-tap passthrough. The app-hosted XCTest target runs
-serially: concurrent test hosts compete for the same system keyboard focus and cancel each other's panels.
+Regression coverage: native Cmd+A and replacement, Unicode editing, undo/redo routing, clipboard commands (private
+pasteboard), selection and marked-text preservation, Return/Shift+Return execution, navigation/cancellation, losing key
+focus and app switches cancelling, and event-tap passthrough. Gate tests never take real focus: the controller gets an
+`ActionModeDesktop` (screen frame, displays, `OverlayPresenting`) and app switches through its workspace; tests use
+`ActionModeDesktop.fixture`. Real key focus, AppKit's undo notifications and the general pasteboard are checked by the
+opt-in `ActionPanelFocusIntegrationTests` ([testing guide](../../docs/engineering/testing.md)).
 
 AppKit contracts: [nonactivating panels](https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel)
 and [text command delegation](https://developer.apple.com/documentation/appkit/nscontroltexteditingdelegate/control(_:textview:docommandby:)).

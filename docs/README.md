@@ -20,7 +20,7 @@ Language: evergreen docs are English; reviews and the 1.0 work packages are Germ
 
 | Doc | Read when | Status |
 |---|---|---|
-| [testing.md](engineering/testing.md) | writing/running tests, fakes, opt-in measurements | current |
+| [testing.md](engineering/testing.md) | writing/running tests, the gate, CI, hermeticity, flakes, opt-in suites | current |
 | [debugging.md](engineering/debugging.md) | logs, signposts, debug overlay, AX dumper, resetting state | current |
 | [coordinate-systems.md](engineering/coordinate-systems.md) | anything mixing AX/CG and AppKit geometry, multi-display | current |
 | [pointer-motion.md](engineering/pointer-motion.md) | keyboard pointer speed/acceleration, motion clock, scroll ticks, click timing, measurements | current |
@@ -31,7 +31,7 @@ Language: evergreen docs are English; reviews and the 1.0 work packages are Germ
 
 [Index](decisions/README.md): 0001 sandbox off · 0002 event tap on main · 0003 AX actor + custom executor ·
 0004 ad-hoc signing · 0005 VIM default-off · 0006 AppKit hint overlay · 0007 settings persistence ·
-0008 activation model · 0009 pointer geometry and motion. Status: current.
+0008 activation model · 0009 pointer geometry and motion · 0010 CI gate and test hermeticity. Status: current.
 
 ## Subsystem contracts
 
@@ -82,7 +82,7 @@ older audits are historical.
 
 - Behavior or API change → update the doc that owns it in the same commit; new cross-cutting doc → `read_when` line
   + row here.
-- Run `bin/check-doc-refs` (also a CI job). It checks relative links, anchors, repo paths and Swift file names in all
+- Run `bin/check-doc-refs` (part of `bin/gate`). It checks relative links, anchors, repo paths and Swift file names in all
   current docs; `--all` includes historical folders.
 - Prefer symbol names over line numbers (lines rot). Line numbers only as evidence in reviews/packages.
 - Don't edit historical docs except for a banner pointing to the current truth.

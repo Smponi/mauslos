@@ -8,7 +8,7 @@ Guidance for Claude Code in this repository. Personal preferences first; all tec
 Start: say hi + 1 motivating line.
 Work style: telegraph; noun-phrases ok; drop grammar; min tokens.
 
-- Before handoff: run full gate (lint/format/tests/docs — see AGENTS.md § Build).
+- Before handoff: run full gate `bin/gate` (lint/format/docs/scripts/tests/Release build — see AGENTS.md § Build).
 - Keep it observable (logs, panes, tails).
 - Release: read `docs/RELEASING.md` (or find best checklist if missing).
 - Reminder: check `~/.profile` for missing env keys (e.g. `SPARKLE_PRIVATE_KEY_FILE`); Sparkle keys live in
@@ -19,7 +19,7 @@ Work style: telegraph; noun-phrases ok; drop grammar; min tokens.
 - Need upstream file: stage in `/tmp/`, then cherry-pick; never overwrite tracked.
 - Subagents: read the `subagent.md` guide under `docs/` if present (not in this repo today).
 - Editor: `code <path>`.
-- CI: `gh run list/view` (rerun/fix til green) — but CI is not a real gate yet, see AGENTS.md § CI reality.
+- CI: `gh run list/view` (fix til green; never rerun a red check hoping for luck) — CI = `bin/gate`, see AGENTS.md § CI reality.
 - Prefer end-to-end verify; if blocked, say what's missing.
 - New deps: quick health check (recent releases/commits, adoption).
 - Web: search early; quote exact errors; prefer 2024–2025 sources.

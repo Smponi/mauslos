@@ -377,8 +377,9 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
 
 `Core/UserSettings.swift` — `class UserSettings: ObservableObject, SettingsProviding`, singleton `UserSettings.shared`.
 
-- **Persistence:** scalar settings are `@AppStorage` properties in `UserDefaults.standard` (domain
-  `com.phil.mouseless`). Structured settings are JSON blobs: `keyMapping` (`[UInt16: MouseAction]`, physical key
+- **Persistence:** scalar settings are `@AppStorage(…, store: .mouseless)` properties. `UserDefaults.mouseless` is
+  `.standard` (domain `com.phil.mouseless`) in the app and a private suite in the test host (`App/LaunchContext.swift`,
+  [ADR 0010](docs/decisions/0010-ci-gate-and-test-hermeticity.md)); lint forbids the standard store in app code. Structured settings are JSON blobs: `keyMapping` (`[UInt16: MouseAction]`, physical key
   codes, several keys per action), `modeClickConfigData`, `vimModeConfigData` (through `VIMModeConfigStoring`).
   Activation: `activationModifierFlags` (generic mask) + `activationModifierSide`, plus `activationMatchPolicy`,
   `tapActivationShowsHints`, `activationTapThreshold`. These are `@Published` mirrors saved by explicit

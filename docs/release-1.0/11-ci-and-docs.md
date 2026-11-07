@@ -33,7 +33,18 @@
 ## Akzeptanzkriterien
 
 - [ ] Absichtlich eingebauter Lint-Fehler / fehlschlagender Test färbt CI rot (in Wegwerf-PR verifiziert).
-- [ ] Release-Konfiguration wird in CI gebaut; TSan-Job (nightly ok).
-- [ ] Ein Skript `bin/check-doc-refs` prüft, dass in Markdown genannte `*.swift`-Dateien existieren; läuft in CI.
+  *Stand 2026-11-07:* lokal belegt — `bin/gate lint format` mit `print()`-Probe und Format-Probe → Exit 1,
+  `bin/gate lint test` mit `XCTFail`-Probe → Exit 1, Fehlschlag im Summary. CI-Läufe sind aus der Agent-Session
+  nicht lesbar; Abnahme auf dem Runner: [testing.md § CI](../engineering/testing.md#ci).
+- [x] Release-Konfiguration wird in CI gebaut (`bin/gate release` im Job „Build, test, Release build“); TSan- und
+  ASan-Job wöchentlich + manuell (`sanitizers.yml`), lokal grün (374 Tests, 0 Fehler).
+- [x] Ein Skript `bin/check-doc-refs` prüft, dass in Markdown genannte `*.swift`-Dateien existieren; läuft in CI
+  (`bin/gate docs`).
+- [x] CI-Gate echt: kein `continue-on-error`, Tool-Versionen gepinnt (`tools/versions.env`, SHA-256), Xcode gepinnt,
+  Shellcheck + actionlint, echte Reports aus `xcresult`, `bin/gate` = lokale Ein-Befehl-Variante
+  ([ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)).
+- [x] Testsuite deterministisch: Ursachen der Action-Flakes gemessen (gesperrter Bildschirm / fehlender Key-Fokus,
+  App-Wechsel beliebiger Apps), hermetische Seams, Test-Host ohne AppDelegate und mit privater Defaults-Suite;
+  10+ Läufe ohne Fehlschlag inkl. Sperre, CPU-Überlast, Chaos-App-Wechsel, laufender installierter App.
 - [ ] Nutzer-Doku (`docs/user/`) mit Quick Start + Troubleshooting + Privacy; README verlinkt.
 - [ ] CLAUDE.md/AGENTS.md korrigiert (und synchron).

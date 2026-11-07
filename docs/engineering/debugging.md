@@ -75,4 +75,9 @@ tccutil reset Accessibility com.phil.mouseless         # permission
 open mouseless.app --args -MouselessForceOnboarding YES -MouselessOnboardingStep practice
 ```
 
+If an old sandbox container `~/Library/Containers/com.phil.mouseless` exists (template era), `defaults` reads and
+writes *that* instead of the app's real `~/Library/Preferences/com.phil.mouseless.plist`; check with
+`plutil -p ~/Library/Preferences/com.phil.mouseless.plist` and remove the stale container first. Test runs never touch
+either (private suite, [ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)).
+
 Onboarding steps for `-MouselessOnboardingStep`: `welcome`, `permission`, `shortcut`, `practice`, `done`.

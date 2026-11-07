@@ -1,44 +1,112 @@
 # Testing guide
 
-> read_when: writing or running tests, adding a fake, running measurements or real-app harnesses.
+> read_when: running the gate, changing CI, writing or running tests, adding a fake, chasing a flaky test, running
+> measurements or real-app harnesses.
 
-## Run
+## The gate
 
 ```bash
-# Everything (what the local gate means)
-xcodebuild test -scheme mouseless -destination 'platform=macOS'
+bin/gate                 # everything CI checks, in CI order (~1 min warm)
+bin/gate lint format     # single steps: tools lint format docs shell actions test release tsan asan
+bin/install-tools        # pinned SwiftLint/SwiftFormat/shellcheck/actionlint into .tools/bin (checksummed)
+```
 
-# One class / one method
-xcodebuild test -scheme mouseless -destination 'platform=macOS' \
+`bin/gate` is the definition of green ([ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)): CI jobs run
+`bin/gate <steps>` and nothing else. Versions: `tools/versions.env` (one source; SwiftLint/SwiftFormat must match
+exactly, Xcode is a warning locally and an error in CI). Output lands in `build/gate/` (`Test.xcresult`, `*.log`);
+`bin/xcresult-summary build/gate/Test.xcresult` prints counts, failures and skips. The test step also fails when the
+run changed `~/Library/Preferences/com.phil.mouseless.plist` (inconclusive, warning only, while an installed
+Mouseless runs). Hung tests fail after 60 s (`-test-timeouts-enabled`).
+
+## Run single tests
+
+```bash
+xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
   -only-testing:mouselessTests/EventTapManagerTests
-xcodebuild test -scheme mouseless -destination 'platform=macOS' \
+xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
   -only-testing:mouselessTests/EventTapManagerTests/testMouseInputInvalidatesHintsWithoutConsumingTheEvent
-
-# Without a signing identity (what CI does)
-xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 ```
 
 List methods with `grep -n "func test" mouselessTests/<File>.swift`.
 
-After Paket 05: 54 Swift files, 360 test methods, of which 13 are opt-in and skip by default.
+After Paket 11: 57 Swift files, 374 test methods, of which 18 are opt-in and skip by default.
 
 ### Things to know before you run
 
-- **App-hosted tests.** `mouselessTests` runs inside `mouseless.app` (`TEST_HOST`). The scheme disables parallel
-  testing on purpose: Action-panel tests take real keyboard focus and concurrent hosts cancel each other.
-- **Shared defaults domain.** The host uses `UserDefaults.standard` of `com.phil.mouseless` — the same domain as an
-  installed copy. Runs can set `settingsMigrationVersion`, `showDebugOverlay`, `onboardingCompleted`, and migration v2
-  rewrites `activationModifierFlags`/`activationModifierSide` (plain ⌥ → right ⌥) and sets `activationChangeNotice`.
-  Reset with `defaults delete com.phil.mouseless <key>`.
+- **Inert test host.** `mouselessTests` runs inside `mouseless.app` (`TEST_HOST`), but `LaunchContext` starts
+  `TestHostApp` instead of `MouselessApp`: no `AppDelegate`, menu bar item, runtime, event tap, setup window or
+  permission prompt. An installed Mouseless can keep running.
+- **Private defaults suite.** In the host `UserDefaults.mouseless` is `com.phil.mouseless.testhost.<hash of the
+  DerivedData path>`, emptied at every launch; the real domain is never read or written (`TestHostIsolationTests`).
+  Note: `defaults read com.phil.mouseless` prefers the stale sandbox container
+  `~/Library/Containers/com.phil.mouseless` if it exists; read `~/Library/Preferences/com.phil.mouseless.plist` with
+  `plutil -p` instead.
+- **Serial.** The scheme keeps `parallelizable = NO`; parallel hosts would share the suite of one DerivedData.
 - **Locale.** The host runs in the system language; assert localized strings via `String(localized:)`, not English
   literals.
-- **Action-panel focus tests** (`ActionOverlayWindowTests`, `ActionStreamingTests`: 4 methods) need the test host to
-  become key; when another app holds focus (e.g. a remote/agent session) they fail on `master` too.
-- **No global side effects.** Tests never post real mouse/keyboard events or move the cursor; they use recording
-  fakes. Keep it that way — a test that posts events will click into your editor.
+- **No global side effects.** Tests never post real mouse/keyboard events, move the cursor or write the general
+  pasteboard; they use recording fakes. A test that posts events will click into your editor.
 - **Default isolation differs.** App code is MainActor by default; the test target is not. Mark test classes or methods
   `@MainActor` when they touch app types (most do).
 - **No timing thresholds in CI.** Tests may measure, but never assert wall-clock budgets in the default run.
+
+## Hermeticity rules (gate tests)
+
+A gate test's result may depend only on its own code and fixtures — never on the desktop it runs on (locked screen,
+headless runner, another app's window, display arrangement, what the user does meanwhile, CPU load).
+
+| Machine state | In a gate test use | Never |
+|---|---|---|
+| app switches | `HermeticWorkspace` (no switches) or `ManualActivationWorkspace.activateAnotherApplication()` | a controller observing `NSWorkspace` directly |
+| keyboard focus | `OrderFrontOnlyPresenter`; reach panels through the controller (`overlayWindow`) | `makeKeyAndOrderFront`, `NSApp.keyWindow`, `isKeyWindow` |
+| displays | `ActionModeDesktop.fixture`, `DisplayGeometry(appKitFrames:)` | `NSScreen.screens`, `ScreenGeometry.current` |
+| pasteboard | a private `NSPasteboard(name:)` (see `ActionOverlayWindowTests`) | `NSPasteboard.general` |
+| settings | `MockSettings`, an isolated `UserDefaults(suiteName:)` | `UserDefaults.standard` (lint error in app code) |
+| asynchronous work | `await controller.drain()`, fakes that signal, `waitUntil { … }` (30 s hang guard) | `Task.sleep` budgets, short time-outs |
+
+Fakes live in `mouselessTests/TestSupport/HermeticDesktop.swift` and `TestSupport/MockDependencies.swift`.
+Behaviour that only the real window server shows goes into an opt-in integration suite, and the logic around it keeps
+a hermetic test in the gate. No `XCTSkip` and no retries in gate tests.
+
+## Investigating a flake
+
+1. Record the environment: `CGSessionCopyCurrentDictionary()["CGSSessionScreenIsLocked"]`, frontmost app
+   (`lsappinfo front`), other Mouseless processes (`pgrep -x mouseless`), load (`uptime`).
+2. Build once, run many times without rebuilding:
+   `xcodebuild build-for-testing … -derivedDataPath /tmp/dd`, then `xcodebuild test-without-building …
+   -derivedDataPath /tmp/dd -resultBundlePath run-N.xcresult` in a loop; compare with `bin/xcresult-summary`.
+3. Vary one factor per series: locked vs unlocked screen, installed app running, another app frontmost, CPU load
+   (`for i in $(seq 16); do yes > /dev/null & done`, `pkill -x yes` afterwards).
+4. Inject the suspected event deterministically instead of waiting for it — e.g. a temporary test class posting
+   `NSWorkspace.didActivateApplicationNotification` from a background thread during the whole run found the
+   app-switch dependency in minutes. Run with `-test-timeouts-enabled YES` so hangs show up as failures.
+5. Fix the dependency (seam + fake), add a regression test that reproduces the trigger, and record cause and evidence
+   in the commit message.
+
+## CI
+
+| Workflow | Job (check name) | Runs | Command |
+|---|---|---|---|
+| `CI` | `Docs, scripts, workflows` | push/PR, Linux | `bin/gate docs shell actions` |
+| `CI` | `SwiftLint, SwiftFormat` | push/PR, macOS | `bin/gate tools lint format` |
+| `CI` | `Build, test, Release build` | after both, macOS | `bin/gate tools test release` |
+| `Sanitizers` | `tsan`, `asan` | Mondays 03:17 UTC + manual | `bin/gate tsan` / `asan` |
+| `Release` | `Build and publish release` | tag `v*` | `bin/gate`, then package |
+
+**Branch protection (owner, GitHub → Settings → Branches → `master`):** require a pull request, require status checks
+`Docs, scripts, workflows`, `SwiftLint, SwiftFormat`, `Build, test, Release build`, "require branches to be up to
+date". Sanitizers stay advisory (weekly, not per PR).
+
+**Acceptance on a real runner (once, after the first push):** on a throwaway branch with a PR, commit (a) a
+`print("x")` inside a function body in `mouseless/` → `SwiftLint, SwiftFormat` must turn red with an inline annotation;
+(b) a test with `XCTFail("probe")` → `Build, test, Release build` red, the job summary lists the test, the
+`gate-results-*` artifact contains `Test.xcresult`. Revert both → all green. Then delete the branch.
+
+**Runner peculiarities (macos-26):** the pinned Xcode must be installed on the image — `bin/select-xcode` fails with
+the installed list otherwise (update `XCODE_VERSION`). Runners have a logged-in GUI session but no real user focus;
+gate tests do not need either. `ActionPanelFocusIntegrationTests` stays off in CI. No DerivedData cache: clean builds
+are cheap and a cache would cost as much as it saves. In a private repository macOS minutes count 10×: one push ≈
+two macOS jobs.
 
 ## Layout
 
@@ -50,13 +118,14 @@ After Paket 05: 54 Swift files, 360 test methods, of which 13 are opt-in and ski
 | Runtime & permissions | `MouselessRuntimeTests`, `PermissionFlowTests`, `SettingsMigrationTests`, `MenuBarStatusTests`, `OnboardingModelTests` |
 | Hint | `HintMatcherTests`, `HintModeFreshnessTests`, `HintOverlayDrawingTests`, `HintPreparationTests`, `HintPreparationLifecycleTests`, `PreparedHintFreshnessTests`, `TargetSelectionRegressionTests` |
 | Action | `ActionSearchPipelineTests`, `ActionStreamingTests`, `ActionModeTaskDrainTests`, `ActionOverlayWindowTests` |
+| Test host | `TestHostIsolationTests` (launch context, no app machinery, private defaults suite) |
 | Grid / Scroll | `GridModeControllerTests`, `GridModeMultiDisplayTests`, `GridLayoutCacheTests`, `ScrollModeTargetValidationTests` |
 | Displays / coordinates | `DisplayGeometryTests` (`DisplayArrangement` fixtures: beside, above, below, diagonal, negative origin, mixed scale) |
 | Mouse / clicks | `MouseControllerTests` (recorded event sequences: click state per click type, moves, scroll), `ClickConfigTests`, `ClickIntegrationTests` |
 | Motion | `PointerMotionModelTests` (curve, 60/120 Hz/dropped frames, precision, scroll remainder), `MotionEngineTests` (keys → frame clock → output, idle = no clock, display retarget, hover-then-click) |
 | VIM | `SecureFocusMonitorTests`, `VIMProductPolicyTests` |
 | Dead code (to delete with it, Paket 10) | `KeyBindingsTests`, `ActionTests` |
-| Opt-in | `AccessibilityRealWorkloadHarnessTests`, `PerformanceAuditTests` (+ `PerformanceAuditTests+Motion`: real display link fps/distance/idle, per-display hint overlay), `OnboardingSnapshotTests`, `SettingsSnapshotTests` (+ measurement methods inside `HintPreparation*Tests`, `AccessibilityVisibleTraversalTests`) |
+| Opt-in | `ActionPanelFocusIntegrationTests` (real focus), `AccessibilityRealWorkloadHarnessTests`, `PerformanceAuditTests` (+ `PerformanceAuditTests+Motion`: real display link fps/distance/idle, per-display hint overlay), `OnboardingSnapshotTests`, `SettingsSnapshotTests` (+ measurement methods inside `HintPreparation*Tests`, `AccessibilityVisibleTraversalTests`) |
 
 ## Seams and fakes
 
@@ -72,6 +141,7 @@ After Paket 05: 54 Swift files, 360 test methods, of which 13 are opt-in and ski
 | runtime lifecycle | fake `MouselessInputControlling` + `RuntimePresenting` | `MouselessRuntimeTests` |
 | permission flow | closures for `isTrusted`, `isRuntimeRunning`, `startRuntime` | `PermissionFlowTests` |
 | settings migration | an isolated `UserDefaults(suiteName:)` | `SettingsMigrationTests` |
+| app switches, focus, displays (Action/Hint/Scroll) | `HermeticWorkspace`, `ManualActivationWorkspace`, `OrderFrontOnlyPresenter`, `ActionModeDesktop.fixture` | `TestSupport/HermeticDesktop.swift`, `ActionOverlayWindowTests` |
 | Grid overlay layout | an isolated `GridLayoutCache` | `GridLayoutCacheTests` |
 
 Prefer the protocol seam over touching `UserSettings.shared`. Where production code reads the singleton directly
@@ -93,6 +163,7 @@ stripped). The tests read the names on the right.
 | `TEST_RUNNER_MOUSELESS_AUDIT_TRACE_READY_PATH=<file>` | `MOUSELESS_AUDIT_TRACE_READY_PATH` | `testVisibleHintTrace` handshake for Instruments |
 | `TEST_RUNNER_MOUSELESS_AX_PERF_PID=<pid>` | `MOUSELESS_AX_PERF_PID` | `AccessibilityRealWorkloadHarnessTests` against a real app (test host needs Accessibility) |
 | `TEST_RUNNER_MOUSELESS_AX_PERF_SCOPE=hints\|actions\|actions-no-menu\|scroll` | `MOUSELESS_AX_PERF_SCOPE` | harness scope (default `hints`) |
+| `TEST_RUNNER_MOUSELESS_INTEGRATION_FOCUS=1` | `MOUSELESS_INTEGRATION_FOCUS` | `ActionPanelFocusIntegrationTests`: real key focus, undo notifications, another key window cancelling, general pasteboard — needs an unlocked desktop |
 | `TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=<dir>` | `MOUSELESS_SNAPSHOT_DIR` | `OnboardingSnapshotTests` renders every setup step, `SettingsSnapshotTests` activation settings, key bindings and menu bar to PNG |
 
 Measurements belong in a Release build without coverage and without parallelism:

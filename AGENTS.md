@@ -14,34 +14,37 @@ macOS 26+ (Liquid Glass). Status: pre-1.0; open work in [`docs/release-1.0/`](do
 Three system seams: `CGEventTap` (global keyboard in), `CGEvent` posting (mouse out), `AXUIElement` IPC (read
 other apps' UI). Everything else is UI and state.
 
-## Build / test / lint
+## Build / test / lint — the gate
 
 ```bash
-xcodebuild build -scheme mouseless -destination 'platform=macOS'
-xcodebuild test  -scheme mouseless -destination 'platform=macOS'
-xcodebuild test  -scheme mouseless -destination 'platform=macOS' \
+bin/gate                     # THE gate = exactly what CI runs: tools lint format docs shell actions test release
+bin/gate lint format         # single steps (also: docs shell actions test release tsan asan)
+bin/install-tools            # pinned SwiftLint/SwiftFormat/shellcheck/actionlint → .tools/bin (checksummed, no global install)
+xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
   -only-testing:mouselessTests/SomeTestClass/testMethod      # single test
-swiftlint lint --strict      # warnings = errors
-swiftformat . --lint         # dry run; `swiftformat .` fixes
-bin/check-doc-refs           # Markdown links/paths/Swift file names exist
+swiftformat .                # fix formatting
 ```
 
-- Full local gate before handoff: lint → format → build/test → `bin/check-doc-refs`. All must be clean.
-- Tests run serially (scheme `parallelizable = NO`): app-hosted XCTest; Action-panel tests fight over keyboard focus.
-- Test host shares prefs domain `com.phil.mouseless` with an installed app → test runs can write
-  `settingsMigrationVersion`, `showDebugOverlay`, `onboardingCompleted` into your real defaults.
-- Opt-in measurement / snapshot / real-app tests: env vars, see [testing guide](docs/engineering/testing.md).
+- Before handoff/push: `bin/gate` green. Nothing else counts as green ([ADR 0010](docs/decisions/0010-ci-gate-and-test-hermeticity.md)).
+- Tool versions: `tools/versions.env` (one source). Gate fails on other SwiftLint/SwiftFormat versions → `bin/install-tools`.
+- Test host is inert (`LaunchContext` → `TestHostApp`: no AppDelegate/runtime/tap/menu bar/setup window) and uses a
+  private defaults suite (`UserDefaults.mouseless`); an installed Mouseless may run meanwhile.
+- Gate tests are hermetic: no real focus, displays, app switches, general pasteboard, timing budgets — rules + flake
+  procedure in the [testing guide](docs/engineering/testing.md). Real-focus checks: opt-in
+  `ActionPanelFocusIntegrationTests`. Other opt-in measurement/snapshot/real-app tests: env vars, same guide.
+- Tests run serially (scheme `parallelizable = NO`).
 - Xcode project uses file-system-synchronized groups: new files under `mouseless/` or `mouselessTests/` join the
   target automatically; no `project.pbxproj` edit.
 
-### CI reality (read before trusting a green check)
+### CI reality
 
-- `.github/workflows/ci.yml`: SwiftLint, SwiftFormat and Test steps run with `continue-on-error: true` → **CI is
-  green even when they fail.** Build step is the only hard failure; "Build Report" status is meaningless. Fix
-  belongs to Paket 11 ([11-ci-and-docs.md](docs/release-1.0/11-ci-and-docs.md)) — don't silently change it elsewhere.
-- `doc-refs` job (runs `bin/check-doc-refs`) is a real gate.
-- `.github/workflows/release.yml` (tag `v*`) gates properly: lint, format, build, test, then package.
-- Runner: `macos-26`, CI builds Debug with `CODE_SIGNING_ALLOWED=NO`.
+- `.github/workflows/ci.yml` is a real gate since Paket 11: Linux job `bin/gate docs shell actions` and macOS job
+  `bin/gate tools lint format` in parallel, then macOS `bin/gate tools test release` (Debug tests + Release build).
+  No `continue-on-error`; job summary shows real test counts/failures; xcresult + logs uploaded on failure.
+- `sanitizers.yml`: `bin/gate tsan` / `asan` weekly + `workflow_dispatch`. `release.yml` (tag `v*`): `bin/gate`, then package.
+- Runner `macos-26`, Xcode pinned (`bin/select-xcode`, fails if missing), `CODE_SIGNING_ALLOWED=NO`.
+- CI results are not readable from agent sessions here (no `gh`, private repo). Don't claim CI state you have not seen;
+  run `bin/gate` locally. Branch protection (required checks) is set by the owner: testing guide § CI.
 
 ## Toolchain facts (pbxproj)
 
@@ -79,7 +82,8 @@ Paths relative to `mouseless/`. ★ = read first.
 
 | Area | File | Role |
 |---|---|---|
-| App | `mouselessApp.swift` | `@main`; `NSApplicationDelegateAdaptor` → `AppDelegate` |
+| App | `mouselessApp.swift` | `@main MouselessMain`: `MouselessApp` (+ `AppDelegate`) or inert `TestHostApp` |
+| | `App/LaunchContext.swift` | app vs test host (decided once); `UserDefaults.mouseless` = the only settings store |
 | | ★ `AppDelegate.swift` | menu bar, permission observer, sleep observer, setup guide, owns `MouselessRuntime` |
 | | ★ `App/MouselessRuntime.swift` | runtime state machine: transactional start, quiesce, drain, failed state |
 | | `App/MouselessRuntimePresentation.swift` | debug overlay + VIM indicator while running |
@@ -107,7 +111,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Core/KeyboardLayout.swift`, `Core/KeyCodeHelper.swift` | injectable layout (UCKeyTranslate ± modifiers), live layout monitor, key labels |
 | | `Core/SystemKeyboardLayout.swift` | Grid's physical key rows + characters |
 | | `Core/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
-| | `Core/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling` … |
+| | `Core/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling`, `OverlayPresenting` … |
 | | `Core/KeyBindings.swift` | **dead** (see below) |
 | Accessibility | ★ `Accessibility/AccessibilityScanner.swift` (+`Traversal`, `+Menu`, `+TargetResolution`, `+Preparation`) | `actor` on custom serial executor; all AX IPC |
 | | `Accessibility/AccessibilityTransport.swift` | transport protocol (test seam) |
@@ -143,10 +147,12 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (54 Swift files, 360 test methods after Paket 05); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (57 Swift files, 374 test methods after Paket 11); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
-Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-placeholder-icon.swift`,
-`scripts/release/*.sh`.
+Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
+`bin/gate`, `bin/install-tools`, `bin/select-xcode`, `bin/xcresult-summary`, `bin/check-doc-refs`,
+`scripts/generate-placeholder-icon.swift`, `scripts/release/*.sh`.
 
 ## Hard invariants (never X without Y)
 
@@ -186,8 +192,6 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `scripts/generate-p
 - **Right ⌥ takes the right-⌥ characters of bound keys.** Default activation is right ⌥ (exact): left ⌥ types
   €/@/dead keys, but right-⌥ + a bound letter acts. One-sided matching needs device flag bits — synthesized events
   without them never match `left`/`right`. Tap-to-hint ignores taps while Secure Event Input is on. ADR 0008.
-- **Test runs migrate your real defaults:** the test host runs `SettingsMigration` on `com.phil.mouseless` (v2 moves
-  a stored plain ⌥ to right ⌥ and queues `activationChangeNotice`).
 - **Overlays are per display.** Hint/Action-hint/Scroll overlays are one window per display (`DisplayOverlayPool`);
   a display change cancels the active mode. Don't reintroduce a desktop-union window. [multi-monitor.md](docs/multi-monitor.md).
 - **Scroll sign:** Scroll Mode `k`/`u`/`gg` post positive deltas ("up"); action `.scrollUp` posts `dy −1`.
@@ -237,6 +241,7 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 - Bug fix → regression test when it fits. DI fakes over real system calls; tests never post global events.
 - Files < 500 LOC (lint warns at 500, errors at 1000); function body < 60 lines; cyclomatic complexity < 15.
 - No `print()` (custom lint rule) → `logInfo`/`logDebug`/`logWarn`/`logError`. Logging is opt-in at runtime.
+- No `UserDefaults.standard` / `@AppStorage` without `store: .mouseless` in app code (lint error, ADR 0010).
 - No hardcoded colors (custom rule: `NSColor(red:`, `.init(red:` …) → semantic/asset colors.
 - No force unwraps (`force_unwrapping`). 4-space indent, 120 cols, sorted imports, no explicit `self`
   (SwiftFormat). SwiftLint: ~70 opt-in rules, strict.
