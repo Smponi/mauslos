@@ -30,6 +30,14 @@ struct MenuBarStatus: Equatable {
         case failed
     }
 
+    /// Semantic role of the status symbol; the view maps it to a system color. Never the only signal.
+    enum Tone: Equatable {
+        case positive
+        case neutral
+        case warning
+        case critical
+    }
+
     let kind: Kind
 
     /// Template symbol for the menu bar button.
@@ -75,7 +83,36 @@ struct MenuBarStatus: Equatable {
         case .needsPermission:
             String(localized: "Needs Accessibility Access")
         case .failed:
-            String(localized: "Cleanup Failed")
+            String(localized: "Couldn’t Pause")
+        }
+    }
+
+    /// Position of the on/off switch. A failed stop still holds resources, so it reads "on" until a retry succeeds.
+    var isSwitchOn: Bool {
+        switch kind {
+        case .active,
+             .failed: true
+        case let .transitioning(starting: starting): starting
+        case .paused,
+             .needsPermission: false
+        }
+    }
+
+    /// Accessibility value of the switch row: "On", "Off", or the transition in words.
+    var switchValue: String {
+        if case .transitioning = kind {
+            return title
+        }
+        return isSwitchOn ? String(localized: "On") : String(localized: "Off")
+    }
+
+    var tone: Tone {
+        switch kind {
+        case .active: .positive
+        case .paused,
+             .transitioning: .neutral
+        case .needsPermission: .warning
+        case .failed: .critical
         }
     }
 
@@ -112,6 +149,19 @@ struct MenuBarStatus: Equatable {
 // MARK: - MenuBarKeyHint
 
 struct MenuBarKeyHint: Equatable, Identifiable {
+    // MARK: - Lifecycle
+
+    init(caps: [String], label: String) {
+        keyCaps = caps
+        keys = caps.joined(separator: " ")
+        self.label = label
+    }
+
+    // MARK: - Internal
+
+    /// One label per physical key, for key caps.
+    let keyCaps: [String]
+    /// The caps joined by spaces ("Y U I O"), for single-cap layouts and VoiceOver.
     let keys: String
     let label: String
 
@@ -133,7 +183,7 @@ struct MenuBarKeyHint: Equatable, Identifiable {
         var result: [Self] = []
         let movement = [MouseAction.moveLeft, .moveDown, .moveUp, .moveRight].compactMap(keyLabel)
         if !movement.isEmpty {
-            result.append(Self(keys: movement.joined(separator: " "), label: String(localized: "Move")))
+            result.append(Self(caps: movement, label: String(localized: "Move")))
         }
         let singles: [(MouseAction, String)] = [
             (.click, String(localized: "Click")),
@@ -146,7 +196,7 @@ struct MenuBarKeyHint: Equatable, Identifiable {
         ]
         for (action, label) in singles {
             if let keys = keyLabel(action) {
-                result.append(Self(keys: keys, label: label))
+                result.append(Self(caps: [keys], label: label))
             }
         }
         return result

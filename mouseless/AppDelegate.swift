@@ -59,7 +59,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Private
 
     private var statusItem: NSStatusItem?
-    private var popover: NSPopover?
+    private var popoverController: MenuBarPopoverController?
+    private let statusModel = MouselessStatusModel()
     private var runtime: MouselessRuntime?
     private var transitionTask: Task<Void, Never>?
     private var transitionGeneration: UInt64 = 0
@@ -71,70 +72,59 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set when the user disables Mouseless from the menu; suppresses automatic (re)starts.
     private var isPausedByUser = false
 
-    private var menuBarStatus: MenuBarStatus {
-        MenuBarStatus(
-            runtimeState: runtime?.state ?? .disabled,
-            needsPermission: permissionFlow.map { $0.stage == .needsAccessibility || $0.stage == .eventTapUnavailable }
-                ?? false
-        )
-    }
-
     private func setupMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem = item
 
         if let button = item.button {
             button.action = #selector(togglePopover)
+            button.target = self
         }
-        updateStatusItem()
-
-        let menuPopover = NSPopover()
-        menuPopover.contentSize = NSSize(width: 280, height: 200)
-        menuPopover.behavior = .transient
-        popover = menuPopover
-        // Defer popover content creation to avoid layout recursion during app launch
-        // Content will be created on first toggle
+        statusModel.onToggle = { [weak self] in self?.toggleMouseless() }
+        statusModel.onShowSetup = { [weak self] in self?.showOnboarding(startingAt: .permission) }
+        statusModel.onShowSetupGuide = { [weak self] in self?.showOnboarding(startingAt: .welcome) }
+        SettingsWindowManager.shared.statusModel = statusModel
+        popoverController = MenuBarPopoverController(
+            model: statusModel,
+            actions: MenuBarActions(
+                openSettings: { SettingsWindowManager.shared.showSettings() },
+                showSetup: { [weak self] in self?.showOnboarding(startingAt: .welcome) },
+                grantAccess: { [weak self] in self?.showOnboarding(startingAt: .permission) },
+                quit: { NSApp.terminate(nil) }
+            )
+        )
+        observeStatus()
     }
 
     @objc
     private func togglePopover() {
-        guard let button = statusItem?.button, let popover else {
-            return
-        }
-
-        if popover.isShown {
-            popover.performClose(nil)
-        } else {
-            updatePopoverContent()
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        }
-    }
-
-    private func updateStatusItem() {
         guard let button = statusItem?.button else {
             return
         }
-        let status = menuBarStatus
+        popoverController?.toggle(relativeTo: button)
+    }
+
+    /// Re-arms itself: the status item follows runtime and permission changes without polling.
+    private func observeStatus() {
+        let status = withObservationTracking {
+            statusModel.status
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.observeStatus()
+            }
+        }
+        updateStatusItem(status)
+    }
+
+    private func updateStatusItem(_ status: MenuBarStatus) {
+        guard let button = statusItem?.button else {
+            return
+        }
         let image = NSImage(systemSymbolName: status.symbolName, accessibilityDescription: status.accessibilityLabel)
         image?.isTemplate = true
         button.image = image
         button.setAccessibilityLabel(status.accessibilityLabel)
         button.toolTip = status.accessibilityLabel
-    }
-
-    private func updatePopoverContent() {
-        updateStatusItem()
-        popover?.contentViewController = NSHostingController(
-            rootView: MenuBarView(
-                status: menuBarStatus,
-                onToggle: { [weak self] in self?.toggleMouseless() },
-                onShowSetup: { [weak self] in
-                    self?.popover?.performClose(nil)
-                    self?.showOnboarding(startingAt: .welcome)
-                },
-                onQuit: { NSApp.terminate(nil) }
-            )
-        )
     }
 
     private func toggleMouseless() {
@@ -177,8 +167,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             },
             presentation: MouselessRuntimePresentation()
         )
-        runtime.onStateChange = { [weak self] _ in
-            self?.updatePopoverContent()
+        runtime.onStateChange = { [weak self] state in
+            self?.statusModel.runtimeState = state
         }
         self.runtime = runtime
         permissionFlow = PermissionFlow(
@@ -188,10 +178,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self else {
                     return .failed(.transitionCancelled)
                 }
-                defer { updateStatusItem() }
                 return await startRuntime()
             }
         )
+        statusModel.permissionFlow = permissionFlow
     }
 
     /// Single start path. Joins the transition guard so menu toggles and permission polling never overlap.
@@ -246,11 +236,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             onFinish: { [weak self] in
                 UserSettings.shared.onboardingCompleted = true
                 self?.onboardingWindow = nil
-                self?.updateStatusItem()
             },
             onClose: { [weak self] in
                 self?.onboardingWindow = nil
-                self?.updateStatusItem()
             }
         )
         onboardingWindow = window
@@ -278,9 +266,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         logInfo(.accessibility, "Accessibility granted — starting without relaunch")
-        Task { @MainActor [weak self] in
+        Task { @MainActor in
             await permissionFlow.refresh()
-            self?.updateStatusItem()
         }
     }
 

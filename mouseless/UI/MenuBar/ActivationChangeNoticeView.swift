@@ -73,7 +73,7 @@ struct ActivationChangeNoticeView: View {
             Label(notice.title, systemImage: "keyboard.badge.ellipsis")
                 .font(.callout.weight(.semibold))
             Text(notice.message(activation: activation))
-                .font(.caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -85,7 +85,7 @@ struct ActivationChangeNoticeView: View {
             .controlSize(.small)
         }
         .padding(10)
-        .background(.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+        .background(.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .contain)
     }
 }

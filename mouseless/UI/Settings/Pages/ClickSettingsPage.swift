@@ -1,57 +1,52 @@
 import AppKit
 import SwiftUI
 
-// MARK: - ClickActionsSettingsView
+// MARK: - ClickSettingsPage
 
-struct ClickActionsSettingsView: View {
+/// Per-mode click mappings: which key sends which button, click count and modifiers.
+struct ClickSettingsPage: View {
     // MARK: - Internal
 
-    @ObservedObject var settings = UserSettings.shared
-
     var body: some View {
-        Form {
+        SettingsPage(.clicks) {
             Section {
-                Picker("Configure", selection: $selectedMode) {
+                Picker(String(localized: "Mode"), selection: $selectedMode) {
                     ForEach(UserSettings.ClickConfigMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
+                        Text(mode.localizedTitle).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
+                .setting(.clickMappings)
 
-                Text("Customize click actions per mode. Add modifiers to send ⌘+Click, ⇧+Click, etc.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            } header: {
-                Text("Mode")
-            }
-
-            Section {
-                ClickMappingList(mode: selectedMode)
-
-                Button {
-                    showingAddSheet = true
-                } label: {
-                    Label("Add Click Mapping", systemImage: "plus.circle")
+                let configs = store.clickConfigs(for: selectedMode)
+                if configs.isEmpty {
+                    Text("No custom clicks in this mode yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(configs.keys.sorted(), id: \.self) { keyCode in
+                        if let config = configs[keyCode] {
+                            ClickMappingRow(keyCode: keyCode, config: config) {
+                                store.removeClickConfig(mode: selectedMode, keyCode: keyCode)
+                            }
+                        }
+                    }
                 }
-                .buttonStyle(.bordered)
-            } header: {
-                Text("Click Mappings")
-            }
 
-            // Drag mode info (only for Grid/Hint modes)
-            if selectedMode == .grid || selectedMode == .hint {
-                Section {
-                    Text(
-                        "To drag-and-drop, map a hotkey to '\(selectedMode == .grid ? "Grid Mode (Drag)" : "Hint Mode (Drag)")' in your keybindings. When activated, the drag starts at your current cursor position - then select the target to drop."
-                    )
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                } header: {
-                    Text("Drag & Drop")
+                HStack {
+                    Spacer()
+                    Button {
+                        showingAddSheet = true
+                    } label: {
+                        Label(String(localized: "Add Click…"), systemImage: "plus")
+                    }
                 }
+            } header: {
+                Text(SettingID.clickMappings.title)
+            } footer: {
+                Text(footer)
             }
         }
-        .formStyle(.grouped)
         .sheet(isPresented: $showingAddSheet) {
             AddClickMappingSheet(mode: selectedMode, isPresented: $showingAddSheet)
         }
@@ -59,81 +54,46 @@ struct ClickActionsSettingsView: View {
 
     // MARK: - Private
 
+    @Environment(SettingsStore.self) private var store
     @State private var selectedMode: UserSettings.ClickConfigMode = .normal
     @State private var showingAddSheet = false
+
+    private var footer: String {
+        switch selectedMode {
+        case .normal:
+            String(localized: "Keys you hold with the activation keys. Add ⌘ or ⇧ to send ⌘-click or ⇧-click.")
+        case .grid:
+            String(
+                localized: "Keys that click after a grid cell is chosen. To drag, bind “Grid Mode (Drag)” on the Keys page."
+            )
+        case .hint:
+            String(localized: "Keys that click a hint target. To drag, bind “Hint Mode (Drag)” on the Keys page.")
+        }
+    }
 }
 
-// MARK: - ClickMappingList
+// MARK: - ClickMappingRow
 
-struct ClickMappingList: View {
-    // MARK: - Internal
-
-    let mode: UserSettings.ClickConfigMode
-
-    @ObservedObject var settings = UserSettings.shared
+private struct ClickMappingRow: View {
+    let keyCode: UInt16
+    let config: ClickActionConfig
+    let remove: () -> Void
 
     var body: some View {
-        if configs.isEmpty {
-            Text("No custom click mappings for this mode")
-                .foregroundColor(.secondary)
-                .font(.caption)
-                .padding(.vertical, 8)
-        } else {
-            ForEach(Array(configs.keys.sorted()), id: \.self) { keyCode in
-                if let config = configs[keyCode] {
-                    HStack(spacing: 12) {
-                        Text(keyCodeLabel(keyCode))
-                            .font(.system(.body, design: .monospaced))
-                            .frame(width: 70, alignment: .leading)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.accentColor.opacity(0.1))
-                            .cornerRadius(6)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(config.displayName)
-                                .font(.body)
-                        }
-
-                        Spacer()
-
-                        Button {
-                            settings.removeClickConfig(mode: mode, keyCode: keyCode)
-                        } label: {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundColor(.red)
-                    }
-                    .padding(.vertical, 4)
-                }
+        LabeledContent {
+            Button(role: .destructive, action: remove) {
+                Image(systemName: "minus.circle")
             }
-        }
-    }
-
-    // MARK: - Private
-
-    private var configs: [UInt16: ClickActionConfig] {
-        switch mode {
-        case .normal: settings.modeClickConfig.normalMode
-        case .grid: settings.modeClickConfig.gridMode
-        case .hint: settings.modeClickConfig.hintMode
-        }
-    }
-
-    private func keyCodeLabel(_ code: UInt16) -> String {
-        switch code {
-        case 0x31: "Space"
-        case 0x24: "Return"
-        case 0x0C: "Q"
-        case 0x0D: "W"
-        case 0x0E: "E"
-        case 0x0F: "R"
-        case 0x00: "A"
-        case 0x01: "S"
-        case 0x02: "D"
-        case 0x03: "F"
-        default: String(format: "0x%02X", code)
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("Remove \(config.localizedName)"))
+        } label: {
+            HStack(spacing: 10) {
+                KeyCap(label: KeyCodeHelper.character(for: keyCode))
+                Image(systemName: "arrow.right")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text(config.localizedName)
+            }
         }
     }
 }
@@ -146,84 +106,70 @@ struct AddClickMappingSheet: View {
     let mode: UserSettings.ClickConfigMode
 
     @Binding var isPresented: Bool
-    @ObservedObject var settings = UserSettings.shared
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text("Add Click Mapping")
-                .font(.headline)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Press key to map:")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                if isRecordingKey {
-                    Button("Press any key...") {
-                        stopRecording()
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    LabeledContent(String(localized: "Key")) {
+                        Button {
+                            isRecordingKey ? stopRecording() : startRecording()
+                        } label: {
+                            if isRecordingKey {
+                                Text("Press a key…")
+                            } else if let recordedKeyCode {
+                                Text(KeyCodeHelper.character(for: recordedKeyCode))
+                            } else {
+                                Text("Record Key")
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(isRecordingKey ? .accentColor : nil)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .frame(maxWidth: .infinity)
-                } else {
-                    Button(recordedKeyCode.map { keyLabel($0) } ?? "Record Key") {
-                        startRecording()
+                    Picker(String(localized: "Button"), selection: $selectedButton) {
+                        ForEach(MouseButton.allCases) { button in
+                            Text(button.localizedLabel).tag(button)
+                        }
                     }
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
+                    Picker(String(localized: "Clicks"), selection: $selectedClickType) {
+                        ForEach(ClickType.allCases) { type in
+                            Text(type.localizedLabel).tag(type)
+                        }
+                    }
+                }
+                Section {
+                    Toggle("⌘ Command", isOn: $modifierCommand)
+                    Toggle("⇧ Shift", isOn: $modifierShift)
+                    Toggle("⌥ Option", isOn: $modifierOption)
+                    Toggle("⌃ Control", isOn: $modifierControl)
+                } header: {
+                    Text("Send With Modifiers")
                 }
             }
-
-            Divider()
-
-            Picker("Mouse Button", selection: $selectedButton) {
-                ForEach(MouseButton.allCases) { button in
-                    Text(button.label).tag(button)
-                }
-            }
-
-            Picker("Click Type", selection: $selectedClickType) {
-                ForEach(ClickType.allCases) { type in
-                    Text(type.label).tag(type)
-                }
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Modifiers to send WITH click:")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                Toggle("⌘ Command", isOn: $modifierCommand)
-                Toggle("⇧ Shift", isOn: $modifierShift)
-                Toggle("⌥ Option", isOn: $modifierOption)
-                Toggle("⌃ Control", isOn: $modifierControl)
-            }
-
-            Spacer()
+            .formStyle(.grouped)
 
             HStack {
-                Button("Cancel") {
+                Button(String(localized: "Cancel")) {
                     stopRecording()
                     isPresented = false
                 }
-                .buttonStyle(.bordered)
-
+                .keyboardShortcut(.cancelAction)
                 Spacer()
-
-                Button("Add") {
+                Button(String(localized: "Add")) {
                     saveMapping()
                 }
-                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
                 .disabled(recordedKeyCode == nil)
             }
+            .padding()
         }
-        .padding()
-        .frame(width: 400, height: 480)
+        .frame(minWidth: 380, minHeight: 420)
+        .onDisappear(perform: stopRecording)
     }
 
     // MARK: - Private
 
+    @Environment(SettingsStore.self) private var store
     @State private var isRecordingKey = false
     @State private var recordedKeyCode: UInt16?
     @State private var selectedButton: MouseButton = .left
@@ -237,14 +183,10 @@ struct AddClickMappingSheet: View {
     private func startRecording() {
         stopRecording()
         isRecordingKey = true
-
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 0x35 { // ESC
-                stopRecording()
-                return nil
+            if event.keyCode != 0x35 { // Esc cancels
+                recordedKeyCode = event.keyCode
             }
-
-            recordedKeyCode = event.keyCode
             stopRecording()
             return nil
         }
@@ -262,7 +204,6 @@ struct AddClickMappingSheet: View {
         guard let keyCode = recordedKeyCode else {
             return
         }
-
         var modifierFlags: UInt64 = 0
         if modifierCommand {
             modifierFlags |= CGEventFlags.maskCommand.rawValue
@@ -276,32 +217,68 @@ struct AddClickMappingSheet: View {
         if modifierControl {
             modifierFlags |= CGEventFlags.maskControl.rawValue
         }
-
-        let config = ClickActionConfig(
-            mouseButton: selectedButton,
-            clickType: selectedClickType,
-            intentionalModifiers: modifierFlags
+        store.updateClickConfig(
+            mode: mode,
+            keyCode: keyCode,
+            config: ClickActionConfig(
+                mouseButton: selectedButton,
+                clickType: selectedClickType,
+                intentionalModifiers: modifierFlags
+            )
         )
-
-        settings.updateClickConfig(mode: mode, keyCode: keyCode, config: config)
-
         stopRecording()
         isPresented = false
     }
+}
 
-    private func keyLabel(_ code: UInt16) -> String {
-        switch code {
-        case 0x31: "Space"
-        case 0x24: "Return"
-        case 0x0C: "Q"
-        case 0x0D: "W"
-        case 0x0E: "E"
-        case 0x0F: "R"
-        case 0x00: "A"
-        case 0x01: "S"
-        case 0x02: "D"
-        case 0x03: "F"
-        default: String(format: "Key 0x%02X", code)
+// MARK: - Localized names
+
+extension UserSettings.ClickConfigMode {
+    var localizedTitle: String {
+        switch self {
+        case .normal: String(localized: "Pointer")
+        case .grid: String(localized: "Grid")
+        case .hint: String(localized: "Hints")
         }
+    }
+}
+
+extension MouseButton {
+    var localizedLabel: String {
+        switch self {
+        case .left: String(localized: "Left Button")
+        case .right: String(localized: "Right Button")
+        case .middle: String(localized: "Middle Button")
+        case .button4: String(localized: "Button 4")
+        case .button5: String(localized: "Button 5")
+        }
+    }
+}
+
+extension ClickType {
+    var localizedLabel: String {
+        switch self {
+        case .single: String(localized: "Single Click")
+        case .double: String(localized: "Double Click")
+        case .triple: String(localized: "Triple Click")
+        }
+    }
+}
+
+extension ClickActionConfig {
+    /// "⌘ Double Click · Left Button"
+    var localizedName: String {
+        let flags = CGEventFlags(rawValue: intentionalModifiers)
+        let symbols = [
+            (CGEventFlags.maskControl, "⌃"),
+            (.maskAlternate, "⌥"),
+            (.maskShift, "⇧"),
+            (.maskCommand, "⌘"),
+        ]
+        .filter { flags.contains($0.0) }
+        .map(\.1)
+        .joined()
+        let click = symbols.isEmpty ? clickType.localizedLabel : "\(symbols) \(clickType.localizedLabel)"
+        return "\(click) · \(mouseButton.localizedLabel)"
     }
 }

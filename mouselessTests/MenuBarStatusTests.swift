@@ -37,6 +37,26 @@ final class MenuBarStatusTests: XCTestCase {
         XCTAssertFalse(hints.contains { $0.keys.contains("?") })
     }
 
+    func testMovementKeepsOneCapPerKey() {
+        let bound: [MouseAction: String] = [.moveLeft: "Y", .moveDown: "U", .moveUp: "I", .moveRight: "O"]
+
+        let movement = MenuBarKeyHint.hints { bound[$0] }.first
+
+        XCTAssertEqual(movement?.keyCaps, ["Y", "U", "I", "O"])
+        XCTAssertEqual(movement?.keys, "Y U I O", "joined form stays for the setup guide and VoiceOver")
+    }
+
+    func testSwitchPositionPerState() {
+        XCTAssertTrue(MenuBarStatus(runtimeState: .running, needsPermission: false).isSwitchOn)
+        XCTAssertTrue(MenuBarStatus(runtimeState: .starting, needsPermission: false).isSwitchOn)
+        XCTAssertFalse(MenuBarStatus(runtimeState: .stopping, needsPermission: false).isSwitchOn)
+        XCTAssertFalse(MenuBarStatus(runtimeState: .disabled, needsPermission: true).isSwitchOn)
+        XCTAssertNotEqual(
+            MenuBarStatus(runtimeState: .running, needsPermission: false).tone,
+            MenuBarStatus(runtimeState: .disabled, needsPermission: false).tone
+        )
+    }
+
     func testFreshDefaultsExposePrimaryModesInMenu() {
         let mapping = UserSettings.defaultKeyMapping
         let hints = MenuBarKeyHint.hints { action in

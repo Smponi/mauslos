@@ -5,77 +5,110 @@ import XCTest
 
 // MARK: - SettingsSnapshotTests
 
-/// Opt-in visual check of the activation settings, key bindings and menu bar popover. Writes PNGs; asserts nothing
-/// about pixels. Renders the current `UserSettings.shared`.
-/// Run: TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=/tmp/shots xcodebuild test ...
-/// -only-testing:mouselessTests/SettingsSnapshotTests
+/// Opt-in visual check of the menu bar popover (every status, with and without the notice card) and every Settings
+/// page (sidebar drawn flat, see `makeFlatSettingsSnapshot`), light and dark. Writes PNGs; asserts nothing about
+/// pixels. Language follows the test run:
+///   TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=/tmp/shots xcodebuild test -testLanguage de ...
+///   -only-testing:mouselessTests/SettingsSnapshotTests
+/// Files are named `<lang>/<surface>[-dark].png`.
 @MainActor
 final class SettingsSnapshotTests: XCTestCase {
     // MARK: - Internal
 
-    func testRenderActivationSurfaces() async throws {
-        guard let directory = ProcessInfo.processInfo.environment["MOUSELESS_SNAPSHOT_DIR"] else {
-            throw XCTSkip("Set MOUSELESS_SNAPSHOT_DIR to render settings snapshots")
-        }
-        let output = URL(fileURLWithPath: directory, isDirectory: true)
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+    func testRenderMenuBarPopover() async throws {
+        let output = try outputDirectory()
+        let settings = UserSettings.shared
+        let originalNotice = settings.activationChangeNoticeRaw
+        defer { settings.activationChangeNoticeRaw = originalNotice }
 
+        let states: [(name: String, state: MouselessRuntimeState, flow: PermissionFlow?)] = [
+            ("active", .running, nil),
+            ("paused", .disabled, nil),
+            ("starting", .starting, nil),
+            ("needs-permission", .disabled, PermissionFlow(
+                isTrusted: { false }, isRuntimeRunning: { false }, startRuntime: { .failed(.eventTapUnavailable) }
+            )),
+            ("failed", .failed(.interactionReleaseFailed), nil),
+        ]
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            let suffix = appearance == .darkAqua ? "-dark" : ""
-            try await render(
-                Form { ActivationSettingsSection() }.formStyle(.grouped),
-                size: CGSize(width: 600, height: 620),
-                appearance: appearance,
-                to: output.appendingPathComponent("settings-activation\(suffix).png")
-            )
-            try await render(
-                KeybindingsSettingsView(),
-                size: CGSize(width: 600, height: 900),
-                appearance: appearance,
-                to: output.appendingPathComponent("settings-keybindings\(suffix).png")
-            )
-            try await render(
-                MenuBarView(
-                    status: MenuBarStatus(runtimeState: .running, needsPermission: false),
-                    onToggle: {},
-                    onShowSetup: {},
-                    onQuit: {}
-                ),
-                size: CGSize(width: 300, height: 420),
-                appearance: appearance,
-                to: output.appendingPathComponent("menubar\(suffix).png")
-            )
+            for withNotice in [false, true] {
+                settings.activationChangeNoticeRaw = withNotice ? ActivationChangeNotice.movedToRightOption.rawValue : ""
+                for item in states where withNotice == false || item.name == "active" {
+                    let model = MouselessStatusModel(runtimeState: item.state, permissionFlow: item.flow)
+                    try await render(
+                        MenuBarView(model: model),
+                        appearance: appearance,
+                        to: output, name: "menubar-\(item.name)\(withNotice ? "-notice" : "")"
+                    )
+                }
+            }
         }
+    }
+
+    func testRenderEverySettingsPage() async throws {
+        let output = try outputDirectory()
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            for section in SettingsSection.allCases {
+                let (content, _) = makeFlatSettingsSnapshot(section: section)
+                try await render(
+                    content,
+                    size: CGSize(width: 780, height: section == .keyboard ? 1180 : 760),
+                    appearance: appearance,
+                    to: output,
+                    name: "settings-\(String(format: "%02d", section.index))-\(section.rawValue)"
+                )
+            }
+        }
+    }
+
+    func testRenderSearch() async throws {
+        let output = try outputDirectory()
+        let (content, navigation) = makeFlatSettingsSnapshot(section: .pointer)
+        navigation.searchText = String(SettingID.pointerSpeed.keywords.split(separator: " ").first ?? "cursor")
+        try await render(
+            content, size: CGSize(width: 780, height: 560), appearance: .aqua, to: output, name: "settings-search"
+        )
     }
 
     // MARK: - Private
 
+    private func outputDirectory() throws -> URL {
+        guard let directory = ProcessInfo.processInfo.environment["MOUSELESS_SNAPSHOT_DIR"] else {
+            throw XCTSkip("Set TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR to render settings snapshots")
+        }
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        let output = URL(fileURLWithPath: directory, isDirectory: true).appendingPathComponent(language)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        return output
+    }
+
+    /// Popovers size themselves: render at the view's fitting size.
     private func render(
         _ view: some View,
-        size: CGSize,
+        size: CGSize? = nil,
         appearance: NSAppearance.Name,
-        to url: URL
+        to directory: URL,
+        name: String
     )
         async throws {
-        let window = NSWindow(
-            contentRect: NSRect(origin: CGPoint(x: -4000, y: -4000), size: size),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
+        let probe = NSHostingView(rootView: view)
+        let fitted = size ?? probe.fittingSize
+        let (window, hosting) = OffscreenRenderer.host(
+            view.background(.background),
+            size: fitted,
+            appearance: appearance
         )
-        window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: appearance)
-        let hosting = NSHostingView(rootView: view.background(.background))
-        hosting.frame = NSRect(origin: .zero, size: size)
-        window.contentView = hosting
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         try await Task.sleep(for: .milliseconds(400))
-        hosting.layoutSubtreeIfNeeded()
+        let data = try OffscreenRenderer.png(hosting)
+        let suffix = appearance == .darkAqua ? "-dark" : ""
+        try data.write(to: directory.appendingPathComponent("\(name)\(suffix).png"))
+    }
+}
 
-        let rep = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
-        let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
-        try data.write(to: url)
+extension SettingsSection {
+    fileprivate var index: Int {
+        (Self.allCases.firstIndex(of: self) ?? 0) + 1
     }
 }
