@@ -22,7 +22,7 @@ protocol VIMModeConfigStoring: AnyObject {
 final class UserDefaultsVIMModeConfigStore: VIMModeConfigStoring {
     // MARK: - Lifecycle
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .mouseless) {
         self.defaults = defaults
     }
 
@@ -49,7 +49,7 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     init(vimModeConfigStore: any VIMModeConfigStoring = UserDefaultsVIMModeConfigStore()) {
         self.vimModeConfigStore = vimModeConfigStore
-        SettingsMigration.run(defaults: .standard)
+        SettingsMigration.run(defaults: .mouseless)
         loadActivationModifiers()
         loadMapping()
         loadModeClickConfig()
@@ -86,61 +86,66 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     // --- Einstellungen ---
     /// Points per second (ADR 0009). Migration v3 converts the old `cursorSpeed` (points per 16-ms tick).
-    @AppStorage("pointerSpeed") var pointerSpeed = PointerSpeed.defaultValue
-    @AppStorage("pointerAcceleration") var pointerAcceleration = true
-    @AppStorage("hintCharacters") var hintCharacters = "asdfghjkl"
+    @AppStorage("pointerSpeed", store: .mouseless) var pointerSpeed = PointerSpeed.defaultValue
+    @AppStorage("pointerAcceleration", store: .mouseless) var pointerAcceleration = true
+    @AppStorage("hintCharacters", store: .mouseless) var hintCharacters = "asdfghjkl"
 
     /// Hint Tiefe (30 default wegen Electron-Apps mit tiefer Verschachtelung)
-    @AppStorage("hintScanningDepth") var hintScanningDepth = 30
+    @AppStorage("hintScanningDepth", store: .mouseless) var hintScanningDepth = 30
 
     /// Grid Mode Settings
-    @AppStorage("gridRightClickModifier") var gridRightClickModifierRaw: Int = ModifierKey.shift.rawValue
+    @AppStorage("gridRightClickModifier", store: .mouseless) var gridRightClickModifierRaw: Int = ModifierKey.shift
+        .rawValue
 
     // Logging Settings (opt-in)
-    @AppStorage("loggingEnabled") var loggingEnabled = false
-    @AppStorage("loggingLevel") var loggingLevel: Int = LogLevel.info.rawValue
-    @AppStorage("showDebugOverlay") var showDebugOverlay = false
+    @AppStorage("loggingEnabled", store: .mouseless) var loggingEnabled = false
+    @AppStorage("loggingLevel", store: .mouseless) var loggingLevel: Int = LogLevel.info.rawValue
+    @AppStorage("showDebugOverlay", store: .mouseless) var showDebugOverlay = false
 
     // Scroll Settings
-    @AppStorage("scrollSpeed") var scrollSpeed = 5.0
-    @AppStorage("scrollAcceleration") var scrollAcceleration = true
-    @AppStorage("scrollAccelerationMax") var scrollAccelerationMax = 3.0
+    @AppStorage("scrollSpeed", store: .mouseless) var scrollSpeed = 5.0
+    @AppStorage("scrollAcceleration", store: .mouseless) var scrollAcceleration = true
+    @AppStorage("scrollAccelerationMax", store: .mouseless) var scrollAccelerationMax = 3.0
 
     // Action Mode Settings
-    @AppStorage("actionModeIncludeSystemMenu") var actionModeIncludeSystemMenu = false
-    @AppStorage("actionModeShowHintLabels") var actionModeShowHintLabels = true
-    @AppStorage("actionModeIncludeMenuBar") var actionModeIncludeMenuBar = true
+    @AppStorage("actionModeIncludeSystemMenu", store: .mouseless) var actionModeIncludeSystemMenu = false
+    @AppStorage("actionModeShowHintLabels", store: .mouseless) var actionModeShowHintLabels = true
+    @AppStorage("actionModeIncludeMenuBar", store: .mouseless) var actionModeIncludeMenuBar = true
 
     /// Hint Label Settings
-    @AppStorage("hintLabelScale") var hintLabelScale = 0.85
+    @AppStorage("hintLabelScale", store: .mouseless) var hintLabelScale = 0.85
 
     // Mode Enable/Disable
-    @AppStorage("hintModeEnabled") var hintModeEnabled = true
-    @AppStorage("gridModeEnabled") var gridModeEnabled = true
-    @AppStorage("actionModeEnabled") var actionModeEnabled = true
-    @AppStorage("scrollModeEnabled") var scrollModeEnabled = true
+    @AppStorage("hintModeEnabled", store: .mouseless) var hintModeEnabled = true
+    @AppStorage("gridModeEnabled", store: .mouseless) var gridModeEnabled = true
+    @AppStorage("actionModeEnabled", store: .mouseless) var actionModeEnabled = true
+    @AppStorage("scrollModeEnabled", store: .mouseless) var scrollModeEnabled = true
 
     // Electron/Chromium Support
     // Enables AXManualAccessibility for Electron apps (VS Code, Discord, etc.)
     // See: https://www.electronjs.org/docs/latest/tutorial/accessibility
-    @AppStorage("electronAccessibilityEnabled") var electronAccessibilityEnabled = true
+    @AppStorage("electronAccessibilityEnabled", store: .mouseless) var electronAccessibilityEnabled = true
 
     /// Experimental Heuristics for poorly-accessible apps (Obsidian, etc.)
     /// Detects clickable elements via size/DOM patterns when standard AX fails
-    @AppStorage("experimentalHeuristicsEnabled") var experimentalHeuristicsEnabled = false
+    @AppStorage("experimentalHeuristicsEnabled", store: .mouseless) var experimentalHeuristicsEnabled = false
 
     /// Animations
-    @AppStorage("animationsEnabled") var animationsEnabled = true
+    @AppStorage("animationsEnabled", store: .mouseless) var animationsEnabled = true
 
     // Activation (ADR 0008)
-    @AppStorage(SettingsMigration.Key.activationMatchPolicy) var activationMatchPolicy: ActivationMatchPolicy = .exact
-    @AppStorage("tapActivationShowsHints") var tapToShowHints = true
-    @AppStorage("activationTapThreshold") var activationTapThreshold = ActivationGestureDetector.defaultTapThreshold
+    @AppStorage(
+        SettingsMigration.Key.activationMatchPolicy,
+        store: .mouseless
+    ) var activationMatchPolicy: ActivationMatchPolicy = .exact
+    @AppStorage("tapActivationShowsHints", store: .mouseless) var tapToShowHints = true
+    @AppStorage("activationTapThreshold", store: .mouseless) var activationTapThreshold = ActivationGestureDetector
+        .defaultTapThreshold
     /// One-time "activation changed" notice for upgraded installs (`SettingsMigration` v2); empty when none.
-    @AppStorage(SettingsMigration.Key.activationChangeNotice) var activationChangeNoticeRaw = ""
+    @AppStorage(SettingsMigration.Key.activationChangeNotice, store: .mouseless) var activationChangeNoticeRaw = ""
 
     /// Persisted first-run state; set when the setup guide finishes (or for pre-existing installs by migration).
-    @AppStorage(SettingsMigration.Key.onboardingCompleted) var onboardingCompleted = false
+    @AppStorage(SettingsMigration.Key.onboardingCompleted, store: .mouseless) var onboardingCompleted = false
 
     @Published var keyMapping: [UInt16: MouseAction] = [:]
     @Published var activationModifiers: ActivationModifierSet = .default
@@ -316,12 +321,13 @@ class UserSettings: ObservableObject, SettingsProviding {
     // MARK: - Private
 
     /// Key Mapping Data
-    @AppStorage("keyMapping") private var keyMappingData = Data()
-    @AppStorage(SettingsMigration.Key.activationFlags) private var activationModifiersRaw = 0
-    @AppStorage(SettingsMigration.Key.activationSide) private var activationSideRaw = ModifierSide.either.rawValue
+    @AppStorage("keyMapping", store: .mouseless) private var keyMappingData = Data()
+    @AppStorage(SettingsMigration.Key.activationFlags, store: .mouseless) private var activationModifiersRaw = 0
+    @AppStorage(SettingsMigration.Key.activationSide, store: .mouseless) private var activationSideRaw = ModifierSide
+        .either.rawValue
 
     /// Click Configuration
-    @AppStorage("modeClickConfigData") private var modeClickConfigData = Data()
+    @AppStorage("modeClickConfigData", store: .mouseless) private var modeClickConfigData = Data()
 
     /// VIM Mode Settings
     private let vimModeConfigStore: any VIMModeConfigStoring

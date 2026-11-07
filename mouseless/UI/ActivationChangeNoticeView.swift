@@ -39,7 +39,7 @@ extension ActivationChangeNotice {
     /// dismissed.
     static func announceOnceIfPending(
         settings: UserSettings = .shared,
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = .mouseless,
         presenter: FeedbackHUD = .shared
     ) {
         guard let notice = settings.pendingActivationChangeNotice,

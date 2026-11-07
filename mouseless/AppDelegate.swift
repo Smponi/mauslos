@@ -28,7 +28,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupSleepObserver()
 
         let trusted = AccessibilityManager.checkAccess()
-        let launchOptions = OnboardingLaunchOptions(defaults: .standard)
+        let launchOptions = OnboardingLaunchOptions(defaults: .mouseless)
         logInfo(.accessibility, trusted ? "Trusted - starting event tap" : "Not trusted - showing onboarding")
 
         // Defer all UI creation to next run loop to avoid layout recursion

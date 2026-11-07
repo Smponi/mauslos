@@ -133,7 +133,7 @@ struct OnboardingPracticeStep: View {
         }
         switch outcome {
         case .success:
-            UserDefaults.standard.set(Date(), forKey: Self.completedAtKey)
+            UserDefaults.mouseless.set(Date(), forKey: Self.completedAtKey)
             AccessibilityNotification.Announcement(String(localized: "Nice — that was a real hint click.")).post()
         case .mouseClick:
             AccessibilityNotification.Announcement(String(localized: "That was the mouse. Try it with the keys."))

@@ -7,7 +7,24 @@
 
 import SwiftUI
 
+// MARK: - MouselessMain
+
+/// Entry point. A test host gets an inert app: no `AppDelegate`, so no menu bar item, runtime, event tap, setup
+/// guide or permission prompt while XCTest runs inside the bundle (ADR 0010).
 @main
+enum MouselessMain {
+    static func main() {
+        switch LaunchContext.current {
+        case .application:
+            MouselessApp.main()
+        case .testHost:
+            TestHostApp.main()
+        }
+    }
+}
+
+// MARK: - MouselessApp
+
 struct MouselessApp: App {
     // MARK: - Lifecycle
 
@@ -23,6 +40,17 @@ struct MouselessApp: App {
     var body: some Scene {
         // Empty Settings scene - actual settings use SettingsWindowManager
         // This avoids layout recursion warnings from SwiftUI's Settings scene
+        Settings {
+            EmptyView()
+        }
+    }
+}
+
+// MARK: - TestHostApp
+
+/// Keeps the NSApplication run loop XCTest needs (the test bundle loads after launch) and nothing else.
+struct TestHostApp: App {
+    var body: some Scene {
         Settings {
             EmptyView()
         }
