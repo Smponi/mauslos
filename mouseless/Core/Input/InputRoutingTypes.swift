@@ -260,5 +260,4 @@ nonisolated struct RoutingSnapshot: Equatable, Sendable {
     var keyMapping: [UInt16: MouseAction] = [:]
     /// Keys with a command-layer click config: the click wins over the bound action (no mode entry).
     var clickConfigKeys = KeyCodeSet()
-    var vimEnabled = false
 }

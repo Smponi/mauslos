@@ -234,8 +234,7 @@ extension RoutingSnapshot {
             actionModeEnabled: settings.actionModeEnabled,
             scrollModeEnabled: settings.scrollModeEnabled,
             keyMapping: settings.keyMapping,
-            clickConfigKeys: KeyCodeSet(settings.modeClickConfig.normalMode.keys),
-            vimEnabled: settings.vimModeEnabled
+            clickConfigKeys: KeyCodeSet(settings.modeClickConfig.normalMode.keys)
         )
     }
 }

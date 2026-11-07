@@ -4,8 +4,10 @@ import CoreGraphics
 
 /// Where the tap pair runs (ADR 0011): its own thread by default, the main run loop while VIM is opted in.
 extension EventTapManager {
+    /// VIM's state machine is MainActor and decides inside the pipeline, so it keeps the main-run-loop tap
+    /// (experimental, default off — Invariant 10). Everyone else gets the thread.
     var preferredHosting: EventTapHosting {
-        .mainRunLoop
+        settings.vimModeEnabled ? .mainRunLoop : .dedicatedThread
     }
 
     func installTapHost(hosting: EventTapHosting) -> Bool {

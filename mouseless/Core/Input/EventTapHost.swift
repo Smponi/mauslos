@@ -9,9 +9,10 @@ import CoreGraphics
 
 // MARK: - EventTapHost
 
-/// MainActor owner of one tap pair. `start` creates both taps disabled, hooks them into their run loop and
-/// enables them last (Invariant 7: `running` only after the tap is enabled). `stop` never waits: it disables and
-/// invalidates the ports; `waitUntilStopped` is the drain.
+/// MainActor owner of one tap pair. `start` creates both taps disabled, hooks them into their run loop (the tap
+/// thread's, or main's while VIM is on) and enables them last (Invariant 7: `running` only after the tap is
+/// enabled). `stop` never waits: it disables and invalidates the ports and stops the thread; `waitUntilStopped` is
+/// the drain (Invariant 7: `disabled` only after the thread has exited).
 final class EventTapHost {
     // MARK: - Lifecycle
 
@@ -22,6 +23,9 @@ final class EventTapHost {
     // MARK: - Internal
 
     let context: EventTapContext
+
+    /// The tap thread while hosted there (diagnostics, lifecycle tests).
+    private(set) var thread: EventTapThread?
 
     var hosting: EventTapHosting {
         context.hosting
@@ -79,13 +83,20 @@ final class EventTapHost {
         }
         self.ports = nil
         teardown(keyboard: ports.keyboard, mouse: ports.mouse)
-        for source in sources {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        switch hosting {
+        case .mainRunLoop:
+            for source in sources {
+                CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            }
+        case .dedicatedThread:
+            thread?.stop()
         }
         sources = []
     }
 
-    func waitUntilStopped() async {}
+    func waitUntilStopped() async {
+        await thread?.waitUntilFinished()
+    }
 
     // MARK: - Private
 
@@ -93,10 +104,17 @@ final class EventTapHost {
     private var sources: [CFRunLoopSource] = []
 
     private func install(_ sources: [CFRunLoopSource]) -> Bool {
-        for source in sources {
-            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        switch hosting {
+        case .mainRunLoop:
+            for source in sources {
+                CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+            }
+            return true
+        case .dedicatedThread:
+            let thread = EventTapThread()
+            self.thread = thread
+            return thread.start(sources: sources, keepAlive: context)
         }
-        return true
     }
 
     private func teardown(keyboard: TapPort, mouse: TapPort) {
@@ -106,5 +124,8 @@ final class EventTapHost {
             CFMachPortInvalidate(tap.port)
         }
         context.detach()
+        if !isInstalled {
+            thread?.stop()
+        }
     }
 }
