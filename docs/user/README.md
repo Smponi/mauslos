@@ -10,6 +10,7 @@ development build (pre-1.0). They are written in English so they can be localize
 | [Quick start](quick-start.md) | install, grant permission, first click in two minutes |
 | [Modes](modes.md) | Hint, Grid, Action, Scroll (and the experimental VIM mode) with key-by-key examples |
 | [Troubleshooting](troubleshooting.md) | permission stuck, nothing happens, Secure Input, Electron apps, multiple displays |
+| [Settings and the menu bar](settings.md) | what each Settings page and the menu bar popover offer |
 | [Privacy](privacy.md) | what Mouseless reads, what it stores, what never leaves your Mac |
 
 Shortcuts in these pages assume the default activation key **right ⌥** (tap for hints, hold for commands) and the

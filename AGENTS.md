@@ -94,7 +94,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `App/MouselessRuntimePresentation.swift` | debug overlay + VIM indicator while running |
 | | `App/PermissionFlow.swift` | relaunch-free permission state machine (`PermissionStage`) |
 | | `App/Notifications.swift` | `Notification.Name`s: settings changes, VIM state, `hintTargetSelected` |
-| | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window; `SMAppService` login item |
+| | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window (built on open, frame + last page in `.mouseless`); `SMAppService` login item |
 | Core | ★ `Core/Input/InputRouter.swift`, `InputRoutingTypes.swift` | **pure** consume/pass state machine (mode, generation, pairing, tap gesture) on a `RoutingSnapshot`; effects as values |
 | | ★ `Core/Input/InputRoutingCore.swift` | `Mutex` boundary + `InputEffectQueue` (FIFO to main, one hop per burst) |
 | | `Core/Input/EventTapContext.swift`, `EventTapHost.swift`, `EventTapThread.swift` | C callbacks, tap pair (keyboard filter + mouse listen-only), `EventTapFactory` seam, tap thread |
@@ -149,14 +149,18 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `VIM/SecureFocusMonitor.swift`, `SecureFocusStateStore.swift`, `SecureFocusObservationCallback.swift` | fail-closed secure-field detection |
 | | `VIM/VIMIndicatorWindow.swift`, `VIMIndicatorView.swift` | mode pill |
 | UI | `UI/Onboarding/*` | setup guide: Welcome → Accessibility → Activation Keys → Practice → Done |
-| | `UI/MenuBarView.swift`, `MenuBarStatus.swift` | popover; status = symbol + text |
+| | ★ `UI/MenuBar/MenuBarPopoverController.swift`, `MenuBarView.swift` | popover: hosting built on open, released on close, sized by content; updated in place (ADR 0012) |
+| | `UI/MenuBar/MouselessStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNoticeView.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, popover, Settings; status = symbol + text; v2 notice card |
 | | `UI/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
-| | `UI/SettingsView.swift` + `*SettingsView.swift`, `KeyCaptureField.swift`, `ActivationShortcutRecorder.swift` | settings tabs |
-| | `UI/KeyRecorder.swift`, `UI/ActivationSettingsSection.swift`, `UI/ActivationChangeNoticeView.swift` | key-binding rows; activation settings; v2 change notice |
+| | ★ `UI/Settings/SettingsStore.swift` | `@Observable` read/write facade over `UserSettings`; views observe only what they read; restore defaults |
+| | `UI/Settings/SettingsRootView.swift`, `SettingsSection.swift`, `SettingsSearch.swift`, `SettingsComponents.swift` | sidebar (`NavigationSplitView`), page model, search over `SettingID`, page header/anchors |
+| | `UI/Settings/Pages/*.swift`, `HintKeyboardPickerView.swift` | one file per page (General … VIM); previews reuse `HintBadgeDrawing`, `PointerMotionProfile` |
+| | `UI/KeyRecorder.swift`, `KeyCaptureField.swift`, `ActivationShortcutRecorder.swift` | key-binding rows (conflict + reset dialogs); VIM leader capture; activation recorder |
+| | `UI/UIInstrumentation.swift` | signposts `Popover Open` / `Settings Open` / `Settings Section` |
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (62 Swift files, 419 test methods after Paket 06); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (66 Swift files, 449 test methods after the settings redesign); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
@@ -209,7 +213,8 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
 - **Overlays are per display.** Hint/Action-hint/Scroll overlays are one window per display (`DisplayOverlayPool`);
   a display change cancels the active mode. Don't reintroduce a desktop-union window. [multi-monitor.md](docs/multi-monitor.md).
 - **Scroll sign:** Scroll Mode `k`/`u`/`gg` post positive deltas ("up"); action `.scrollUp` posts `dy −1`.
-  `ScrollSettingsView` therefore shows `.scrollDown` under the label "Scroll Up". Default `B` = `.scrollUp`. Paket 08.
+  Settings → Keys (`KeyboardSettingsPage`) therefore shows `.scrollDown` under the label "Scroll Up". Default `B` =
+  `.scrollUp`. Paket 08.
 - **Grid right-click modifier is ignored with default click config:** `gridModeDidSelectPosition` prefers
   `modeClickConfig.gridMode[0x31]` (set by default) over `GridClickAction`. (Code-read; not live-verified.)
 - **Hot paths read `UserSettings.shared` directly** (`Logger`, presentation) despite DI. Motion takes a settings
@@ -242,6 +247,7 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 | permissions, setup guide, TCC | [docs/permissions.md](docs/permissions.md) |
 | screens, overlays, clamping | [docs/engineering/coordinate-systems.md](docs/engineering/coordinate-systems.md) |
 | writing/running tests | [docs/engineering/testing.md](docs/engineering/testing.md) |
+| Settings window, menu bar popover | [ADR 0012](docs/decisions/0012-settings-and-menu-bar-design.md), [settings-performance.md](docs/engineering/settings-performance.md) |
 | logs, signposts, Instruments | [docs/engineering/debugging.md](docs/engineering/debugging.md) |
 | unknown term | [docs/engineering/glossary.md](docs/engineering/glossary.md) |
 | "why is it built like this?" | [docs/decisions/](docs/decisions/README.md) |

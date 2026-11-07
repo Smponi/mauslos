@@ -1,0 +1,45 @@
+# Settings and the menu bar
+
+> read_when: changing anything in the Settings window or the menu bar popover — keep this page true.
+
+## The menu bar
+
+Click the Mouseless icon in the menu bar. The icon itself shows the state: a pointer with motion lines while active, a
+crossed-out pointer while paused, a warning triangle when access is missing or a pause failed.
+
+The popover shows, top to bottom:
+
+- **Mouseless** with its state in words (Active, Paused, Starting…, Needs Accessibility Access, Couldn’t Pause) and a
+  switch to pause or resume. Without access, turning the switch on opens the setup guide.
+- **Cards** when something needs you: missing permission (*Grant Access…*), a pause that could not release a held
+  mouse button (*Try Again*), or the one-time note that the activation keys changed.
+- **Shortcuts**: the keys you bound, as key caps in your keyboard layout (QWERTZ shows `Z` where QWERTY shows `Y`).
+- *Settings…* (⌘,), *Setup Guide…*, *Quit Mouseless* (⌘Q).
+
+The keyboard works too: ↑/↓ move between the switch and the commands, Return or Space choose, Esc closes. When the
+popover closes, the app you were using gets focus back.
+
+## The Settings window
+
+*Settings…* in the menu bar, or ⌘, while the popover is open. The window can be resized and remembers its size,
+position and the last page. Type in the search field at the top of the sidebar to find any setting (English words
+like "cursor" or "Electron" work in every language); choosing a result opens its page and highlights it.
+
+| Page | What you change there |
+|---|---|
+| General | Mouseless on/off with its state, your shortcuts at a glance, Open at Login, the setup guide |
+| Activation | The activation keys, which side counts (either / left only / right only), tap to show hints and how short a tap is, and the expert switch *Activate Even With Other Modifiers* |
+| Keys | Every key binding: move, click, open modes, scroll, drag and drop. A key belongs to one action; an action can have several keys. ⚠︎ marks keys that would type a character with your activation |
+| Clicks | Extra click mappings per mode: other mouse buttons, double/triple clicks, clicks with ⌘ ⇧ ⌥ ⌃ |
+| Pointer | Speed (with a preview of how far the pointer travels in ¼, ½ and 1 second) and acceleration |
+| Hints | Hint Mode on/off, label size (live preview with real badges), the keys labels are made of |
+| Grid | Grid Mode on/off, how it works, the modifier that turns a grid click into a right-click |
+| Action Palette | On/off, labels on screen, menu bar commands, Apple menu |
+| Scrolling | Scroll Mode on/off, scroll-key speed, speed-up while held and its top speed, the highlight animation |
+| Advanced | Electron app support, *Find Hidden Buttons* (experimental), scan depth, debug overlay, debug logging |
+| VIM Mode | Experimental. Read the warning, then opt in; everything else stays off until you do |
+
+Every page except General and VIM has *Restore Defaults…* at the bottom. It resets only that page; Open at Login, VIM
+and the setup state are never touched.
+
+The scroll keys keep the swapped labels described in [Modes](modes.md#command-layer--hold-the-activation-key) until Paket 08 fixes the sign.

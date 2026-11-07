@@ -121,6 +121,7 @@ two macOS jobs.
 | Event tap & routing | `InputRouterTests` (pure), `InputPipelineRaceTests` (late main), `EventTapHostTests`, `EventTapThreadTests` (lifecycle, never waits for main), `EventTapManagerTests`, `EventTapActivationRoutingTests`, `EventTapAccessibilityIsolationTests`, `ActivationModifierSetTests`, `ActivationGestureDetectorTests`, `InteractionSessionTests` |
 | Key bindings & layouts | `KeyBindingEditingTests` (uses installed `com.apple.keylayout.German`/`US` via `KeyboardLayout.installed(id:)`) |
 | Runtime & permissions | `MouselessRuntimeTests`, `PermissionFlowTests`, `SettingsMigrationTests`, `MenuBarStatusTests`, `OnboardingModelTests` |
+| Settings & menu bar | `SettingsModelTests` (search, page model, window state, `SettingsStore` write-through / fine-grained observation / restore defaults, `MouselessStatusModel`); fixtures in `TestSupport/SettingsUIFixtures.swift` (`FakeLaunchAtLogin`, offscreen renderer) |
 | Hint | `HintMatcherTests`, `HintModeFreshnessTests`, `HintOverlayDrawingTests`, `HintPreparationTests`, `HintPreparationLifecycleTests`, `PreparedHintFreshnessTests`, `TargetSelectionRegressionTests` |
 | Action | `ActionSearchPipelineTests`, `ActionStreamingTests`, `ActionModeTaskDrainTests`, `ActionOverlayWindowTests` |
 | Test host | `TestHostIsolationTests` (launch context, no app machinery, private defaults suite) |
@@ -130,7 +131,7 @@ two macOS jobs.
 | Motion | `PointerMotionModelTests` (curve, 60/120 Hz/dropped frames, precision, scroll remainder), `MotionEngineTests` (keys → frame clock → output, idle = no clock, display retarget, hover-then-click) |
 | VIM | `SecureFocusMonitorTests`, `VIMProductPolicyTests` |
 | Dead code (to delete with it, Paket 10) | `KeyBindingsTests`, `ActionTests` |
-| Opt-in | `ActionPanelFocusIntegrationTests` (real focus), `AccessibilityRealWorkloadHarnessTests`, `PerformanceAuditTests` (+ `PerformanceAuditTests+Motion`: real display link fps/distance/idle, per-display hint overlay), `OnboardingSnapshotTests`, `SettingsSnapshotTests` (+ measurement methods inside `HintPreparation*Tests`, `AccessibilityVisibleTraversalTests`) |
+| Opt-in | `ActionPanelFocusIntegrationTests` (real focus), `AccessibilityRealWorkloadHarnessTests`, `PerformanceAuditTests` (+ `PerformanceAuditTests+Motion`: real display link fps/distance/idle, per-display hint overlay), `OnboardingSnapshotTests`, `SettingsSnapshotTests`, `SettingsUIPerformanceTests`, `MenuBarPopoverIntegrationTests` (+ measurement methods inside `HintPreparation*Tests`, `AccessibilityVisibleTraversalTests`) |
 
 ## Seams and fakes
 
@@ -169,7 +170,9 @@ stripped). The tests read the names on the right.
 | `TEST_RUNNER_MOUSELESS_AX_PERF_PID=<pid>` | `MOUSELESS_AX_PERF_PID` | `AccessibilityRealWorkloadHarnessTests` against a real app (test host needs Accessibility) |
 | `TEST_RUNNER_MOUSELESS_AX_PERF_SCOPE=hints\|actions\|actions-no-menu\|scroll` | `MOUSELESS_AX_PERF_SCOPE` | harness scope (default `hints`) |
 | `TEST_RUNNER_MOUSELESS_INTEGRATION_FOCUS=1` | `MOUSELESS_INTEGRATION_FOCUS` | `ActionPanelFocusIntegrationTests`: real key focus, undo notifications, another key window cancelling, general pasteboard — needs an unlocked desktop |
-| `TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=<dir>` | `MOUSELESS_SNAPSHOT_DIR` | `OnboardingSnapshotTests` renders every setup step, `SettingsSnapshotTests` activation settings, key bindings and menu bar to PNG |
+| `TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=<dir>` | `MOUSELESS_SNAPSHOT_DIR` | `OnboardingSnapshotTests` renders every setup step; `SettingsSnapshotTests` every popover state (± notice) and every Settings page (sidebar drawn flat) into `<dir>/<language>/`, light + dark. Pick the language with `xcodebuild -testLanguage de` |
+| `TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1` + `TEST_RUNNER_MOUSELESS_UI_PERF_OUT=<file>` | `MOUSELESS_UI_PERF_OUT` | `SettingsUIPerformanceTests` also writes its summary lines to `<file>` ([settings-performance.md](settings-performance.md)) |
+| `TEST_RUNNER_MOUSELESS_UI_INTEGRATION=1` | `MOUSELESS_UI_INTEGRATION` | `MenuBarPopoverIntegrationTests`: shows a real `NSPopover` from an offscreen anchor (no activation) |
 
 Measurements belong in a Release build without coverage and without parallelism:
 

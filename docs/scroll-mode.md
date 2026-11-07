@@ -92,7 +92,7 @@ Wheel deltas go out as pixel-unit `CGEvent` scroll events at the validated midpo
 | action `.scrollUp` (default key `B`) | `dy` −1 | named "Scroll Up", same sign as `j` |
 | action `.scrollDown` (default key `V`) | `dy` +1 | named "Scroll Down", same sign as `k` |
 
-`ScrollSettingsView` therefore lists `.scrollDown` under the label "Scroll Up" and vice versa, so the Settings label
+Settings → Keys (`KeyboardSettingsPage`) therefore lists `.scrollDown` under the label "Scroll Up" and vice versa, so the Settings label
 matches the Scroll-Mode meaning while `MouseAction.label`, the menu bar and the README name the enum. Whether "up"
 moves content up with natural scrolling on *and* off has not been verified live. The fix (one semantic direction
 type, one translation point, keymap migration) is
