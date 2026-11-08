@@ -79,7 +79,6 @@ for (const page of pages) {
 }
 
 // ---------- personal data ----------
-const uniquePersonal = [...new Map(personal.map((r) => [r.source, r])).values()];
 const textFiles = files.filter((f) => /\.(html|js|css|txt|xml|svg|json)$/.test(f));
 // Patterns are derived, not hard-coded: the app's bundle id (Xcode project) and every commit author name.
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -101,6 +100,7 @@ try {
 } catch {
   warns.push('git not available — author-name leak check skipped');
 }
+const uniquePersonal = [...new Map(personal.map((r) => [r.source, r])).values()];
 for (const f of textFiles) {
   const t = readFileSync(f, 'utf8');
   for (const re of uniquePersonal) {
