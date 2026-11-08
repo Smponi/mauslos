@@ -79,11 +79,31 @@ for (const page of pages) {
 }
 
 // ---------- personal data ----------
+const uniquePersonal = [...new Map(personal.map((r) => [r.source, r])).values()];
 const textFiles = files.filter((f) => /\.(html|js|css|txt|xml|svg|json)$/.test(f));
-const personal = [/com\.phil\b/i, /smponi/i, /philipp/i, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i];
+// Patterns are derived, not hard-coded: the app's bundle id (Xcode project) and every commit author name.
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const personal = [/[\w.+-]+@[\w-]+\.[a-z]{2,}/i];
+try {
+  const pbx = readFileSync(new URL('../../mouseless.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
+  for (const m of pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = "?([\w.-]+)"?;/g)) {
+    personal.push(new RegExp(escape(m[1].split('.').slice(0, 2).join('.')), 'i')); // e.g. the reverse-DNS owner
+  }
+} catch {
+  warns.push('Xcode project not found — bundle-id leak check skipped');
+}
+try {
+  const { execFileSync } = await import('node:child_process');
+  const names = execFileSync('git', ['log', '--format=%an'], { encoding: 'utf8' }).split('\n');
+  for (const n of new Set(names.map((s) => s.trim()).filter((s) => s.length > 2 && !/^(claude|github|dependabot)/i.test(s)))) {
+    personal.push(new RegExp(`\\b${escape(n)}\\b`, 'i'));
+  }
+} catch {
+  warns.push('git not available — author-name leak check skipped');
+}
 for (const f of textFiles) {
   const t = readFileSync(f, 'utf8');
-  for (const re of personal) {
+  for (const re of uniquePersonal) {
     const m = t.match(re);
     if (m) errors.push(`${relative(DIST, f)}: personal data pattern ${re} → "${m[0]}"`);
   }
