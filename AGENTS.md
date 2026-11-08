@@ -253,6 +253,7 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 | "why is it built like this?" | [docs/decisions/](docs/decisions/README.md) |
 | what is broken / planned | [docs/engineering/known-issues.md](docs/engineering/known-issues.md) → `docs/release-1.0/` |
 | releasing | [docs/RELEASING.md](docs/RELEASING.md) |
+| the website (`landing/`) | [landing/README.md](landing/README.md) |
 | user-facing behavior | [docs/user/](docs/user/README.md) |
 
 ## Repo work rules
@@ -269,4 +270,6 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 - Behavior/API change → update the matching doc in the same change; run `bin/check-doc-refs`. Topic docs carry a
   `read_when` line — add one to new cross-cutting docs and list them in `docs/README.md`.
 - Release-plan packages (`docs/release-1.0/NN-*.md`) are the work queue; touch only your package's files.
-- `landing/` (Astro site) is parked — ignore unless asked.
+- `landing/` is the product website (Astro 7, own toolchain, not part of `bin/gate`): read
+  [`landing/README.md`](landing/README.md) first; `cd landing && pnpm check` before committing site changes
+  (CI: `.github/workflows/landing.yml`). Copy must stay true to `docs/user/*`; no personal data.

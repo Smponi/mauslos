@@ -1,0 +1,41 @@
+# Landing site (landing/, Astro). Separate from the app gate (ADR 0010): Linux only, runs only when the site
+# changes. `pnpm check` = astro check + build + budget/privacy check (landing/README.md § Checks).
+name: Landing
+
+on:
+  push:
+    branches: [master, main]
+    paths: ['landing/**', '.github/workflows/landing.yml']
+  pull_request:
+    paths: ['landing/**', '.github/workflows/landing.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build, types, budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: landing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: landing/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: landing/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Check (types, build, budget, privacy)
+        run: pnpm check
