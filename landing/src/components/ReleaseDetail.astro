@@ -1,0 +1,67 @@
+---
+import { dict, type Lang, other, path, releasePath } from '../i18n';
+import { formatDate, type Release } from '../lib/releases';
+import Page from './Page.astro';
+
+interface Props {
+  lang: Lang;
+  release: Release;
+}
+const { lang, release } = Astro.props;
+const t = dict(lang).changelog;
+const { Content } = release;
+---
+
+<Page
+  lang={lang}
+  title={`${release.version} — ${release.title}`}
+  description={release.summary}
+  self={releasePath(release.slug, lang)}
+  alternate={releasePath(release.slug, other(lang))}
+  kicker={`${t.types[release.type] ?? release.type} · ${formatDate(release.date, lang)}`}
+>
+  <p class="lede" slot="lede">{release.summary}</p>
+  {
+    release.highlights && release.highlights.length > 0 && (
+      <section class="hl" aria-labelledby="hl-title">
+        <h2 id="hl-title">{t.highlights}</h2>
+        <ul>
+          {release.highlights.map((h) => <li>{h}</li>)}
+        </ul>
+      </section>
+    )
+  }
+  {t.notesLang && <p class="note">{t.notesLang}</p>}
+  <div lang="en"><Content /></div>
+  <p class="back"><a href={path('changelog', lang)}>← {t.back}</a></p>
+</Page>
+
+<style>
+  .hl {
+    padding: 1.5rem 1.75rem;
+    border-radius: var(--radius-m);
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--hint);
+  }
+
+  .hl h2 {
+    margin: 0 0 0.75rem !important;
+    font-size: 1rem !important;
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .note {
+    margin-top: 1.5rem;
+    font-size: 0.9375rem;
+    color: var(--ink-3) !important;
+  }
+
+  .back {
+    margin-top: 3rem;
+    font-weight: 700;
+  }
+</style>

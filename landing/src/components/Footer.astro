@@ -1,0 +1,87 @@
+---
+import { SOURCE_URL } from '../config';
+import { dict, type Lang, path } from '../i18n';
+import Mark from './Mark.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang);
+---
+
+<footer class="site-footer">
+  <div class="wrap grid">
+    <div class="sig">
+      <Mark size={40} />
+      <p><strong>Mouseless</strong><br />{t.footer.tagline}</p>
+    </div>
+    <ul role="list" class="links">
+      <li><a href={path('changelog', lang)}>{t.footer.changelog}</a></li>
+      <li><a href={path('privacy', lang)}>{t.footer.privacy}</a></li>
+      <li><a href={path('imprint', lang)}>{t.footer.imprint}</a></li>
+      {
+        SOURCE_URL && (
+          <li>
+            <a href={SOURCE_URL}>{t.footer.source}</a>
+          </li>
+        )
+      }
+    </ul>
+    <p class="note">{t.footer.noTracking}</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: 3rem 3.5rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+
+  .grid {
+    display: grid;
+    gap: 2rem;
+    grid-template-columns: 1fr;
+  }
+
+  .sig {
+    display: flex;
+    gap: 0.9rem;
+    align-items: center;
+  }
+
+  .sig strong {
+    color: var(--ink);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    margin: 0;
+  }
+
+  .links a {
+    display: inline-block;
+    padding-block: 0.35rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .note {
+    color: var(--ink-3);
+  }
+
+  @media (min-width: 52rem) {
+    .grid {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+
+    .note {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

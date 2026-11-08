@@ -1,0 +1,131 @@
+---
+import { Font } from 'astro:assets';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { dict, type Lang, other } from '../i18n';
+import '../styles/tokens.css';
+import '../styles/base.css';
+
+interface Props {
+  lang: Lang;
+  title?: string | undefined;
+  description?: string | undefined;
+  /** Path of this page in the other language (for hreflang + switcher). */
+  alternate: string;
+  /** Path of this page in this language. */
+  self: string;
+  noindex?: boolean | undefined;
+}
+
+const { lang, title, description, alternate, self, noindex = false } = Astro.props;
+const t = dict(lang);
+const site = Astro.site ?? new URL('https://mouseless.example');
+const pageTitle = title ? `${title} · Mouseless` : t.meta.title;
+const pageDescription = description ?? t.meta.description;
+const canonical = new URL(self, site).href;
+const alt = new URL(alternate, site).href;
+const enHref = lang === 'en' ? canonical : alt;
+const deHref = lang === 'de' ? canonical : alt;
+const ogImage = new URL(`/og-${lang}.png`, site).href;
+---
+
+<!doctype html>
+<html lang={lang} dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>document.documentElement.classList.add('js')</script>
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="en" href={enHref} />
+    <link rel="alternate" hreflang="de" href={deHref} />
+    <link rel="alternate" hreflang="x-default" href={enHref} />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mouseless" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={lang === 'de' ? 'de_DE' : 'en_US'} />
+    <meta property="og:locale:alternate" content={lang === 'de' ? 'en_US' : 'de_DE'} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={t.meta.ogAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <Font cssVariable="--font-sans" preload />
+    <Font cssVariable="--font-mono" />
+  </head>
+  <body>
+    <a class="skip" href="#main">{t.a11y.skip}</a>
+    <Header lang={lang} alternate={alternate} otherLang={other(lang)} />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <Footer lang={lang} />
+    <div id="hint-layer" class="hint-layer" aria-hidden="true"></div>
+    <div
+      id="hint-live"
+      class="visually-hidden"
+      role="status"
+      aria-live="polite"
+      data-on={t.hero.announceOn(Number.NaN).replace('NaN', '{x}')}
+      data-off={t.hero.announceOff}
+      data-pick={t.hero.announcePick('{x}')}
+    >
+    </div>
+    <script>
+      import { initPageHints } from '../scripts/page-hints';
+      initPageHints();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  main:focus {
+    outline: none;
+  }
+
+  .hint-layer {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 0;
+    height: 0;
+    z-index: 90;
+    pointer-events: none;
+  }
+
+  .hint-layer .badge {
+    position: absolute;
+    translate: -50% -50%;
+    font-size: 0.8125rem;
+    animation: hint-pop 0.32s var(--ease-spring) both;
+    animation-delay: calc(var(--i, 0) * 12ms);
+  }
+
+  .hint-layer .badge .typed {
+    opacity: 0.45;
+  }
+
+  .hint-layer .badge[hidden] {
+    display: none;
+  }
+
+  html.hints-on {
+    --hint-dim: 1;
+  }
+
+  @keyframes hint-pop {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+</style>

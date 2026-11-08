@@ -1,0 +1,65 @@
+---
+import { downloadHref } from '../config';
+import { dict, type Lang } from '../i18n';
+import DownloadIcon from './DownloadIcon.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang);
+---
+
+<section class="closing" aria-labelledby="closing-title">
+  <div class="wrap inner">
+    <h2 id="closing-title">{t.cta.title}</h2>
+    <p>{t.cta.body}</p>
+    <a class="btn dl" href={downloadHref('#install')} data-download>
+      <DownloadIcon />{t.hero.cta}
+    </a>
+  </div>
+</section>
+
+<style>
+  .closing {
+    margin-top: var(--section-gap);
+    background:
+      radial-gradient(circle at 1px 1px, rgb(29 18 0 / 0.14) 1.2px, transparent 1.6px) 0 0 / 22px 22px,
+      var(--hint);
+    color: var(--hint-ink);
+  }
+
+  .inner {
+    display: grid;
+    justify-items: start;
+    gap: 1.5rem;
+    padding-block: clamp(5rem, 11vw, 9rem);
+  }
+
+  h2 {
+    font-size: clamp(3.2rem, 10vw, 9rem);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.9;
+    max-width: 10ch;
+  }
+
+  p {
+    font-size: clamp(1.15rem, 1.4vw, 1.4rem);
+    font-weight: 600;
+    max-width: 30rem;
+  }
+
+  .dl {
+    --_bg: var(--hint-ink);
+    --_fg: #fff7ea;
+    margin-top: 1rem;
+    min-height: 3.75rem;
+    padding: 0 1.9rem;
+    font-size: 1.1875rem;
+  }
+
+  .closing :global(:focus-visible) {
+    outline-color: var(--hint-ink);
+  }
+</style>

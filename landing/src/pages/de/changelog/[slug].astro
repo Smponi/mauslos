@@ -1,0 +1,11 @@
+---
+import type { GetStaticPaths } from 'astro';
+import ReleaseDetail from '../../../components/ReleaseDetail.astro';
+import { type Release, releases } from '../../../lib/releases';
+
+export const getStaticPaths = (() => releases.map((release) => ({ params: { slug: release.slug }, props: { release } }))) satisfies GetStaticPaths;
+
+const { release } = Astro.props as { release: Release };
+---
+
+<ReleaseDetail lang="de" release={release} />
