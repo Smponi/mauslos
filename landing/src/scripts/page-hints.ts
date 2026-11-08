@@ -163,13 +163,13 @@ export function initPageHints(): void {
     const tapped = clean && downAt >= 0 && e.timeStamp - downAt < TAP_MS;
     downAt = -1;
     if (!tapped) return;
-    const t = e.target as HTMLElement | null;
+    const t = e.target instanceof Element ? e.target : null;
     if (t?.closest('input, textarea, [contenteditable="true"]') && !active) return;
     toggle();
   });
   document.addEventListener('pointerdown', (e) => {
     clean = false;
-    if (active && !(e.target as HTMLElement | null)?.closest('[data-hints-toggle]')) hide();
+    if (active && !(e.target instanceof Element && e.target.closest("[data-hints-toggle]"))) hide();
   });
   window.addEventListener('resize', () => hide(false));
 
