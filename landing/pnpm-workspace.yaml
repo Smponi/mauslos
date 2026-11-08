@@ -1,4 +1,7 @@
 # Standalone project (not a workspace). Settings for pnpm only.
+allowBuilds:
+  # sharp ships prebuilt binaries (@img/sharp-*); its install script only builds from source as a fallback.
+  sharp: false
 overrides:
   # @astrojs/astro2tsx (via @astrojs/check) is wasm-only; its peer resolved to a 2.0 beta that is ABI-incompatible
   # with @emnapi/core 1.11 and breaks `astro check`. Drop once astro2tsx pins a matching runtime.
