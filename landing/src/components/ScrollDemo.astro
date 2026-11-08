@@ -16,7 +16,8 @@ const t = dict(lang).modes.scroll;
     </div>
     <div class="target">
       <span class="area-badge badge" data-state="target" aria-hidden="true">A</span>
-      <ol class="pane" tabindex="0" role="region" aria-label={t.stage} aria-describedby="scroll-howto" data-scroll-demo>
+      <div class="pane" tabindex="0" role="region" aria-label={t.stage} aria-describedby="scroll-howto" data-scroll-demo>
+        <ol class="lines">
         {
           t.lines.map((line, i) => (
             <li>
@@ -27,7 +28,8 @@ const t = dict(lang).modes.scroll;
             </li>
           ))
         }
-      </ol>
+        </ol>
+      </div>
     </div>
   </div>
   <figcaption class="stage-howto" id="scroll-howto">{t.howto}</figcaption>
@@ -84,13 +86,6 @@ const t = dict(lang).modes.scroll;
     margin: 0.6rem;
     border-radius: 14px;
     box-shadow: 0 0 0 3px var(--target);
-    animation: scroll-pulse 2.6s ease-in-out infinite;
-  }
-
-  @keyframes scroll-pulse {
-    50% {
-      box-shadow: 0 0 0 6px color-mix(in oklab, var(--target) 40%, transparent);
-    }
   }
 
   .pane {
@@ -98,7 +93,6 @@ const t = dict(lang).modes.scroll;
     margin: 0;
     padding: 2.6rem 1.6rem 2rem;
     overflow-y: auto;
-    list-style: none;
     border-radius: inherit;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -108,6 +102,12 @@ const t = dict(lang).modes.scroll;
     outline-offset: -3px;
   }
 
+  .lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .pane li {
     display: flex;
     gap: 1rem;
@@ -115,6 +115,16 @@ const t = dict(lang).modes.scroll;
     border-bottom: 1px solid var(--line);
     font-size: 1rem;
     line-height: 1.45;
+  }
+
+  @media (max-width: 40rem) {
+    .notes {
+      grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+      display: none;
+    }
   }
 
   .n {

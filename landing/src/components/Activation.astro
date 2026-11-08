@@ -305,7 +305,8 @@ const legend: [Role, string][] = [
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: 0 0 0 0 var(--hint);
+    border: 3px solid var(--hint);
+    opacity: 0;
   }
 
   .g-icon.tap::after {
@@ -316,14 +317,17 @@ const legend: [Role, string][] = [
     box-shadow: 0 0 0 4px color-mix(in oklab, var(--hint) 35%, transparent);
   }
 
+  /* transform + opacity only: stays on the compositor */
   @keyframes tap-ring {
     0%,
     30% {
-      box-shadow: 0 0 0 0 var(--hint);
+      opacity: 0.9;
+      transform: scale(1);
     }
     70%,
     100% {
-      box-shadow: 0 0 0 14px transparent;
+      opacity: 0;
+      transform: scale(1.7);
     }
   }
 

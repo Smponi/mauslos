@@ -141,7 +141,7 @@ const en = {
         ['<kbd>g</kbd><kbd>g</kbd> <kbd>G</kbd>', 'top · bottom'],
         ['<kbd>Esc</kbd>', 'done'],
       ],
-      stage: 'Scroll Mode demo: release notes',
+      stage: 'Scroll Mode demo: notes',
       howto: 'Focus the list, then j, k, d, u, gg or G.',
       lines: [
         'Mouseless keeps a map of the front app — in memory only.',

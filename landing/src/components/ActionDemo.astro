@@ -240,6 +240,10 @@ const hintFor = ['', '', '', '', '', '', '', '', 'SF', 'SG', 'SH'];
     background: color-mix(in oklab, var(--select) 30%, transparent);
   }
 
+  li[aria-selected='true'] .where {
+    color: var(--ink-2);
+  }
+
   li[hidden] {
     display: none;
   }
@@ -330,6 +334,10 @@ const hintFor = ['', '', '', '', '', '', '', '', 'SF', 'SG', 'SH'];
 
     .app-name {
       display: none;
+    }
+
+    .list {
+      max-height: 19rem;
     }
   }
 </style>
