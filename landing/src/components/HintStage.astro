@@ -1,0 +1,209 @@
+---
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).modes.hint;
+const tabs = lang === 'de' ? ['Nachrichten', 'Doku', 'Fahrplan'] : ['News', 'Docs', 'Timetable'];
+const links =
+  lang === 'de'
+    ? ['Erste Schritte', 'Tastenkürzel', 'Barrierefreiheit', 'Versionshinweise']
+    : ['Getting started', 'Keyboard shortcuts', 'Accessibility', 'Release notes'];
+---
+
+<figure class="hint-stage">
+  <div class="stage browser" aria-hidden="true">
+    <div class="tabs">
+      <span class="lights"><i></i><i></i><i></i></span>
+      {
+        tabs.map((tab, i) => (
+          <span class:list={['tab', { on: i === 1 }]}>
+            {tab}
+            <span class="badge">{['SA', 'SD', 'SF'][i]}</span>
+          </span>
+        ))
+      }
+    </div>
+    <div class="addr"><span>‹</span><span>›</span><b>docs.example.org/start</b><span class="badge">SG</span></div>
+    <div class="page">
+      <p class="ttl">Docs</p>
+      <ul>
+        {
+          links.map((l, i) => (
+            <li>
+              <u>{l}</u>
+              <span class="badge" data-state={i === 1 ? 'target' : undefined}>
+                {['SH', 'SJ', 'SK', 'SL'][i]}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+      <span class="field">
+        <span class="badge">DA</span>
+      </span>
+    </div>
+  </div>
+  <figcaption class="cap-row">
+    <span class="stage-howto">{t.demo}</span>
+    <button class="btn btn--ghost js-only" type="button" data-hints-toggle aria-pressed="false">
+      <span class="badge" aria-hidden="true">⌥</span>{t.demoButton}
+    </button>
+  </figcaption>
+</figure>
+
+<style>
+  .browser {
+    container-type: inline-size;
+    background: var(--window);
+    border: 1px solid var(--window-line);
+  }
+
+  .tabs {
+    display: flex;
+    align-items: center;
+    gap: 1.2cqi;
+    padding: 1.6cqi 2cqi 0;
+    background: var(--window-bar);
+  }
+
+  .lights {
+    display: flex;
+    gap: 1cqi;
+    margin-right: 1.6cqi;
+  }
+
+  .lights i {
+    width: 1.8cqi;
+    height: 1.8cqi;
+    border-radius: 50%;
+    background: var(--ink-3);
+    opacity: 0.45;
+  }
+
+  .tab {
+    position: relative;
+    padding: 1.4cqi 3cqi;
+    border-radius: 1.4cqi 1.4cqi 0 0;
+    font-size: 2.2cqi;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+
+  .tab.on {
+    background: var(--window);
+    color: var(--ink);
+  }
+
+  .addr {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2cqi;
+    padding: 1.6cqi 2.4cqi;
+    border-bottom: 1px solid var(--window-line);
+    font-size: 2.2cqi;
+    color: var(--ink-3);
+  }
+
+  .addr b {
+    flex: 1;
+    padding: 1cqi 2cqi;
+    border-radius: 1.2cqi;
+    background: var(--surface-2);
+    font-weight: 500;
+  }
+
+  .page {
+    position: relative;
+    padding: 4cqi 5cqi 6cqi;
+  }
+
+  .ttl {
+    font-size: 6cqi;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+  }
+
+  ul {
+    margin: 3cqi 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 2.6cqi;
+  }
+
+  li {
+    position: relative;
+    width: fit-content;
+    font-size: 3cqi;
+    font-weight: 600;
+  }
+
+  u {
+    text-decoration-color: var(--hint);
+    text-underline-offset: 0.2em;
+  }
+
+  .field {
+    position: relative;
+    display: block;
+    height: 6cqi;
+    margin-top: 4cqi;
+    width: 60%;
+    border-radius: 1.4cqi;
+    border: 1.5px solid var(--line-strong);
+  }
+
+  .badge {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    font-size: max(10px, 1.9cqi);
+  }
+
+  .tab .badge,
+  .addr .badge {
+    position: static;
+    translate: none;
+    margin-left: 1.2cqi;
+    vertical-align: 0.1em;
+  }
+
+  .addr .badge {
+    margin-left: 0;
+  }
+
+  li .badge {
+    left: calc(100% + 2.6cqi);
+    translate: 0 -50%;
+  }
+
+  .cap-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.1rem;
+  }
+
+  .cap-row .stage-howto {
+    margin: 0;
+    max-width: 26rem;
+  }
+
+  .cap-row .btn {
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .cap-row .btn .badge {
+    position: static;
+    translate: none;
+    font-size: 0.75rem;
+  }
+</style>

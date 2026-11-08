@@ -1,0 +1,111 @@
+---
+import { downloadHref } from '../config';
+import { dict, type Lang, path } from '../i18n';
+import Mark from './Mark.astro';
+
+interface Props {
+  lang: Lang;
+  alternate: string;
+  otherLang: Lang;
+}
+const { lang, alternate, otherLang } = Astro.props;
+const t = dict(lang);
+const home = path('home', lang);
+const isHome = Astro.url.pathname === home;
+const anchor = (id: string) => (isHome ? `#${id}` : `${home}#${id}`);
+---
+
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href={home} aria-label={t.a11y.home}>
+      <Mark size={30} />
+      <span>Mouseless</span>
+    </a>
+    <nav aria-label={t.a11y.nav}>
+      <ul role="list">
+        <li class="opt"><a href={anchor('modes')}>{t.nav.modes}</a></li>
+        <li class="opt"><a href={anchor('uses')}>{t.nav.uses}</a></li>
+        <li class="opt"><a href={anchor('principles')}>{t.nav.privacy}</a></li>
+        <li class="opt"><a href={anchor('install')}>{t.nav.install}</a></li>
+        <li>
+          <a class="lang" href={alternate} hreflang={otherLang} lang={otherLang} aria-label={t.a11y.langSwitchLabel}
+            >{otherLang.toUpperCase()}</a
+          >
+        </li>
+        <li>
+          <a class="btn btn--accent get" href={downloadHref(anchor('install'))}>{t.nav.download}</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in oklab, var(--bg) 78%, transparent);
+    backdrop-filter: saturate(1.6) blur(18px);
+    -webkit-backdrop-filter: saturate(1.6) blur(18px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4rem;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 1.125rem;
+    letter-spacing: -0.03em;
+    text-decoration: none;
+  }
+
+  ul {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.25rem, 1.6vw, 1.5rem);
+    margin: 0;
+  }
+
+  nav a:not(.btn) {
+    display: inline-block;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+
+  nav a:not(.btn):hover {
+    color: var(--ink);
+  }
+
+  .lang {
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+    min-width: 2.75rem;
+    text-align: center;
+  }
+
+  .get {
+    min-height: 2.5rem;
+    padding: 0 1.1rem;
+    font-size: 0.9375rem;
+    box-shadow: none;
+  }
+
+  @media (max-width: 52rem) {
+    .opt {
+      display: none;
+    }
+  }
+</style>

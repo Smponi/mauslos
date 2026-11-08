@@ -1,0 +1,143 @@
+---
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).principles;
+---
+
+<section class="section principles" id="principles" aria-labelledby="principles-title">
+  <div class="wrap">
+    <p class="kicker" id="principles-title"><span class="badge" aria-hidden="true">{t.badge}</span>{t.kicker}</p>
+    {
+      t.items.map((p, i) => (
+        <article class="p">
+          <h3>
+            <span class="word">{p.word}</span>
+            <span class="sub">{p.title}</span>
+          </h3>
+          <p class="body">{p.body}</p>
+          <span class="idx" aria-hidden="true">
+            0{i + 1}
+          </span>
+        </article>
+      ))
+    }
+    <blockquote class="daily">
+      <p>{t.daily}</p>
+    </blockquote>
+  </div>
+</section>
+
+<style>
+  .p {
+    position: relative;
+    display: grid;
+    gap: 1.25rem 3rem;
+    padding-block: clamp(2.5rem, 5vw, 4.5rem);
+    border-bottom: 1px solid var(--line);
+  }
+
+  h3 {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .word {
+    display: block;
+    font-size: clamp(4rem, 15vw, 13.5rem);
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    line-height: 0.85;
+    padding-bottom: 0.06em;
+    color: var(--ink);
+  }
+
+  .sub {
+    font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+    letter-spacing: -0.025em;
+  }
+
+  .body {
+    max-width: 38rem;
+    color: var(--ink-2);
+    line-height: 1.7;
+    align-self: end;
+  }
+
+  .idx {
+    position: absolute;
+    top: clamp(2.5rem, 5vw, 4.5rem);
+    right: 0;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--ink-3);
+  }
+
+  /* Motion moment 2: the words fill with ink as they scroll into view. */
+  @supports (animation-timeline: view()) {
+    .word {
+      color: transparent;
+      -webkit-text-stroke: 1.5px var(--ink-3);
+      background: linear-gradient(90deg, var(--ink), var(--ink)) no-repeat 0 0 / 0% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: ink linear both;
+      animation-timeline: view();
+      animation-range: entry 35% cover 50%;
+    }
+
+    .p:nth-child(3) .word {
+      background-image: linear-gradient(90deg, var(--hint-text), var(--hint-text));
+    }
+
+    @keyframes ink {
+      to {
+        background-size: 100% 100%;
+        -webkit-text-stroke-color: transparent;
+      }
+    }
+  }
+
+  @supports not (animation-timeline: view()) {
+    .p:nth-child(3) .word {
+      color: var(--hint-text);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .word {
+      animation: none !important;
+      background-size: 100% 100% !important;
+      -webkit-text-stroke-color: transparent !important;
+    }
+  }
+
+  .daily {
+    margin: clamp(3rem, 7vw, 6rem) 0 0;
+    max-width: 22ch;
+    font-size: clamp(2rem, 4.6vw, 4rem);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+
+  .daily p::before {
+    content: '“';
+    color: var(--hint-text);
+  }
+
+  .daily p::after {
+    content: '”';
+    color: var(--hint-text);
+  }
+
+  @media (min-width: 64rem) {
+    .p {
+      grid-template-columns: 1.4fr 1fr;
+    }
+  }
+</style>

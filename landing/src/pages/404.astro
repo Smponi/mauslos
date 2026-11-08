@@ -1,0 +1,11 @@
+---
+import Page from '../components/Page.astro';
+import { dict, path } from '../i18n';
+
+const t = dict('en').notFound;
+---
+
+<Page lang="en" title={t.title} self="/404/" alternate="/de/" noindex>
+  <p class="lede" slot="lede">{t.body}</p>
+  <p><a class="btn btn--accent" href={path('home', 'en')}>{t.home}</a></p>
+</Page>

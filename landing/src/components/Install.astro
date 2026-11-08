@@ -1,0 +1,231 @@
+---
+import { getImage } from 'astro:assets';
+import { DOWNLOAD_IS_PLACEHOLDER, downloadHref } from '../config';
+import { dict, type Lang } from '../i18n';
+import popDeDark from '../assets/shots/popover-de-dark.png';
+import popDeLight from '../assets/shots/popover-de-light.png';
+import popEnDark from '../assets/shots/popover-en-dark.png';
+import popEnLight from '../assets/shots/popover-en-light.png';
+import DownloadIcon from './DownloadIcon.astro';
+import SectionHead from './SectionHead.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).install;
+const [light, dark] = lang === 'de' ? [popDeLight, popDeDark] : [popEnLight, popEnDark];
+
+// Popover shot is 640 px (2×) → shown at 320 CSS px. AVIF + WebP, light and dark.
+const widths = [320, 640];
+const set = async (src: typeof light, format: 'avif' | 'webp') => {
+  const imgs = await Promise.all(widths.map((width) => getImage({ src, width, format })));
+  return imgs.map((img, i) => `${img.src} ${widths[i]}w`).join(', ');
+};
+const sizes = '320px';
+const sources = {
+  darkAvif: await set(dark, 'avif'),
+  darkWebp: await set(dark, 'webp'),
+  lightAvif: await set(light, 'avif'),
+  lightWebp: await set(light, 'webp'),
+};
+const fallback = await getImage({ src: light, width: 640, format: 'png' });
+---
+
+<section class="section" id="install" aria-labelledby="install-title">
+  <div class="wrap">
+    <SectionHead badge={t.badge} kicker={t.kicker} title={t.title} id="install-title">
+      <p class="lede">{t.lede}</p>
+    </SectionHead>
+
+    <div class="grid">
+      <ol class="steps" role="list">
+        {
+          t.steps.map((s, i) => (
+            <li>
+              <span class="n" aria-hidden="true">
+                {i + 1}
+              </span>
+              <div>
+                <h3>{s.title}</h3>
+                <p set:html={s.body} />
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+
+      <figure class="shot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" type="image/avif" srcset={sources.darkAvif} sizes={sizes} />
+          <source media="(prefers-color-scheme: dark)" type="image/webp" srcset={sources.darkWebp} sizes={sizes} />
+          <source type="image/avif" srcset={sources.lightAvif} sizes={sizes} />
+          <source type="image/webp" srcset={sources.lightWebp} sizes={sizes} />
+          <img src={fallback.src} width="320" height="330" alt={t.popoverAlt} loading="lazy" decoding="async" />
+        </picture>
+        <figcaption>{t.popoverCaption}</figcaption>
+      </figure>
+    </div>
+
+    <p class="update" set:html={t.update} />
+
+    <div class="foot">
+      <div class="req">
+        <h3>{t.reqTitle}</h3>
+        <ul role="list">
+          {t.req.map((r) => <li>{r}</li>)}
+        </ul>
+      </div>
+      <div class="get">
+        <a class="btn btn--accent big" href={downloadHref('#install')} data-download>
+          <DownloadIcon />{dict(lang).hero.cta}
+        </a>
+        {DOWNLOAD_IS_PLACEHOLDER && <p class="ph">{t.placeholder}</p>}
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .grid {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 5rem);
+    margin-top: clamp(3rem, 6vw, 5rem);
+    align-items: start;
+  }
+
+  .steps {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    counter-reset: s;
+  }
+
+  .steps li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 1.5rem;
+    padding-block: 1.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .steps li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .n {
+    display: grid;
+    place-items: center;
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 12px;
+    background: var(--key-face);
+    box-shadow: var(--key-shadow);
+    font-family: var(--font-mono);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--key-ink);
+  }
+
+  .steps h3 {
+    font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+    margin: 0.35rem 0 0.75rem;
+  }
+
+  .steps p {
+    color: var(--ink-2);
+    line-height: 1.7;
+  }
+
+  .shot {
+    justify-self: center;
+    display: grid;
+    gap: 1rem;
+    max-width: 320px;
+  }
+
+  .shot img {
+    width: 320px;
+    height: auto;
+    border-radius: 18px;
+    box-shadow: var(--shadow-xl);
+    rotate: 2deg;
+  }
+
+  .shot figcaption {
+    font-size: 0.9375rem;
+    color: var(--ink-3);
+    text-align: center;
+  }
+
+  .update {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    padding: 1.4rem 1.6rem;
+    border-radius: var(--radius-m);
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--hint);
+    color: var(--ink-2);
+    line-height: 1.7;
+    max-width: 52rem;
+  }
+
+  .update :global(strong) {
+    color: var(--ink);
+  }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: 2rem;
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .req h3 {
+    font-size: 1rem;
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 0.75rem;
+  }
+
+  .req ul {
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+    font-weight: 600;
+  }
+
+  .get {
+    display: grid;
+    justify-items: end;
+    gap: 0.75rem;
+  }
+
+  .big {
+    min-height: 3.75rem;
+    padding: 0 1.9rem;
+    font-size: 1.1875rem;
+  }
+
+  .ph {
+    font-size: 0.875rem;
+    color: var(--ink-3);
+  }
+
+  @media (min-width: 64rem) {
+    .grid {
+      grid-template-columns: 1fr 360px;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .get {
+      justify-items: start;
+    }
+  }
+</style>

@@ -1,0 +1,343 @@
+---
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).modes.action;
+const hintFor = ['', '', '', '', '', '', '', '', 'SF', 'SG', 'SH'];
+---
+
+<figure class="action-demo">
+  <div class="stage app" data-action-demo data-msg-done={t.performed('{x}')} data-msg-count={t.count(Number.NaN).replace('NaN', '{x}')}>
+    <div class="ide" aria-hidden="true">
+      <div class="ide-bar"><span class="lights"><i></i><i></i><i></i></span><b>▶</b><b>■</b><span class="scheme"></span></div>
+      <div class="ide-body">
+        <div class="nav"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="code">
+          {
+            [62, 40, 78, 55, 30, 70, 48, 84, 36, 60, 44].map((w, i) => (
+              <i style={`width:${w}%; margin-left:${(i % 3) * 6}%`} />
+            ))
+          }
+        </div>
+      </div>
+    </div>
+    <div class="palette">
+      <label class="field">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m13 13 4.5 4.5"
+          ></path></svg>
+        <span class="visually-hidden">{t.label}</span>
+        <input
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="action-list"
+          aria-autocomplete="list"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={t.placeholder}
+        />
+        <span class="app-name" aria-hidden="true">{t.app}</span>
+      </label>
+      <ul class="list" id="action-list" role="listbox" aria-label={t.label}>
+        {
+          t.items.map(([title, where, shortcut], i) => (
+            <li role="option" id={`act-${i}`} aria-selected={i === 0 ? 'true' : 'false'} data-text={`${title} ${where}`}>
+              <span class="lead" aria-hidden="true">
+                {hintFor[i] ? <span class="badge">{hintFor[i]}</span> : <span class="menu-ico">≡</span>}
+              </span>
+              <span class="tt">
+                <span class="title">{title}</span>
+                <span class="where">
+                  {hintFor[i] ? t.kindControl : t.kindMenu} · {where}
+                </span>
+              </span>
+              {shortcut && <kbd class="sc">{shortcut}</kbd>}
+            </li>
+          ))
+        }
+      </ul>
+      <p class="empty" hidden>{t.empty}</p>
+    </div>
+    <p class="toast" aria-hidden="true"></p>
+  </div>
+  <p class="visually-hidden" role="status" aria-live="polite" data-live></p>
+</figure>
+
+<script>
+  import { initActionDemo } from '../scripts/action-demo';
+  initActionDemo();
+</script>
+
+<style>
+  .app {
+    container-type: inline-size;
+    aspect-ratio: 16 / 11;
+    background: var(--window);
+    border: 1px solid var(--window-line);
+  }
+
+  .ide {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    opacity: 0.55;
+  }
+
+  .ide-bar {
+    display: flex;
+    align-items: center;
+    gap: 2cqi;
+    height: 6.5cqi;
+    padding-inline: 2cqi;
+    background: var(--window-bar);
+    border-bottom: 1px solid var(--window-line);
+    font-size: 2cqi;
+    color: var(--ink-2);
+  }
+
+  .lights {
+    display: flex;
+    gap: 0.9cqi;
+  }
+
+  .lights i {
+    width: 1.5cqi;
+    height: 1.5cqi;
+    border-radius: 50%;
+    background: var(--ink-3);
+    opacity: 0.5;
+  }
+
+  .scheme {
+    width: 26cqi;
+    height: 3cqi;
+    margin-inline: auto;
+    border-radius: 1cqi;
+    background: var(--surface);
+  }
+
+  .ide-body {
+    display: grid;
+    grid-template-columns: 22cqi 1fr;
+  }
+
+  .nav {
+    display: grid;
+    align-content: start;
+    gap: 2cqi;
+    padding: 3cqi 2.5cqi;
+    background: var(--window-side);
+  }
+
+  .nav i,
+  .code i {
+    display: block;
+    height: 1.3cqi;
+    border-radius: 1cqi;
+    background: var(--line-strong);
+  }
+
+  .code {
+    display: grid;
+    align-content: start;
+    gap: 2.1cqi;
+    padding: 3.5cqi;
+  }
+
+  .code i:nth-child(3n) {
+    background: color-mix(in oklab, var(--select) 45%, transparent);
+  }
+
+  .code i:nth-child(4n) {
+    background: color-mix(in oklab, var(--hint) 45%, transparent);
+  }
+
+  .palette {
+    position: absolute;
+    left: 50%;
+    top: 12cqi;
+    translate: -50% 0;
+    width: min(88%, 620px);
+    border-radius: 2.2cqi;
+    background: color-mix(in oklab, var(--surface) 88%, transparent);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 3cqi 8cqi rgb(0 0 0 / 0.35);
+    overflow: hidden;
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .field svg {
+    width: 1.25rem;
+    flex: none;
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 2.75rem;
+    border: 0;
+    background: transparent;
+    font-size: 1.125rem;
+    font-weight: 500;
+  }
+
+  input:focus {
+    outline: none;
+  }
+
+  .field:focus-within {
+    box-shadow: inset 0 -2px 0 var(--hint);
+  }
+
+  input::placeholder {
+    color: var(--ink-3);
+  }
+
+  .app-name {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--ink-3);
+  }
+
+  .list {
+    max-height: min(52cqi, 18.5rem);
+    margin: 0;
+    padding: 0.4rem;
+    list-style: none;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 2.2rem 1fr auto;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.6rem;
+    cursor: pointer;
+  }
+
+  li[aria-selected='true'] {
+    background: color-mix(in oklab, var(--select) 30%, transparent);
+  }
+
+  li[aria-selected='true'] .where {
+    color: var(--ink-2);
+  }
+
+  li[hidden] {
+    display: none;
+  }
+
+  .lead {
+    display: grid;
+    place-items: center;
+  }
+
+  .lead .badge {
+    font-size: 0.6875rem;
+  }
+
+  .menu-ico {
+    color: var(--ink-3);
+    font-size: 1.1rem;
+  }
+
+  .tt {
+    display: grid;
+    min-width: 0;
+  }
+
+  .title {
+    font-weight: 650;
+    font-size: 0.9875rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .title :global(mark) {
+    background: none;
+    color: var(--hint-text);
+    font-weight: 800;
+  }
+
+  .where {
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sc {
+    font-size: 0.75rem;
+  }
+
+  .empty {
+    padding: 1.2rem 1rem 1.4rem;
+    color: var(--ink-3);
+  }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 4cqi;
+    translate: -50% 1rem;
+    padding: 0.55rem 1rem;
+    border-radius: 99px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 0.875rem;
+    font-weight: 650;
+    white-space: nowrap;
+    opacity: 0;
+    transition:
+      opacity 0.25s ease,
+      translate 0.25s var(--ease-out);
+  }
+
+  .toast:global(.show) {
+    opacity: 1;
+    translate: -50% 0;
+  }
+
+  @media (max-width: 40rem) {
+    .app {
+      aspect-ratio: auto;
+      min-height: 26rem;
+    }
+
+    .palette {
+      top: 1rem;
+      width: calc(100% - 1.5rem);
+    }
+
+    .app-name {
+      display: none;
+    }
+
+    .list {
+      max-height: 19rem;
+    }
+  }
+</style>

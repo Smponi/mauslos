@@ -1,0 +1,15 @@
+---
+interface Props {
+  badge: string;
+  kicker: string;
+  title: string;
+  id: string;
+}
+const { badge, kicker, title, id } = Astro.props;
+---
+
+<header class="head">
+  <p class="kicker"><span class="badge" aria-hidden="true">{badge}</span>{kicker}</p>
+  <h2 class="h2" id={id} set:html={title} />
+  <slot />
+</header>

@@ -62,3 +62,6 @@ fastlane/test_output
 
 # Pinned gate tools (bin/install-tools)
 .tools/
+
+# pnpm store (must never live in the repo)
+.pnpm-store/

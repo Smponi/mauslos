@@ -1,0 +1,90 @@
+/* Design tokens. Light = warm paper, dark = graphite night. One loud accent: hint orange (HintBadgeDrawing.swift). */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f3f0e8;
+  --bg-raised: #faf8f3;
+  --surface: #ffffff;
+  --surface-2: #ece8de;
+  --ink: #16171b;
+  --ink-2: #45453f;
+  --ink-3: #64625b;
+  --line: rgb(22 23 27 / 0.12);
+  --line-strong: rgb(22 23 27 / 0.22);
+
+  --hint: #ff9500;
+  --hint-ink: #1d1200;
+  --hint-text: #b35000; /* orange as text on paper, ≥ 4.5:1 */
+  --select: #5ac8fa;
+  --target: #34c759;
+  --glow: rgb(255 149 0 / 0.2);
+
+  --key-face: #ffffff;
+  --key-side: #d6d1c5;
+  --key-ink: #2a2a28;
+  --key-shadow: 0 1px 0 var(--key-side), 0 2px 0 var(--key-side), 0 4px 10px rgb(22 23 27 / 0.08);
+
+  --window: #fbfaf7;
+  --window-bar: #ece9e2;
+  --window-side: #e7e3da;
+  --window-line: rgb(22 23 27 / 0.09);
+  --shadow-xl: 0 40px 80px -30px rgb(40 30 10 / 0.35), 0 12px 24px -12px rgb(40 30 10 / 0.18);
+
+  --dot: rgb(22 23 27 / 0.09);
+
+  /* Grid column hues as in GridColors.columnHues */
+  --g0: 0deg; --g1: 29deg; --g2: 54deg; --g3: 79deg; --g4: 126deg;
+  --g5: 180deg; --g6: 209deg; --g7: 252deg; --g8: 288deg; --g9: 324deg;
+
+  --radius-s: 6px;
+  --radius-m: 14px;
+  --radius-l: 24px;
+  --radius-xl: 36px;
+
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --max: 1240px;
+  --section-gap: clamp(6rem, 14vw, 12rem);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c0d10;
+    --bg-raised: #121418;
+    --surface: #181a1f;
+    --surface-2: #1f2228;
+    --ink: #f3f0e8;
+    --ink-2: #c4c0b7;
+    --ink-3: #96938b;
+    --line: rgb(243 240 232 / 0.1);
+    --line-strong: rgb(243 240 232 / 0.2);
+
+    --hint: #ff9f0a;
+    --hint-text: #ffb340;
+    --glow: rgb(255 159 10 / 0.16);
+
+    --key-face: #24272d;
+    --key-side: #08090b;
+    --key-ink: #e9e6de;
+    --key-shadow: 0 1px 0 #3a3e46 inset, 0 2px 0 var(--key-side), 0 3px 0 var(--key-side), 0 6px 14px rgb(0 0 0 / 0.4);
+
+    --window: #1b1d22;
+    --window-bar: #23262c;
+    --window-side: #202328;
+    --window-line: rgb(243 240 232 / 0.08);
+    --shadow-xl: 0 50px 100px -30px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(243 240 232 / 0.06);
+
+    --dot: rgb(243 240 232 / 0.07);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
+    --line: var(--line-strong);
+    --hint-text: var(--ink);
+  }
+}

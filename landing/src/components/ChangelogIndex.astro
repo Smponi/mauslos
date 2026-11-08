@@ -1,0 +1,88 @@
+---
+import { dict, type Lang, other, path, releasePath } from '../i18n';
+import { formatDate, releases } from '../lib/releases';
+import Page from './Page.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).changelog;
+---
+
+<Page lang={lang} title={t.title} self={path('changelog', lang)} alternate={path('changelog', other(lang))}>
+  <p class="lede" slot="lede">{t.lede}</p>
+  <ol class="releases" role="list">
+    {
+      releases.map((r) => (
+        <li>
+          <a href={releasePath(r.slug, lang)}>
+            <span class="v">
+              <span class="badge">{t.types[r.type] ?? r.type}</span>
+              <span class="num">{r.version}</span>
+              <time datetime={r.date}>{formatDate(r.date, lang)}</time>
+            </span>
+            <span class="ttl">{r.title}</span>
+            <span class="sum">{r.summary}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+  {t.notesLang && <p class="note">{t.notesLang}</p>}
+</Page>
+
+<style>
+  .releases {
+    margin: 0;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  a {
+    display: grid;
+    gap: 0.6rem;
+    padding: 1.75rem 0;
+    text-decoration: none;
+  }
+
+  a:hover .ttl {
+    text-decoration: underline;
+    text-decoration-color: var(--hint);
+  }
+
+  .v {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.9375rem;
+    color: var(--ink-3);
+  }
+
+  .num {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .ttl {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 760;
+    letter-spacing: -0.03em;
+  }
+
+  .sum {
+    color: var(--ink-2);
+    line-height: 1.65;
+  }
+
+  .note {
+    margin-top: 2rem;
+    font-size: 0.9375rem;
+    color: var(--ink-3);
+  }
+</style>

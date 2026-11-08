@@ -1,0 +1,40 @@
+---
+// Imprint and privacy policy. PLACEHOLDERS: the legally required personal details (name, address, contact,
+// hoster) are deliberately not in the repository. Fill them before a public launch — see README § Placeholders.
+import { dict, type Lang, other, path } from '../i18n';
+import Page from './Page.astro';
+
+interface Props {
+  lang: Lang;
+  kind: 'imprint' | 'privacy';
+}
+const { lang, kind } = Astro.props;
+const t = dict(lang).legal;
+const title = kind === 'imprint' ? t.imprintTitle : t.privacyTitle;
+---
+
+<Page lang={lang} title={title} self={path(kind, lang)} alternate={path(kind, other(lang))} noindex>
+  <p class="placeholder" role="note">{t.placeholder}</p>
+  {
+    kind === 'privacy' && (
+      <>
+        <p>{t.privacyIntro}</p>
+        <h2>{t.hostingTitle}</h2>
+        <p>{t.hostingBody}</p>
+        <h2>{t.appTitle}</h2>
+        <p>{t.appBody}</p>
+      </>
+    )
+  }
+</Page>
+
+<style>
+  .placeholder {
+    margin-bottom: 2rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: var(--radius-m);
+    border: 2px dashed var(--hint);
+    font-weight: 600;
+    color: var(--ink) !important;
+  }
+</style>

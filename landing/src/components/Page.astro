@@ -1,0 +1,79 @@
+---
+// Simple text page shell (changelog, legal, 404).
+import Base from '../layouts/Base.astro';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  self: string;
+  alternate: string;
+  description?: string | undefined;
+  kicker?: string;
+  noindex?: boolean | undefined;
+}
+const { lang, title, self, alternate, description, kicker, noindex } = Astro.props;
+---
+
+<Base lang={lang} title={title} self={self} alternate={alternate} description={description} noindex={noindex}>
+  <article class="wrap page">
+    <header>
+      {kicker && <p class="kicker">{kicker}</p>}
+      <h1>{title}</h1>
+      <slot name="lede" />
+    </header>
+    <div class="content">
+      <slot />
+    </div>
+  </article>
+</Base>
+
+<style>
+  .page {
+    padding-block: clamp(4rem, 9vw, 7rem) var(--section-gap);
+    max-width: 52rem;
+  }
+
+  h1 {
+    font-size: clamp(3rem, 8vw, 5.5rem);
+    font-weight: 800;
+    letter-spacing: -0.05em;
+  }
+
+  .content {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .content :global(h2) {
+    margin: 2.75rem 0 1rem;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+  }
+
+  .content :global(h3) {
+    margin: 2rem 0 0.75rem;
+    font-size: 1.25rem;
+  }
+
+  .content :global(p),
+  .content :global(li) {
+    color: var(--ink-2);
+    line-height: 1.75;
+  }
+
+  .content :global(ul) {
+    padding-left: 1.25rem;
+  }
+
+  .content :global(li) {
+    margin-block: 0.35rem;
+  }
+
+  .content :global(li::marker) {
+    color: var(--hint-text);
+  }
+
+  .content :global(code) {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+</style>

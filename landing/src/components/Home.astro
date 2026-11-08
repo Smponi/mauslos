@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import { type Lang, other, path } from '../i18n';
+import Activation from './Activation.astro';
+import Closing from './Closing.astro';
+import Faq from './Faq.astro';
+import Hero from './Hero.astro';
+import Install from './Install.astro';
+import Modes from './Modes.astro';
+import Pointer from './Pointer.astro';
+import Principles from './Principles.astro';
+import Uses from './Uses.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+---
+
+<Base lang={lang} self={path('home', lang)} alternate={path('home', other(lang))}>
+  <Hero lang={lang} />
+  <Activation lang={lang} />
+  <Modes lang={lang} />
+  <Pointer lang={lang} />
+  <Uses lang={lang} />
+  <Principles lang={lang} />
+  <Install lang={lang} />
+  <Faq lang={lang} />
+  <Closing lang={lang} />
+</Base>

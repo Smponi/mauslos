@@ -30,7 +30,8 @@ grep -n "MARKETING_VERSION\|CURRENT_PROJECT_VERSION" mouseless.xcodeproj/project
 
 Source of truth: `landing/src/data/releases/vX.Y.Z.md` (frontmatter: `version`, `date`, `title`, `type`, `summary`,
 `highlights`; body: Added / Improved / Fixed, then Distribution). `scripts/release/extract-release-notes.sh vX.Y.Z`
-turns it into GitHub release notes. The landing site itself is parked; only this data folder is used.
+turns it into GitHub release notes, and the landing site renders the same file at `/changelog/vX.Y.Z/`
+(format: [`landing/README.md`](../landing/README.md) § Editing content).
 
 ## Automated GitHub release
 

@@ -1,0 +1,136 @@
+---
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).modes.scroll;
+---
+
+<figure class="scroll-demo">
+  <div class="stage notes">
+    <div class="sidebar" aria-hidden="true">
+      <span class="area-badge badge">S</span>
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div class="target">
+      <span class="area-badge badge" data-state="target" aria-hidden="true">A</span>
+      <div class="pane" tabindex="0" role="region" aria-label={t.stage} aria-describedby="scroll-howto" data-scroll-demo>
+        <ol class="lines">
+        {
+          t.lines.map((line, i) => (
+            <li>
+              <span class="n" aria-hidden="true">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              {line}
+            </li>
+          ))
+        }
+        </ol>
+      </div>
+    </div>
+  </div>
+  <figcaption class="stage-howto" id="scroll-howto">{t.howto}</figcaption>
+</figure>
+
+<script>
+  import { initScrollDemo } from '../scripts/scroll-demo';
+  initScrollDemo();
+</script>
+
+<style>
+  .notes {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    height: clamp(22rem, 38vw, 30rem);
+    background: var(--window);
+    border: 1px solid var(--window-line);
+  }
+
+  .sidebar {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 1.1rem;
+    padding: 3rem 1.5rem;
+    background: var(--window-side);
+    border-right: 1px solid var(--window-line);
+  }
+
+  .sidebar i {
+    height: 0.7rem;
+    border-radius: 1rem;
+    background: var(--line-strong);
+  }
+
+  .sidebar i:nth-child(odd) {
+    width: 70%;
+  }
+
+  .area-badge {
+    position: absolute;
+    top: 0.9rem;
+    left: 0.9rem;
+    z-index: 2;
+  }
+
+  .sidebar .area-badge {
+    opacity: 0.35;
+  }
+
+  .target {
+    position: relative;
+    min-height: 0;
+    margin: 0.6rem;
+    border-radius: 14px;
+    box-shadow: 0 0 0 3px var(--target);
+  }
+
+  .pane {
+    height: 100%;
+    margin: 0;
+    padding: 2.6rem 1.6rem 2rem;
+    overflow-y: auto;
+    border-radius: inherit;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .pane:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pane li {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  @media (max-width: 40rem) {
+    .notes {
+      grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+      display: none;
+    }
+  }
+
+  .n {
+    flex: none;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--ink-3);
+  }
+</style>
