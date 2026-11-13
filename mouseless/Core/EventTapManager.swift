@@ -82,6 +82,7 @@ class EventTapManager {
             gridController: GridModeController(),
             makeVIMController: { VIMModeController(settings: settings) },
             actionController: ActionModeController(),
+            dragFeedback: DragFeedbackPresenter(),
             onActionExecuted: onActionExecuted,
             onUnexpectedStop: onUnexpectedStop
         )
@@ -99,6 +100,9 @@ class EventTapManager {
         scrollController: ScrollModeControlling? = nil,
         dragEventPoster: (any DragEventPosting)? = nil,
         frameDriver: (any FrameDriving)? = nil,
+        gestureFrameDriver: (any FrameDriving)? = nil,
+        dragGesturePolicy: DragGesturePolicy = .standard,
+        dragFeedback: (any DragFeedbackPresenting)? = nil,
         clickPolicy: ClickPolicy = .standard,
         displayGeometry: @escaping () -> DisplayGeometry = { ScreenGeometry.current },
         clock: @escaping @Sendable () -> CFTimeInterval = CACurrentMediaTime,
@@ -119,6 +123,9 @@ class EventTapManager {
         self.scrollController = scrollController ?? ScrollModeController()
         interactionSession = InteractionSession(eventPoster: dragEventPoster ?? SystemDragEventPoster())
         self.frameDriver = frameDriver ?? DisplayLinkFrameDriver()
+        self.gestureFrameDriver = gestureFrameDriver ?? DisplayLinkFrameDriver()
+        self.dragGesturePolicy = dragGesturePolicy
+        self.dragFeedback = dragFeedback
         self.clickPolicy = clickPolicy
         self.displayGeometry = displayGeometry
         self.settingsStore = settingsStore
@@ -170,6 +177,15 @@ class EventTapManager {
     /// Display-synchronized clock; runs only while a motion key is held.
     let frameDriver: any FrameDriving
     let clickPolicy: ClickPolicy
+    /// Own display clock for pick-drag gestures: independent of key-held motion, runs only while a gesture plays.
+    let gestureFrameDriver: any FrameDriving
+    let dragGesturePolicy: DragGesturePolicy
+    /// Drag guidance (HUD + source ring); nil in tests and the inert host.
+    let dragFeedback: (any DragFeedbackPresenting)?
+    /// Hint/Grid (Drag) picking source or target.
+    var dragPick: DragPick?
+    /// The pick-drag gesture being played.
+    var dragGesture: DragGesturePlayer?
     let displayGeometry: () -> DisplayGeometry
     /// Per-hold motion state; rebuilt from a settings snapshot when the clock starts.
     var pointerMotion = PointerMotionModel(profile: PointerMotionProfile(cruiseSpeed: 1250, accelerates: true))
@@ -289,6 +305,7 @@ class EventTapManager {
         isPrecisionHeld = false
         pendingG = false
         stopMotion()
+        resetDragInteraction()
         mouseController.invalidatePositionCache()
         switch interactionSession.cleanup(reason: reason) {
         case .inactive,

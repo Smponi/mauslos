@@ -79,54 +79,6 @@ final class EventTapManagerTests: XCTestCase {
         XCTAssertEqual(optionFlag.rawValue, UInt64(ModifierKey.option.rawValue))
     }
 
-    func testHintDragCompletionPostsDownDraggedUp() {
-        let fixture = makeFixture()
-        let target = GlobalPoint(x: 720, y: 460)
-
-        fixture.manager.enterHintMode(inDragMode: true)
-        fixture.manager.hintModeDidSelectElement(at: target)
-
-        assertCompletedDrag(fixture, target: target)
-    }
-
-    func testGridDragCompletionPostsDownDraggedUp() {
-        let fixture = makeFixture()
-        let target = GlobalPoint(x: 880, y: 640)
-
-        fixture.manager.enterGridMode(inDragMode: true)
-        fixture.manager.gridModeDidSelectPosition(target, action: .leftClick)
-
-        assertCompletedDrag(fixture, target: target)
-    }
-
-    func testHintDragCancelPostsDownUp() {
-        let fixture = makeFixture()
-
-        fixture.manager.enterHintMode(inDragMode: true)
-        fixture.manager.hintModeDidCancel()
-
-        assertCancelledDrag(fixture)
-    }
-
-    func testGridDragCancelPostsDownUp() {
-        let fixture = makeFixture()
-
-        fixture.manager.enterGridMode(inDragMode: true)
-        fixture.manager.gridModeDidCancel()
-
-        assertCancelledDrag(fixture)
-    }
-
-    func testDisableDuringDragEndsSession() {
-        let fixture = makeFixture()
-        fixture.manager.enterHintMode(inDragMode: true)
-
-        fixture.manager.stop(reason: .appDisabled)
-        fixture.manager.stop(reason: .appDisabled)
-
-        assertCancelledDrag(fixture)
-    }
-
     func testConstructionDoesNotStartVIMObservers() {
         let fixture = makeFixture()
 
@@ -241,63 +193,6 @@ final class EventTapManagerTests: XCTestCase {
         XCTAssertEqual(fixture.mouse.clickCallCount, 0)
     }
 
-    func testEventTapInvalidationDuringDragEndsSession() {
-        let fixture = makeFixture()
-        fixture.manager.enterGridMode(inDragMode: true)
-
-        fixture.manager.eventTapDidInvalidate()
-
-        assertCancelledDrag(fixture)
-    }
-
-    func testEventTapFailureDuringDragEndsSession() {
-        let fixture = makeFixture()
-        fixture.manager.isRunning = true // timeouts only arrive from a running tap
-        fixture.manager.enterHintMode(inDragMode: true)
-
-        XCTAssertTrue(fixture.manager.reenableTapIfNeeded(type: .tapDisabledByTimeout))
-
-        assertCancelledDrag(fixture)
-    }
-
-    func testPermissionRevokeDuringDragEndsSession() {
-        let fixture = makeFixture()
-        fixture.manager.enterGridMode(inDragMode: true)
-
-        fixture.manager.stop(reason: .accessibilityPermissionRevoked)
-
-        assertCancelledDrag(fixture)
-    }
-
-    func testSleepDuringDragEndsSession() {
-        let fixture = makeFixture()
-        fixture.manager.enterHintMode(inDragMode: true)
-
-        fixture.manager.cancelActiveInteraction(reason: .systemSleep)
-
-        assertCancelledDrag(fixture)
-    }
-
-    func testTerminationDuringDragEndsSession() {
-        let fixture = makeFixture()
-        fixture.manager.enterGridMode(inDragMode: true)
-
-        fixture.manager.stop(reason: .appTermination)
-
-        assertCancelledDrag(fixture)
-    }
-
-    func testIncompatibleModeChangeEndsDragAndDeactivatesPreviousMode() {
-        let fixture = makeFixture()
-        fixture.manager.enterHintMode(inDragMode: true)
-
-        fixture.manager.enterActionMode()
-
-        assertCancelledDrag(fixture)
-        XCTAssertEqual(fixture.hint.deactivateCallCount, 1)
-        XCTAssertFalse(fixture.manager.interactionSession.isDragging)
-    }
-
     // MARK: - Private
 
     private func makeFixture(onUnexpectedStop: (() -> Void)? = nil) -> DragFixture {
@@ -337,40 +232,6 @@ final class EventTapManagerTests: XCTestCase {
             poster: poster,
             frames: frames
         )
-    }
-
-    private func assertCompletedDrag(
-        _ fixture: DragFixture,
-        target: GlobalPoint,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        XCTAssertEqual(fixture.poster.events, [
-            DragMouseEvent(
-                phase: .down,
-                point: GlobalPoint(x: 240, y: 180),
-                modifiers: fixture.settings.dragModeModifierFlags
-            ),
-            DragMouseEvent(phase: .dragged, point: target, modifiers: fixture.settings.dragModeModifierFlags),
-            DragMouseEvent(phase: .up, point: target, modifiers: fixture.settings.dragModeModifierFlags),
-        ], file: file, line: line)
-        XCTAssertFalse(fixture.manager.interactionSession.isDragging, file: file, line: line)
-    }
-
-    private func assertCancelledDrag(_ fixture: DragFixture, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(fixture.poster.events, [
-            DragMouseEvent(
-                phase: .down,
-                point: GlobalPoint(x: 240, y: 180),
-                modifiers: fixture.settings.dragModeModifierFlags
-            ),
-            DragMouseEvent(
-                phase: .up,
-                point: GlobalPoint(x: 240, y: 180),
-                modifiers: fixture.settings.dragModeModifierFlags
-            ),
-        ], file: file, line: line)
-        XCTAssertFalse(fixture.manager.interactionSession.isDragging, file: file, line: line)
     }
 }
 
@@ -450,18 +311,6 @@ final class TestScrollModeController: ScrollModeControlling {
 // MARK: - Display changes
 
 extension EventTapManagerTests {
-    func testDisplayChangeCancelsActiveModeAndReleasesItsDrag() {
-        let fixture = makeFixture()
-        fixture.manager.isRunning = true
-        fixture.manager.enterHintMode(inDragMode: true)
-
-        fixture.manager.displayConfigurationDidChange()
-
-        assertCancelledDrag(fixture)
-        XCTAssertEqual(fixture.manager.mode, .inactive)
-        XCTAssertEqual(fixture.hint.deactivateCallCount, 1)
-    }
-
     func testDisplayChangeKeepsCommandLayerMovement() {
         let fixture = makeFixture()
         fixture.manager.isRunning = true

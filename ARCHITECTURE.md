@@ -203,8 +203,10 @@ stateDiagram-v2
 ```
 
 Entering any special mode calls `prepareForModeEntry()`, which deactivates the previous mode, releases any active
-drag (`cleanup(.incompatibleModeChange)`) and pauses hint preparation. Drag variants (`hintModeDrag`, `gridModeDrag`) begin an `InteractionSession` drag at the current
-cursor before activating the mode. Exiting Grid or Hint resumes hint preparation.
+drag (`cleanup(.incompatibleModeChange)`) and pauses hint preparation. Drag variants (`hintModeDrag`, `gridModeDrag`) press
+nothing: they start a *drag pick* (`DragPick`) — first selection = source, second = target — and then play a
+`DragGesturePlayer` gesture on its own display clock (`EventTapManager+Drag.swift`,
+[interaction-lifecycle.md](docs/interaction-lifecycle.md)). Exiting Grid or Hint resumes hint preparation.
 
 ## 5. Accessibility layer
 

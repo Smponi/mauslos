@@ -33,7 +33,9 @@ extension EventTapManager {
             return
         }
         if input.keyCode == Self.backspace {
-            _ = hintController.handleBackspace()
+            if !hintController.handleBackspace() {
+                repickDragSource()
+            }
         } else if let char = input.character, settings.hintCharacters.lowercased().contains(char) {
             _ = hintController.handleChar(char)
         }
@@ -52,7 +54,9 @@ extension EventTapManager {
         if input.keyCode == Self.escape {
             exitGridMode(reason: .cancellation)
         } else if input.keyCode == Self.backspace {
-            _ = gridController.handleBackspace()
+            if !gridController.handleBackspace() {
+                repickDragSource()
+            }
         } else {
             _ = gridController.handleKeyCode(input.keyCode, modifiers: input.flags)
         }

@@ -31,6 +31,10 @@ Not bound by default, available in **Settings → Keys**: double click, toggle d
 (drag), scroll left/right. **Settings → Clicks** maps keys to other buttons (middle, 4, 5), double/triple clicks and
 modifier clicks.
 
+*Toggle drag* holds the mouse button down where the pointer is: carry the item with the movement keys, press toggle
+drag again to drop. A ring marks where you picked it up. Use it for drop zones that only appear once you start
+dragging; otherwise *Hint Mode (Drag)* / *Grid Mode (Drag)* below are faster.
+
 - The pointer starts slowly for precise placement and speeds up the longer you hold a movement key — a short tap
   nudges it, a long hold crosses a large display in about a second. It glides in step with your display (60 or
   120 Hz), and hover effects and tooltips react as with a mouse.
@@ -56,8 +60,9 @@ Tap right `⌥` (or hold it and press `F`). Every clickable control of the front
 - Typing a prefix narrows the labels to those that still match. `⌫` removes the last letter. A wrong letter resets the input.
 - `Esc` cancels. Switching apps cancels.
 - No clickable elements → a short notice suggests Grid Mode instead.
-- **Drag:** bind *Hint Mode (Drag)*. It presses the mouse button at the current pointer, you pick a label, it
-  releases there.
+- **Drag and drop:** bind *Hint Mode (Drag)*. Type the label of what to move — a ring marks it — then the label of
+  where it goes. Mouseless drags it there like a hand on the mouse (press, lift, glide, drop). `⌫` picks another
+  item, `Esc` cancels without moving anything. Nothing is pressed until you pick the target.
 - Type only after the labels appear: letters typed earlier are swallowed (known issue).
 - Only the frontmost app is scanned: Dock, menu bar extras and Notification Center need Grid Mode.
 
@@ -74,7 +79,9 @@ Hold right `⌥`, press `G`. The display under the pointer is split into 10 colu
 After step 2, keys bound to pointer movement (`Y U I O` by default) nudge the pointer instead of picking a
 sub-position — but `Space`/`Return` still clicks the cell *center*, not the nudged position (known quirk).
 
-`⌫` steps back (cell → column), `Esc` cancels. Bind *Grid Mode (Drag)* to drag from the pointer to a grid point.
+`⌫` steps back (cell → column), `Esc` cancels. *Grid Mode (Drag)* drags between any two points: pick the source cell
+(and sub-position), then the target cell — the same gesture as Hint drag, so it works where Hint finds no labels
+(desktop icons, canvas, Dock).
 
 Grid knows nothing about apps — it works everywhere, including the Dock and the menu bar, on whichever display the
 pointer is on. To grid another display, move the pointer there first.

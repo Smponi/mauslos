@@ -83,16 +83,6 @@ extension EventTapManager {
         }
     }
 
-    func handleDragCommand(modifiers: CGEventFlags) {
-        let point = mouseController.currentPosition
-        if interactionSession.isDragging {
-            interactionSession.endDrag(at: point, modifiers: modifiers)
-            mouseController.adoptPosition(point)
-        } else {
-            interactionSession.beginDrag(at: point, modifiers: modifiers)
-        }
-    }
-
     /// Moves the pointer to `target` (a hover the target app can react to), then clicks there after the policy's
     /// hover lead. The down/up pairs post together, so cancelling the delayed click never leaves a button down.
     func performClick(_ click: MouseClick, at target: GlobalPoint) {
@@ -122,6 +112,10 @@ extension EventTapManager {
     // MARK: - Private
 
     private func stepPointer(by delta: CGVector) {
+        // A pick-drag gesture owns the pointer while it plays (well under a second).
+        guard dragGesture == nil else {
+            return
+        }
         guard interactionSession.isDragging else {
             mouseController.move(by: delta)
             return

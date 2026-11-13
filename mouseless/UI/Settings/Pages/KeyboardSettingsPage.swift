@@ -65,7 +65,9 @@ struct KeyboardSettingsPage: View {
                 Text(SettingID.keyDrag.title)
                     .setting(.keyDrag)
             } footer: {
-                Text("Drag modes press the mouse button at the pointer, then you pick where to drop.")
+                Text(
+                    "Drag modes: pick what to move, then where it goes — Mouseless drags it there. Toggle Drag holds the button at the pointer until you press it again."
+                )
             }
         }
     }

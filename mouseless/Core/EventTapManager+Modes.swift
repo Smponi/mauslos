@@ -10,14 +10,9 @@ extension EventTapManager {
             mode = .hint
             movementVectors.removeAll() // Stop movement
             stopMotion()
-
             if inDragMode {
-                interactionSession.beginDrag(
-                    at: mouseController.currentPosition,
-                    modifiers: settings.dragModeModifierFlags
-                )
+                beginDragPick(.hint)
             }
-
             hintController.activate()
         }
     }
@@ -26,6 +21,7 @@ extension EventTapManager {
         withModeTransaction {
             hintController.deactivate()
             mode = .inactive
+            endDragPick()
             interactionSession.cleanup(reason: reason)
 
             // VIM mode: respect exit target setting
@@ -48,14 +44,9 @@ extension EventTapManager {
             mode = .grid
             movementVectors.removeAll()
             stopMotion()
-
             if inDragMode {
-                interactionSession.beginDrag(
-                    at: mouseController.currentPosition,
-                    modifiers: settings.dragModeModifierFlags
-                )
+                beginDragPick(.grid)
             }
-
             gridController.activate()
         }
     }
@@ -65,6 +56,7 @@ extension EventTapManager {
             gridController.deactivate()
             mode = .inactive
             hintController.resumePreparation()
+            endDragPick()
             interactionSession.cleanup(reason: reason)
 
             // VIM mode: respect exit target setting
@@ -155,6 +147,7 @@ extension EventTapManager {
             scrollVectors.removeAll()
             pendingG = false
             stopMotion()
+            resetDragInteraction()
             interactionSession.cleanup(reason: reason)
         }
     }

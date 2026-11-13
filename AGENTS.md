@@ -100,9 +100,10 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Core/Input/EventTapContext.swift`, `EventTapHost.swift`, `EventTapThread.swift` | C callbacks, tap pair (keyboard filter + mouse listen-only), `EventTapFactory` seam, tap thread |
 | | `Core/Input/InputPipelineInstrumentation.swift` | signposts: tap-callback interval, effect latency, slow-callback warning |
 | | ★ `Core/EventTapManager.swift` (+`Effects`, `+ModeKeys`, `+Hosting`, `+Routing`, `+Activation`, `+Modes`, `+Actions`, `+Delegates`) | main side: tap lifecycle, effect application, router sync, main-hosted path (VIM), mode entry/exit, delegate glue |
+| | `Core/EventTapManager+Drag.swift`, `Core/DragGesture.swift` | keyboard drag: pick source → pick target (`DragPick`), pure `DragGesturePlayer` (hover, press, lift, eased path, dwell, release) on its own display clock; Toggle Drag; aborts return to the source |
 | | ★ `Core/ActivationModifiers.swift` | `ActivationModifierSet` (keys + `ModifierSide`), `ActivationMatchPolicy`, entry/in-layer rules |
 | | `Core/ActivationGestureDetector.swift` | pure tap-vs-hold state machine; `KeyCodeSet` (allocation-free key pairing) |
-| | `Core/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`) |
+| | `Core/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`: click state 1 + deltas like hardware) |
 | | `Core/MouseController.swift` | posts `mouseMoved`, clicks, scroll via `MouseEventPosting`; tracks last posted position |
 | | ★ `Core/EventTapManager+Motion.swift` | display-clock motion loop: key vectors → models → pointer/scroll; precision ⇧; hover-then-click |
 | | `Core/PointerMotionModel.swift` | pure pt/s ramp + scroll px/s model (closed-form integral, frame-rate independent); `PointerSpeed` |
@@ -153,6 +154,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | ★ `UI/MenuBar/MenuBarMenuController.swift`, `MenuBarMenuContent.swift`, `MenuBarMenuViews.swift` | status item `NSMenu`: entries as values → native items act, SwiftUI rows only display; built on open, updated while open, released on close (ADR 0013) |
 | | `UI/MenuBar/MouselessStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNotice+Copy.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, menu, Settings; status = symbol + text; v2 notice copy + launch HUD |
 | | `UI/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
+| | `UI/DragFeedback.swift` | drag guidance: HUD line per step + pulsing ring on the picked source (`DragFeedbackPresenting`) |
 | | ★ `UI/Settings/SettingsStore.swift` | `@Observable` read/write facade over `UserSettings`; views observe only what they read; restore defaults |
 | | `UI/Settings/SettingsRootView.swift`, `SettingsSection.swift`, `SettingsSearch.swift`, `SettingsComponents.swift` | sidebar (`NavigationSplitView`), page model, search over `SettingID`, page header/anchors |
 | | `UI/Settings/Pages/*.swift`, `HintKeyboardPickerView.swift` | one file per page (General … VIM); previews reuse `HintBadgeDrawing`, `PointerMotionProfile` |
@@ -161,7 +163,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (68 Swift files, 472 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (70 Swift files, 483 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
@@ -200,7 +202,8 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
     clock — never a timer in the tap callback. [ADR 0008](docs/decisions/0008-activation-model.md).
 13. **Motion is time-based on the display clock.** Displacement comes from `PointerMotionModel`/`ScrollMotionModel` with
     the frame interval — never pixels per tick, never a `DispatchSourceTimer`. The clock runs only while a motion key
-    is held. Pointer moves post events (`mouseMoved`/`leftMouseDragged`), not warps. ADR 0009.
+    is held. Pointer moves post events (`mouseMoved`/`leftMouseDragged`), not warps. ADR 0009. Pick-drag gestures
+    (`DragGesturePlayer`) follow the same rule on their own clock, running only while one plays.
 14. **The router reads only its snapshot.** `InputRouter` never reads `UserSettings`/AppKit/controllers; settings
     arrive as `RoutingSnapshot` (start, `settingsDidChange`, defaults-change refresh). State the next decision needs
     changes in the router at once; main-initiated mode changes go through `withModeTransaction` → `adopt`

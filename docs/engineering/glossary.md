@@ -28,6 +28,8 @@
 | **Invalidation** | Event that makes a preparation obsolete (AX notification, app switch, mouse/scroll, display change, sleep). | `HintPreparationController.invalidate` |
 | **Streaming** | Action Mode receiving cumulative snapshots while the scan runs. | `AccessibilityScanStream`, `scanUpdates` |
 | **Interaction session** | The one active synthesized drag (down → dragged* → up). | `InteractionSession` |
+| **Drag pick** | Hint/Grid (Drag): first selection = source, second = target; nothing pressed while picking. | `DragPick`, `EventTapManager+Drag.swift` |
+| **Drag gesture** | Hardware-like drag played on its own display clock: hover, press, lift, eased path, dwell, release. | `DragGesturePlayer`, `DragGesturePolicy` |
 | **Cleanup** | Idempotent release of an active drag (exactly one mouse-up) on any terminal path. | `InteractionSession.cleanup(reason:)` |
 | **Runtime** | Everything that exists only while Mouseless is enabled: tap, modes, timers, observers, presentation. | `MouselessRuntime` |
 | **Quiesce** | Synchronous stop phase: disable tap, cancel producers, deactivate modes, release drag, hide UI. | `MouselessRuntime.stop`, `EventTapManager.quiesce` |

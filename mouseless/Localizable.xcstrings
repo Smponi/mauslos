@@ -1,6 +1,86 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Drag modes: pick what to move, then where it goes — Mouseless drags it there. Toggle Drag holds the button at the pointer until you press it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zieh-Modi: erst wählen, was bewegt wird, dann wohin – Mouseless zieht es dorthin. „Ziehen ein/aus“ hält die Maustaste am Zeiger, bis du die Taste erneut drückst."
+          }
+        }
+      }
+    },
+    "Drag: pick what to move" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen: wähle, was du bewegen willst"
+          }
+        }
+      }
+    },
+    "Esc cancels — nothing is moved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc bricht ab – nichts wird bewegt"
+          }
+        }
+      }
+    },
+    "Holding the mouse button" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maustaste gehalten"
+          }
+        }
+      }
+    },
+    "Move with your keys, press Toggle Drag again to drop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit den Tasten bewegen, „Ziehen ein/aus“ erneut drücken zum Ablegen"
+          }
+        }
+      }
+    },
+    "Now pick where to drop it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt wählen, wo es abgelegt wird"
+          }
+        }
+      }
+    },
+    "Pick its spot on the grid · Esc cancels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle seine Stelle im Raster · Esc bricht ab"
+          }
+        }
+      }
+    },
+    "Type its label · Esc cancels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe sein Kürzel · Esc bricht ab"
+          }
+        }
+      }
+    },
     "›" : {},
     "“%@” is assigned to “%@”. Use it for “%@”?" : {
       "localizations" : {
@@ -186,6 +266,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌥ Wahl"
+          }
+        }
+      }
+    },
+    "⌫ picks another item · Esc cancels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌫ wählt ein anderes Element · Esc bricht ab"
           }
         }
       }
@@ -1059,16 +1149,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In die Liste ziehen"
-          }
-        }
-      }
-    },
-    "Drag modes press the mouse button at the pointer, then you pick where to drop." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Zieh-Modi drücken die Maustaste am Zeiger, danach wählst du, wo abgelegt wird."
           }
         }
       }

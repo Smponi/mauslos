@@ -10,10 +10,7 @@ extension EventTapManager: HintModeDelegate {
     }
 
     func hintModeDidSelectElement(at point: GlobalPoint) {
-        if interactionSession.isDragging {
-            movePointer(to: point)
-            interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)
-            exitHintMode()
+        if handleDragPickSelection(at: point) {
             return
         }
         NotificationCenter.default.post(name: .hintTargetSelected, object: nil)
@@ -32,14 +29,15 @@ extension EventTapManager: HintModeDelegate {
 /// Grid Mode Delegate Conformance
 extension EventTapManager: GridModeDelegate {
     func gridModeDidMoveCursor(to point: GlobalPoint) {
+        // Picking a drop target: the pointer stays on the source (the ring marks it); the grid shows the cell.
+        guard dragPick?.source == nil else {
+            return
+        }
         movePointer(to: point)
     }
 
     func gridModeDidSelectPosition(_ point: GlobalPoint, action: GridClickAction) {
-        if interactionSession.isDragging {
-            movePointer(to: point)
-            interactionSession.endDrag(at: point, modifiers: settings.dragModeModifierFlags)
-            exitGridMode()
+        if handleDragPickSelection(at: point) {
             return
         }
         let click = gridClick(for: action)
