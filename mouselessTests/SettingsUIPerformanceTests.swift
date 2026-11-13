@@ -4,7 +4,8 @@ import QuartzCore
 import SwiftUI
 import XCTest
 
-/// Opt-in UI timing: popover and settings first frame, re-render after a setting changes. Offscreen window, so the
+/// Opt-in UI timing: menu bar menu build, settings first frame, re-render after a setting changes. Offscreen window, so
+/// the
 /// numbers cover SwiftUI graph + AppKit layout + one CPU render pass, not window-server compositing.
 /// Enable with TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1; TEST_RUNNER_MOUSELESS_UI_PERF_OUT=<file> also writes a text
 /// summary there.
@@ -12,26 +13,19 @@ import XCTest
 final class SettingsUIPerformanceTests: XCTestCase {
     // MARK: - Internal
 
-    func testPopoverFirstFrame() throws {
+    /// Opening the status item menu: entries → native items + SwiftUI rows sized to fit (`menuNeedsUpdate`).
+    func testMenuBuild() throws {
         try requireAudit()
-        let layoutOnly = (0..<21).map { _ in
-            let start = CACurrentMediaTime()
-            let (window, hosting) = host(
-                MenuBarView(model: MouselessStatusModel(runtimeState: .running)),
-                size: CGSize(width: 320, height: 420)
-            )
-            hosting.layoutSubtreeIfNeeded()
-            let elapsed = (CACurrentMediaTime() - start) * 1000
-            window.contentView = nil
-            return elapsed
-        }
-        report("popover_build_layout", samples: Array(layoutOnly.dropFirst()))
         let samples = (0..<21).map { _ in
-            measureFirstFrame(size: CGSize(width: 320, height: 420)) {
-                MenuBarView(model: MouselessStatusModel(runtimeState: .running))
-            }
+            let controller = MenuBarMenuController(
+                model: MouselessStatusModel(runtimeState: .running),
+                actions: MenuBarActions()
+            )
+            let start = CACurrentMediaTime()
+            controller.menuNeedsUpdate(controller.menu)
+            return (CACurrentMediaTime() - start) * 1000
         }
-        report("popover_first_frame", samples: Array(samples.dropFirst()))
+        report("menu_build", samples: Array(samples.dropFirst()))
     }
 
     func testSettingsFirstFrame() throws {

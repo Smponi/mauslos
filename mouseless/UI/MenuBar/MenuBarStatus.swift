@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - MenuBarStatus
 
-/// Value model for the status item and popover header. Status is always symbol + text, never color alone.
+/// Value model for the status item and its menu. Status is always symbol + text, never color alone.
 struct MenuBarStatus: Equatable {
     // MARK: - Lifecycle
 
@@ -54,7 +54,7 @@ struct MenuBarStatus: Equatable {
         }
     }
 
-    /// Symbol shown next to the status text inside the popover.
+    /// Symbol shown next to the status text in the menu header and Settings → General.
     var badgeSymbolName: String {
         switch kind {
         case .active:
@@ -98,14 +98,6 @@ struct MenuBarStatus: Equatable {
         }
     }
 
-    /// Accessibility value of the switch row: "On", "Off", or the transition in words.
-    var switchValue: String {
-        if case .transitioning = kind {
-            return title
-        }
-        return isSwitchOn ? String(localized: "On") : String(localized: "Off")
-    }
-
     var tone: Tone {
         switch kind {
         case .active: .positive
@@ -120,17 +112,19 @@ struct MenuBarStatus: Equatable {
         String(localized: "Mouseless — \(title)")
     }
 
+    /// Title of the pause/resume menu item; while a transition runs it names the transition (item disabled).
     var toggleTitle: String {
         switch kind {
         case .active:
-            String(localized: "Pause")
+            String(localized: "Pause Mouseless")
+        case .paused:
+            String(localized: "Resume Mouseless")
+        case .transitioning:
+            title
         case .failed:
             String(localized: "Retry Pause")
         case .needsPermission:
             String(localized: "Set Up…")
-        case .paused,
-             .transitioning:
-            String(localized: "Resume")
         }
     }
 

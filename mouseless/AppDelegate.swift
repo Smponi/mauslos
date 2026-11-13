@@ -59,7 +59,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Private
 
     private var statusItem: NSStatusItem?
-    private var popoverController: MenuBarPopoverController?
+    private var menuController: MenuBarMenuController?
     private let statusModel = MouselessStatusModel()
     private var runtime: MouselessRuntime?
     private var transitionTask: Task<Void, Never>?
@@ -76,15 +76,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem = item
 
-        if let button = item.button {
-            button.action = #selector(togglePopover)
-            button.target = self
-        }
         statusModel.onToggle = { [weak self] in self?.toggleMouseless() }
         statusModel.onShowSetup = { [weak self] in self?.showOnboarding(startingAt: .permission) }
         statusModel.onShowSetupGuide = { [weak self] in self?.showOnboarding(startingAt: .welcome) }
         SettingsWindowManager.shared.statusModel = statusModel
-        popoverController = MenuBarPopoverController(
+        let controller = MenuBarMenuController(
             model: statusModel,
             actions: MenuBarActions(
                 openSettings: { SettingsWindowManager.shared.showSettings() },
@@ -93,15 +89,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 quit: { NSApp.terminate(nil) }
             )
         )
+        // A real menu: macOS keeps the menu bar shown and the item highlighted while it is open (ADR 0012).
+        item.menu = controller.menu
+        menuController = controller
         observeStatus()
-    }
-
-    @objc
-    private func togglePopover() {
-        guard let button = statusItem?.button else {
-            return
-        }
-        popoverController?.toggle(relativeTo: button)
     }
 
     /// Re-arms itself: the status item follows runtime and permission changes without polling.

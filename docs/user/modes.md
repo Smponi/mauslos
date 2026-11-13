@@ -1,7 +1,7 @@
 # Modes
 
 Mouseless has one "always available" layer and four modes. Keys below are default bindings at US-layout positions;
-Mouseless binds *physical keys*, so on QWERTZ the key labelled `Z` sits where `Y` is listed here. The menu bar popover
+Mouseless binds *physical keys*, so on QWERTZ the key labelled `Z` sits where `Y` is listed here. The menu bar menu
 and the setup guide's last page show labels for your layout.
 
 ## Command layer — hold the activation key

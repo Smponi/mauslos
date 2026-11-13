@@ -56,7 +56,7 @@ Default bindings (physical key positions; labels follow your keyboard layout):
 
 Everything is rebindable in **Settings → Controls** — several keys per action, with a confirmation before a key moves
 from one action to another and a reset per action or for all; drag variants of Hint/Grid and double-click are
-available but unbound by default. The menu bar popover shows the active bindings and reopens the setup guide.
+available but unbound by default. The menu bar menu shows the active bindings and reopens the setup guide.
 
 Mode-by-mode guide with examples: [docs/user/modes.md](docs/user/modes.md). Quick start:
 [docs/user/quick-start.md](docs/user/quick-start.md).

@@ -1,6 +1,6 @@
 # 0012 · Settings window and menu bar popover: task-based pages, observable facade, build on open
 
-Status: Accepted · Date: 2026-11-07
+Status: Accepted; menu bar part superseded by [0013](0013-menu-bar-native-menu.md) · Date: 2026-11-07
 
 ## Context
 
@@ -25,6 +25,9 @@ hard to read and buggy. Causes, verified on `789b65e`:
 ## Decision
 
 ### Menu bar: `NSPopover`, built on open, updated in place
+
+> Superseded by [0013](0013-menu-bar-native-menu.md): with an auto-hiding menu bar a popover leaves the bar free to
+> hide; the status item now shows a native `NSMenu`. Kept for history.
 
 - **`NSPopover` + `MenuBarPopoverController`**, not `MenuBarExtra(.window)` and not `NSMenu`:
   - `MenuBarExtra` has no API to open/close from code (setup guide, "Settings…" must dismiss it), would move the status

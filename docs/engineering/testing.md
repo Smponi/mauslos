@@ -170,7 +170,7 @@ stripped). The tests read the names on the right.
 | `TEST_RUNNER_MOUSELESS_AX_PERF_PID=<pid>` | `MOUSELESS_AX_PERF_PID` | `AccessibilityRealWorkloadHarnessTests` against a real app (test host needs Accessibility) |
 | `TEST_RUNNER_MOUSELESS_AX_PERF_SCOPE=hints\|actions\|actions-no-menu\|scroll` | `MOUSELESS_AX_PERF_SCOPE` | harness scope (default `hints`) |
 | `TEST_RUNNER_MOUSELESS_INTEGRATION_FOCUS=1` | `MOUSELESS_INTEGRATION_FOCUS` | `ActionPanelFocusIntegrationTests`: real key focus, undo notifications, another key window cancelling, general pasteboard — needs an unlocked desktop |
-| `TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=<dir>` | `MOUSELESS_SNAPSHOT_DIR` | `OnboardingSnapshotTests` renders every setup step; `SettingsSnapshotTests` every popover state (± notice) and every Settings page (sidebar drawn flat) into `<dir>/<language>/`, light + dark. Pick the language with `xcodebuild -testLanguage de` |
+| `TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=<dir>` | `MOUSELESS_SNAPSHOT_DIR` | `OnboardingSnapshotTests` renders every setup step; `SettingsSnapshotTests` the menu bar menu's rows per state (± notice) and every Settings page (sidebar drawn flat) into `<dir>/<language>/`, light + dark. Pick the language with `xcodebuild -testLanguage de` |
 | `TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1` + `TEST_RUNNER_MOUSELESS_UI_PERF_OUT=<file>` | `MOUSELESS_UI_PERF_OUT` | `SettingsUIPerformanceTests` also writes its summary lines to `<file>` ([settings-performance.md](settings-performance.md)) |
 | `TEST_RUNNER_MOUSELESS_UI_INTEGRATION=1` | `MOUSELESS_UI_INTEGRATION` | `MenuBarPopoverIntegrationTests`: shows a real `NSPopover` from an offscreen anchor (no activation) |
 

@@ -27,4 +27,4 @@ The status item uses SF Symbols as template images (adapts to light/dark/tinted 
 | Paused by user | `cursorarrow.slash` |
 | Needs Accessibility / cleanup failed | `exclamationmark.triangle` |
 
-State is also spelled out in the popover (symbol + text) and in the button's accessibility label/tooltip.
+State is also spelled out in the status item's menu (symbol + text) and in the button's accessibility label/tooltip.

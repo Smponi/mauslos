@@ -3,7 +3,7 @@ import Observation
 
 // MARK: - MouselessStatusModel
 
-/// Observable status shared by the status item, the menu bar popover and Settings → General (ADR 0012).
+/// Observable status shared by the status item, its menu and Settings → General (ADR 0012).
 /// `AppDelegate` owns it and feeds the runtime state; permission stage changes arrive through `PermissionFlow`, which
 /// is
 /// itself observable, so open views update in place — nothing is rebuilt when the state changes.

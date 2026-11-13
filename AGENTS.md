@@ -149,8 +149,8 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `VIM/SecureFocusMonitor.swift`, `SecureFocusStateStore.swift`, `SecureFocusObservationCallback.swift` | fail-closed secure-field detection |
 | | `VIM/VIMIndicatorWindow.swift`, `VIMIndicatorView.swift` | mode pill |
 | UI | `UI/Onboarding/*` | setup guide: Welcome → Accessibility → Activation Keys → Practice → Done |
-| | ★ `UI/MenuBar/MenuBarPopoverController.swift`, `MenuBarView.swift` | popover: hosting built on open, released on close, sized by content; updated in place (ADR 0012) |
-| | `UI/MenuBar/MouselessStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNoticeView.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, popover, Settings; status = symbol + text; v2 notice card |
+| | ★ `UI/MenuBar/MenuBarMenuController.swift`, `MenuBarMenuContent.swift`, `MenuBarMenuViews.swift` | status item `NSMenu`: entries as values → native items act, SwiftUI rows only display; built on open, updated while open, released on close (ADR 0013) |
+| | `UI/MenuBar/MouselessStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNotice+Copy.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, menu, Settings; status = symbol + text; v2 notice copy + launch HUD |
 | | `UI/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
 | | ★ `UI/Settings/SettingsStore.swift` | `@Observable` read/write facade over `UserSettings`; views observe only what they read; restore defaults |
 | | `UI/Settings/SettingsRootView.swift`, `SettingsSection.swift`, `SettingsSearch.swift`, `SettingsComponents.swift` | sidebar (`NavigationSplitView`), page model, search over `SettingID`, page header/anchors |
@@ -160,7 +160,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (66 Swift files, 449 test methods after the settings redesign); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (67 Swift files, 462 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
@@ -247,7 +247,7 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 | permissions, setup guide, TCC | [docs/permissions.md](docs/permissions.md) |
 | screens, overlays, clamping | [docs/engineering/coordinate-systems.md](docs/engineering/coordinate-systems.md) |
 | writing/running tests | [docs/engineering/testing.md](docs/engineering/testing.md) |
-| Settings window, menu bar popover | [ADR 0012](docs/decisions/0012-settings-and-menu-bar-design.md), [settings-performance.md](docs/engineering/settings-performance.md) |
+| Settings window, menu bar menu | [ADR 0012](docs/decisions/0012-settings-and-menu-bar-design.md), [ADR 0013](docs/decisions/0013-menu-bar-native-menu.md), [settings-performance.md](docs/engineering/settings-performance.md) |
 | logs, signposts, Instruments | [docs/engineering/debugging.md](docs/engineering/debugging.md) |
 | unknown term | [docs/engineering/glossary.md](docs/engineering/glossary.md) |
 | "why is it built like this?" | [docs/decisions/](docs/decisions/README.md) |

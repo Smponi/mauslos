@@ -43,7 +43,7 @@ struct MouselessApp: App {
             EmptyView()
         }
         .commands {
-            // ⌘, (from the popover or any Mouseless window) opens our window, not the empty scene.
+            // ⌘, (from any Mouseless window) opens our window, not the empty scene.
             CommandGroup(replacing: .appSettings) {
                 Button(String(localized: "Settings…")) {
                     SettingsWindowManager.shared.showSettings()

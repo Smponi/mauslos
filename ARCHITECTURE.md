@@ -435,9 +435,10 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   ([grid-layout-cache.md](docs/grid-layout-cache.md)).
 - **FeedbackHUD:** non-focusable glass HUD for "no clickable elements" / scan failure, announced to VoiceOver.
 - **Menu bar:** template SF Symbol per `MenuBarStatus` (active / paused / needs permission / failed), following
-  `MouselessStatusModel` through observation. `MenuBarPopoverController` builds the popover's hosting controller on
-  open and releases it on close; the content sizes the popover and updates in place (switch, cards, key caps,
-  menu-style commands). [ADR 0012](docs/decisions/0012-settings-and-menu-bar-design.md).
+  `MouselessStatusModel` through observation. Clicking it opens a native `NSMenu` (`MenuBarMenuController`), so the
+  system keeps an auto-hiding menu bar shown and the item highlighted. Commands are native items; SwiftUI draws only
+  display rows (header, notes, key caps). Items are built on open, updated while open when the status changes, and
+  released on close. [ADR 0013](docs/decisions/0013-menu-bar-native-menu.md).
 - **Settings window** (`App/SettingsWindowManager.swift`, `UI/Settings/`): `NavigationSplitView` with task-based pages
   and search, one page built at a time, resizable, frame + last page restored. Views read `SettingsStore`
   (`@Observable` facade, write-through to `UserSettings`). Exists only while open.
@@ -506,7 +507,7 @@ mouseless/
 ├── ActionMode/     palette controller, nonactivating panel, search worker/ranking  (contract: ActionMode.md)
 ├── ScrollMode/     scroll-area selection, validation, highlight
 ├── VIM/            experimental state machine, secure-focus monitor, indicator
-├── UI/             Settings/ (window pages, store, search), MenuBar/ (popover), setup guide (Onboarding/), feedback HUD, debug overlay
+├── UI/             Settings/ (window pages, store, search), MenuBar/ (status item menu), setup guide (Onboarding/), feedback HUD, debug overlay
 ├── Assets.xcassets placeholder app icon (docs/app-icon.md)
 └── Localizable.xcstrings  en + de
 mouselessTests/     unit + integration tests, TestSupport/

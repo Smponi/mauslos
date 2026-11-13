@@ -5,7 +5,8 @@ import XCTest
 
 // MARK: - SettingsSnapshotTests
 
-/// Opt-in visual check of the menu bar popover (every status, with and without the notice card) and every Settings
+/// Opt-in visual check of the menu bar menu's rows (every status, with and without the notice; native items drawn as
+/// plain text, the real menu is AppKit's) and every Settings
 /// page (sidebar drawn flat, see `makeFlatSettingsSnapshot`), light and dark. Writes PNGs; asserts nothing about
 /// pixels. Language follows the test run:
 ///   TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=/tmp/shots xcodebuild test -testLanguage de ...
@@ -15,7 +16,7 @@ import XCTest
 final class SettingsSnapshotTests: XCTestCase {
     // MARK: - Internal
 
-    func testRenderMenuBarPopover() async throws {
+    func testRenderMenuBarMenu() async throws {
         let output = try outputDirectory()
         let settings = UserSettings.shared
         let originalNotice = settings.activationChangeNoticeRaw
@@ -36,7 +37,7 @@ final class SettingsSnapshotTests: XCTestCase {
                 for item in states where withNotice == false || item.name == "active" {
                     let model = MouselessStatusModel(runtimeState: item.state, permissionFlow: item.flow)
                     try await render(
-                        MenuBarView(model: model),
+                        MenuBarMenuSnapshot(model: model, settings: settings),
                         appearance: appearance,
                         to: output, name: "menubar-\(item.name)\(withNotice ? "-notice" : "")"
                     )
@@ -110,5 +111,59 @@ final class SettingsSnapshotTests: XCTestCase {
 extension SettingsSection {
     fileprivate var index: Int {
         (Self.allCases.firstIndex(of: self) ?? 0) + 1
+    }
+}
+
+// MARK: - MenuBarMenuSnapshot
+
+/// The menu's entries stacked like the real menu: SwiftUI rows as they are, native items as text.
+private struct MenuBarMenuSnapshot: View {
+    // MARK: - Internal
+
+    let model: MouselessStatusModel
+    let settings: UserSettings
+
+    var body: some View {
+        let entries = MenuBarMenuEntry.entries(
+            status: model.status,
+            notice: settings.pendingActivationChangeNotice,
+            activation: settings.activationModifiers
+        )
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                row(entry)
+            }
+        }
+        .padding(.vertical, 6)
+        .background(.background)
+    }
+
+    // MARK: - Private
+
+    @ViewBuilder
+    private func row(_ entry: MenuBarMenuEntry) -> some View {
+        switch entry {
+        case .header:
+            MenuBarHeaderView(model: model)
+        case let .note(note):
+            MenuBarNoteView(note: note)
+        case .shortcuts:
+            MenuBarShortcutsView()
+        case let .command(title, _, keyEquivalent, isEnabled):
+            HStack {
+                Text(title)
+                Spacer()
+                if !keyEquivalent.isEmpty {
+                    Text("⌘" + keyEquivalent.uppercased()).foregroundStyle(.secondary)
+                }
+            }
+            .foregroundStyle(isEnabled ? .primary : .secondary)
+            .padding(.horizontal, MenuBarMenuMetrics.horizontalInset)
+            .frame(width: MenuBarMenuMetrics.contentWidth)
+        case let .placeholder(text):
+            MenuBarPlaceholderView(text: text)
+        case .separator:
+            Divider().padding(.horizontal, MenuBarMenuMetrics.horizontalInset)
+        }
     }
 }

@@ -50,7 +50,7 @@ AppDelegate
             -> VIM indicator
 ```
 
-`AppDelegate` continues to own the menu/popover, application-wide Accessibility permission observation
+`AppDelegate` continues to own the status item and its menu, application-wide Accessibility permission observation
 (`PermissionFlow`, see [permissions.md](permissions.md)), the setup guide window, and the application termination
 trigger. Those resources exist whether Mouseless is enabled or disabled and therefore do not belong to a
 running session.

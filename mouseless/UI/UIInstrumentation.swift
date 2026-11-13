@@ -4,13 +4,14 @@ import SwiftUI
 
 // MARK: - UIInstrumentation
 
-/// Signposts for the popover and the Settings window (ADR 0012): open → first appearance, and section switches.
+/// Signposts for the menu bar menu and the Settings window (ADR 0012): open → shown (menu: items built →
+/// `menuWillOpen`; Settings: → `viewDidAppear`), and section switches.
 /// Durations only (Invariant 9). Instruments: os_signpost, subsystem `com.phil.mouseless`, category `UI`.
 enum UIInstrumentation {
     // MARK: - Internal
 
     enum Surface: String {
-        case popover = "Popover Open"
+        case menu = "Menu Open"
         case settings = "Settings Open"
     }
 
@@ -23,7 +24,7 @@ enum UIInstrumentation {
     static func begin(_ surface: Surface) -> Interval {
         let state: OSSignpostIntervalState =
             switch surface {
-            case .popover: signposter.beginInterval("Popover Open")
+            case .menu: signposter.beginInterval("Menu Open")
             case .settings: signposter.beginInterval("Settings Open")
             }
         return Interval(surface: surface, state: state, startedAt: DispatchTime.now().uptimeNanoseconds)
@@ -31,7 +32,7 @@ enum UIInstrumentation {
 
     static func end(_ interval: Interval) {
         switch interval.surface {
-        case .popover: signposter.endInterval("Popover Open", interval.state)
+        case .menu: signposter.endInterval("Menu Open", interval.state)
         case .settings: signposter.endInterval("Settings Open", interval.state)
         }
         let elapsed = DispatchTime.now().uptimeNanoseconds &- interval.startedAt

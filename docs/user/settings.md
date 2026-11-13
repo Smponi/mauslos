@@ -1,27 +1,31 @@
 # Settings and the menu bar
 
-> read_when: changing anything in the Settings window or the menu bar popover — keep this page true.
+> read_when: changing anything in the Settings window or the menu bar menu — keep this page true.
 
 ## The menu bar
 
 Click the Mouseless icon in the menu bar. The icon itself shows the state: a pointer with motion lines while active, a
 crossed-out pointer while paused, a warning triangle when access is missing or a pause failed.
 
-The popover shows, top to bottom:
+Click the icon for its menu. From top to bottom:
 
-- **Mouseless** with its state in words (Active, Paused, Starting…, Needs Accessibility Access, Couldn’t Pause) and a
-  switch to pause or resume. Without access, turning the switch on opens the setup guide.
-- **Cards** when something needs you: missing permission (*Grant Access…*), a pause that could not release a held
-  mouse button (*Try Again*), or the one-time note that the activation keys changed.
+- **Mouseless**, with its state in words: Active, Paused, Starting…, Needs Accessibility Access or Couldn’t Pause.
+- **Pause Mouseless** or **Resume Mouseless**. When something needs you, a short explanation and the fix take this
+  place:
+  - missing access: *Grant Access…*
+  - a pause that could not release a held mouse button: *Try Again*
+- **The one-time note** that the activation keys changed, with *Got It* and *Change…*.
 - **Shortcuts**: the keys you bound, as key caps in your keyboard layout (QWERTZ shows `Z` where QWERTY shows `Y`).
 - *Settings…* (⌘,), *Setup Guide…*, *Quit Mouseless* (⌘Q).
 
-The keyboard works too: ↑/↓ move between the switch and the commands, Return or Space choose, Esc closes. When the
-popover closes, the app you were using gets focus back.
+It is a normal macOS menu:
+- ↑/↓ and Return choose an item, Esc closes the menu.
+- The app you are using keeps focus.
+- If the menu bar hides automatically, it stays visible while the menu is open.
 
 ## The Settings window
 
-*Settings…* in the menu bar, or ⌘, while the popover is open. The window can be resized and remembers its size,
+*Settings…* in the menu bar menu, or ⌘, while the menu is open or Mouseless is in front. The window can be resized and remembers its size,
 position and the last page. Type in the search field at the top of the sidebar to find any setting (English words
 like "cursor" or "Electron" work in every language); choosing a result opens its page and highlights it.
 

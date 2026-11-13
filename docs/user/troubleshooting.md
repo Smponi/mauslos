@@ -1,7 +1,7 @@
 # Troubleshooting
 
 Start with the menu bar icon: it shows whether Mouseless is **active**, **paused** or **needs permission**
-(a triangle). The popover says the same in words.
+(a triangle). Its menu says the same in words.
 
 ## Permission is on but nothing works
 

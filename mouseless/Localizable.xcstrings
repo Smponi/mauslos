@@ -351,16 +351,6 @@
         }
       }
     },
-    "Accessibility access needed" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zugriff auf Bedienungshilfen fehlt"
-          }
-        }
-      }
-    },
     "Accessibility is on, but macOS still blocks keyboard input" : {
       "localizations" : {
         "de" : {
@@ -2116,32 +2106,12 @@
         }
       }
     },
-    "Off" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aus"
-          }
-        }
-      }
-    },
     "Off: %@ only works on its own. Shortcuts that add another modifier, and characters typed with an extra ⇧, reach your apps." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aus: %@ wirkt nur allein. Kurzbefehle mit einer weiteren Sondertaste und mit zusätzlichem ⇧ getippte Zeichen kommen bei deinen Apps an."
-          }
-        }
-      }
-    },
-    "On" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein"
           }
         }
       }
@@ -2316,12 +2286,12 @@
         }
       }
     },
-    "Pause" : {
+    "Pause Mouseless" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pausieren"
+            "value" : "Mouseless pausieren"
           }
         }
       }
@@ -2736,12 +2706,12 @@
         }
       }
     },
-    "Resume" : {
+    "Resume Mouseless" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fortsetzen"
+            "value" : "Mouseless fortsetzen"
           }
         }
       }

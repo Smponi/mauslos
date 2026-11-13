@@ -1,6 +1,6 @@
 # Settings and menu bar performance
 
-> read_when: changing the Settings window, the menu bar popover, `SettingsStore`, or measuring UI build times
+> read_when: changing the Settings window, the menu bar menu, `SettingsStore`, or measuring UI build times
 
 Design and reasons: [ADR 0012](../decisions/0012-settings-and-menu-bar-design.md).
 
@@ -17,7 +17,8 @@ TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1 TEST_RUNNER_MOUSELESS_UI_PERF_OUT=/tmp
 - *build + layout*: create the hosting view, `layoutSubtreeIfNeeded` — SwiftUI graph + AppKit layout.
 - *first frame*: plus one full CPU render (`cacheDisplay`). The CPU render overstates what the window server does on
   the GPU; treat it as an upper bound.
-- In the app: signposts `Popover Open` / `Settings Open` (open → `viewDidAppear`) and `Settings Section` events,
+- In the app: signposts `Menu Open` (items built → `menuWillOpen`) / `Settings Open` (open → `viewDidAppear`) and
+  `Settings Section` events,
   subsystem `com.phil.mouseless`, category `UI` (Instruments → os_signpost). With debug logging on, the same
   durations are logged.
 
@@ -35,8 +36,10 @@ Silicon Mac, 2026-11-07; runs vary by about ±20 %.
 | One setting changed (slider), update + layout | 28 ms (whole tab) | 12–13 ms | — |
 | Section switch, update + layout | n/a (TabView) | 48–120 ms, median 52–66 | < 16 ms ✘ |
 
-The popover got slower because it now draws more (status card, key caps with shadows) — still well under 50 ms; the old
-number belongs to a view that was cut off.
+The popover rows above are history: since [ADR 0013](../decisions/0013-menu-bar-native-menu.md) the menu bar shows a
+native `NSMenu`, measured by `SettingsUIPerformanceTests.testMenuBuild` (`menu_build`: entries → items + SwiftUI rows
+sized to fit). The popover had got slower because it drew more (status card, key caps with shadows), but it stayed
+well under 50 ms. The old number belongs to a view that was cut off.
 
 Per-control build cost (probe, Release): text 0.2 ms, plain button 0.5 ms, bordered button 0.9 ms, switch 2.3 ms,
 slider 3.8 ms, pop-up picker 7.7 ms. A page's build time is roughly the sum of its controls; Keys (19 recorders) and
@@ -59,7 +62,7 @@ that reason.
 ## Rules that keep it fast
 
 - Views read `SettingsStore` (`@Environment`), not `UserSettings`; read only what you display.
-- Nothing for Settings or the popover exists while they are closed: no observers, no timers. The pointer preview's
+- Nothing for Settings or the menu bar menu exists while they are closed: no observers, no timers. The pointer preview's
   `TimelineView` runs only during its one-second replay.
 - Key labels come from `KeyboardLayout.label(for:)`, cached per layout snapshot.
 - Search is a filter over a static list; no indexing, no async.

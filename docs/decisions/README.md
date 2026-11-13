@@ -19,7 +19,8 @@ of rewriting an accepted one; mark the old one *Superseded by NNNN*.
 | [0009](0009-pointer-geometry-and-motion.md) | Pointer: typed coordinate spaces, display-link motion model, real events, one click engine | Accepted |
 | [0010](0010-ci-gate-and-test-hermeticity.md) | CI gate = `bin/gate`, pinned tools, inert test host, no desktop state in gate tests | Accepted |
 | [0011](0011-event-tap-thread.md) | Event taps on their own thread; pure router behind a Mutex; effects FIFO to main; mouse listen-only | Accepted |
-| [0012](0012-settings-and-menu-bar-design.md) | Settings: task-based sidebar pages + search over an `@Observable` facade; menu bar popover built on open, updated in place | Accepted |
+| [0012](0012-settings-and-menu-bar-design.md) | Settings: task-based sidebar pages + search over an `@Observable` facade; menu bar popover built on open, updated in place | Accepted; menu bar part superseded by 0013 |
+| [0013](0013-menu-bar-native-menu.md) | Menu bar: native `NSMenu` (bar stays visible, native items act, SwiftUI only displays) | Accepted |
 
 Template:
 
