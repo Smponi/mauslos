@@ -36,7 +36,12 @@ final class InteractionSessionTests: XCTestCase {
 
         XCTAssertEqual(poster.events, [
             DragMouseEvent(phase: .down, point: start, modifiers: dragModifiers),
-            DragMouseEvent(phase: .dragged, point: target, modifiers: dragModifiers),
+            DragMouseEvent(
+                phase: .dragged,
+                point: target,
+                modifiers: dragModifiers,
+                delta: CGVector(dx: 980, dy: 880)
+            ),
             DragMouseEvent(phase: .up, point: target, modifiers: endModifiers),
         ])
         XCTAssertFalse(session.isDragging)

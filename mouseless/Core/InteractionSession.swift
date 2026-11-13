@@ -13,6 +13,9 @@ struct DragMouseEvent: Equatable {
     let phase: Phase
     let point: GlobalPoint
     let modifiers: CGEventFlags
+    /// Motion since the previous drag event (`mouseEventDeltaX/Y`); zero for down/up. Canvas apps, sliders and some
+    /// custom views read deltas instead of locations.
+    var delta: CGVector = .zero
 }
 
 // MARK: - DragEventPosting
@@ -43,6 +46,13 @@ final class SystemDragEventPoster: DragEventPosting {
         }
 
         mouseEvent.flags = event.modifiers
+        // A hardware press reports click state 1 on down, every dragged frame and up; 0 reads as "no click" to
+        // AppKit (`clickCount`), and some table and canvas views ignore such presses.
+        mouseEvent.setIntegerValueField(.mouseEventClickState, value: 1)
+        if event.delta != .zero {
+            mouseEvent.setIntegerValueField(.mouseEventDeltaX, value: Int64(event.delta.dx.rounded()))
+            mouseEvent.setIntegerValueField(.mouseEventDeltaY, value: Int64(event.delta.dy.rounded()))
+        }
         MouselessEventMarker.mark(mouseEvent)
         mouseEvent.post(tap: .cghidEventTap)
         return true
@@ -104,13 +114,18 @@ final class InteractionSession {
 
     private(set) var isDragging = false
 
+    /// Where the active drag pressed the button; nil while inactive.
+    var origin: GlobalPoint? {
+        state?.origin
+    }
+
     /// Starts a drag if inactive. Returns whether a new down event was posted.
     @discardableResult
     func beginDrag(at point: GlobalPoint, modifiers: CGEventFlags) -> Bool {
         guard state == nil else {
             return false
         }
-        let newState = DragState(point: point, modifiers: modifiers)
+        let newState = DragState(origin: point, point: point, modifiers: modifiers)
         guard eventPoster.post(newState.event(phase: .down)) else {
             return false
         }
@@ -125,7 +140,12 @@ final class InteractionSession {
         guard var state else {
             return false
         }
-        let event = DragMouseEvent(phase: .dragged, point: point, modifiers: state.modifiers)
+        let event = DragMouseEvent(
+            phase: .dragged,
+            point: point,
+            modifiers: state.modifiers,
+            delta: CGVector(dx: point.x - state.point.x, dy: point.y - state.point.y)
+        )
         guard eventPoster.post(event) else {
             return false
         }
@@ -137,10 +157,10 @@ final class InteractionSession {
     /// Ends an active drag at the supplied final point. State remains active if event creation fails, allowing retry.
     @discardableResult
     func endDrag(at point: GlobalPoint, modifiers: CGEventFlags) -> Bool {
-        guard state != nil else {
+        guard let active = state else {
             return false
         }
-        let finalState = DragState(point: point, modifiers: modifiers)
+        let finalState = DragState(origin: active.origin, point: point, modifiers: modifiers)
         state = finalState
         guard eventPoster.post(finalState.event(phase: .up)) else {
             return false
@@ -163,6 +183,7 @@ final class InteractionSession {
     // MARK: - Private
 
     private struct DragState {
+        let origin: GlobalPoint
         var point: GlobalPoint
         let modifiers: CGEventFlags
 
