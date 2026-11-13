@@ -26,8 +26,20 @@ extension AccessibilityScanner {
             return
         }
 
+        // Chromium fast paths apply below an AXWebArea only; the web area itself keeps the generic rules.
+        let inChromiumWebContent = isWebContent && request.configuration.isChromiumBased
+        if inChromiumWebContent, isClippedAway(snapshot.frame) {
+            return
+        }
+
         let resultCountBeforeNode = state.targets.count
-        appendTargetIfNeeded(node, snapshot: snapshot, request: request, state: &state)
+        appendTargetIfNeeded(
+            node,
+            snapshot: snapshot,
+            request: request,
+            inChromiumWebContent: inChromiumWebContent,
+            state: &state
+        )
         publishIfNeeded(request, state: &state)
         guard !stopRecursionRoles.contains(snapshot.role) else {
             return
@@ -78,6 +90,7 @@ extension AccessibilityScanner {
         _ node: Node,
         snapshot: AXNodeSnapshot<Node>,
         request: ScanRequest,
+        inChromiumWebContent: Bool,
         state: inout ScanState<Node>
     ) {
         guard snapshot.role != "AXWindow",
@@ -89,22 +102,16 @@ extension AccessibilityScanner {
             return
         }
 
-        let kind: AccessibilityTargetKind
-        switch request.configuration.scope {
-        case .hints,
-             .actions:
-            guard isClickable(node, snapshot: snapshot, configuration: request.configuration, state: &state) else {
-                return
-            }
-            kind = .clickable
-        case .scrollAreas:
-            guard frame.width >= 50, frame.height >= 50 else {
-                return
-            }
-            guard isScrollable(node, snapshot: snapshot, state: &state) else {
-                return
-            }
-            kind = .scrollArea
+        guard let kind = targetKind(
+            node,
+            snapshot: snapshot,
+            frame: frame,
+            configuration: request.configuration,
+            inChromiumWebContent: inChromiumWebContent,
+            state: &state
+        )
+        else {
+            return
         }
 
         if state.firstResultAt == nil {
@@ -134,17 +141,51 @@ extension AccessibilityScanner {
         ))
     }
 
+    func targetKind(
+        _ node: Node,
+        snapshot: AXNodeSnapshot<Node>,
+        frame: CGRect,
+        configuration: AccessibilityScanConfiguration,
+        inChromiumWebContent: Bool,
+        state: inout ScanState<Node>
+    )
+        -> AccessibilityTargetKind? {
+        switch configuration.scope {
+        case .hints,
+             .actions:
+            isClickable(
+                node,
+                snapshot: snapshot,
+                configuration: configuration,
+                inChromiumWebContent: inChromiumWebContent,
+                state: &state
+            ) ? .clickable : nil
+        case .scrollAreas:
+            frame.width >= 50 && frame.height >= 50 && isScrollable(
+                node,
+                snapshot: snapshot,
+                inChromiumWebContent: inChromiumWebContent,
+                state: &state
+            ) ? .scrollArea : nil
+        }
+    }
+
     func isClickable(
         _ node: Node,
         snapshot: AXNodeSnapshot<Node>,
         configuration: AccessibilityScanConfiguration,
+        inChromiumWebContent: Bool,
         state: inout ScanState<Node>
     )
         -> Bool {
         if alwaysClickableRoles.contains(snapshot.role) {
             return true
         }
-        if !actions(node, snapshot: snapshot, state: &state).isDisjoint(with: clickableActions) {
+        // Chromium reports AXPress only on the element that owns the click handler, never on its text nodes:
+        // the lookup for web static text is one IPC call that cannot match.
+        let pressIsImpossible = inChromiumWebContent && snapshot.role == "AXStaticText"
+        if !pressIsImpossible,
+           !actions(node, snapshot: snapshot, state: &state).isDisjoint(with: clickableActions) {
             return true
         }
         guard configuration.experimentalHeuristicsEnabled, let frame = snapshot.frame else {
@@ -163,6 +204,7 @@ extension AccessibilityScanner {
     func isScrollable(
         _ node: Node,
         snapshot: AXNodeSnapshot<Node>,
+        inChromiumWebContent: Bool,
         state: inout ScanState<Node>
     )
         -> Bool {
@@ -170,13 +212,25 @@ extension AccessibilityScanner {
             snapshot.hasVerticalScrollBar || snapshot.hasHorizontalScrollBar {
             return true
         }
-        if !actions(node, snapshot: snapshot, state: &state).isDisjoint(with: scrollActions) {
+        // Chromium's AX action list has press, increment, decrement and show-menu only — no page-scroll action.
+        if !inChromiumWebContent,
+           !actions(node, snapshot: snapshot, state: &state).isDisjoint(with: scrollActions) {
             return true
         }
         return (snapshot.role == "AXGroup" || snapshot.role == "AXGenericElement") &&
             (snapshot.frame?.width ?? 0) >= 200 &&
             (snapshot.frame?.height ?? 0) >= 200 &&
             snapshot.totalChildCount >= 15
+    }
+
+    /// Chromium reports clipped bounds: a node scrolled fully out of a clipping ancestor keeps one point in the
+    /// clipped dimension, and so does everything below it. A size of exactly zero is a wrapper without a box of
+    /// its own whose positioned children can still be visible, so it never prunes.
+    func isClippedAway(_ frame: CGRect?) -> Bool {
+        guard let frame else {
+            return false
+        }
+        return (frame.width > 0 && frame.width <= 1) || (frame.height > 0 && frame.height <= 1)
     }
 
     func appendScrollFallback(

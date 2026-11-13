@@ -130,6 +130,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Accessibility/LatestScanCoordinator.swift` | MainActor latest-wins commit guard (PID + generation + cancel) |
 | | `Accessibility/AccessibilityRuntime.swift` | shared scanner/observer/workspace; `ScanRequestFactory` (limits, 2 s deadline) |
 | | `Accessibility/SystemAccessibilityObserver.swift`, `AccessibilityChange.swift` | AX notifications → value change signal |
+| | `Accessibility/ChromiumRuntime.swift` | Chromium/Electron detection from the app bundle → scanner fast paths in web content |
 | | `Accessibility/AccessibilityScanStream.swift`, `PreparedHintScan.swift` | streaming snapshots; prepared-hint ticket |
 | | `Accessibility/AccessibilityScanInstrumentation.swift` | signposts + count-only logs |
 | HintMode | ★ `HintMode/HintModeDelegate.swift` | `HintModeController` + `HintModeDelegate` |
@@ -160,7 +161,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (67 Swift files, 462 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (68 Swift files, 472 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),

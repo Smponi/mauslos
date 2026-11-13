@@ -113,7 +113,9 @@ Traversal rules:
 5. use `AXVisibleChildren` when available, including an empty array; fall back to `AXChildren` only if unavailable;
 6. traverse frameless containers so positioned descendants remain discoverable;
 7. stop below leaf controls; web wrappers currently preserve/reset effective depth, not absolute nesting;
-8. deduplicate and assign hints after traversal.
+8. in Chromium web content, skip action lookups that cannot match and clipped-away subtrees
+   ([Chromium fast paths](electron-accessibility.md#chromium-fast-paths));
+9. deduplicate and assign hints after traversal.
 
 The former arbitrary first-50 child prefix is gone. Screen result caps remain: 300 targets for Hint/Action and 50 for
 Scroll. Menu discovery currently bypasses those caps and its own cycle/depth limits; see the

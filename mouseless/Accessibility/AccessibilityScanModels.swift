@@ -18,6 +18,9 @@ nonisolated struct AccessibilityScanConfiguration: Equatable {
     let hintCharacters: String
     let electronAccessibilityEnabled: Bool
     let experimentalHeuristicsEnabled: Bool
+    /// Enables the Chromium fast paths below an `AXWebArea`: no action lookup where Chromium never reports a
+    /// matching action, no descent into subtrees Chromium reports as clipped away.
+    var isChromiumBased = false
 }
 
 // MARK: - DesktopSnapshot

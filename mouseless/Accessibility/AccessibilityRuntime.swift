@@ -7,6 +7,8 @@ import Foundation
 nonisolated struct RunningApplicationSnapshot: Equatable {
     let pid: pid_t
     let bundleIdentifier: String?
+    /// Web content rendered by Chromium (Electron, CEF, Chrome-family browsers); see `ChromiumRuntime`.
+    var isChromiumBased = false
 }
 
 // MARK: - WorkspaceApplicationProviding
@@ -56,7 +58,8 @@ struct SystemWorkspaceApplicationProvider: WorkspaceApplicationProviding {
         }
         return RunningApplicationSnapshot(
             pid: application.processIdentifier,
-            bundleIdentifier: application.bundleIdentifier
+            bundleIdentifier: application.bundleIdentifier,
+            isChromiumBased: ChromiumRuntimeCache.shared.isChromiumBased(bundleURL: application.bundleURL)
         )
     }
 
@@ -144,7 +147,8 @@ enum ScanRequestFactory {
                 maxResults: limits.results,
                 hintCharacters: settings.hintCharacters,
                 electronAccessibilityEnabled: settings.electronAccessibilityEnabled,
-                experimentalHeuristicsEnabled: settings.experimentalHeuristicsEnabled
+                experimentalHeuristicsEnabled: settings.experimentalHeuristicsEnabled,
+                isChromiumBased: application.isChromiumBased
             ),
             generation: generation,
             deadline: ContinuousClock().now.advanced(by: timeout)

@@ -41,6 +41,30 @@ The common traversal:
 This policy is inside `AccessibilityScanner+Traversal.swift` and applies consistently to Hint, Action, and Scroll
 scopes.
 
+## Chromium fast paths
+
+`ChromiumRuntime` marks an app as Chromium-based when its `Contents/Frameworks` holds the Electron, CEF or a
+Chrome-family browser framework (one cached directory listing per bundle on the MainActor, no AX call). The flag
+travels as `RunningApplicationSnapshot.isChromiumBased` → `AccessibilityScanConfiguration.isChromiumBased`. Below an
+`AXWebArea` of such an app the scanner skips work Chromium cannot answer usefully:
+
+1. **No action lookup for `AXStaticText`** (Hint/Action). Chromium reports `AXPress` only on the element that owns
+   the click handler or has a clickable role; descendants get the "click ancestor" verb and no action, and a text node
+   is always a descendant. This removes the second IPC call for every visible text node.
+2. **No action lookup in Scroll scope.** Chromium's AX action list is press, increment, decrement and show-menu; the
+   page-scroll actions the scanner looks for never appear. Scroll roles, scrollbars and the size heuristic still apply.
+3. **No descent into clipped-away subtrees.** Chromium reports clipped bounds: a node scrolled fully out of a clipping
+   ancestor keeps exactly one point in the clipped dimension. A node with `0 < width ≤ 1` or `0 < height ≤ 1` is
+   neither a target nor traversed. A size of exactly zero never prunes — it is a wrapper without its own box whose
+   positioned children can be visible.
+
+The web area itself, native chrome around it, and every non-Chromium app (Safari/WebKit included) keep the generic
+rules. Basis: Chromium source (`ax_platform_node_cocoa.mm` action list, `AXNodeData::IsClickable`,
+`AXTree::RelativeToTreeBoundsInternal`), read 2026-11-13; fixture coverage in `ChromiumFastPathTests`.
+**Not yet measured on a real app** — no latency or call-count claim until the harness below has run against named
+Electron app versions. Known limit of rule 3: a real one-point-thin web container with visible overflowing children
+would lose them.
+
 ## Incomplete semantics
 
 Some web applications expose visual controls as `AXStaticText`, `AXImage`, or generic groups without press actions.
