@@ -10,7 +10,7 @@ Decision record: [ADR 0011](../decisions/0011-event-tap-thread.md). Architecture
 
 | Thread | Code | May touch |
 |---|---|---|
-| `com.phil.mouseless.event-tap` (QoS userInteractive) | `EventTapContext` callbacks → `InputRoutingCore.route` / `noteMouse` | router state (under its `Mutex`), `PreparationActivity`, effect queue, `CGEvent` fields, signposts. **No** AppKit, `UserSettings`, controllers, AX, logging through `Logger`. |
+| `com.phil.mouseless.event-tap` (QoS userInteractive) | `EventTapContext` callbacks → `InputRoutingCore.route` / `noteMouse` | router state (under its `Mutex`), `PreparationActivity` (mouse + passed key-downs), effect queue, `CGEvent` fields, signposts. **No** AppKit, `UserSettings`, controllers, AX, logging through `Logger`. |
 | main (MainActor) | `EventTapManager` (+`Effects`, `+ModeKeys`, `+Modes`, `+Motion`, `+Hosting`), controllers, display link | everything MainActor; the router only through `update` / `adopt` / `start` / `stop` |
 | main, VIM opted in | same tap pair on the main run loop; `handleEvent` = prefix → VIM → suffix, effects drained before returning | as before ADR 0011 |
 
@@ -55,7 +55,21 @@ still on screen). Type-ahead into a *starting* hint scan is Paket 07.
 Listen-only tap, same thread. User events cancel an armed activation tap (timestamps: an event older than the press
 does not). `PreparationActivity.record()` returns true only for the first event of a burst; that one queues
 `.invalidatePreparation`. Mouseless's own events (`MouselessEventMarker`) never cancel the gesture and revoke
-preparation only when they scroll.
+preparation only when they scroll. A routing step that enters a special mode ends the burst inside the same lock
+(`endInputBurstOnModeEntry`), so the first input decided after the entry revokes before main has even paused
+preparation; events older than the entering event (`InputRouter.modeEntryTimestamp`, `predatesModeEntry`) never
+revoke the interaction.
+
+## Keyboard input and hint preparation
+
+A key-down whose final decision is pass-through (it reaches an app, or Mouseless's own Action panel / Settings window:
+the session tap sees those too) feeds the same `PreparationActivity` burst as mouse input, inside the decision's router
+lock (`InputRoutingCore.notePassedKeyDown`), so the effect lands in decision order and the tap path stays at one router
+lock per event. Cost per passed key-down: one uncontended `Mutex` and one monotonic clock read; consumed keys, key-ups
+and `flagsChanged` add only a comparison. On the main-hosted path (VIM) `routePrefix` records only for a final
+decision and `routeSuffix` runs only after VIM let the key through, so keys VIM consumes never count. This replaced the
+per-key `NSEvent` global/local key-down monitors, which woke main on every key system-wide. Tests:
+`KeyboardPreparationInvalidationTests`.
 
 ## Measurements
 

@@ -25,7 +25,7 @@
 | **Preparation** | Idle pre-scan of the frontmost app so Hint activation can refresh known candidates instead of discovering. | `HintPreparationController` |
 | **Prepared scan / ticket** | Opaque, value-only handle to one preparation (≤ 30 s eligibility). Never authorizes a click. | `PreparedHintScan` |
 | **Epoch** | Lock-protected counter that observer callbacks advance to revoke preparation/interaction commit rights synchronously. | `HintPreparationEpoch` |
-| **Invalidation** | Event that makes a preparation obsolete (AX notification, app switch, mouse/scroll, display change, sleep). | `HintPreparationController.invalidate` |
+| **Invalidation** | Event that makes a preparation obsolete (AX notification, app switch, mouse/scroll, passed key-down, display change, sleep). Coalesced per burst (`PreparationActivity`). | `HintPreparationController.invalidate` |
 | **Streaming** | Action Mode receiving cumulative snapshots while the scan runs. | `AccessibilityScanStream`, `scanUpdates` |
 | **Interaction session** | The one active synthesized drag (down → dragged* → up). | `InteractionSession` |
 | **Drag pick** | Hint/Grid (Drag): first selection = source, second = target; nothing pressed while picking. | `DragPick`, `EventTapManager+Drag.swift` |

@@ -5,18 +5,34 @@
 ## Hint activation
 
 The runtime starts `HintPreparationController` with the event tap. AX notifications of the frontmost app
-(window/layout/value/selection/focus/destroyed), app activation, mouse buttons/dragging, scroll, display/Space changes,
-sleep/wake and settings changes revoke its current ticket. Plain key presses are not an invalidation source themselves
-(only via the AX notifications they cause). After 250 ms of quiet — no invalidation and no mouse activity — it
-observes the frontmost application and discovers candidates on the existing AX serial executor.
+(window/layout/value/selection/focus/destroyed), app activation, mouse buttons/dragging, scroll, key-downs that reach an
+app, display/Space changes, sleep/wake and settings changes (including turning Hint Mode on) revoke its current ticket.
+After 250 ms of quiet — no invalidation, no user input and no content notification — it observes the frontmost
+application and discovers candidates on the existing AX serial executor.
 
 Invalidation is coalesced (Paket 06, [ADR 0011](decisions/0011-event-tap-thread.md)): every invalidation revokes the
 ticket at once (epochs), but only one quiet timer exists at a time; later invalidations just move its deadline.
-Mouse input never hops to main per event: the event-tap thread records it in `PreparationActivity` (a `Mutex`), and
-only the first event of a burst queues one `invalidatePreparation` effect. The quiet timer closes the burst. 1,000
-scroll events therefore cost one main hop and at most one preparation. Mouseless's own events
-(`MouselessEventMarker`) count only when they scroll; its own clicks and drag frames do not (a Hint-drag's own
-mouse-down must not cancel it). Pausing for an activation ends the burst, so the next mouse event revokes again. No preparation is retained if observer registration fails. Other active modes pause speculative work.
+
+User input never hops to main per event. The event-tap thread records mouse input and every key-down it passes
+through to an app (or to Mouseless's own windows) in `PreparationActivity` (a `Mutex`), inside the routing lock; only
+the first event of a burst queues one `invalidatePreparation` effect, and the quiet timer closes the burst. 1,000
+scroll events or a typed paragraph therefore cost one main hop and at most one preparation. Keys Mouseless consumes
+(Hint/Grid/Scroll Mode, bound command-layer keys, VIM), key-ups and modifier changes never count: a hint letter must
+not revoke the interaction it belongs to. Mouseless's own events (`MouselessEventMarker`) count only when they scroll;
+its own clicks and drag frames do not (a Hint-drag's own mouse-down must not cancel it). Entering a special mode ends
+the input burst in the router's own decision (and again when main pauses preparation), so the first mouse event or
+passed key decided after the entry revokes again (and closes visible hints), even if a burst was open before and main
+has not applied the entry yet. A mouse event whose timestamp is older than the event that entered the mode (the mouse
+tap can deliver late) never revokes it. While Hint Mode is off, a quiet wait that finishes prepares nothing.
+
+AX notifications revoke synchronously in the observer callback, every one of them (both epochs for context changes,
+the preparation epoch for content). Only the main hop is coalesced (`HintPreparationChangeInbox`): content
+notifications (value/layout/selection/focused element/destroyed) have their own burst — a second
+`PreparationActivity`, never the event tap's — so a flood costs one hop, and later notifications only move the quiet
+deadline. Context notifications are never swallowed: all that arrive before main runs share one hop, which delivers
+`context` if any of them was one (it closes an active interaction). The content burst stays open while preparation is
+paused or Hint Mode is off; `resume()` and turning Hint Mode on invalidate, and the next quiet wait closes it. No
+preparation is retained if observer registration fails. Other active modes pause speculative work.
 There is no periodic full-tree scan. Disable/termination stops monitors, cancels work and drains the executor.
 
 `PreparedHintScan` exposes only an opaque UUID and a value preview. Live AX handles stay inside the scanner. One
@@ -30,7 +46,8 @@ its new center against that exact AX node or a bounded parent chain. Fresh snaps
 mismatch falls back to full discovery. Two revisions separate prepared discovery from the active interaction.
 Every notification revokes the prepared candidates. Value/layout/selection/focused-element/destroyed-element
 notifications leave an already-visible hint set and its typed prefix intact. Window changes, window move/resize,
-menus, app switches, delivered input, scroll and shutdown also revoke the interaction revision synchronously.
+menus, app switches and shutdown also revoke the interaction revision synchronously; the first user input of a burst
+(mouse, scroll, passed key-down) revokes it on its main hop.
 These context changes prevent late scan or validation results from committing and close active hints.
 If content changes during prepared refresh, activation falls back to discovery. The native overlay appears only
 after a fresh pass. Ordinary content changes after presentation do not reshuffle codes or dismiss the overlay;

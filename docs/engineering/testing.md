@@ -24,12 +24,12 @@ Mouseless runs). Hung tests fail after 60 s (`-test-timeouts-enabled`).
 xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
   -only-testing:mouselessTests/EventTapManagerTests
 xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
-  -only-testing:mouselessTests/EventTapManagerTests/testMouseInputInvalidatesHintsWithoutConsumingTheEvent
+  -only-testing:mouselessTests/EventTapManagerTests/testMouseInputInvalidatesHintsOncePerBurstWithoutConsumingTheEvent
 ```
 
 List methods with `grep -n "func test" mouselessTests/<File>.swift`.
 
-After Paket 06: 62 Swift files, 419 test methods, of which 19 are opt-in and skip by default.
+Now: 72 Swift files, 503 test methods; 25 of them are opt-in and skip by default (gate run, 2026-11-14).
 
 ### Things to know before you run
 
@@ -118,11 +118,11 @@ two macOS jobs.
 | Area | Test files |
 |---|---|
 | Accessibility scanner | `AccessibilityScannerTests`, `AccessibilityScannerConcurrencyTests`, `AccessibilityAttributePlanTests`, `AccessibilityAttributeSelectionTests`, `AccessibilityVisibleTraversalTests`, `AccessibilityTargetResolutionTests`, `AccessibilityStreamingTests`, `LatestScanCoordinatorTests` |
-| Event tap & routing | `InputRouterTests` (pure), `InputPipelineRaceTests` (late main), `EventTapHostTests`, `EventTapThreadTests` (lifecycle, never waits for main), `EventTapManagerTests`, `EventTapActivationRoutingTests`, `EventTapAccessibilityIsolationTests`, `ActivationModifierSetTests`, `ActivationGestureDetectorTests`, `InteractionSessionTests` |
+| Event tap & routing | `InputRouterTests` (pure), `InputPipelineRaceTests` (late main), `KeyboardPreparationInvalidationTests`, `EventTapHostTests`, `EventTapThreadTests` (lifecycle, never waits for main), `EventTapManagerTests`, `EventTapActivationRoutingTests`, `EventTapAccessibilityIsolationTests`, `ActivationModifierSetTests`, `ActivationGestureDetectorTests`, `InteractionSessionTests` |
 | Key bindings & layouts | `KeyBindingEditingTests` (uses installed `com.apple.keylayout.German`/`US` via `KeyboardLayout.installed(id:)`) |
 | Runtime & permissions | `MouselessRuntimeTests`, `PermissionFlowTests`, `SettingsMigrationTests`, `MenuBarStatusTests`, `OnboardingModelTests` |
 | Settings & menu bar | `SettingsModelTests` (search, page model, window state, `SettingsStore` write-through / fine-grained observation / restore defaults, `MouselessStatusModel`); fixtures in `TestSupport/SettingsUIFixtures.swift` (`FakeLaunchAtLogin`, offscreen renderer) |
-| Hint | `HintMatcherTests`, `HintModeFreshnessTests`, `HintOverlayDrawingTests`, `HintPreparationTests`, `HintPreparationLifecycleTests`, `PreparedHintFreshnessTests`, `TargetSelectionRegressionTests` |
+| Hint | `HintMatcherTests`, `HintModeFreshnessTests`, `HintOverlayDrawingTests`, `HintPreparationTests`, `HintPreparationLifecycleTests`, `HintPreparationCoalescingTests` (AX floods, virtual sleep), `PreparedHintFreshnessTests`, `TargetSelectionRegressionTests` |
 | Action | `ActionSearchPipelineTests`, `ActionStreamingTests`, `ActionModeTaskDrainTests`, `ActionOverlayWindowTests` |
 | Test host | `TestHostIsolationTests` (launch context, no app machinery, private defaults suite) |
 | Grid / Scroll | `GridModeControllerTests`, `GridModeMultiDisplayTests`, `GridLayoutCacheTests`, `ScrollModeTargetValidationTests` |

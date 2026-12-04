@@ -37,11 +37,15 @@ extension ActivationChangeNotice {
 extension ActivationChangeNotice {
     /// One-time, non-modal launch HUD after settings migration v2; the menu bar menu carries the details until
     /// dismissed.
+    /// `nil` means the shared instances; they are resolved in the body because default-argument expressions are
+    /// nonisolated in Swift 5 mode and cannot touch MainActor singletons.
     static func announceOnceIfPending(
-        settings: UserSettings = .shared,
+        settings: UserSettings? = nil,
         defaults: UserDefaults = .mouseless,
-        presenter: FeedbackHUD = .shared
+        presenter: FeedbackHUD? = nil
     ) {
+        let settings = settings ?? .shared
+        let presenter = presenter ?? .shared
         guard let notice = settings.pendingActivationChangeNotice,
               !defaults.bool(forKey: SettingsMigration.Key.activationChangeAnnounced)
         else {

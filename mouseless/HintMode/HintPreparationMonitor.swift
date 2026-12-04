@@ -10,19 +10,15 @@ protocol HintPreparationMonitoring {
 
 // MARK: - SystemHintPreparationMonitor
 
-/// Observes delivered input only; never consumes events or records keys, text or coordinates.
+/// Observes app activation, wake/sleep, Space and screen changes; never records names, text or coordinates. Keyboard
+/// and mouse input reach preparation through the event tap instead (coalesced per burst, `PreparationActivity`), so
+/// no per-key `NSEvent` monitor wakes main.
 @MainActor
 final class SystemHintPreparationMonitor: HintPreparationMonitoring {
     // MARK: - Internal
 
     func start(onChange: @escaping @MainActor () -> Void) {
         stop()
-        let mask: NSEvent.EventTypeMask = [.keyDown]
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { _ in onChange() }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { event in
-            onChange()
-            return event
-        }
         for name in [
             NSWorkspace.didActivateApplicationNotification,
             NSWorkspace.didWakeNotification,
@@ -39,14 +35,6 @@ final class SystemHintPreparationMonitor: HintPreparationMonitoring {
     }
 
     func stop() {
-        if let globalMonitor {
-            NSEvent.removeMonitor(globalMonitor)
-        }
-        if let localMonitor {
-            NSEvent.removeMonitor(localMonitor)
-        }
-        globalMonitor = nil
-        localMonitor = nil
         workspaceObservers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         workspaceObservers.removeAll()
         if let screenObserver {
@@ -57,8 +45,6 @@ final class SystemHintPreparationMonitor: HintPreparationMonitoring {
 
     // MARK: - Private
 
-    private var globalMonitor: Any?
-    private var localMonitor: Any?
     private var workspaceObservers: [NSObjectProtocol] = []
     private var screenObserver: NSObjectProtocol?
 }

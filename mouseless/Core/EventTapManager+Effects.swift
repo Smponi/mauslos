@@ -110,7 +110,13 @@ extension EventTapManager {
             return
         }
         isSnapshotRefreshScheduled = false
+        let wasHintModeEnabled = router.read(\.snapshot.hintModeEnabled)
         refreshRoutingSnapshot()
+        // While Hint Mode is off no quiet timer runs, so the input/content bursts stay open and swallow events.
+        // Turning it on must start a fresh preparation itself rather than wait for an event outside those bursts.
+        if !wasHintModeEnabled, settings.hintModeEnabled {
+            hintController.invalidatePreparation()
+        }
     }
 
     private func apply(_ stamped: StampedEffect) {

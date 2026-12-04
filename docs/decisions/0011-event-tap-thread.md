@@ -43,11 +43,17 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
    thread. It cancels an armed activation tap (user events only; ordering by `CGEvent.timestamp`, unit-agnostic) and
    feeds `PreparationActivity`; only the first event of a burst queues `.invalidatePreparation`. A click inside the
    press–release window that is delivered after the release revokes the hints that tap opened (`lateMouseInput`).
+   Key-downs the keyboard tap passes through feed the same burst, inside the decision's router lock (consumed keys,
+   key-ups and modifier changes never count); this replaced the per-key `NSEvent` monitors. Entering a special mode
+   ends the burst in the router's decision; mouse events older than that entry never revoke it.
 8. **Own events are tagged** (`MouselessEventMarker`, `eventSourceUserData`). They never cancel the tap gesture; for
    preparation only own *scroll* counts (content moved). Own mouse-down/drag frames are ignored — otherwise a
    Hint-drag's own mouse-down revoked preparation, which cancels visible hints.
 9. **Coalesced preparation.** One quiet timer in `HintPreparationController`: invalidation revokes at once (epochs,
-   ticket) and only moves the deadline; preparation starts after 250 ms without invalidation or mouse activity.
+   ticket) and only moves the deadline; preparation starts after 250 ms without invalidation, user input (mouse,
+   passed key-downs) or AX content notification. AX notifications advance the epochs synchronously in the observer
+   callback; content notifications share one main hop per burst (own `PreparationActivity`), context notifications
+   one hop per main turn (`HintPreparationChangeInbox`).
 10. **Tap disable cases.** Both re-enable the disabled tap and emit a signpost. `tapDisabledByTimeout` ends the active
     interaction (events may have passed unseen; drags are released); `tapDisabledByUserInput` keeps it. Secure Event
     Input still vetoes the tap gesture (`IsSecureEventInputEnabled`, called on the tap thread only when a tap

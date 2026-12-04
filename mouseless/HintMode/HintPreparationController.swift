@@ -22,9 +22,11 @@ nonisolated final class HintPreparationEpoch: Sendable {
 
 // MARK: - PreparationActivity
 
-/// Mouse activity as one value shared by the event-tap thread and preparation's quiet timer. The tap records every
-/// event without a main hop; only the first event of a burst returns true, and the caller revokes preparation
-/// once. The quiet timer closes the burst when nothing happened for the quiet period (ADR 0011).
+/// A burst of invalidating events as one value shared by their producer and preparation's quiet timer. The event
+/// tap records user input (mouse, passed key-downs) without a main hop; the AX callback records content
+/// notifications in a second instance (`HintPreparationChangeInbox`). Only the first event of a burst returns true,
+/// and the caller revokes preparation once. The quiet timer closes the burst when nothing happened for the quiet
+/// period (ADR 0011).
 nonisolated final class PreparationActivity: Sendable {
     // MARK: - Lifecycle
 
@@ -103,6 +105,7 @@ final class HintPreparationController {
         self.monitor = monitor ?? SystemHintPreparationMonitor()
         self.delay = delay
         self.activity = activity
+        changes = HintPreparationChangeInbox(content: PreparationActivity(now: activity.now))
         self.sleep = sleep
         let components = delay.components
         quietPeriod = UInt64(max(0, components.seconds)) * 1_000_000_000 +
@@ -111,7 +114,7 @@ final class HintPreparationController {
 
     // MARK: - Internal
 
-    /// Shared with the event tap (mouse input feeds it without a main hop).
+    /// Shared with the event tap (mouse input and passed key-downs feed it without a main hop).
     let activity: PreparationActivity
     var onPrepared: ((ScanSnapshot) -> Void)?
     var onInvalidated: ((AccessibilityChange) -> Void)?
@@ -122,6 +125,11 @@ final class HintPreparationController {
 
     var activationIsCurrent: Bool {
         activationEpoch == interactionEpoch.value
+    }
+
+    /// Preparation revision: advances on every invalidation, synchronously in the AX callback (diagnostics, tests).
+    var revision: UInt64 {
+        epoch.value
     }
 
     func start() {
@@ -168,6 +176,8 @@ final class HintPreparationController {
         schedule()
     }
 
+    /// Ends the input burst (the next mouse event or passed key revokes the interaction). The content burst stays:
+    /// content never revokes an interaction, activation checks the epoch itself, and `resume()` invalidates.
     func pause() {
         activationEpoch = interactionEpoch.value
         paused = true
@@ -219,6 +229,7 @@ final class HintPreparationController {
     private let sleep: @Sendable (Duration) async throws -> Void
     private let epoch = HintPreparationEpoch()
     private let interactionEpoch = HintPreparationEpoch()
+    private let changes: HintPreparationChangeInbox
     private let observationToken = UUID()
     private var observationGeneration: UInt64 = 0
     private var observedPID: pid_t?
@@ -249,15 +260,22 @@ final class HintPreparationController {
         }
     }
 
-    /// Sleeps until neither an invalidation nor mouse activity happened for the quiet period, then closes the
-    /// mouse burst atomically (a later event opens a new one and revokes again).
+    /// Sleeps until no invalidation, no user input and no content notification happened for the quiet period,
+    /// then closes both bursts (a later event opens a new one and revokes again). Each settle is atomic with its
+    /// `record`; between the two, an event either keeps its burst open (loop) or opens a new one after it closed
+    /// (one redundant invalidation) — never a missed one.
     private func waitForQuiet() async throws {
+        let content = changes.content
         while true {
             try Task.checkCancellation()
-            let deadline = max(lastInvalidation, activity.lastActivity) &+ quietPeriod
+            let deadline = max(lastInvalidation, activity.lastActivity, content.lastActivity) &+ quietPeriod
             let time = activity.now()
-            if time >= deadline, activity.settleIfQuiet(quietPeriod: quietPeriod, at: time) {
-                return
+            if time >= deadline {
+                let inputSettled = activity.settleIfQuiet(quietPeriod: quietPeriod, at: time)
+                let contentSettled = content.settleIfQuiet(quietPeriod: quietPeriod, at: time)
+                if inputSettled, contentSettled {
+                    return
+                }
             }
             try await sleep(.nanoseconds(Int64(clamping: deadline > time ? deadline - time : 1)))
         }
@@ -265,7 +283,9 @@ final class HintPreparationController {
 
     private func prepare() async throws {
         let expectedEpoch = epoch.value
-        guard let app = workspace.frontmostApplication(), app.pid != ProcessInfo.processInfo.processIdentifier,
+        // Hint Mode may have been turned off while the quiet timer waited; turning it on invalidates again.
+        guard settings.hintModeEnabled, let app = workspace.frontmostApplication(),
+              app.pid != ProcessInfo.processInfo.processIdentifier,
               await observe(app.pid)
         else {
             return
@@ -278,7 +298,7 @@ final class HintPreparationController {
         guard let prepared = try await access.prepareHints(request) else {
             return
         }
-        guard !Task.isCancelled, epoch.value == expectedEpoch, running, !paused,
+        guard !Task.isCancelled, epoch.value == expectedEpoch, running, !paused, settings.hintModeEnabled,
               workspace.frontmostApplication() == app
         else {
             await access.discardPreparedHints(prepared.token)
@@ -303,18 +323,28 @@ final class HintPreparationController {
         observationGeneration &+= 1
         let status = await observer.watch(
             token: observationToken, pid: pid, generation: observationGeneration, kind: .hintPreparation
-        ) { [weak self, epoch, interactionEpoch] change in
+        ) { [weak self, epoch, interactionEpoch, changes] change in
+            // Revocation is synchronous for every notification; only the main hop is coalesced.
             epoch.advance()
             if change == .context {
                 interactionEpoch.advance()
             }
-            Task { @MainActor [weak self] in self?.invalidate(change) }
+            if changes.post(change) {
+                Task { @MainActor [weak self] in self?.deliverChanges() }
+            }
         }
         guard !Task.isCancelled, status == .active else {
             return false
         }
         observedPID = pid
         return true
+    }
+
+    /// The coalesced hop of `observe`'s callback.
+    private func deliverChanges() {
+        if let change = changes.take() {
+            invalidate(change)
+        }
     }
 
     private func checkEpoch(_ expected: UInt64) throws {

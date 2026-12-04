@@ -42,24 +42,47 @@ nonisolated final class InputRoutingCore: Sendable {
 
     func route(_ input: KeyInput) -> RoutingDecision {
         let now = clock()
-        return withRouter { $0.route(input, now: now, isSecureInput: isSecureInputEnabled) }
+        return withRouter { router in
+            let generation = router.generation
+            let decision = router.route(input, now: now, isSecureInput: isSecureInputEnabled)
+            notePassedKeyDown(input, decision, &router)
+            endInputBurstOnModeEntry(since: generation, router)
+            return decision
+        }
     }
 
+    /// Main-hosted path (VIM): a non-nil decision is final for the event, so a passed key-down counts here.
     func routePrefix(_ input: KeyInput) -> RoutingDecision? {
         let now = clock()
-        return withRouter { $0.routePrefix(input, now: now, isSecureInput: isSecureInputEnabled) }
+        return withRouter { router in
+            let generation = router.generation
+            let decision = router.routePrefix(input, now: now, isSecureInput: isSecureInputEnabled)
+            if let decision {
+                notePassedKeyDown(input, decision, &router)
+            }
+            endInputBurstOnModeEntry(since: generation, router)
+            return decision
+        }
     }
 
+    /// Main-hosted path: runs only after VIM let the event through, so its decision is the final one.
     func routeSuffix(_ input: KeyInput) -> RoutingDecision {
-        withRouter { $0.routeSuffix(input) }
+        withRouter { router in
+            let generation = router.generation
+            let decision = router.routeSuffix(input)
+            notePassedKeyDown(input, decision, &router)
+            endInputBurstOnModeEntry(since: generation, router)
+            return decision
+        }
     }
 
     /// Gesture cancellation plus coalesced preparation revocation: only the first event of a burst queues
-    /// `.invalidatePreparation`; 1,000 scroll events cost one main hop and one preparation (ADR 0011).
+    /// `.invalidatePreparation`; 1,000 scroll events cost one main hop and one preparation (ADR 0011). Passed
+    /// key-downs share the same burst (`notePassedKeyDown`). Events older than the current mode's entry never count.
     func noteMouse(_ input: MouseInput) {
         withRouter { router in
             router.noteMouse(input)
-            if input.changesTargets, preparationActivity.record() {
+            if input.changesTargets, !router.predatesModeEntry(input), preparationActivity.record() {
                 router.emit(.invalidatePreparation)
             }
         }
@@ -109,6 +132,28 @@ nonisolated final class InputRoutingCore: Sendable {
     private let state = Mutex(InputRouter())
     private let clock: @Sendable () -> CFTimeInterval
     private let isSecureInputEnabled: @Sendable () -> Bool
+
+    /// A key-down that reaches an app (or Mouseless's own window) is user input that may change targets: it feeds
+    /// the shared burst like mouse input, inside the decision's lock, so effect order is decision order. Consumed
+    /// keys (Hint/Grid/Scroll, command layer, VIM), key-ups and flagsChanged never count — the system key monitor
+    /// this replaces saw delivered key-downs only. Cost per passed key-down: one uncontended `Mutex`, one clock read.
+    private func notePassedKeyDown(_ input: KeyInput, _ decision: RoutingDecision, _ router: inout InputRouter) {
+        guard decision == .passThrough, input.kind == .keyDown, router.isRunning else {
+            return
+        }
+        if preparationActivity.record() {
+            router.emit(.invalidatePreparation)
+        }
+    }
+
+    /// A special mode entered in this decision ends the input burst right here, not when main gets to `pause()`:
+    /// the first user input decided after the entry revokes (cancels hints) even if a burst was open before.
+    private func endInputBurstOnModeEntry(since generation: UInt64, _ router: InputRouter) {
+        guard router.generation != generation, router.mode.isSpecial else {
+            return
+        }
+        preparationActivity.endBurst()
+    }
 
     /// Runs one routing step and moves its effects into the queue *inside* the lock, so effects of concurrent
     /// producers keep decision order. Lock order is always router → queue.

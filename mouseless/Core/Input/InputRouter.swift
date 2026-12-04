@@ -38,6 +38,9 @@ nonisolated struct InputRouter {
     /// Bumped on every mode change (router- or main-initiated); stamps effects. See `StampedEffect`.
     private(set) var generation: UInt64 = 0
     private(set) var isPrecisionHeld = false
+    /// `KeyInput.timestamp` of the event that entered the current special mode (0 = unknown: synthesized, or main
+    /// adopted the mode). Only meaningful while `mode.isSpecial`.
+    private(set) var modeEntryTimestamp: UInt64 = 0
 
     @discardableResult
     mutating func start() -> UInt64 {
@@ -118,6 +121,12 @@ nonisolated struct InputRouter {
         }
     }
 
+    /// A user mouse event older than the event that entered the current special mode happened before the
+    /// interaction (the mouse tap can deliver late): it must not revoke it. Unknown timestamps never predate.
+    func predatesModeEntry(_ input: MouseInput) -> Bool {
+        mode.isSpecial && modeEntryTimestamp != 0 && input.timestamp != 0 && input.timestamp < modeEntryTimestamp
+    }
+
     // MARK: Tap health
 
     /// macOS disabled the tap and it is enabled again. A timeout may have let events pass unseen, so any active
@@ -147,6 +156,7 @@ nonisolated struct InputRouter {
         if newMode != mode {
             mode = newMode
             generation &+= 1
+            modeEntryTimestamp = 0
         }
         return generation
     }
@@ -250,7 +260,7 @@ nonisolated struct InputRouter {
         switch mode {
         case .inactive,
              .command:
-            enterMode(.activationTap)
+            enterMode(.activationTap, at: armed)
             lastTap = CompletedTap(armed: armed, released: released, generation: generation)
             // The release reaches apps like any modifier release; they saw the press.
             return .passThrough
@@ -271,9 +281,10 @@ nonisolated struct InputRouter {
 nonisolated extension InputRouter {
     // MARK: - Internal
 
-    mutating func enterMode(_ entry: ModeEntry) {
+    mutating func enterMode(_ entry: ModeEntry, at timestamp: UInt64 = 0) {
         mode = entry.mode
         generation &+= 1
+        modeEntryTimestamp = timestamp
         emit(.entered(entry))
     }
 
@@ -374,7 +385,7 @@ nonisolated extension InputRouter {
         consumedKeyDowns.insert(input.keyCode)
         emit(.commandAction(action, keyCode: input.keyCode))
         if !snapshot.clickConfigKeys.contains(input.keyCode), let entry = modeEntry(for: action) {
-            enterMode(entry)
+            enterMode(entry, at: input.timestamp)
         }
         return .consume
     }

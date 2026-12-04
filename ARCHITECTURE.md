@@ -61,7 +61,7 @@ an explicit annotation runs on the main actor. Off-main work is opt-in: the even
 flowchart TB
     subgraph TapT["Thread com.phil.mouseless.event-tap (.userInteractive, own CFRunLoop)"]
         direction TB
-        KT["keyboard tap (.defaultTap, keys + flags)<br/>KeyInput → InputRoutingCore.route → consume/pass"]
+        KT["keyboard tap (.defaultTap, keys + flags)<br/>KeyInput → InputRoutingCore.route → consume/pass<br/>passed key-down → PreparationActivity"]
         MT["mouse tap (.listenOnly: scroll, buttons, drags)<br/>noteMouse → gesture cancel · PreparationActivity"]
         RC["InputRoutingCore: Mutex&lt;InputRouter&gt;<br/>mode · generation · consumedKeyDowns · tap gesture"]
         KT --> RC
@@ -86,8 +86,8 @@ flowchart TB
     Eff -- "update(snapshot) · adopt(mode, generation)" --> RC
     Co -- "await scan / perform (values in, values out)" --> Scan
     Co -- "await search" --> W
-    Obs -- "value-only change signal" --> Co
-    Shared["Cross-thread value state:<br/>router Mutex · InputEffectQueue · PreparationActivity · HintPreparationEpoch (Mutex)<br/>SecureFocusStateStore (lock) · EventTapMainRelay (→ main)"]
+    Obs -- "value-only change signal (coalesced: one hop per content burst / main turn)" --> Co
+    Shared["Cross-thread value state:<br/>router Mutex · InputEffectQueue · PreparationActivity · HintPreparationEpoch (Mutex)<br/>HintPreparationChangeInbox (Mutex) · SecureFocusStateStore (lock) · EventTapMainRelay (→ main)"]
     Obs -.-> Shared
     RC -.-> Shared
 ```
@@ -171,7 +171,8 @@ Things that surprise newcomers:
   left click; E → right click) is consulted before the bound action — but only for keys that are also bound.
 - **Mouse events never enter the filter.** A separate listen-only tap on the same thread cancels an armed activation
   tap (user events only, ordered by event timestamps) and records activity for coalesced preparation revocation; it
-  never changes or delays an event ([ADR 0011](docs/decisions/0011-event-tap-thread.md)).
+  never changes or delays an event. Passed key-downs record into the same burst from the keyboard decision
+  ([ADR 0011](docs/decisions/0011-event-tap-thread.md)).
 - **Router first, main follows.** Mode changes decided by a key (bound mode key, tap, Esc, Scroll's Space/Enter,
   layer closing) happen in the router immediately; main applies the matching effect later. Mode changes that start on
   main (selection, zero hints, app switch, display change, sleep, VIM) are adopted by the router through a generation
@@ -293,11 +294,11 @@ sequenceDiagram
 ```
 
 Preparation ([contract](docs/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
-(window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, display/Space change,
-sleep/wake and settings changes **revoke** the current ticket (plain key presses do not, except through the AX
-notifications they cause); 250 ms of quiet (no invalidation, no mouse activity; coalesced, one timer) starts
-a new pre-scan. Epochs (`HintPreparationEpoch`, a `Mutex<UInt64>`) let an observer callback revoke commit authority
-synchronously, before its MainActor task runs. A ticket never authorizes a click; activation always refreshes the
+(window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, key-downs that reach an
+app, display/Space change, sleep/wake and settings changes **revoke** the current ticket (keys Mouseless consumes do
+not); 250 ms of quiet (no invalidation, no user input, no content notification; coalesced, one timer) starts a new
+pre-scan. Epochs (`HintPreparationEpoch`, a `Mutex<UInt64>`) let an observer callback revoke commit authority
+synchronously, for every notification, before its coalesced MainActor hop runs (`HintPreparationChangeInbox`). A ticket never authorizes a click; activation always refreshes the
 retained nodes and falls back to discovery on any mismatch.
 
 Action Mode streams instead: it shows the palette immediately and receives cumulative snapshots (first target, then

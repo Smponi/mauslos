@@ -231,7 +231,8 @@ nonisolated enum InputEffect: Equatable, Sendable {
     case modeKey(InputMode, KeyInput)
     /// The tap was disabled by macOS and is enabled again.
     case tapReenabled(TapDisableReason)
-    /// First mouse input after a quiet period: revoke hint preparation (coalesced, see `UserInputActivity`).
+    /// First user input after a quiet period — a mouse event that changes targets or a key-down that passed to an
+    /// app: revoke hint preparation (coalesced per burst, see `PreparationActivity`).
     case invalidatePreparation
 }
 

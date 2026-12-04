@@ -71,9 +71,11 @@ Tap thread com.phil.mouseless.event-tap (own CFRunLoop, .userInteractive)       
      3. [VIM — only when opted in; then the taps run on the MAIN run loop instead, handleEvent]
      4. special mode: hint | grid | scroll consume keys (Esc etc. switch the router at once); action → pass
      5. command layer: entry rule opens, in-layer rule keeps (ADR 0008) → bound key-down → pair + consume
+     6. final decision pass + key-down → PreparationActivity.record (same lock); burst opener → .invalidatePreparation
   → decision returned; effects (StampedEffect) appended to InputEffectQueue → one main hop per burst
   mouse CGEventTap (.listenOnly: scroll, buttons, drags) → noteMouse: cancel armed tap gesture (user events,
-     timestamp-ordered); first event of a burst → .invalidatePreparation (PreparationActivity)
+     timestamp-ordered); first event of a burst (shared with keys) → .invalidatePreparation (PreparationActivity);
+     mode entry ends the burst in the router; events older than the entry never revoke it
 Main: EventTapManager.drainInputEffects → apply FIFO (modes, controller keys, clicks, motion); main-initiated
   mode changes → withModeTransaction → router.adopt (generation check)
   → MouseController / InteractionSession post CGEvents (.cghidEventTap, tagged MouselessEventMarker)
@@ -135,7 +137,8 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Accessibility/AccessibilityScanStream.swift`, `PreparedHintScan.swift` | streaming snapshots; prepared-hint ticket |
 | | `Accessibility/AccessibilityScanInstrumentation.swift` | signposts + count-only logs |
 | HintMode | ★ `HintMode/HintModeDelegate.swift` | `HintModeController` + `HintModeDelegate` |
-| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, coalesced 250 ms quiet period (`PreparationActivity`), epochs |
+| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, coalesced 250 ms quiet period (`PreparationActivity`: tap input + AX content), epochs; monitor = app/wake/Space/screen only (keys come via the tap) |
+| | `HintMode/HintPreparationChangeInbox.swift` | AX notification coalescing: content one hop per burst, context one hop per main turn (never swallowed) |
 | | `HintMode/HintOverlayWindow.swift`, `HintOverlayDrawingView.swift`, `HintBadgeDrawing.swift` | AppKit/CoreText overlay (shared with Action) |
 | | `HintMode/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
 | | `HintMode/HintActivationInstrumentation.swift` | activation signposts |
