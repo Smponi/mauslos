@@ -70,14 +70,25 @@ Tap right `⌥` (or hold it and press `F`). Every clickable control of the front
 
 Hold right `⌥`, press `G`. The display under the pointer is split into 10 columns × 30 rows.
 
-1. **Column:** `A S D F G H J K L ;` (left → right).
+1. **Column:** `A S D F G H J K L ;` (left → right). Each column shows its key in three bands; the middle band's are
+   the large ones.
 2. **Row in that column:** 30 keys, top → bottom: `Q W E R T Y U I O P`, then `A S D F G H J K L ;`, then
-   `Z X C V B N M , . /`. The pointer jumps to the cell's center.
-3. **Click:** `Space` or `Return` clicks the cell center. Or press one of the 30 row keys again to click at that
-   sub-position inside the cell (the cell is split 10 × 3 like the keyboard).
+   `Z X C V B N M , . /`. The rest of the screen dims; the pointer jumps to the cell's center.
+3. **Click:** `Space` or `Return` clicks where the pointer is — the cell center, or wherever you nudged it. Or press
+   one of the 30 row keys again to click at that sub-position inside the cell (the cell is split 10 × 3 like the
+   keyboard; the dots show where).
 
 After step 2, keys bound to pointer movement (`Y U I O` by default) nudge the pointer instead of picking a
-sub-position — but `Space`/`Return` still clicks the cell *center*, not the nudged position (known quirk).
+sub-position; a small orange ring shows where `Space` clicks.
+
+**Modifiers at the click.** Hold `⌃` (Settings → Grid) while you press `Space`, `Return` or a position key to
+right-click; hold `⌘` for a ⌘-click (e.g. open a link in a new tab). Pause on a cell for half a second — or hold one
+of these keys — and a strip under the cell shows the options, the active one highlighted. Your activation keys and
+`⇧` (precision nudging) never change the click.
+
+**Double- and triple-click.** After a Grid click, a ring stays at the spot for the system double-click interval with
+"␣ Double-click". Press `Space` inside it to click again there (a real double click, then triple). Any other key or
+mouse input ends it at once and reaches your app as usual.
 
 `⌫` steps back (cell → column), `Esc` cancels. *Grid Mode (Drag)* drags between any two points: pick the source cell
 (and sub-position), then the target cell — the same gesture as Hint drag, so it works where Hint finds no labels

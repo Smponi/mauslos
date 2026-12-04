@@ -50,6 +50,16 @@ effect arrays' amortized growth.
 Known window: a key decided for a mode main is just leaving is consumed and dropped (it was typed while that mode was
 still on screen). Type-ahead into a *starting* hint scan is Paket 07.
 
+## Click echo (Grid)
+
+After a Grid left click main calls `InputRoutingCore.armClickEcho(interval: NSEvent.doubleClickInterval, remaining:)`.
+While `InputRouter.clickEcho` is armed, the step right after key-up pairing (`routeClickEcho`) decides: a `Space`
+key-down (no repeat) inside the window, in `.inactive`/`.command`, is consumed, paired in `consumedKeyDowns` and
+emits `.clickEcho`; main posts the next click of the same multi-click (`MouseClick.echoed`: click state 2, then 3)
+and the window restarts like a mouse's. Any other key-down, a late `Space`, user mouse input (`noteMouse`), a tap
+disable or `stop` ends it (`.clickEchoEnded`) and the event routes as if there were no echo. flagsChanged and key-ups
+keep it. Time is the router's `now` (no timer); main's `ClickEchoFeedback` only shows the countdown.
+
 ## Mouse
 
 Listen-only tap, same thread. User events cancel an armed activation tap (timestamps: an event older than the press

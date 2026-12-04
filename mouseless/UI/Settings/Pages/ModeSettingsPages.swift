@@ -18,9 +18,14 @@ struct GridSettingsPage: View {
                     )
                     GridStep(
                         number: 3,
-                        text: String(localized: "Press a key for a finer spot, or Space or Return to click the center.")
+                        text: String(
+                            localized: "Press a key for a finer spot, or Space or Return to click where the pointer is."
+                        )
                     )
-                    GridStep(number: 4, text: String(localized: "Fine-tune with the movement keys."))
+                    GridStep(
+                        number: 4,
+                        text: String(localized: "Fine-tune with the movement keys. Press Space again to double-click.")
+                    )
                 }
                 .padding(.vertical, 2)
             } header: {
@@ -34,7 +39,9 @@ struct GridSettingsPage: View {
                     }
                 } label: {
                     Text(SettingID.gridRightClick.title)
-                    Text("Hold it while you press Space, Return or a position key to right-click instead.")
+                    Text(
+                        "Hold it while you press Space, Return or a position key to right-click instead. ⌘ is passed to the click."
+                    )
                 }
                 .setting(.gridRightClick)
             }
@@ -65,31 +72,40 @@ private struct GridStep: View {
 
 // MARK: - GridPreview
 
-/// The grid's column keys on the overlay's own column tints, in the current layout.
+/// The overlay's first step in miniature: hairline columns, each with its key, the middle band's keys solid.
 private struct GridPreview: View {
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 0) {
             ForEach(0..<GridKeyMapping.columnKeyCodes.count, id: \.self) { column in
-                VStack(spacing: 4) {
-                    Text(GridKeyMapping.columnCharacter(column))
-                        .font(.system(.title3, design: .rounded).weight(.semibold))
-                    VStack(spacing: 2) {
-                        ForEach(0..<3, id: \.self) { row in
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(GridColors.columnTintColor(column: column).opacity(0.25 + Double(row) * 0.1))
-                                .frame(height: 8)
-                        }
+                VStack(spacing: 10) {
+                    ForEach(0..<3, id: \.self) { band in
+                        Text(GridKeyMapping.columnCharacter(column))
+                            .font(.system(size: band == 1 ? 13 : 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.white.opacity(band == 1 ? 1 : 0.8))
+                            .frame(minWidth: band == 1 ? 24 : 18, minHeight: band == 1 ? 24 : 18)
+                            .background(
+                                .black.opacity(band == 1 ? 0.8 : 0.45),
+                                in: RoundedRectangle(cornerRadius: band == 1 ? 6 : 4, style: .continuous)
+                            )
                     }
                 }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity)
-                .background(
-                    GridColors.columnTintColor(column: column).opacity(0.18),
-                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                )
+                .padding(.vertical, 10)
+                .overlay(alignment: .trailing) {
+                    if column < GridKeyMapping.columnKeyCodes.count - 1 {
+                        Rectangle().fill(.white.opacity(0.25)).frame(width: 1)
+                    }
+                }
             }
         }
+        .background(
+            LinearGradient(
+                colors: [.indigo.opacity(0.55), .teal.opacity(0.45)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+        )
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Preview: ten columns, one per home-row key"))

@@ -41,6 +41,8 @@ nonisolated struct InputRouter {
     /// `KeyInput.timestamp` of the event that entered the current special mode (0 = unknown: synthesized, or main
     /// adopted the mode). Only meaningful while `mode.isSpecial`.
     private(set) var modeEntryTimestamp: UInt64 = 0
+    /// Armed by main after a Grid click; see `ClickEchoWindow`.
+    private(set) var clickEcho: ClickEchoWindow?
 
     @discardableResult
     mutating func start() -> UInt64 {
@@ -77,6 +79,9 @@ nonisolated struct InputRouter {
         if let decision = routeConsumedKeyCompletion(input) {
             return decision
         }
+        if let decision = routeClickEcho(input, now: now) {
+            return decision
+        }
         return routeActivationGesture(input, now: now, isSecureInput: isSecureInput)
     }
 
@@ -101,6 +106,9 @@ nonisolated struct InputRouter {
     mutating func noteMouse(_ input: MouseInput) {
         guard isRunning, !input.isSynthetic else {
             return
+        }
+        if clickEcho != nil {
+            endClickEcho()
         }
         if gesture.armedAt != nil {
             if Self.isOrdered(armedTimestamp, before: input.timestamp) {
@@ -137,6 +145,9 @@ nonisolated struct InputRouter {
         guard isRunning else {
             return
         }
+        if clickEcho != nil {
+            endClickEcho()
+        }
         if reason == .timeout, mode != .inactive {
             mode = .inactive
             generation &+= 1
@@ -161,6 +172,15 @@ nonisolated struct InputRouter {
         return generation
     }
 
+    /// Main clicked (Grid commit) and offers follow-up clicks until `now + interval`; each one restarts the window,
+    /// like the gap between presses of a real double click.
+    mutating func armClickEcho(interval: CFTimeInterval, remaining: Int, now: CFTimeInterval) {
+        guard isRunning, remaining > 0, interval > 0 else {
+            return
+        }
+        clickEcho = ClickEchoWindow(deadline: now + interval, interval: interval, remaining: remaining)
+    }
+
     // MARK: - Private
 
     private struct CompletedTap {
@@ -168,6 +188,9 @@ nonisolated struct InputRouter {
         let released: UInt64
         let generation: UInt64
     }
+
+    /// Space.
+    private static let echoKey: UInt16 = 0x31
 
     /// `KeyInput.timestamp` of the flagsChanged that armed the gesture.
     private var armedTimestamp: UInt64 = 0
@@ -186,7 +209,33 @@ nonisolated struct InputRouter {
         lastTap = nil
         armedTimestamp = 0
         isPrecisionHeld = false
+        clickEcho = nil
         outbox.removeAll(keepingCapacity: true)
+    }
+
+    /// Space inside the echo window is the next click; its key-up is paired (Invariant 11). Any other key-down ends
+    /// the echo and routes normally, so typing right after a click is never swallowed. Modifier changes (letting go
+    /// of the layer) and key-ups keep it.
+    private mutating func routeClickEcho(_ input: KeyInput, now: CFTimeInterval) -> RoutingDecision? {
+        guard let echo = clickEcho, input.kind == .keyDown else {
+            return nil
+        }
+        let isEchoKey = input.keyCode == Self.echoKey && !input.isAutorepeat
+        guard isEchoKey, now <= echo.deadline, mode == .inactive || mode == .command else {
+            endClickEcho()
+            return nil
+        }
+        consumedKeyDowns.insert(input.keyCode)
+        clickEcho = echo.remaining > 1
+            ? ClickEchoWindow(deadline: now + echo.interval, interval: echo.interval, remaining: echo.remaining - 1)
+            : nil
+        emit(.clickEcho)
+        return .consume
+    }
+
+    private mutating func endClickEcho() {
+        clickEcho = nil
+        emit(.clickEchoEnded)
     }
 
     /// ⇧ while moving = precision speed (ADR 0009); tracked from every key/flags event.

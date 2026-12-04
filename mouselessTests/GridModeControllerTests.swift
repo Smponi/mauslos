@@ -12,12 +12,12 @@ import XCTest
 // MARK: - GridModeControllerTests
 
 final class GridModeControllerTests: XCTestCase {
-    var controller = GridModeController()
+    var controller = GridModeController(settings: MockSettings())
     var mockDelegate = MockGridDelegate()
 
     override func setUp() {
         super.setUp()
-        controller = GridModeController()
+        controller = GridModeController(settings: MockSettings())
         mockDelegate = MockGridDelegate()
         controller.delegate = mockDelegate
     }
@@ -152,54 +152,99 @@ final class GridModeControllerTests: XCTestCase {
         }
     }
 
-    // MARK: - Click Actions
+    // MARK: - Commit
 
-    func testSpaceKeySelectsCellCenterIntent() {
-        controller.activate()
-        _ = controller.handleKeyCode(0x00, modifiers: []) // Column
-        _ = controller.handleKeyCode(0x0C, modifiers: []) // Cell
+    func testSpaceCommitsAtThePointer() throws {
+        selectCell()
 
-        let consumed = controller.handleKeyCode(0x31, modifiers: []) // Space
+        XCTAssertTrue(controller.handleKeyCode(0x31, modifiers: [])) // Space
 
-        XCTAssertTrue(consumed)
-        XCTAssertEqual(mockDelegate.selectPositionCallCount, 1)
-        XCTAssertEqual(mockDelegate.lastSelectAction, .leftClick)
+        let commit = try XCTUnwrap(mockDelegate.commits.last)
+        XCTAssertEqual(commit.target, .pointer, "Space clicks where the pointer is, after nudging too")
+        XCTAssertEqual(commit.intent, .plain)
+        XCTAssertFalse(controller.isActive)
     }
 
-    func testEnterKeySelectsCellCenterIntent() {
-        controller.activate()
-        _ = controller.handleKeyCode(0x00, modifiers: [])
-        _ = controller.handleKeyCode(0x0C, modifiers: [])
+    func testReturnCommitsAtThePointer() {
+        selectCell()
 
-        let consumed = controller.handleKeyCode(0x24, modifiers: []) // Enter
+        XCTAssertTrue(controller.handleKeyCode(0x24, modifiers: [])) // Return
 
-        XCTAssertTrue(consumed)
-        XCTAssertEqual(mockDelegate.selectPositionCallCount, 1)
+        XCTAssertEqual(mockDelegate.commits.map(\.target), [.pointer])
     }
 
-    func testShiftModifierTriggersRightClick() {
-        controller.activate()
-        _ = controller.handleKeyCode(0x00, modifiers: [])
-        _ = controller.handleKeyCode(0x0C, modifiers: [])
+    func testControlCommitsARightClick() {
+        selectCell()
 
-        // Use the configured right-click modifier from UserSettings
-        let rightClickModifier = UserSettings.shared.gridRightClickModifier.flag
-        let consumed = controller.handleKeyCode(0x31, modifiers: rightClickModifier)
+        XCTAssertTrue(controller.handleKeyCode(0x31, modifiers: .maskControl))
 
-        XCTAssertTrue(consumed)
-        XCTAssertEqual(mockDelegate.lastSelectAction, .rightClick)
+        XCTAssertEqual(mockDelegate.commits.last?.intent, GridClickIntent(isRightClick: true))
     }
 
-    func testSubCellKeyTriggersPositionClick() {
-        controller.activate()
-        _ = controller.handleKeyCode(0x00, modifiers: []) // Column A
-        _ = controller.handleKeyCode(0x0C, modifiers: []) // Cell Q (selects cell)
+    func testCommandIsPassedToTheClickAndShiftIsNot() {
+        selectCell()
 
-        // Now press another key for sub-position
-        let consumed = controller.handleKeyCode(0x01, modifiers: []) // S key
+        XCTAssertTrue(controller.handleKeyCode(0x31, modifiers: [.maskCommand, .maskShift]))
 
-        XCTAssertTrue(consumed)
-        XCTAssertEqual(mockDelegate.selectPositionCallCount, 1)
+        XCTAssertEqual(mockDelegate.commits.last?.intent, GridClickIntent(passedModifiers: .maskCommand))
+    }
+
+    func testSubCellKeyCommitsItsPosition() throws {
+        selectCell()
+
+        XCTAssertTrue(controller.handleKeyCode(0x01, modifiers: [])) // S: home row, 2nd key
+
+        let commit = try XCTUnwrap(mockDelegate.commits.last)
+        guard case let .position(point) = commit.target else {
+            return XCTFail("a position key commits its sub-position")
+        }
+        XCTAssertTrue(commit.cell.contains(point))
+        XCTAssertNotEqual(point, commit.cellCenter)
+    }
+
+    // MARK: - Intent strip
+
+    @MainActor
+    func testIntentStripWaitsForHesitation() async {
+        controller = GridModeController(settings: MockSettings(), intentDelay: .zero)
+        controller.delegate = mockDelegate
+        selectCell()
+        XCTAssertFalse(controller.isIntentVisible, "fluent typing never sees the strip")
+
+        await controller.pendingIntentReveal?.value
+
+        XCTAssertTrue(controller.isIntentVisible)
+    }
+
+    func testMeaningfulModifierShowsIntentAtOnce() {
+        controller = GridModeController(settings: MockSettings(), intentDelay: .seconds(60))
+        controller.delegate = mockDelegate
+        selectCell()
+
+        controller.handleFlagsChanged(.maskControl)
+
+        XCTAssertTrue(controller.isIntentVisible)
+        XCTAssertEqual(controller.intent, GridClickIntent(isRightClick: true))
+    }
+
+    func testNoIntentStripWhilePickingADrag() {
+        controller = GridModeController(settings: MockSettings(), intentDelay: .seconds(60))
+        controller.offersClickIntent = false
+        selectCell()
+
+        controller.handleFlagsChanged(.maskControl)
+
+        XCTAssertFalse(controller.isIntentVisible)
+    }
+
+    func testBackspaceHidesTheIntentStrip() {
+        controller = GridModeController(settings: MockSettings(), intentDelay: .seconds(60))
+        selectCell()
+        controller.handleFlagsChanged(.maskControl)
+
+        XCTAssertTrue(controller.handleBackspace())
+
+        XCTAssertFalse(controller.isIntentVisible)
     }
 
     // MARK: - Movement
@@ -232,19 +277,23 @@ final class GridModeControllerTests: XCTestCase {
     }
 }
 
+// MARK: - Helpers
+
+extension GridModeControllerTests {
+    /// Column A, row Q.
+    private func selectCell() {
+        controller.activate()
+        _ = controller.handleKeyCode(0x00, modifiers: [])
+        _ = controller.handleKeyCode(0x0C, modifiers: [])
+    }
+}
+
 // MARK: - MockGridDelegate
 
 final class MockGridDelegate: GridModeDelegate {
     var moveCursorCallCount = 0
     var lastMoveCursorPoint: GlobalPoint?
-
-    var selectPositionCallCount = 0
-    var lastSelectPosition: GlobalPoint?
-    var lastSelectAction: GridClickAction?
-
-    var didClickCallCount = 0
-    var lastClickAction: GridClickAction?
-
+    var commits: [GridCommit] = []
     var cancelCallCount = 0
 
     func gridModeDidMoveCursor(to point: GlobalPoint) {
@@ -252,18 +301,25 @@ final class MockGridDelegate: GridModeDelegate {
         lastMoveCursorPoint = point
     }
 
-    func gridModeDidSelectPosition(_ point: GlobalPoint, action: GridClickAction) {
-        selectPositionCallCount += 1
-        lastSelectPosition = point
-        lastSelectAction = action
-    }
-
-    func gridModeDidClick(action: GridClickAction) {
-        didClickCallCount += 1
-        lastClickAction = action
+    func gridModeDidCommit(_ commit: GridCommit) {
+        commits.append(commit)
     }
 
     func gridModeDidCancel() {
         cancelCallCount += 1
+    }
+}
+
+// MARK: - GridCommit + Test
+
+extension GridCommit {
+    /// A position-key commit at `point` (drag picks and click tests that do not care about the cell).
+    static func at(_ point: GlobalPoint, intent: GridClickIntent = .plain) -> GridCommit {
+        GridCommit(
+            target: .position(point),
+            cellCenter: point,
+            cell: GlobalRect(x: point.x - 10, y: point.y - 5, width: 20, height: 10),
+            intent: intent
+        )
     }
 }

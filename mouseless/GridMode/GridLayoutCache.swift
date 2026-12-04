@@ -8,7 +8,6 @@
 
 import CoreGraphics
 import Foundation
-import SwiftUI
 
 // MARK: - GridLayoutCacheKey
 
@@ -17,7 +16,7 @@ struct GridLayoutCacheKey: Hashable {
     // MARK: - Lifecycle
 
     init?(screenSize: CGSize, columns: Int, rows: Int) {
-        let maximumColumns = min(GridKeyMapping.columnKeyCodes.count, GridColors.columnBaseColors.count)
+        let maximumColumns = GridKeyMapping.columnKeyCodes.count
         let maximumRows = GridKeyMapping.cellKeyCodes.count
         guard screenSize.width.isFinite,
               screenSize.height.isFinite,
@@ -126,10 +125,6 @@ struct CachedGridLayout {
         cellWidth = key.screenSize.width / CGFloat(key.columns)
         cellHeight = key.screenSize.height / CGFloat(key.rows)
 
-        // Pre-compute column colors
-        columnColors = (0..<key.columns).map { GridColors.columnBaseColors[$0] }
-        columnTintColors = (0..<key.columns).map { GridColors.columnTintColor(column: $0) }
-
         // Pre-compute all cell data
         var cellData: [CachedCellData] = []
         cellData.reserveCapacity(key.columns * key.rows)
@@ -141,16 +136,11 @@ struct CachedGridLayout {
                 let center = CGPoint(x: x + cellWidth / 2, y: y + cellHeight / 2)
                 let frame = CGRect(x: x, y: y, width: cellWidth, height: cellHeight)
 
-                // Row variation for subtle color difference
-                let rowVariation = Double(row % 6) * 0.02 - 0.05
-                let opacity = 0.4 + rowVariation
-
                 cellData.append(CachedCellData(
                     column: col,
                     row: row,
                     center: center,
-                    frame: frame,
-                    colorOpacity: opacity
+                    frame: frame
                 ))
             }
         }
@@ -168,10 +158,6 @@ struct CachedGridLayout {
 
     /// Pre-computed cell data
     let cells: [CachedCellData]
-
-    // Pre-computed colors per column
-    let columnColors: [Color]
-    let columnTintColors: [Color]
 
     /// Get cell data by index
     func cell(column: Int, row: Int) -> CachedCellData? {
@@ -201,7 +187,6 @@ struct CachedCellData {
     let row: Int
     let center: CGPoint
     let frame: CGRect
-    let colorOpacity: Double
 }
 
 // MARK: - CachedSubCellLayout

@@ -7,7 +7,6 @@
 
 import CoreGraphics
 import Foundation
-import SwiftUI
 
 // MARK: - GridModeState
 
@@ -63,6 +62,14 @@ struct GridConfiguration {
             width: cellWidth,
             height: cellHeight
         )
+    }
+
+    func globalCellFrame(column: Int, row: Int) -> GlobalRect? {
+        guard let frame = localCellFrame(column: column, row: row) else {
+            return nil
+        }
+        let origin = displayFrame.globalPoint(atLocal: frame.origin)
+        return GlobalRect(x: origin.x, y: origin.y, width: frame.width, height: frame.height)
     }
 
     func cellCenter(column: Int, row: Int) -> GlobalPoint? {
@@ -149,70 +156,89 @@ enum GridKeyMapping {
     }
 }
 
-// MARK: - GridColors
+// MARK: - GridClickIntent
 
-/// Color scheme for columns - Liquid Glass tints
-enum GridColors {
-    /// Hue values for rainbow columns (used for glass tints)
-    static let columnHues: [Double] = [
-        0.0, // Red
-        0.08, // Orange
-        0.15, // Yellow-Orange
-        0.22, // Yellow
-        0.35, // Green
-        0.50, // Cyan
-        0.58, // Blue
-        0.70, // Purple
-        0.80, // Magenta
-        0.90, // Pink
-    ]
+/// What a Grid commit does, from the modifiers held at that moment. One pure function feeds both the intent strip
+/// and the posted click, so what the strip shows is what Grid does.
+nonisolated struct GridClickIntent: Equatable, Sendable {
+    // MARK: - Lifecycle
 
-    /// Base colors for each column (rainbow-ish) - legacy support
-    static let columnBaseColors: [Color] = columnHues.map { hue in
-        Color(hue: hue, saturation: 0.4, brightness: 0.8)
+    init(isRightClick: Bool = false, passedModifiers: CGEventFlags = []) {
+        self.isRightClick = isRightClick
+        self.passedModifiers = passedModifiers
     }
 
-    /// Apple system blue for selected cell
-    static let selectedColor = Color.blue
-
-    /// Faded color for non-selected columns
-    static let fadedColor = Color.gray.opacity(0.2)
-
-    /// Get tint color for Liquid Glass effect
-    static func columnTintColor(column: Int) -> Color {
-        guard column >= 0, column < columnHues.count else {
-            return .gray
-        }
-        // More saturated for glass tint visibility
-        return Color(hue: columnHues[column], saturation: 0.6, brightness: 0.9)
+    init(flags: CGEventFlags, rules: GridModifierRules) {
+        self.init(
+            isRightClick: rules.rightClick.map { flags.contains($0.flag) } ?? false,
+            passedModifiers: rules.passed.reduce(into: CGEventFlags()) { result, key in
+                if flags.contains(key.flag) {
+                    result.insert(key.flag)
+                }
+            }
+        )
     }
-
-    /// Get color for a specific cell (legacy)
-    static func cellColor(column: Int, row: Int) -> Color {
-        guard column >= 0, column < columnBaseColors.count else {
-            return .gray
-        }
-
-        let baseColor = columnBaseColors[column]
-        // Slightly vary brightness based on row
-        let rowVariation = Double(row % 6) * 0.02 - 0.05
-        return baseColor.opacity(0.4 + rowVariation)
-    }
-}
-
-// MARK: - GridClickAction
-
-/// Action to perform on click
-enum GridClickAction: Int, CaseIterable, Codable {
-    case leftClick = 0
-    case rightClick = 1
 
     // MARK: - Internal
 
-    var label: String {
-        switch self {
-        case .leftClick: "Left Click"
-        case .rightClick: "Right Click"
-        }
+    static let plain = GridClickIntent()
+
+    /// The right-click modifier (default ⌃, as ⌃-click on the Mac) was held.
+    var isRightClick: Bool
+    /// Modifiers handed to the click as real flags (⌘-click: new tab, add to selection).
+    var passedModifiers: CGEventFlags
+
+    /// `base` is the Space click config (default left single). Right-click replaces its button and count.
+    @MainActor
+    func click(base: MouseClick) -> MouseClick {
+        MouseClick(
+            button: isRightClick ? .right : base.button,
+            count: isRightClick ? 1 : base.count,
+            modifiers: base.modifiers.union(passedModifiers)
+        )
     }
+}
+
+// MARK: - GridModifierRules
+
+/// Which held modifiers mean something at a Grid commit. Activation modifiers never do: the layer may still be held
+/// from the entry. ⇧ is never passed: in Grid it is the precision modifier for nudging and often still held.
+nonisolated struct GridModifierRules: Equatable, Sendable {
+    // MARK: - Lifecycle
+
+    init(rightClick: ModifierKey, activation: ActivationModifierSet) {
+        let reserved = Set(activation.keys)
+        self.rightClick = reserved.contains(rightClick) ? nil : rightClick
+        passed = Self.passable.filter { $0 != rightClick && !reserved.contains($0) }
+    }
+
+    // MARK: - Internal
+
+    static let passable: [ModifierKey] = [.command]
+
+    /// Nil when the configured key is an activation modifier (it would right-click every commit).
+    let rightClick: ModifierKey?
+    let passed: [ModifierKey]
+
+    /// Bits that change the intent; flagsChanged outside them never redraws.
+    var relevantFlags: CGEventFlags {
+        (passed + [rightClick].compactMap(\.self)).reduce(into: CGEventFlags()) { $0.insert($1.flag) }
+    }
+}
+
+// MARK: - GridCommit
+
+/// The user finished a Grid pick. Values only; the delegate decides drag pick vs click.
+nonisolated struct GridCommit: Equatable, Sendable {
+    enum Target: Equatable, Sendable {
+        /// Space/Return: where the pointer is (the cell center, or wherever nudging moved it).
+        case pointer
+        /// A position key: that sub-position of the cell.
+        case position(GlobalPoint)
+    }
+
+    let target: Target
+    let cellCenter: GlobalPoint
+    let cell: GlobalRect
+    let intent: GridClickIntent
 }

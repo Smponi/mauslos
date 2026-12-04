@@ -48,12 +48,12 @@ final class KeyboardDragTests: XCTestCase {
         let fixture = KeyboardDragFixture()
 
         fixture.manager.enterGridMode(inDragMode: true)
-        fixture.manager.gridModeDidSelectPosition(fixture.source, action: .leftClick)
+        fixture.manager.gridModeDidCommit(.at(fixture.source))
         XCTAssertEqual(fixture.grid.activateCallCount, 2)
         fixture.manager.gridModeDidMoveCursor(to: fixture.target)
         XCTAssertEqual(fixture.mouse.moveToCalledWith.last, fixture.source, "pointer stays on the marked source")
 
-        fixture.manager.gridModeDidSelectPosition(fixture.target, action: .leftClick)
+        fixture.manager.gridModeDidCommit(.at(fixture.target))
         fixture.playGesture()
 
         assertGesture(fixture, from: fixture.source, to: fixture.target)

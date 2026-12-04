@@ -234,6 +234,21 @@ nonisolated enum InputEffect: Equatable, Sendable {
     /// First user input after a quiet period — a mouse event that changes targets or a key-down that passed to an
     /// app: revoke hint preparation (coalesced per burst, see `PreparationActivity`).
     case invalidatePreparation
+    /// Space inside an armed click echo: click again at the same spot, one click state higher.
+    case clickEcho
+    /// The echo ended early (another key, user mouse input, tap trouble); its ring goes away.
+    case clickEchoEnded
+}
+
+// MARK: - ClickEchoWindow
+
+/// After a Grid click, Space within the system double-click interval is the next click of the same multi-click,
+/// exactly as a second mouse press would be. Deadlines are on the router's clock (`CACurrentMediaTime`).
+nonisolated struct ClickEchoWindow: Equatable, Sendable {
+    var deadline: CFTimeInterval
+    let interval: CFTimeInterval
+    /// Follow-up clicks still allowed (a triple click is the last).
+    var remaining: Int
 }
 
 // MARK: - StampedEffect

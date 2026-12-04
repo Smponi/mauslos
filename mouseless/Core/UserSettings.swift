@@ -78,7 +78,7 @@ class UserSettings: ObservableObject, SettingsProviding {
         static let hintCharacters = "asdfghjkl"
         /// 30, not lower: Electron apps nest deeply.
         static let hintScanningDepth = 30
-        static let gridRightClickModifier = ModifierKey.shift
+        static let gridRightClickModifier = ModifierKey.control
         static let loggingEnabled = false
         static let loggingLevel = LogLevel.info.rawValue
         static let showDebugOverlay = false
@@ -185,7 +185,7 @@ class UserSettings: ObservableObject, SettingsProviding {
     @Published var vimModeConfig: VIMModeConfig = .default
 
     var gridRightClickModifier: ModifierKey {
-        ModifierKey(rawValue: gridRightClickModifierRaw) ?? .shift
+        ModifierKey(rawValue: gridRightClickModifierRaw) ?? .control
     }
 
     var activationModifierFlags: CGEventFlags {

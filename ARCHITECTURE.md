@@ -165,6 +165,9 @@ Things that surprise newcomers:
 - **Key-down/key-up pairing.** Consumed key-downs live in `consumedKeyDowns` (`KeyCodeSet`); their key-ups and
   auto-repeats are consumed even after the modifier is released or the mode changed (so `F` never types into the
   hint filter and the Action panel never sees a stray key-up). Key-ups of presses the app saw pass.
+- **Click echo.** After a Grid left click the router consumes `Space` for one system double-click interval and
+  main posts the next click state (double, then triple) at the same spot; any other key-down or user mouse input ends
+  it and passes ([input pipeline](docs/engineering/input-pipeline.md#click-echo-grid)).
 - **Unbound keys pass even while the modifier is held**, so `⌥`-shortcuts of other apps still work if their key is
   not bound in Mouseless.
 - **Click configs win over actions.** In command mode, `modeClickConfig.normalMode[keyCode]` (defaults: Space, Q →

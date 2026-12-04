@@ -160,7 +160,7 @@ final class GridLayoutCacheTests: XCTestCase {
         XCTAssertEqual(cache.metrics.hits, 31)
     }
 
-    func testKeyAcceptsOnlyFinitePositiveScreenAndPaletteBackedDimensions() throws {
+    func testKeyAcceptsOnlyFinitePositiveScreenAndKeyBackedDimensions() throws {
         let minimum = try XCTUnwrap(GridLayoutCacheKey(
             screenSize: CGSize(width: 1, height: 1),
             columns: 1,
@@ -184,12 +184,10 @@ final class GridLayoutCacheTests: XCTestCase {
         let minimumLayout = cache.layout(for: minimum)
         let maximumLayout = cache.layout(for: maximum)
         XCTAssertEqual(minimumLayout.cells.count, 1)
-        XCTAssertEqual(minimumLayout.columnColors.count, 1)
         XCTAssertEqual(maximumLayout.cells.count, 300)
-        XCTAssertEqual(maximumLayout.columnColors.count, GridColors.columnBaseColors.count)
     }
 
-    func testDefaultLayoutPreservesCellsGeometryLabelsAndColors() throws {
+    func testDefaultLayoutPreservesCellsGeometryAndLabels() throws {
         let cache = GridLayoutCache()
         let key = try XCTUnwrap(GridLayoutCacheKey(
             screenSize: CGSize(width: 1920, height: 1080),
@@ -208,8 +206,6 @@ final class GridLayoutCacheTests: XCTestCase {
         XCTAssertEqual(layout.cell(column: 9, row: 29)?.center, CGPoint(x: 1824, y: 1062))
         XCTAssertEqual(cache.columnLabels, (0..<10).map { GridKeyMapping.columnCharacter($0) })
         XCTAssertEqual(cache.cellLabels, (0..<30).map { GridKeyMapping.cellCharacter($0) })
-        XCTAssertEqual(layout.columnColors, GridColors.columnBaseColors)
-        XCTAssertEqual(layout.columnTintColors, (0..<10).map { GridColors.columnTintColor(column: $0) })
     }
 
     func testScreenSizeChangeUsesASeparateKeyAndCorrectGeometry() throws {

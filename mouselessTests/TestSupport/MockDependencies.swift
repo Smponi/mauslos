@@ -115,7 +115,7 @@ final class MockSettings: SettingsProviding {
     var activationTapThreshold = ActivationGestureDetector.defaultTapThreshold
     var hintCharacters = "asdfghjkl"
     var hintScanningDepth = 15
-    var gridRightClickModifier: ModifierKey = .shift
+    var gridRightClickModifier: ModifierKey = .control
     var loggingEnabled = false
     var loggingLevel = 0
     var modeClickConfig: ModeClickConfig = .default
@@ -252,6 +252,9 @@ final class MockGridController: GridModeControlling {
     weak var delegate: GridModeDelegate?
     private(set) var isActive = false
     var allowsMovement = false
+    var offersClickIntent = true
+    var flagsChanges: [CGEventFlags] = []
+    var pointerMoves: [GlobalPoint] = []
 
     var activateCallCount = 0
     var deactivateCallCount = 0
@@ -277,6 +280,14 @@ final class MockGridController: GridModeControlling {
         handleKeyCodeCallCount += 1
         handleKeyCodeCalledWith.append((keyCode, modifiers))
         return handleKeyCodeReturnValue
+    }
+
+    func handleFlagsChanged(_ flags: CGEventFlags) {
+        flagsChanges.append(flags)
+    }
+
+    func pointerDidMove(to point: GlobalPoint) {
+        pointerMoves.append(point)
     }
 
     func handleBackspace() -> Bool {

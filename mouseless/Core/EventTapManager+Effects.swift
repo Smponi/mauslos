@@ -165,6 +165,10 @@ extension EventTapManager {
             isPrecisionHeld = held
         case .invalidatePreparation:
             hintController.invalidatePreparation()
+        case .clickEcho:
+            applyClickEcho()
+        case .clickEchoEnded:
+            endClickEcho()
         case .entered,
              .exited,
              .enteredCommandLayer,

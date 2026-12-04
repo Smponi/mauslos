@@ -145,7 +145,7 @@ final class SettingsStore {
     }
 
     /// Grid
-    var gridRightClickModifier: ModifierKey = .shift {
+    var gridRightClickModifier: ModifierKey = .control {
         didSet { write { $0.gridRightClickModifierRaw = gridRightClickModifier.rawValue } }
     }
 

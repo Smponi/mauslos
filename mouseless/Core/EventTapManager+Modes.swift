@@ -47,6 +47,7 @@ extension EventTapManager {
             if inDragMode {
                 beginDragPick(.grid)
             }
+            gridController.offersClickIntent = !inDragMode
             gridController.activate()
         }
     }

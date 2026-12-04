@@ -118,6 +118,9 @@ extension EventTapManager {
         }
         guard interactionSession.isDragging else {
             mouseController.move(by: delta)
+            if mode == .grid {
+                gridController.pointerDidMove(to: mouseController.currentPosition)
+            }
             return
         }
         let target = displayGeometry().step(from: mouseController.currentPosition, by: delta)

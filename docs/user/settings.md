@@ -37,7 +37,7 @@ like "cursor" or "Electron" work in every language); choosing a result opens its
 | Clicks | Extra click mappings per mode: other mouse buttons, double/triple clicks, clicks with ⌘ ⇧ ⌥ ⌃ |
 | Pointer | Speed (with a preview of how far the pointer travels in ¼, ½ and 1 second) and acceleration |
 | Hints | Hint Mode on/off, label size (live preview with real badges), the keys labels are made of |
-| Grid | Grid Mode on/off, how it works, the modifier that turns a grid click into a right-click |
+| Grid | Grid Mode on/off, how it works, the modifier that turns a grid click into a right-click (default `⌃`) |
 | Action Palette | On/off, labels on screen, menu bar commands, Apple menu |
 | Scrolling | Scroll Mode on/off, scroll-key speed, speed-up while held and its top speed, the highlight animation |
 | Advanced | Electron app support, *Find Hidden Buttons* (experimental), scan depth, debug overlay, debug logging |

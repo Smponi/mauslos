@@ -42,6 +42,10 @@ extension EventTapManager {
     }
 
     private func handleGridKey(_ input: KeyInput) {
+        if input.kind == .flagsChanged {
+            gridController.handleFlagsChanged(input.flags)
+            return
+        }
         if gridController.allowsMovement,
            let action = settings.action(for: input.keyCode),
            let vector = movementVector(for: action) {

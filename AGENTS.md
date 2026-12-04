@@ -67,6 +67,8 @@ Tap thread com.phil.mouseless.event-tap (own CFRunLoop, .userInteractive)       
   → EventTapContext → KeyInput (from CGEvent fields) → InputRoutingCore (Mutex<InputRouter>)   Core/Input/
      0. tapDisabledByTimeout/UserInput → re-enable; timeout also ends the interaction; pass
      1. key-up / auto-repeat of a key-down the command layer consumed → consume
+     1b. click echo armed (after a Grid click): Space inside the double-click interval → consume + `.clickEcho`;
+         any other key-down → `.clickEchoEnded`, continue
      2. flagsChanged completing an activation tap → hints on (pass) / off (consume)
      3. [VIM — only when opted in; then the taps run on the MAIN run loop instead, handleEvent]
      4. special mode: hint | grid | scroll consume keys (Esc etc. switch the router at once); action → pass
@@ -143,8 +145,8 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `HintMode/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
 | | `HintMode/HintActivationInstrumentation.swift` | activation signposts |
 | | `HintMode/KnownElectronApps.swift` | **dead** — no references |
-| GridMode | `GridMode/GridModeController.swift`, `GridTypes.swift` | column → cell → sub-cell state machine, geometry |
-| | `GridMode/GridOverlayWindow.swift`, `GridOverlayView.swift`, `GridLayoutCache.swift` | Liquid Glass grid; MainActor layout cache |
+| GridMode | `GridMode/GridModeController.swift`, `GridTypes.swift` | column → cell → sub-cell state machine, geometry; `GridClickIntent`/`GridModifierRules`/`GridCommit`; 450 ms hesitation → intent strip |
+| | `GridMode/GridOverlayWindow.swift`, `GridOverlayDrawingView.swift`, `GridKeycapDrawing.swift`, `GridIntentStripView.swift`, `GridOverlayModel.swift`, `GridLayoutCache.swift` | AppKit/CoreText overlay: progressive steps (column keycaps → lane → cell + dots), aim ring layer, intent strip; one accent (`systemOrange`); MainActor layout cache |
 | ActionMode | `ActionMode/ActionModeController.swift` | palette lifecycle, streaming commit, execution |
 | | `ActionMode/LatestActionSearchCoordinator.swift`, `ActionSearchWorker.swift`, `ActionSearchRanking.swift` | off-main fuzzy search |
 | | `ActionMode/ActionOverlayWindow.swift`, `ActionOverlayView.swift`, `ActionSearchField.swift` | nonactivating `NSPanel`, native `NSTextField` |
@@ -158,6 +160,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/MenuBar/MouselessStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNotice+Copy.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, menu, Settings; status = symbol + text; v2 notice copy + launch HUD |
 | | `UI/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
 | | `UI/DragFeedback.swift` | drag guidance: HUD line per step + pulsing ring on the picked source (`DragFeedbackPresenting`) |
+| | `UI/ClickEchoFeedback.swift`, `Core/EventTapManager+ClickEcho.swift` | Grid commit click + click echo: cell folds into a ring, "␣ Double-click" countdown (`ClickEchoPresenting`) |
 | | ★ `UI/Settings/SettingsStore.swift` | `@Observable` read/write facade over `UserSettings`; views observe only what they read; restore defaults |
 | | `UI/Settings/SettingsRootView.swift`, `SettingsSection.swift`, `SettingsSearch.swift`, `SettingsComponents.swift` | sidebar (`NavigationSplitView`), page model, search over `SettingID`, page header/anchors |
 | | `UI/Settings/Pages/*.swift`, `HintKeyboardPickerView.swift` | one file per page (General … VIM); previews reuse `HintBadgeDrawing`, `PointerMotionProfile` |
@@ -166,7 +169,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (70 Swift files, 483 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (75 Swift files, 526 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
@@ -222,8 +225,11 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
 - **Scroll sign:** Scroll Mode `k`/`u`/`gg` post positive deltas ("up"); action `.scrollUp` posts `dy −1`.
   Settings → Keys (`KeyboardSettingsPage`) therefore shows `.scrollDown` under the label "Scroll Up". Default `B` =
   `.scrollUp`. Paket 08.
-- **Grid right-click modifier is ignored with default click config:** `gridModeDidSelectPosition` prefers
-  `modeClickConfig.gridMode[0x31]` (set by default) over `GridClickAction`. (Code-read; not live-verified.)
+- **Grid commit modifiers ride on top of the Space click config:** `GridClickIntent.click(base:)` turns
+  `modeClickConfig.gridMode[0x31]` into a right-click (`gridRightClickModifier`, default ⌃) and passes ⌘. ⇧ and the
+  activation keys never count (⇧ = nudge precision). Space/Return click at the pointer, not the cell center.
+- **Click echo:** after a Grid left click the router consumes `Space` for one double-click interval (next click
+  state 2, then 3). Any other key-down or user mouse input ends it and passes; flagsChanged/key-ups keep it.
 - **Hot paths read `UserSettings.shared` directly** (`Logger`, presentation) despite DI. Motion takes a settings
   snapshot per hold; never read settings per frame.
 - **Clicks after Hint/Grid/Action arrive 20 ms after the move** (`ClickPolicy.hoverLead`, `scheduleDelayedEffect`).

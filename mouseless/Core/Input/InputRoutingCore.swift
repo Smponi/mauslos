@@ -117,6 +117,12 @@ nonisolated final class InputRoutingCore: Sendable {
         withRouter { $0.adopt(mode, basedOn: generation) }
     }
 
+    /// After a Grid click: Space within `interval` clicks again (see `ClickEchoWindow`).
+    func armClickEcho(interval: CFTimeInterval, remaining: Int) {
+        let now = clock()
+        withRouter { $0.armClickEcho(interval: interval, remaining: remaining, now: now) }
+    }
+
     /// Read-only view for diagnostics and tests.
     func read<Value>(_ body: (InputRouter) -> Value) -> Value {
         state.withLock { body($0) }

@@ -36,33 +36,23 @@ extension EventTapManager: GridModeDelegate {
         movePointer(to: point)
     }
 
-    func gridModeDidSelectPosition(_ point: GlobalPoint, action: GridClickAction) {
-        if handleDragPickSelection(at: point) {
+    /// A drag pick takes the position (the cell center for Space: the pointer stays on the source while picking the
+    /// target); otherwise Grid clicks (`commitGridClick`).
+    func gridModeDidCommit(_ commit: GridCommit) {
+        let pick: GlobalPoint =
+            if case let .position(point) = commit.target {
+                point
+            } else {
+                commit.cellCenter
+            }
+        if handleDragPickSelection(at: pick) {
             return
         }
-        let click = gridClick(for: action)
-        exitGridMode()
-        performClick(click, at: point)
-    }
-
-    func gridModeDidClick(action: GridClickAction) {
-        logDebug(.gridMode, "didClick: \(action)")
-        let click = gridClick(for: action)
-        exitGridMode()
-        mouseController.click(click, at: nil)
+        commitGridClick(commit)
     }
 
     func gridModeDidCancel() {
         exitGridMode(reason: .cancellation)
-    }
-
-    /// The Space click config (0x31) wins over the legacy right-click modifier when set (known quirk, see
-    /// known-issues.md).
-    private func gridClick(for action: GridClickAction) -> MouseClick {
-        if let clickConfig = settings.modeClickConfig.gridMode[0x31] {
-            return MouseClick(clickConfig)
-        }
-        return action == .rightClick ? .right : .left
     }
 }
 

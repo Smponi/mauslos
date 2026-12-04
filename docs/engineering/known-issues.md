@@ -84,11 +84,8 @@ of *bound* keys are taken by design (left ⌥ types them).
 
 ## Found while writing these docs (2026-11-01, code-read, not live-verified)
 
-- **Grid right-click modifier is dead with default settings.** `gridModeDidSelectPosition` / `gridModeDidClick`
-  prefer `modeClickConfig.gridMode[0x31]`, which `ModeClickConfig.default` sets, so `GridClickAction.rightClick`
-  (⇧ by default) never reaches the fallback.
 - **Grid cell-selected state:** movement-bound keys (`Y U I O`) nudge the pointer instead of selecting their
-  sub-positions, and `Space`/`Return` then click the cell center, discarding the nudge.
+  sub-positions (`Space`/`Return` click at the nudged pointer since the Grid overlay rework).
 - **AX observer delivery in `.defaultMode` only.** `SystemAccessibilityObserver` adds its run-loop source to the main
   run loop in `.defaultMode`; notifications are delayed while Mouseless's own UI runs a tracking loop.
 - **Scroll Mode with zero areas ends silently** (no FeedbackHUD, unlike Hint).

@@ -6,10 +6,13 @@ import CoreGraphics
 struct MouseClick: Equatable {
     // MARK: - Lifecycle
 
-    init(button: MouseButton = .left, count: Int = 1, modifiers: CGEventFlags = []) {
+    /// `firstClickState` > 1 posts only the later pairs of a multi-click: the follow-up click of a click echo, whose
+    /// earlier clicks were already posted (see `ClickEcho`).
+    init(button: MouseButton = .left, count: Int = 1, modifiers: CGEventFlags = [], firstClickState: Int = 1) {
         self.button = button
         self.count = min(max(count, 1), 3)
         self.modifiers = modifiers
+        self.firstClickState = min(max(firstClickState, 1), self.count)
     }
 
     init(_ config: ClickActionConfig) {
@@ -26,12 +29,21 @@ struct MouseClick: Equatable {
     /// 1…3: single, double, triple.
     let count: Int
     let modifiers: CGEventFlags
+    let firstClickState: Int
+
+    /// The next click of a multi-click: same button and flags, one click state higher. Nil after a triple click.
+    var echoed: MouseClick? {
+        guard count < 3 else {
+            return nil
+        }
+        return MouseClick(button: button, count: count + 1, modifiers: modifiers, firstClickState: count + 1)
+    }
 
     /// Down/up pairs with `mouseEventClickState` 1…count, as a real double/triple click reports them. Pairs are never
     /// split by a delay: a down always has its up in the same batch, so no cancellation path can leave a button stuck.
     func events(at location: GlobalPoint) -> [SyntheticMouseEvent] {
         let types = button.eventTypes
-        return (1...count).flatMap { clickState in
+        return (firstClickState...count).flatMap { clickState in
             [types.down, types.up].map { type in
                 SyntheticMouseEvent(
                     type: type,

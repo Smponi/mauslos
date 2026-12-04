@@ -83,6 +83,7 @@ class EventTapManager {
             makeVIMController: { VIMModeController(settings: settings) },
             actionController: ActionModeController(),
             dragFeedback: DragFeedbackPresenter(),
+            clickEchoFeedback: ClickEchoFeedback(),
             onActionExecuted: onActionExecuted,
             onUnexpectedStop: onUnexpectedStop
         )
@@ -103,6 +104,8 @@ class EventTapManager {
         gestureFrameDriver: (any FrameDriving)? = nil,
         dragGesturePolicy: DragGesturePolicy = .standard,
         dragFeedback: (any DragFeedbackPresenting)? = nil,
+        clickEchoFeedback: (any ClickEchoPresenting)? = nil,
+        clickEchoInterval: @escaping () -> CFTimeInterval = { NSEvent.doubleClickInterval },
         clickPolicy: ClickPolicy = .standard,
         displayGeometry: @escaping () -> DisplayGeometry = { ScreenGeometry.current },
         clock: @escaping @Sendable () -> CFTimeInterval = CACurrentMediaTime,
@@ -126,6 +129,8 @@ class EventTapManager {
         self.gestureFrameDriver = gestureFrameDriver ?? DisplayLinkFrameDriver()
         self.dragGesturePolicy = dragGesturePolicy
         self.dragFeedback = dragFeedback
+        self.clickEchoFeedback = clickEchoFeedback
+        self.clickEchoInterval = clickEchoInterval
         self.clickPolicy = clickPolicy
         self.displayGeometry = displayGeometry
         self.settingsStore = settingsStore
@@ -186,6 +191,12 @@ class EventTapManager {
     var dragPick: DragPick?
     /// The pick-drag gesture being played.
     var dragGesture: DragGesturePlayer?
+    /// Grid's commit ring and click echo; nil in tests and the inert host.
+    let clickEchoFeedback: (any ClickEchoPresenting)?
+    /// The system double-click interval (`NSEvent.doubleClickInterval`), injected for tests.
+    let clickEchoInterval: () -> CFTimeInterval
+    /// The click Space posts while the router's click echo is armed.
+    var pendingClickEcho: PendingClickEcho?
     let displayGeometry: () -> DisplayGeometry
     /// Per-hold motion state; rebuilt from a settings snapshot when the clock starts.
     var pointerMotion = PointerMotionModel(profile: PointerMotionProfile(cruiseSpeed: 1250, accelerates: true))
@@ -306,6 +317,7 @@ class EventTapManager {
         pendingG = false
         stopMotion()
         resetDragInteraction()
+        endClickEcho()
         mouseController.invalidatePositionCache()
         switch interactionSession.cleanup(reason: reason) {
         case .inactive,

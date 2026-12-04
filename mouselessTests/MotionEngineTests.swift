@@ -117,7 +117,7 @@ final class MotionEngineTests: XCTestCase {
         fixture.manager.isRunning = true
         fixture.manager.enterGridMode()
 
-        fixture.manager.gridModeDidSelectPosition(GlobalPoint(x: 50, y: 60), action: .rightClick)
+        fixture.manager.gridModeDidCommit(.at(GlobalPoint(x: 50, y: 60), intent: GridClickIntent(isRightClick: true)))
 
         XCTAssertEqual(fixture.mouse.moveToCalledWith, [GlobalPoint(x: 50, y: 60)])
         XCTAssertEqual(fixture.mouse.clicks.count, 1, "no extra 50-ms Grid delay any more")

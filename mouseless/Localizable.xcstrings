@@ -1294,12 +1294,12 @@
         }
       }
     },
-    "Fine-tune with the movement keys." : {
+    "Fine-tune with the movement keys. Press Space again to double-click." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit den Bewegungstasten feinjustieren."
+            "value" : "Mit den Bewegungstasten feinjustieren. Erneut Leertaste für einen Doppelklick."
           }
         }
       }
@@ -1531,12 +1531,12 @@
         }
       }
     },
-    "Hold it while you press Space, Return or a position key to right-click instead." : {
+    "Hold it while you press Space, Return or a position key to right-click instead. ⌘ is passed to the click." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Halte sie beim Drücken von Leertaste, Return oder einer Positionstaste, um stattdessen rechts zu klicken."
+            "value" : "Halte sie beim Drücken von Leertaste, Return oder einer Positionstaste, um stattdessen rechts zu klicken. ⌘ wird an den Klick weitergegeben."
           }
         }
       }
@@ -2516,12 +2516,12 @@
         }
       }
     },
-    "Press a key for a finer spot, or Space or Return to click the center." : {
+    "Press a key for a finer spot, or Space or Return to click where the pointer is." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drücke eine Taste für eine genauere Stelle – oder Leertaste bzw. Return, um in die Mitte zu klicken."
+            "value" : "Drücke eine Taste für eine genauere Stelle – oder Leertaste bzw. Return, um am Zeiger zu klicken."
           }
         }
       }
@@ -4422,6 +4422,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alles bereit"
+          }
+        }
+      }
+    },
+    "Right-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtsklick"
+          }
+        }
+      }
+    },
+    "Command-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehlsklick"
+          }
+        }
+      }
+    },
+    "Double-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doppelklick"
+          }
+        }
+      }
+    },
+    "Triple-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dreifachklick"
           }
         }
       }

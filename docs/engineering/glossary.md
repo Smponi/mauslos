@@ -5,6 +5,7 @@
 | Term | Meaning | Code |
 |---|---|---|
 | **Activation modifiers** | 1–3 of ⌥ ⌘ ⌃ ⇧ plus a side (either/left/right; default right ⌥). Entry rule exact by default (`superset` = expert policy); in-layer rule tolerates ⇧. [ADR 0008](../decisions/0008-activation-model.md) | `ActivationModifierSet`, `ActivationMatchPolicy`, `UserSettings.activationModifiers` |
+| **Click echo** | After a Grid left click, `Space` within the system double-click interval clicks again at the same spot (click state 2, then 3); anything else ends it. | `InputRouter.clickEcho`, `EventTapManager+ClickEcho`, `ClickEchoFeedback` |
 | **Command mode / command layer** | `AppMode.command`: opened by the entry rule, kept by the in-layer rule; bound key-downs trigger `MouseAction`s and are paired with their key-ups. | `EventTapManager.updateCommandLayer`, `consumedKeyDowns` |
 | **Activation tap** | Activation keys pressed and released alone within `activationTapThreshold` → hints on/off. | `ActivationGestureDetector` |
 | **Special mode** | Hint, Grid, Action or Scroll — owns key routing until it exits. | `EventTapManager.isSpecialMode` |
