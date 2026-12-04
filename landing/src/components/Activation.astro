@@ -14,7 +14,7 @@ type Key = [label: string, code: string, width?: number, role?: Role];
 
 const letters = (s: string, codePrefix = 'Key'): Key[] => [...s].map((c) => [c, `${codePrefix}${c}`]);
 const roles: Record<string, Role> = {
-  KeyY: 'move', KeyU: 'move', KeyI: 'move', KeyO: 'move',
+  KeyH: 'move', KeyJ: 'move', KeyK: 'move', KeyL: 'move',
   KeyQ: 'click', Space: 'click',
   KeyE: 'right',
   KeyF: 'mode', KeyG: 'mode', KeyA: 'mode', KeyS: 'mode',

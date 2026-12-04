@@ -21,9 +21,9 @@ final class EventTapActivationRoutingTests: XCTestCase {
         XCTAssertTrue(fixture.flags(TestFlags.rightOption), "modifier changes always reach apps")
         XCTAssertEqual(fixture.manager.mode, .command)
 
-        XCTAssertFalse(fixture.key(Key.u, down: true, flags: TestFlags.rightOption))
-        XCTAssertNotNil(fixture.manager.movementVectors[Key.u])
-        XCTAssertFalse(fixture.key(Key.u, down: false, flags: TestFlags.rightOption))
+        XCTAssertFalse(fixture.key(Key.j, down: true, flags: TestFlags.rightOption))
+        XCTAssertNotNil(fixture.manager.movementVectors[Key.j])
+        XCTAssertFalse(fixture.key(Key.j, down: false, flags: TestFlags.rightOption))
         XCTAssertTrue(fixture.manager.movementVectors.isEmpty)
         XCTAssertTrue(fixture.manager.consumedKeyDowns.isEmpty)
     }
@@ -46,6 +46,7 @@ final class EventTapActivationRoutingTests: XCTestCase {
             fixture = RoutingFixture()
             fixture.settings.activationModifiers = activation
             fixture.settings.keyMapping[Key.v] = .scrollDown
+            fixture.settings.keyMapping[Key.i] = .moveUp
             let flags: CGEventFlags = [TestFlags.rightOption, TestFlags.leftCommand]
             fixture.flags(TestFlags.rightOption)
             fixture.flags(flags)
@@ -74,7 +75,7 @@ final class EventTapActivationRoutingTests: XCTestCase {
 
     func testCommandAfterEntryLeavesLayerAndStopsMotion() {
         fixture.flags(TestFlags.rightOption)
-        fixture.key(Key.u, down: true, flags: TestFlags.rightOption)
+        fixture.key(Key.j, down: true, flags: TestFlags.rightOption)
         XCTAssertTrue(fixture.frames.isRunning)
 
         let commandOption: CGEventFlags = [TestFlags.rightOption, TestFlags.leftCommand]
@@ -84,7 +85,7 @@ final class EventTapActivationRoutingTests: XCTestCase {
         XCTAssertTrue(fixture.manager.movementVectors.isEmpty)
         XCTAssertFalse(fixture.frames.isRunning)
         XCTAssertTrue(fixture.key(Key.i, down: true, flags: commandOption), "⌘⌥I reaches the app")
-        XCTAssertFalse(fixture.key(Key.u, down: false, flags: commandOption), "paired key-up stays consumed")
+        XCTAssertFalse(fixture.key(Key.j, down: false, flags: commandOption), "paired key-up stays consumed")
     }
 
     func testShiftAfterEntryKeepsLayer() {
@@ -92,7 +93,7 @@ final class EventTapActivationRoutingTests: XCTestCase {
         let shifted: CGEventFlags = [TestFlags.rightOption, TestFlags.leftShift]
         fixture.flags(shifted)
         XCTAssertEqual(fixture.manager.mode, .command)
-        XCTAssertFalse(fixture.key(Key.u, down: true, flags: shifted))
+        XCTAssertFalse(fixture.key(Key.j, down: true, flags: shifted))
     }
 
     func testShiftBeforeActivationDoesNotEnter() {
@@ -107,21 +108,21 @@ final class EventTapActivationRoutingTests: XCTestCase {
         fixture.settings.activationMatchPolicy = .superset
         let flags: CGEventFlags = [TestFlags.rightOption, TestFlags.leftCommand]
         fixture.flags(flags)
-        XCTAssertFalse(fixture.key(Key.u, down: true, flags: flags))
+        XCTAssertFalse(fixture.key(Key.j, down: true, flags: flags))
     }
 
     // MARK: Key-down / key-up pairing
 
     func testKeyUpAndRepeatsAfterModifierReleaseAreConsumed() {
         fixture.flags(TestFlags.rightOption)
-        fixture.key(Key.u, down: true, flags: TestFlags.rightOption)
+        fixture.key(Key.j, down: true, flags: TestFlags.rightOption)
         fixture.flags([])
 
         XCTAssertEqual(fixture.manager.mode, .inactive)
         XCTAssertTrue(fixture.manager.movementVectors.isEmpty, "releasing the layer stops the pointer")
-        XCTAssertFalse(fixture.key(Key.u, down: true, flags: [], autorepeat: true), "no 'uuu' after release")
-        XCTAssertFalse(fixture.key(Key.u, down: false, flags: []))
-        XCTAssertTrue(fixture.key(Key.u, down: true, flags: []), "next real press types again")
+        XCTAssertFalse(fixture.key(Key.j, down: true, flags: [], autorepeat: true), "no 'jjj' after release")
+        XCTAssertFalse(fixture.key(Key.j, down: false, flags: []))
+        XCTAssertTrue(fixture.key(Key.j, down: true, flags: []), "next real press types again")
     }
 
     func testKeyUpAfterModeChangeIsConsumed() {
@@ -141,15 +142,15 @@ final class EventTapActivationRoutingTests: XCTestCase {
     }
 
     func testKeyUpOfPressTheAppSawPassesThrough() {
-        XCTAssertTrue(fixture.key(Key.u, down: true, flags: []))
+        XCTAssertTrue(fixture.key(Key.j, down: true, flags: []))
         fixture.flags(TestFlags.rightOption)
-        XCTAssertTrue(fixture.key(Key.u, down: false, flags: TestFlags.rightOption))
+        XCTAssertTrue(fixture.key(Key.j, down: false, flags: TestFlags.rightOption))
     }
 
     func testLostKeyUpHealsOnNextPress() {
-        fixture.manager.consumedKeyDowns.insert(Key.u)
-        XCTAssertTrue(fixture.key(Key.u, down: true, flags: []))
-        XCTAssertFalse(fixture.manager.consumedKeyDowns.contains(Key.u))
+        fixture.manager.consumedKeyDowns.insert(Key.j)
+        XCTAssertTrue(fixture.key(Key.j, down: true, flags: []))
+        XCTAssertFalse(fixture.manager.consumedKeyDowns.contains(Key.j))
     }
 
     // MARK: Tap → hints
@@ -178,7 +179,7 @@ final class EventTapActivationRoutingTests: XCTestCase {
     func testTapIsCancelledByOtherInput() {
         let interruptions: [(String, (RoutingFixture) -> Void)] = [
             ("unbound key", { $0.key(Key.x, down: true, flags: TestFlags.rightOption) }),
-            ("bound key", { $0.key(Key.u, down: true, flags: TestFlags.rightOption) }),
+            ("bound key", { $0.key(Key.j, down: true, flags: TestFlags.rightOption) }),
             ("key repeat", { $0.key(Key.x, down: true, flags: TestFlags.rightOption, autorepeat: true) }),
             ("second modifier", { $0.flags([TestFlags.rightOption, TestFlags.leftCommand]) }),
             ("mouse click", { $0.mouse(.leftMouseDown) }),
@@ -221,7 +222,7 @@ final class EventTapActivationRoutingTests: XCTestCase {
 
     func testQuiesceForgetsPairsAndGesture() {
         fixture.flags(TestFlags.rightOption)
-        fixture.key(Key.u, down: true, flags: TestFlags.rightOption)
+        fixture.key(Key.j, down: true, flags: TestFlags.rightOption)
         fixture.manager.stop(reason: .appDisabled)
         XCTAssertTrue(fixture.manager.consumedKeyDowns.isEmpty)
         XCTAssertNil(fixture.manager.activationGesture.armedAt)
@@ -239,6 +240,7 @@ private enum Key {
     static let e: UInt16 = 0x0E
     static let f: UInt16 = 0x03
     static let i: UInt16 = 0x22
+    static let j: UInt16 = 0x26
     static let l: UInt16 = 0x25
     static let u: UInt16 = 0x20
     static let v: UInt16 = 0x09

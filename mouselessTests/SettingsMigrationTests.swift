@@ -174,6 +174,49 @@ final class SettingsMigrationTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: SettingsMigration.Key.activationSide), ModifierSide.left.rawValue)
     }
 
+    func testUntouchedMovementKeysMoveToVimKeys() throws {
+        defaults.set(3, forKey: SettingsMigration.Key.version)
+        try store([0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x1F: .moveRight, 0x03: .hintMode])
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(
+            try loadMapping(),
+            [0x04: .moveLeft, 0x26: .moveDown, 0x28: .moveUp, 0x25: .moveRight, 0x03: .hintMode]
+        )
+    }
+
+    func testMovementStaysWhenAVimKeyIsTaken() throws {
+        defaults.set(3, forKey: SettingsMigration.Key.version)
+        let mapping: [UInt16: MouseAction] = [
+            0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x1F: .moveRight, 0x28: .click,
+        ]
+        try store(mapping)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(try loadMapping(), mapping, "the user's K binding wins; no half-moved cluster")
+    }
+
+    func testReboundMovementStaysWhereTheUserPutIt() throws {
+        defaults.set(3, forKey: SettingsMigration.Key.version)
+        let mapping: [UInt16: MouseAction] = [0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x7C: .moveRight]
+        try store(mapping)
+
+        SettingsMigration.run(defaults: defaults)
+
+        XCTAssertEqual(try loadMapping(), mapping)
+    }
+
+    @MainActor
+    func testFreshDefaultsMoveWithVimKeys() {
+        XCTAssertEqual(UserSettings.defaultKeyMapping[0x04], .moveLeft)
+        XCTAssertEqual(UserSettings.defaultKeyMapping[0x26], .moveDown)
+        XCTAssertEqual(UserSettings.defaultKeyMapping[0x28], .moveUp)
+        XCTAssertEqual(UserSettings.defaultKeyMapping[0x25], .moveRight)
+        XCTAssertNil(UserSettings.defaultKeyMapping[0x10])
+    }
+
     // MARK: - Private
 
     private let suiteName = "SettingsMigrationTests.\(UUID().uuidString)"

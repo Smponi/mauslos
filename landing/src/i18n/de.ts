@@ -57,7 +57,7 @@ const de: Dict = {
       scroll: 'Scrollen',
     },
     keyboardLabel:
-      'Tastaturdiagramm. Die rechte Wahltaste ist die Aktivierungstaste. Zusammen mit ihr: Y U I O bewegen den Zeiger, Leertaste und Q klicken, E klickt rechts, F öffnet Hinweise, G das Raster, A die Aktionspalette, S den Scroll-Modus, B und V scrollen.',
+      'Tastaturdiagramm. Die rechte Wahltaste ist die Aktivierungstaste. Zusammen mit ihr: H J K L bewegen den Zeiger, Leertaste und Q klicken, E klickt rechts, F öffnet Hinweise, G das Raster, A die Aktionspalette, S den Scroll-Modus, B und V scrollen.',
   },
   modes: {
     badge: 'SD',
@@ -174,7 +174,7 @@ const de: Dict = {
       ['≈ 1 pt', 'pro Bild mit ⇧: jeder Punkt erreichbar'],
     ],
     stage: 'Zeiger-Demo',
-    howto: 'Hier fokussieren, dann Y U I O (oder die Pfeiltasten) halten. ⇧ für Präzision, Leertaste klickt.',
+    howto: 'Hier fokussieren, dann H J K L (oder die Pfeiltasten) halten. ⇧ für Präzision, Leertaste klickt.',
     hud: { speed: 'Tempo', held: 'gehalten', precision: 'Präzision' },
     source: 'Dieselbe Tempokurve wie in der App, umgerechnet auf ein MacBook-Display mit 1.512 pt. Messwerte: Apple M1 Pro, 120 Hz.',
     announceClick: 'Klick.',

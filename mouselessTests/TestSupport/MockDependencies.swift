@@ -123,10 +123,10 @@ final class MockSettings: SettingsProviding {
     var scrollAcceleration = true
     var scrollAccelerationMax = 3.0
     var keyMapping: [UInt16: MouseAction] = [
-        0x10: .moveLeft, // Y
-        0x20: .moveDown, // U
-        0x22: .moveUp, // I
-        0x1F: .moveRight, // O
+        0x04: .moveLeft, // H
+        0x26: .moveDown, // J
+        0x28: .moveUp, // K
+        0x25: .moveRight, // L
         0x31: .click, // Space
         0x0E: .rightClick, // E
         0x03: .hintMode, // F

@@ -102,7 +102,7 @@ class UserSettings: ObservableObject, SettingsProviding {
 
     /// Fresh-install key mapping (physical key codes; labels follow the active layout via `KeyCodeHelper`).
     static let defaultKeyMapping: [UInt16: MouseAction] = [
-        0x10: .moveLeft, 0x20: .moveDown, 0x22: .moveUp, 0x1F: .moveRight, // Y U I O
+        0x04: .moveLeft, 0x26: .moveDown, 0x28: .moveUp, 0x25: .moveRight, // H J K L (vim)
         0x31: .click, 0x0C: .click, // Space, Q
         0x0E: .rightClick, // E
         0x0B: .scrollUp, 0x09: .scrollDown, // B, V

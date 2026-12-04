@@ -116,7 +116,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Core/MouseAction.swift` | `MouseAction`, `ModifierKey`, `MouseButton`, `ClickActionConfig`, `ModeClickConfig` |
 | | `Core/KeyMapEditor.swift`, `Core/KeyBindingAdvisor.swift` | pure key-map edits (multi-key, conflicts, reset); binding warnings |
 | | ★ `Core/UserSettings.swift` | `ObservableObject` settings singleton (`@AppStorage` + JSON blobs) |
-| | `Core/SettingsMigration.swift` | versioned one-time defaults migration (v1, v2), runs inside `UserSettings.init` — never log there |
+| | `Core/SettingsMigration.swift` | versioned one-time defaults migration (v1–v4; v4: Y U I O movement → H J K L), runs inside `UserSettings.init` — never log there |
 | | ★ `Core/GlobalGeometry.swift` | `GlobalPoint`/`GlobalRect` (CG/AX, top-left) vs `AppKitPoint`/`AppKitRect` — the space is the type |
 | | ★ `Core/DisplayGeometry.swift` | pure display snapshot: the **only** global↔AppKit conversion, clamp, edge-aware `step`, per-display rects |
 | | `Core/ScreenGeometry.swift` | live `NSScreen` access: cached `current` snapshot (rebuilt on display change), display under cursor |
@@ -169,7 +169,7 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
 | Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (75 Swift files, 526 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (75 Swift files, 530 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),

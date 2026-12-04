@@ -30,14 +30,14 @@ menu bar icon → **Setup Guide…**.
 |---|---|
 | Tap right `⌥` | Letters appear on every clickable control of the front app (tap again to hide) |
 | Type the letters of a control | Mouseless checks the control is still there, moves the pointer, clicks |
-| Hold right `⌥`, hold `I` / `U` / `Y` / `O` | Pointer moves up / down / left / right |
+| Hold right `⌥`, hold `H` / `J` / `K` / `L` | Pointer moves left / down / up / right (vim keys) |
 | Hold right `⌥`, press `Space` | Left click at the pointer (`Q` also clicks, `E` right-clicks) |
 | Hold right `⌥`, press `A` | Search box with every control and menu command; type, then `Return` |
 | Hold right `⌥`, press `G` | Screen grid: one key picks a column, one key picks a cell |
 | Hold right `⌥`, press `F` | Hints, the same as tapping |
 | `Esc` | Leaves any mode |
 
-Keys are physical positions (US names); on QWERTZ the menu bar and Settings show `Z` where the table says `Y`.
+Keys are physical positions (US names); on QWERTZ the menu bar and Settings show your labels (`Z` where US has `Y`).
 
 Next: [all modes in detail](modes.md).
 

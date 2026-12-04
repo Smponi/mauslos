@@ -18,7 +18,7 @@ again to hide them.
 
 | Key | Action |
 |---|---|
-| `I` `U` `Y` `O` (hold) | move pointer up / down / left / right; several at once = diagonal |
+| `H` `J` `K` `L` (hold) | move pointer left / down / up / right (vim keys); several at once = diagonal |
 | `Space` or `Q` | left click |
 | `E` | right click |
 | `B`, `V` (hold) | scroll actions (`scrollUp` / `scrollDown` internally — see note) |
@@ -78,7 +78,7 @@ Hold right `⌥`, press `G`. The display under the pointer is split into 10 colu
    one of the 30 row keys again to click at that sub-position inside the cell (the cell is split 10 × 3 like the
    keyboard; the dots show where).
 
-After step 2, keys bound to pointer movement (`Y U I O` by default) nudge the pointer instead of picking a
+After step 2, keys bound to pointer movement (`H J K L` by default) nudge the pointer instead of picking a
 sub-position; a small orange ring shows where `Space` clicks.
 
 **Modifiers at the click.** Hold `⌃` (Settings → Grid) while you press `Space`, `Return` or a position key to

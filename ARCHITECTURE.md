@@ -410,11 +410,12 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   `tapActivationShowsHints`, `activationTapThreshold`. These are `@Published` mirrors saved by explicit
   `update…`/`assign…`/`reset…` methods; key-map edits are pure functions in `KeyMapEditor`.
 - **Migration:** `SettingsMigration.run` executes at the start of `UserSettings.init`, keyed by
-  `settingsMigrationVersion` (current 3). v1: `showDebugOverlay = false` if never set; for existing installs mark
+  `settingsMigrationVersion` (current 4). v1: `showDebugOverlay = false` if never set; for existing installs mark
   `onboardingCompleted` and add `F`/`G`/`S` mode bindings only where the key and the action are both unused.
   v2 (ADR 0008): stored plain ⌥ → right ⌥, other choices kept (`side = either`), legacy `selectedModifier` folded
   in, one-time `activationChangeNotice` for finished setups. v3 (ADR 0009): stored `cursorSpeed` (pt/tick) →
-  `pointerSpeed` (pt/s, ×62.5). Never log inside the migration: `Logger` reads
+  `pointerSpeed` (pt/s, ×62.5). v4: the four movement bindings move from `Y U I O` to `H J K L` together, only when
+  all four are untouched and `H J K L` are free. Never log inside the migration: `Logger` reads
   `UserSettings.shared`, which is still initializing (recursive `dispatch_once` crash).
 - **Key labels** follow the active layout: `KeyCodeHelper.character(for:in:)` translates through
   `KeyboardLayout` (UCKeyTranslate on `TISCopyCurrentKeyboardLayoutInputSource`), cached by

@@ -57,7 +57,7 @@ const en = {
       scroll: 'Scroll',
     },
     keyboardLabel:
-      'Keyboard diagram. Right Option is the activation key. Held together with it: Y U I O move the pointer, Space and Q click, E right-clicks, F opens hints, G the grid, A the action palette, S scroll mode, B and V scroll.',
+      'Keyboard diagram. Right Option is the activation key. Held together with it: H J K L move the pointer, Space and Q click, E right-clicks, F opens hints, G the grid, A the action palette, S scroll mode, B and V scroll.',
   },
   modes: {
     badge: 'SD',
@@ -174,7 +174,7 @@ const en = {
       ['≈ 1 pt', 'per frame with ⇧ held: every point reachable'],
     ],
     stage: 'Pointer demo',
-    howto: 'Focus here, then hold Y U I O (or the arrow keys). Add ⇧ for precision. Space clicks.',
+    howto: 'Focus here, then hold H J K L (or the arrow keys). Add ⇧ for precision. Space clicks.',
     hud: { speed: 'speed', held: 'held', precision: 'precision' },
     source: 'Same speed curve as the app, scaled to a 1,512 pt MacBook screen. Figures: Apple M1 Pro, 120 Hz.',
     announceClick: 'Click.',

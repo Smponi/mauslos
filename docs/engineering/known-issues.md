@@ -84,7 +84,7 @@ of *bound* keys are taken by design (left ⌥ types them).
 
 ## Found while writing these docs (2026-11-01, code-read, not live-verified)
 
-- **Grid cell-selected state:** movement-bound keys (`Y U I O`) nudge the pointer instead of selecting their
+- **Grid cell-selected state:** movement-bound keys (`H J K L` by default) nudge the pointer instead of selecting their
   sub-positions (`Space`/`Return` click at the nudged pointer since the Grid overlay rework).
 - **AX observer delivery in `.defaultMode` only.** `SystemAccessibilityObserver` adds its run-loop source to the main
   run loop in `.defaultMode`; notifications are delayed while Mouseless's own UI runs a tracking loop.

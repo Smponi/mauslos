@@ -15,10 +15,10 @@ export const distance = (t: number): number => {
 export const speed = (t: number): number => (t <= 0.12 ? 500 : 5000 - 4500 * Math.exp(-(t - 0.12) / 0.4));
 
 const DIRS: Record<string, [number, number]> = {
-  KeyY: [-1, 0],
-  KeyO: [1, 0],
-  KeyI: [0, -1],
-  KeyU: [0, 1],
+  KeyH: [-1, 0],
+  KeyL: [1, 0],
+  KeyK: [0, -1],
+  KeyJ: [0, 1],
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],

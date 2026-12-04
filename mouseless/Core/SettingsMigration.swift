@@ -42,13 +42,21 @@ enum SettingsMigration {
         static let pointerSpeed = "pointerSpeed"
     }
 
-    static let currentVersion = 3
+    static let currentVersion = 4
 
     /// Mode bindings introduced in v1. Added to existing mappings only where key and action are both unused.
     static let introducedModeBindings: [(keyCode: UInt16, action: MouseAction)] = [
         (0x03, .hintMode), // F
         (0x05, .gridMode), // G
         (0x01, .scrollMode), // S
+    ]
+
+    /// v4: pointer movement moved from Y U I O to the vim keys H J K L (same shape, home row).
+    static let movedMovementBindings: [(old: UInt16, new: UInt16, action: MouseAction)] = [
+        (0x10, 0x04, .moveLeft), // Y → H
+        (0x20, 0x26, .moveDown), // U → J
+        (0x22, 0x28, .moveUp), // I → K
+        (0x1F, 0x25, .moveRight), // O → L
     ]
 
     static func run(defaults: UserDefaults) {
@@ -65,7 +73,25 @@ enum SettingsMigration {
         if storedVersion < 3 {
             migrateToVersion3(defaults: defaults)
         }
+        if storedVersion < 4 {
+            migrateToVersion4(defaults: defaults)
+        }
         defaults.set(currentVersion, forKey: Key.version)
+    }
+
+    /// All four old movement bindings move together, and only when H J K L are free; a mapping the user changed
+    /// there stays as it is.
+    static func movingMovementToVimKeys(in mapping: [UInt16: MouseAction]) -> [UInt16: MouseAction] {
+        let untouched = movedMovementBindings.allSatisfy { mapping[$0.old] == $0.action && mapping[$0.new] == nil }
+        guard untouched else {
+            return mapping
+        }
+        var result = mapping
+        for binding in movedMovementBindings {
+            result[binding.old] = nil
+            result[binding.new] = binding.action
+        }
+        return result
     }
 
     static func addingIntroducedModeBindings(to mapping: [UInt16: MouseAction]) -> [UInt16: MouseAction] {
@@ -150,5 +176,18 @@ enum SettingsMigration {
         if defaults.object(forKey: Key.pointerSpeed) == nil {
             defaults.set(PointerSpeed.converted(fromLegacyCursorSpeed: legacy), forKey: Key.pointerSpeed)
         }
+    }
+
+    private static func migrateToVersion4(defaults: UserDefaults) {
+        guard let data = defaults.data(forKey: Key.keyMapping),
+              let mapping = try? JSONDecoder().decode([UInt16: MouseAction].self, from: data)
+        else {
+            return // fresh install: UserSettings stores the new default
+        }
+        let migrated = movingMovementToVimKeys(in: mapping)
+        guard migrated != mapping, let encoded = try? JSONEncoder().encode(migrated) else {
+            return
+        }
+        defaults.set(encoded, forKey: Key.keyMapping)
     }
 }
