@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class GridModeMultiDisplayTests: XCTestCase {
-    /// Grid targets the display under the cursor and reports global points on it (Paket 03).
+    /// Grid targets the display under the cursor and reports global points on it.
     func testCellSelectionOnExternalDisplayReportsGlobalPoint() throws {
         let external = try XCTUnwrap(DisplayArrangement.all[1].externalDisplay)
         let controller = GridModeController(settings: MockSettings()) { external }

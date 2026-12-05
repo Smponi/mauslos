@@ -7,7 +7,7 @@ Status: Accepted · Date: 2026-11-01
 
 ## Context
 
-Review 2026-10-31 (Paket 03, 05) found the pointer layer wrong on multiple displays and crude on one:
+A review on 2026-10-31 found the pointer layer wrong on multiple displays and crude on one:
 
 - Global (CG/AX, top-left) points were clamped against AppKit (bottom-left) screen frames; Grid computed cells in
   AppKit space and posted them as global points. Only the primary display was correct.
@@ -63,14 +63,13 @@ Review 2026-10-31 (Paket 03, 05) found the pointer layer wrong on multiple displ
 - Clicks after Hint/Grid/Action selection arrive 20 ms later (pointer moves immediately).
 - Old `cursorSpeed` (pt/tick) becomes `pointerSpeed` (pt/s, ×62.5) via settings migration v3; acceleration on by
   default. Reduce Motion does not affect pointer movement — it is input, not animation.
-- Main-thread work per frame: model step, one `CGEvent` allocation + post, a display lookup. Paket 06 (tap off main)
+- Main-thread work per frame: model step, one `CGEvent` allocation + post, a display lookup. [ADR 0011](0011-event-tap-thread.md) (tap off main)
   can move the clock with the tap; the motion model and posting seams are thread-agnostic values.
-- Posted `.leftMouseDragged` still passes Mouseless's own tap and invalidates hint preparation per frame (Paket 06).
+- Posted `.leftMouseDragged` still passes Mouseless's own tap and invalidates hint preparation per frame (addressed by [ADR 0011](0011-event-tap-thread.md)).
 
 ## References
 
-- [coordinate-systems.md](../engineering/coordinate-systems.md), [multi-monitor.md](../multi-monitor.md),
+- [coordinate-systems.md](../engineering/coordinate-systems.md), [multi-monitor.md](../architecture/multi-monitor.md),
   [pointer-motion.md](../engineering/pointer-motion.md) (numbers, measurements)
-- Paket [03](../release-1.0/03-multi-monitor-coordinates.md), [05](../release-1.0/05-cursor-motion-engine.md);
-  performance audit 2026-09-05 § 120-Hz-Bewegung
+- Performance audit 2026-09-05 (120-Hz motion)
 - Apple: WWDC23 "What's new in AppKit" (`NSScreen.displayLink`), Quartz Event Services reference

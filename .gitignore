@@ -68,3 +68,6 @@ fastlane/test_output
 
 # Personal signing team for local builds (Configs/Local.xcconfig.example)
 Configs/Local.xcconfig
+
+# Personal Claude Code preferences (not shared)
+CLAUDE.local.md

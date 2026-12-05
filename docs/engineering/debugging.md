@@ -42,7 +42,7 @@ Callbacks slower than 5 ms also log `Slow event-tap callback duration_us=…` (c
 only). Typing-latency recipe with Instruments: [input-pipeline.md § Real measurement](input-pipeline.md#real-measurement-with-instruments-needs-you-at-the-keyboard).
 
 Measure a release-like build. Protocol for latency work (cold/warm, ≥ 20 samples, native/Electron/Xcode, check that no
-AX frames appear on the main thread): [accessibility-scanning.md § Instruments protocol](../accessibility-scanning.md#instruments-protocol).
+AX frames appear on the main thread): [accessibility-scanning.md § Instruments protocol](../architecture/accessibility-scanning.md#instruments-protocol).
 CLI profiling with `xctrace` works too; record the app process, not the test host, unless you run the harness.
 
 ## Debug overlay
@@ -65,13 +65,13 @@ use. Mouseless itself never logs that content.
 
 | Symptom | Look at |
 |---|---|
-| Keys do nothing | menu bar status; `EventTap` logs ("CGEvent tap creation failed…"); setup guide stage; [permissions.md](../permissions.md) |
+| Keys do nothing | menu bar status; `EventTap` logs ("CGEvent tap creation failed…"); setup guide stage; [permissions.md](../architecture/permissions.md) |
 | System-wide typing lag | `Tap Callback` signpost durations and `Slow event-tap callback` warnings; is VIM opted in (main-hosted tap)? Time Profiler on the `com.phil.mouseless.event-tap` thread ([ADR 0011](../decisions/0011-event-tap-thread.md)) |
 | Mouseless reacts late (overlay, pointer) but typing is fine | `Effects Applied` `latency_us` = main is busy; Time Profiler on the main thread |
 | Hint shows nothing in an app | `AccessibilityScan` metrics (visited nodes, results); `tools/ax-dumper.swift`; Electron toggle; scan depth |
 | Click went to the wrong place | multi-display arrangement ([coordinate-systems.md](coordinate-systems.md)); was the target validated (`HintMode` "Hint target selected")? |
 | Mode closes immediately | stale validation (`.staleTarget` → cancel), app switch observer, zero results |
-| Stuck mouse button | `Mouse` log "Releasing active drag during lifecycle cleanup: <reason>" ([interaction-lifecycle.md](../interaction-lifecycle.md)) |
+| Stuck mouse button | `Mouse` log "Releasing active drag during lifecycle cleanup: <reason>" ([interaction-lifecycle.md](../architecture/interaction-lifecycle.md)) |
 | Permission flapping | `Accessibility` log "Permission stage: … → …" (`PermissionFlow`) |
 
 ## Resetting state

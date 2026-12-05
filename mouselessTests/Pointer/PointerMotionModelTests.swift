@@ -117,7 +117,7 @@ final class PointerMotionModelTests: XCTestCase {
     }
 
     func testScrollKeepsTheLegacyScaleAndSign() {
-        // scrollSpeed 5 = 10 px per 62.5-Hz tick = 625 px/s; positive direction stays positive (Paket 08).
+        // scrollSpeed 5 = 10 px per 62.5-Hz tick = 625 px/s; positive direction stays positive.
         let settings = MockSettings()
         settings.scrollAcceleration = false
         var model = ScrollMotionModel(profile: ScrollMotionProfile(settings: settings))

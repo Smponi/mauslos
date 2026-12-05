@@ -110,10 +110,13 @@ Xcode major (`runs-on: xcode-27`); `macos-26` only carries Xcode 26.x. When `XCO
 `runs-on` in all three workflows with it. The pinned Xcode must be installed on the image — `bin/select-xcode` fails
 with the installed list otherwise (update `XCODE_VERSION`). Runners have a logged-in GUI session but no real user focus;
 gate tests do not need either. `ActionPanelFocusIntegrationTests` stays off in CI. No DerivedData cache: clean builds
-are cheap and a cache would cost as much as it saves. In a private repository macOS minutes count 10×: one push ≈
-two macOS jobs.
+are cheap and a cache would cost as much as it saves. One push ≈ two macOS jobs (free on standard runners for public
+repositories; in a private one macOS minutes count 10×).
 
 ## Layout
+
+Folders mirror `mouseless/` (`Input/`, `Engine/`, `Pointer/`, `Features/Hint/` …); `Performance/` holds the opt-in
+audits (exempt from the hermetic-display lint rule), `TestSupport/` the fakes and AX fixtures.
 
 | Area | Test files |
 |---|---|
@@ -196,4 +199,4 @@ without the `TEST_RUNNER_` prefix; with plain `MOUSELESS_…` variables the test
 ## What tests cannot cover (do it by hand)
 
 Real TCC grant/revoke, Secure Input, multi-display arrangements, Electron apps, drags in real apps, sleep/wake, VIM in
-real apps, Gatekeeper on a downloaded build. The release checklist in [RELEASING.md](../RELEASING.md) lists them.
+real apps, Gatekeeper on a downloaded build. The release checklist in [RELEASING.md](releasing.md) lists them.

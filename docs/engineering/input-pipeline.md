@@ -48,7 +48,7 @@ effect arrays' amortized growth.
 | Stop with effects queued | queue discarded; nothing applies after quiesce | `…testStopDiscardsQueuedEffects` |
 
 Known window: a key decided for a mode main is just leaving is consumed and dropped (it was typed while that mode was
-still on screen). Type-ahead into a *starting* hint scan is Paket 07.
+still on screen). Type-ahead into a *starting* hint scan is on the [roadmap](../roadmap.md#hint-feedback-and-type-ahead).
 
 ## Click echo (Grid)
 

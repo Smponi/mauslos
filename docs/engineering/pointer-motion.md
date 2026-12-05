@@ -47,7 +47,7 @@ Width crossed: 1,512 pt (MacBook) in 0.68 s, 2,560 pt (5K at default scaling) in
 
 `scrollSpeed × 125` px/s (= the old `× 2` px per 62.5-Hz tick), ramp after 0.3 s:
 `1 + (1 − e^(−1.5 t))(scrollAccelerationMax − 1)`. Integrated like the pointer; fractional pixels carry over between
-frames per axis, so slow speeds on 120 Hz do not round to zero. Signs and directions are unchanged (Paket 08).
+frames per axis, so slow speeds on 120 Hz do not round to zero. Signs and directions are unchanged ([roadmap](../roadmap.md#scroll-direction-semantics)).
 
 ## Clicks
 
@@ -80,4 +80,4 @@ Not measured: a 60-Hz external display's link (none attached; the deterministic 
 ## Manual checks
 
 Hover and tooltips, feel on 60/120 Hz and multi-display crossing need hardware: checklist in
-[Paket 05](../release-1.0/05-cursor-motion-engine.md).
+[roadmap § Manual verification](../roadmap.md#manual-verification-on-real-hardware).

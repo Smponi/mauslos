@@ -1,6 +1,6 @@
 # 0007 · Settings in `UserDefaults` via `@AppStorage` + JSON blobs
 
-Status: Accepted, to be replaced ([Paket 10](../release-1.0/10-codebase-hygiene-swift6.md)) · Date: 2025-12, migration added 2026-10
+Status: Accepted, to be replaced ([roadmap § Hygiene](../roadmap.md#code-hygiene-and-swift-6)) · Date: 2025-12, migration added 2026-10
 
 ## Context
 

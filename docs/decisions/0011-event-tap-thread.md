@@ -65,7 +65,7 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
     `InteractionSession`, `MouseController` position cache). Posting events would be thread-safe, the state is not.
     A main stall delays only Mouseless's *own* pointer, never another app's input; the closed-form motion model
     (ADR 0009, `dt` capped at 50 ms) bounds the catch-up. Moving it needs thread-safe drag/position ownership —
-    left to Paket 10 if measurements under load ever show a need.
+    left for later if measurements under load ever show a need.
 
 ## Consequences
 
@@ -89,6 +89,6 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
 
 - `Input/` (router, core, queue, context, host, thread, instrumentation), `Engine/EventTapManager+Effects.swift`,
   `+ModeKeys`, `+Hosting`, `+Routing` (main path), `Features/Hint/HintPreparationController.swift`
-- [ARCHITECTURE.md § Threading](../../ARCHITECTURE.md#3-threading-and-isolation), [Paket 06](../release-1.0/06-event-tap-threading.md)
+- [ARCHITECTURE.md § Threading](../../ARCHITECTURE.md#3-threading-and-isolation)
 - Apple: [Quartz Event Services](https://developer.apple.com/documentation/coregraphics/quartz-event-services),
   [CFRunLoop](https://developer.apple.com/documentation/corefoundation/cfrunloop)

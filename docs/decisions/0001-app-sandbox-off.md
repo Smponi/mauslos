@@ -24,5 +24,5 @@ Hardened Runtime stays enabled in the project (`ENABLE_HARDENED_RUNTIME = YES`).
 
 ## References
 
-- [permissions.md](../permissions.md) · `mouseless.xcodeproj/project.pbxproj` (`ENABLE_APP_SANDBOX`)
+- [permissions.md](../architecture/permissions.md) · `mouseless.xcodeproj/project.pbxproj` (`ENABLE_APP_SANDBOX`)
 - Apple: [AXUIElement](https://developer.apple.com/documentation/applicationservices/axuielement)

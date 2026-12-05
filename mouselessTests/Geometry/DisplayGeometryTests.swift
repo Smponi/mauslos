@@ -133,7 +133,7 @@ final class DisplayGeometryTests: XCTestCase {
         }
     }
 
-    /// Regression (Paket 03): global points were clamped against AppKit frames, so a display above the primary
+    /// Regression: global points were clamped against AppKit frames, so a display above the primary
     /// (negative global y) was unreachable.
     func testDisplayAboveThePrimaryIsReachable() {
         let geometry = DisplayArrangement.all[3].geometry

@@ -92,7 +92,7 @@ nonisolated struct SyntheticMouseEvent: Equatable, Sendable {
 // MARK: - SyntheticScrollEvent
 
 nonisolated struct SyntheticScrollEvent: Equatable, Sendable {
-    /// Pixel deltas; same signs as the old per-tick events (Paket 08 owns the convention).
+    /// Pixel deltas; same signs as the old per-tick events (convention: docs/architecture/scroll-mode.md).
     let dx: Int32
     let dy: Int32
     /// nil: wherever the pointer is.

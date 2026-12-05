@@ -9,7 +9,7 @@ The earlier design ran "background" scans via `Task`/`Task.detached`, but becaus
 `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, the implicitly isolated scanner hopped back to the main actor — blocking
 the UI and the event tap. Live `AXUIElement` references were cached in an `@unchecked Sendable` wrapper and later used
 to click, so a stale or replaced element could be acted on. See the archived
-[axuielement-memory-issue.md](../archive/axuielement-memory-issue.md).
+an earlier investigation of `AXUIElement` lifetimes.
 
 ## Decision
 
@@ -36,6 +36,6 @@ to click, so a stale or replaced element could be acted on. See the archived
 
 ## References
 
-- [accessibility-scanning.md](../accessibility-scanning.md), [accessibility-attribute-profiles.md](../accessibility-attribute-profiles.md)
+- [accessibility-scanning.md](../architecture/accessibility-scanning.md), [accessibility-attribute-profiles.md](../architecture/accessibility-attribute-profiles.md)
 - `Accessibility/AccessibilityScanner.swift`, `Accessibility/SystemAccessibilityTransport.swift`, `Accessibility/AccessibilityRuntime.swift`
 - Apple: [SerialExecutor](https://developer.apple.com/documentation/swift/serialexecutor)

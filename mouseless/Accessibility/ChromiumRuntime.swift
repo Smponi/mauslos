@@ -4,7 +4,7 @@ import Foundation
 
 /// Decides from an app bundle whether its web content is rendered by Chromium (Electron, CEF, Chrome-family
 /// browsers). The scanner uses the answer to skip AX work Chromium is known never to answer usefully
-/// (docs/electron-accessibility.md § Chromium fast paths). No AX call, no process inspection.
+/// (docs/architecture/electron-accessibility.md § Chromium fast paths). No AX call, no process inspection.
 nonisolated enum ChromiumRuntime {
     // MARK: - Internal
 

@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Canonical guide for coding agents (Codex, Claude Code, …) in this repo. `CLAUDE.md` imports this file and adds the
-owner's personal working preferences — Codex users: read `CLAUDE.md` § Preferences too.
+Canonical guide for coding agents (Codex, Claude Code, …) in this repo; `CLAUDE.md` only imports it. Humans: the same
+facts in prose are in [CONTRIBUTING.md](CONTRIBUTING.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 Style: telegraph. Every claim here is checked against code; if you find drift, fix this file in the same change.
 
 ## What this is
@@ -9,7 +9,7 @@ Style: telegraph. Every claim here is checked against code; if you find drift, f
 **Mouseless** — native macOS menu-bar app (`LSUIElement`), keyboard replaces mouse. Modes: **Hint** (labels on
 clickable AX elements), **Grid** (2-key screen grid), **Action** (searchable palette of on-screen controls + menu
 items), **Scroll** (pick scroll area, drive it with keys), plus experimental **VIM** (default off). AppKit + SwiftUI,
-macOS 26+ (Liquid Glass). Status: pre-1.0; open work in [`docs/release-1.0/`](docs/release-1.0/README.md).
+macOS 26+ (Liquid Glass). Status: pre-1.0; open work in the [roadmap](docs/roadmap.md).
 
 Three system seams: `CGEventTap` (global keyboard in), `CGEvent` posting (mouse out), `AXUIElement` IPC (read
 other apps' UI). Everything else is UI and state.
@@ -38,7 +38,7 @@ swiftformat .                # fix formatting
 
 ### CI reality
 
-- `.github/workflows/ci.yml` is a real gate since Paket 11: Linux job `bin/gate docs shell actions` and macOS job
+- `.github/workflows/ci.yml` is a real gate: Linux job `bin/gate docs shell actions` and macOS job
   `bin/gate tools lint format` in parallel, then macOS `bin/gate tools test release` (Debug tests + Release build).
   No `continue-on-error`; job summary shows real test counts/failures; xcresult + logs uploaded on failure.
 - `sanitizers.yml`: `bin/gate tsan` / `asan` weekly + `workflow_dispatch`. `release.yml` (tag `v*`): `bin/gate`, then package.
@@ -54,9 +54,12 @@ swiftformat .                # fix formatting
   actor. Test target has no default isolation.
 - `MACOSX_DEPLOYMENT_TARGET = 26.0`, `ENABLE_APP_SANDBOX = NO`, `ENABLE_HARDENED_RUNTIME = YES` (but release
   re-sign drops it, see [ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
+- Signing: no team in the project; `Configs/Signing.xcconfig` (project-level base config) signs ad hoc, an optional
+  git-ignored `Configs/Local.xcconfig` sets a personal team. Gate/CI build with `CODE_SIGNING_ALLOWED=NO`.
 - Bundle id `com.phil.mouseless`, product `mouseless.app`, version fixed `1.0 (1)` (`MARKETING_VERSION`,
   `CURRENT_PROJECT_VERSION`).
-- `Resources/Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, recorder; most Settings strings English-only.
+- `Resources/Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, Settings; VIM picker names and the
+  Action palette's own strings are English only.
 - No third-party dependencies. No Sparkle, no SwiftData, no networking code.
 
 ## Event flow (one key press)
@@ -147,7 +150,7 @@ Paths relative to `mouseless/`; `mouselessTests/` mirrors the tree. ★ = read f
 | Features/Action | `Features/Action/ActionModeController.swift` | palette lifecycle, streaming commit, execution |
 | | `Features/Action/LatestActionSearchCoordinator.swift`, `ActionSearchWorker.swift`, `ActionSearchRanking.swift` | off-main fuzzy search |
 | | `Features/Action/ActionOverlayWindow.swift`, `ActionOverlayView.swift`, `ActionSearchField.swift` | nonactivating `NSPanel`, native `NSTextField` |
-| | `Features/Action/ActionScanner.swift`, `ActionItem.swift` | pure snapshot → item mapper; values. Contract: [docs/action-mode.md](docs/action-mode.md) |
+| | `Features/Action/ActionScanner.swift`, `ActionItem.swift` | pure snapshot → item mapper; values. Contract: [docs/architecture/action-mode.md](docs/architecture/action-mode.md) |
 | Features/Scroll | `Features/Scroll/ScrollModeController.swift`, `ScrollHighlightOverlay.swift` | area scan → validate → scroll; highlight |
 | Features/Drag | `Engine/EventTapManager+Drag.swift`, `Features/Drag/DragGesture.swift` | keyboard drag: pick source → pick target (`DragPick`), pure `DragGesturePlayer` (hover, press, lift, eased path, dwell, release) on its own display clock; Toggle Drag; aborts return to the source |
 | | `Features/Drag/DragFeedback.swift` | drag guidance: HUD line per step + pulsing ring on the picked source (`DragFeedbackPresenting`) |
@@ -219,10 +222,10 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
   €/@/dead keys, but right-⌥ + a bound letter acts. One-sided matching needs device flag bits — synthesized events
   without them never match `left`/`right`. Tap-to-hint ignores taps while Secure Event Input is on. ADR 0008.
 - **Overlays are per display.** Hint/Action-hint/Scroll overlays are one window per display (`DisplayOverlayPool`);
-  a display change cancels the active mode. Don't reintroduce a desktop-union window. [multi-monitor.md](docs/multi-monitor.md).
+  a display change cancels the active mode. Don't reintroduce a desktop-union window. [multi-monitor.md](docs/architecture/multi-monitor.md).
 - **Scroll sign:** Scroll Mode `k`/`u`/`gg` post positive deltas ("up"); action `.scrollUp` posts `dy −1`.
   Settings → Keys (`KeyboardSettingsPage`) therefore shows `.scrollDown` under the label "Scroll Up". Default `B` =
-  `.scrollUp`. Paket 08.
+  `.scrollUp`. Fix planned: [roadmap § Scroll](docs/roadmap.md#scroll-direction-semantics).
 - **Grid commit modifiers ride on top of the Space click config:** `GridClickIntent.click(base:)` turns
   `modeClickConfig.gridMode[0x31]` into a right-click (`gridRightClickModifier`, default ⌃) and passes ⌘. ⇧ and the
   activation keys never count (⇧ = nudge precision). Space/Return click at the pointer, not the cell center.
@@ -236,8 +239,8 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
   `NotificationCenter` (`vimSettingsChanged`, `debugOverlaySettingChanged`). Only those two notifications reach the
   runtime; other settings are read live on next use.
 - **Electron:** with "Electron App Support" on (default), scanner sets `AXManualAccessibility` **and**
-  `AXEnhancedUserInterface` once per PID, never resets. Can slow Chromium / confuse window managers. Paket 07.
-- **Type-ahead lost:** keys typed before the hint scan commits are consumed and dropped. Paket 07.
+  `AXEnhancedUserInterface` once per PID, never resets. Can slow Chromium / confuse window managers.
+- **Type-ahead lost:** keys typed before the hint scan commits are consumed and dropped.
 - **Ad-hoc signing:** every new build = new code identity → Accessibility grant silently stops working after
   update; remove + re-add the app in System Settings. [ADR 0004](docs/decisions/0004-ad-hoc-signing.md).
 
@@ -248,19 +251,19 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 | Read when … | Doc |
 |---|---|
 | any non-trivial change | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| AX traversal, scan perf, target validation | [docs/accessibility-scanning.md](docs/accessibility-scanning.md) |
-| Hint activation, preparation, Action streaming | [docs/hint-preparation-and-action-streaming.md](docs/hint-preparation-and-action-streaming.md) |
-| enable/disable, sleep, termination, teardown | [docs/runtime-lifecycle.md](docs/runtime-lifecycle.md) |
-| drags | [docs/interaction-lifecycle.md](docs/interaction-lifecycle.md) |
-| permissions, setup guide, TCC | [docs/permissions.md](docs/permissions.md) |
+| AX traversal, scan perf, target validation | [docs/architecture/accessibility-scanning.md](docs/architecture/accessibility-scanning.md) |
+| Hint activation, preparation, Action streaming | [docs/architecture/hint-preparation-and-action-streaming.md](docs/architecture/hint-preparation-and-action-streaming.md) |
+| enable/disable, sleep, termination, teardown | [docs/architecture/runtime-lifecycle.md](docs/architecture/runtime-lifecycle.md) |
+| drags | [docs/architecture/interaction-lifecycle.md](docs/architecture/interaction-lifecycle.md) |
+| permissions, setup guide, TCC | [docs/architecture/permissions.md](docs/architecture/permissions.md) |
 | screens, overlays, clamping | [docs/engineering/coordinate-systems.md](docs/engineering/coordinate-systems.md) |
 | writing/running tests | [docs/engineering/testing.md](docs/engineering/testing.md) |
 | Settings window, menu bar menu | [ADR 0012](docs/decisions/0012-settings-and-menu-bar-design.md), [ADR 0013](docs/decisions/0013-menu-bar-native-menu.md), [settings-performance.md](docs/engineering/settings-performance.md) |
 | logs, signposts, Instruments | [docs/engineering/debugging.md](docs/engineering/debugging.md) |
 | unknown term | [docs/engineering/glossary.md](docs/engineering/glossary.md) |
 | "why is it built like this?" | [docs/decisions/](docs/decisions/README.md) |
-| what is broken / planned | [docs/engineering/known-issues.md](docs/engineering/known-issues.md) → `docs/release-1.0/` |
-| releasing | [docs/RELEASING.md](docs/RELEASING.md) |
+| what is broken / planned | [docs/engineering/known-issues.md](docs/engineering/known-issues.md), [docs/roadmap.md](docs/roadmap.md) |
+| releasing | [docs/engineering/releasing.md](docs/engineering/releasing.md) |
 | the website (`landing/`) | [landing/README.md](landing/README.md) |
 | user-facing behavior | [docs/user/](docs/user/README.md) |
 
@@ -277,7 +280,7 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 - Liquid Glass APIs (`.glassEffect()`, `GlassEffectContainer`) are fine: deployment target is 26.0.
 - Behavior/API change → update the matching doc in the same change; run `bin/check-doc-refs`. Topic docs carry a
   `read_when` line — add one to new cross-cutting docs and list them in `docs/README.md`.
-- Release-plan packages (`docs/release-1.0/NN-*.md`) are the work queue; touch only your package's files.
+- Work queue: [roadmap](docs/roadmap.md) + GitHub issues. Keep a change to one topic; don't refactor unrelated code.
 - `landing/` is the product website (Astro 7, own toolchain, not part of `bin/gate`): read
   [`landing/README.md`](landing/README.md) first; `cd landing && pnpm check` before committing site changes
   (CI: `.github/workflows/landing.yml`). Copy must stay true to `docs/user/*`; no personal data.

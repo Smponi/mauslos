@@ -1,6 +1,6 @@
 # 0004 · Ad-hoc signing instead of Developer ID (for now)
 
-Status: Accepted, temporary — replace before 1.0 ([Paket 01](../release-1.0/01-distribution-signing-updates.md)) · Date: 2026-05-17 (`b88d639`)
+Status: Accepted, temporary — replace before 1.0 ([roadmap § Distribution](../roadmap.md#distribution-and-updates)) · Date: 2026-05-17 (`b88d639`)
 
 ## Context
 
@@ -30,4 +30,4 @@ still wants downloadable builds from GitHub Releases and a Homebrew cask.
 
 ## References
 
-- [RELEASING.md](../RELEASING.md) · `scripts/release/package-release.sh` · `.github/workflows/release.yml`
+- [RELEASING.md](../engineering/releasing.md) · `scripts/release/package-release.sh` · `.github/workflows/release.yml`

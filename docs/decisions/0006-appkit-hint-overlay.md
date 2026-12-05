@@ -24,5 +24,5 @@ Grid overlay, Action palette, Scroll labels (`HintLabel`), HUDs.
 
 ## References
 
-- [hint-rendering.md](../hint-rendering.md) (measurements and method)
+- [hint-rendering.md](../architecture/hint-rendering.md) (measurements and method)
 - `Features/Hint/HintOverlayWindow.swift`, `Features/Hint/HintOverlayDrawingView.swift`, `Features/Hint/HintBadgeDrawing.swift`

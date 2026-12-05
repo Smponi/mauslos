@@ -8,7 +8,7 @@ import CoreGraphics
 //   display, y grows up.
 //
 // Both use points and share x, so a `CGPoint` from one is silently accepted by APIs of the other — the bug class of
-// Paket 03. These wrappers make the space part of the type. Raw values enter through labelled initializers that
+// These wrappers make the space part of the type. Raw values enter through labelled initializers that
 // name the source's contract (`global:` / `appKit:`); converting between the spaces exists only in
 // `DisplayGeometry`, which knows the primary display.
 

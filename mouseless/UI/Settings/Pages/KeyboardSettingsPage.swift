@@ -45,7 +45,8 @@ struct KeyboardSettingsPage: View {
             }
 
             Section {
-                // Scroll Mode semantics: `.scrollDown` posts toward the top, hence the swapped labels (Paket 08).
+                // Scroll Mode semantics: `.scrollDown` posts toward the top, hence the swapped labels
+                // (docs/architecture/scroll-mode.md).
                 KeyRecorder(action: .scrollDown, label: String(localized: "Scroll Up"))
                 KeyRecorder(action: .scrollUp, label: String(localized: "Scroll Down"))
                 KeyRecorder(action: .scrollLeft, label: String(localized: "Scroll Left"))

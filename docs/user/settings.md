@@ -46,4 +46,4 @@ like "cursor" or "Electron" work in every language); choosing a result opens its
 Every page except General and VIM has *Restore Defaults…* at the bottom. It resets only that page; Open at Login, VIM
 and the setup state are never touched.
 
-The scroll keys keep the swapped labels described in [Modes](modes.md#command-layer--hold-the-activation-key) until Paket 08 fixes the sign.
+The scroll keys keep the swapped labels described in [Modes](modes.md#command-layer--hold-the-activation-key) until the sign convention is fixed.

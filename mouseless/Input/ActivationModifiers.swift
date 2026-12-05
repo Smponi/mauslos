@@ -48,7 +48,7 @@ nonisolated enum ModifierFlagMask {
     /// ⇧ ⌃ ⌥ ⌘ (device-independent).
     static let generic: UInt64 = 0x1E_00_00
     /// Modifiers that may be added *after* entering without leaving the command layer (reserved for a precision
-    /// modifier, Paket 05). ⌘ and ⌃ added later end the layer, so app and system shortcuts take over.
+    /// modifier). ⌘ and ⌃ added later end the layer, so app and system shortcuts take over.
     static let toleratedInLayer: UInt64 = ModifierKey.shift.flag.rawValue
 }
 
@@ -202,7 +202,7 @@ nonisolated struct ActivationModifierSet: Codable, Equatable {
         }
     }
 
-    /// In-layer rule: does an already open command layer stay open? Adds tolerance for ⇧ (precision, Paket 05);
+    /// In-layer rule: does an already open command layer stay open? Adds tolerance for ⇧ (precision);
     /// ⌘, ⌃, a foreign ⌥ or the other side of a configured key close it (`holdsAllKeys` rejects the other side).
     func allowsStaying(_ flags: CGEventFlags, policy: ActivationMatchPolicy) -> Bool {
         let raw = flags.rawValue

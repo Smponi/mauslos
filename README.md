@@ -1,102 +1,146 @@
-# Mouseless for macOS
+# Mouseless
 
-Mouseless is a native macOS menu bar app that lets you click, drag and scroll with the keyboard. Hold an activation
-key, then label every clickable control (**Hint**), jump through a screen grid (**Grid**), search everything you can
-click or every menu command (**Action**), or pick a scroll area and drive it (**Scroll**).
+**Click, drag and scroll on macOS without touching the mouse.**
 
-**Status: pre-1.0, active development.** Builds are not notarized, there is no auto-update, and some known issues
-(listed below) affect daily use. The 1.0 plan lives in [`docs/release-1.0/`](docs/release-1.0/README.md).
+[![CI](https://github.com/Smponi/mouseless/actions/workflows/ci.yml/badge.svg)](https://github.com/Smponi/mouseless/actions/workflows/ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black.svg)
+![Swift](https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-orange.svg)
+
+Mouseless is a native menu bar app that turns the keyboard into a precise pointing device. Tap one key and every
+clickable control on screen gets a short label: type it, and Mouseless clicks. Hold the same key and your letter keys
+move the pointer, click, scroll and open the other modes. Let go, and the keyboard types again.
+
+It is built for people who live on the keyboard and for people whose hands hurt when they reach for the mouse.
+
+| Mode | What it does |
+|---|---|
+| **Hint** | Labels every clickable control of the front app. Type a label to click it. |
+| **Grid** | Two keystrokes jump the pointer anywhere: one picks a column, one a cell. |
+| **Action** | A search palette over every control and menu command you can see. |
+| **Scroll** | Pick a scroll area by label, then drive it with `j` `k` `d` `u`. |
+| **Drag** | Pick a source, then a target, by label or grid cell; Mouseless plays a real drag between them. |
+
+Fast by design: keyboard decisions run on a dedicated thread in microseconds, so typing never waits for the UI; the
+pointer moves in step with your display, and its clock runs only while a key is held. No network code, no telemetry, no third-party dependencies.
+
+> [!NOTE]
+> **Status: pre-1.0, public preview.** Builds are not notarized yet and there is no auto-update; see
+> [known limitations](#known-limitations) and the [roadmap](docs/roadmap.md).
 
 ## Requirements
 
-- macOS 26 (Tahoe) or later — the UI uses Liquid Glass APIs.
-- Accessibility permission (required). Input Monitoring only if macOS refuses the keyboard tap anyway.
-- Must run outside the App Sandbox (it is not an App Store app).
+- macOS 26 (Tahoe) or later.
+- Accessibility permission. Input Monitoring only if macOS refuses the keyboard tap anyway.
+- Runs outside the App Sandbox, so it is not (and cannot be) on the Mac App Store.
 
 ## Install
 
-There is no signed release yet. Either build from source (below) or use an ad-hoc signed zip from GitHub Releases.
+There is no notarized release yet. Build from source ([below](#build-from-source)) or download an ad-hoc signed zip
+from [GitHub Releases](https://github.com/Smponi/mouseless/releases), then:
 
-1. Move `mouseless.app` to `/Applications` **before** first launch. Launching from Downloads or a mounted image runs
-   it from a randomized *App Translocation* path, and the Accessibility grant will not stick. The setup guide warns
-   when that happens.
-2. First launch of a downloaded build: macOS blocks it (not notarized). Open **System Settings → Privacy & Security**,
-   scroll down, click **Open Anyway** next to the Mouseless message, confirm. (The old "right-click → Open" bypass
-   no longer works on current macOS.)
-3. The setup guide opens: Welcome → Accessibility → Activation Keys → Practice → Done. Grant Accessibility in the
-   System Settings pane it opens; Mouseless notices within about a second and starts — no relaunch.
+1. Move `mouseless.app` to `/Applications` **before** the first launch. Launched from Downloads, macOS runs a
+   randomized copy (*App Translocation*) and the Accessibility grant will not stick.
+2. macOS blocks the first launch (not notarized): **System Settings → Privacy & Security**, scroll down,
+   **Open Anyway**, confirm.
+3. The setup guide opens. Grant Accessibility in the pane it opens; Mouseless notices within a second and starts,
+   no relaunch needed.
 
-**After every update** (each new build has a new ad-hoc code identity): if keys stop working although the
-Accessibility switch is still on, remove Mouseless from the Accessibility list with **−** and add it again, or run
-`tccutil reset Accessibility com.phil.mouseless`. Details: [Troubleshooting](docs/user/troubleshooting.md).
+> [!IMPORTANT]
+> **After every update** each ad-hoc build is a new code identity to macOS. If keys stop working although the
+> Accessibility switch is still on, remove Mouseless from the list with **−** and add it again, or run
+> `tccutil reset Accessibility com.phil.mouseless`. Details: [Troubleshooting](docs/user/troubleshooting.md).
 
 ## Using it
 
 The activation key is the **right Option key** (`⌥` right of the space bar):
 
-- **Tap** it alone — hints appear on every clickable control. Type a hint to click; tap again to hide them.
-- **Hold** it and press a bound key — move, click, scroll, open a mode.
+- **Tap** it alone: hints appear on every clickable control. Type a hint to click; tap again to hide them.
+- **Hold** it and press a bound key: move, click, scroll, open a mode.
 
-Only the right ⌥ on its own counts: the left ⌥ keeps typing `€`, `@` and accents, and shortcuts with more modifiers
-(`⌘⌥I`, `⌃⌥←`) reach your apps. No right ⌥ on your keyboard? Pick Control + Shift in the setup guide or in
-Settings → General → Activation.
+Only the right ⌥ on its own counts. The left ⌥ keeps typing `€`, `@` and accents, and shortcuts with more modifiers
+(`⌘⌥I`, `⌃⌥←`) still reach your apps. No right ⌥ on your keyboard? Pick Control + Shift in the setup guide or in
+Settings → Activation.
 
-Default bindings (physical key positions; labels follow your keyboard layout):
+Default bindings while holding the activation key (physical key positions; labels follow your keyboard layout):
 
-| Key (US position) | Action |
+| Key | Action |
 |---|---|
-| `F` | Hint Mode |
+| `H` `J` `K` `L` | Move the pointer left / down / up / right (hold; add `⇧` for precision) |
+| `Space`, `Q` | Left click |
+| `E` | Right click |
+| `F` | Hint Mode (same as tapping) |
 | `G` | Grid Mode |
 | `A` | Action Mode |
 | `S` | Scroll Mode |
-| `Y` `U` `I` `O` | Move cursor left / down / up / right |
-| `Space`, `Q` | Left click |
-| `E` | Right click |
-| `B`, `V` | Scroll actions bound to `scrollUp` / `scrollDown` — direction naming is inconsistent today, see Known issues |
+| `B`, `V` | Scroll (hold) |
+| `Esc` | Leave any mode |
 
-Everything is rebindable in **Settings → Controls** — several keys per action, with a confirmation before a key moves
-from one action to another and a reset per action or for all; drag variants of Hint/Grid and double-click are
-available but unbound by default. The menu bar menu shows the active bindings and reopens the setup guide.
+Everything is rebindable in **Settings → Keys**, several keys per action, with a confirmation before a key moves from
+one action to another. Double click, toggle drag and the drag variants of Hint and Grid are available but unbound by
+default. The menu bar menu always shows the current bindings.
 
-Mode-by-mode guide with examples: [docs/user/modes.md](docs/user/modes.md). Quick start:
-[docs/user/quick-start.md](docs/user/quick-start.md).
+Guides: [Quick start](docs/user/quick-start.md) · [Modes, key by key](docs/user/modes.md) ·
+[Settings](docs/user/settings.md) · [Troubleshooting](docs/user/troubleshooting.md)
 
 ## Privacy
 
-Mouseless reads other apps' UI structure (roles, frames, labels) through the macOS Accessibility API only when you
-activate a mode — plus an idle pre-scan of the frontmost app to make Hint Mode fast. Nothing is stored on disk except
-your settings, and the app contains no networking code. Logging is off by default and never records UI text.
-Full statement: [docs/user/privacy.md](docs/user/privacy.md).
+Mouseless reads other apps' UI structure (roles, frames, labels) through the macOS Accessibility API when you
+activate a mode, plus an idle pre-scan of the front app so hints appear instantly. Nothing is stored except your
+settings, nothing leaves your Mac, and the app contains no networking code. Logging is off by default and never
+records UI text, typed keys or coordinates. Full statement: [Privacy](docs/user/privacy.md).
 
-## Known issues
+## Known limitations
 
-- **Right ⌥ + a bound letter acts instead of typing** that letter's ⌥-character — type those with the left ⌥.
-- **Scroll direction naming** for the `B`/`V` actions and the Settings labels disagree.
-- **Accessibility grant breaks after each update** (ad-hoc signing). Notarized Developer ID builds are planned.
-- **Secure Input** (password fields, some terminals) blocks all keyboard interception — a macOS rule.
-- **Electron/Chromium apps** expose incomplete trees; Mouseless enables their accessibility mode, which can cost
-  CPU in those apps.
+- **Accessibility grant breaks after each update** (ad-hoc signing). Developer ID builds with Sparkle updates are
+  the top [roadmap](docs/roadmap.md#distribution-and-updates) item.
+- **Right ⌥ + a bound letter acts instead of typing** that letter's ⌥-character. Type those with the left ⌥.
+- **Scroll direction naming** of the `B` / `V` actions and the Settings labels disagree; a fix is planned.
 - **Keys typed before hints appear** are dropped.
-- **VIM mode** is an experimental preview, off by default, and can trigger duplicated actions.
+- **Secure Input** (password fields, some terminals) blocks keyboard interception. That is a macOS rule.
+- **Electron/Chromium apps** expose incomplete UI trees until Mouseless switches on their accessibility mode, which
+  can cost CPU in those apps.
+- **VIM mode** is an experimental preview, off by default.
 
-Full list with causes and plans: [docs/engineering/known-issues.md](docs/engineering/known-issues.md).
+Full list with causes: [known issues](docs/engineering/known-issues.md).
 
 ## Build from source
 
+You need macOS 26+ and Xcode 27 (CI pins the exact version in [`tools/versions.env`](tools/versions.env)).
+
 ```bash
-xcodebuild build -scheme mouseless -destination 'platform=macOS'
-xcodebuild test -scheme mouseless -destination 'platform=macOS'
-swiftlint lint --strict
-swiftformat . --lint
-bin/check-doc-refs
+git clone https://github.com/Smponi/mouseless.git
+cd mouseless
+open mouseless.xcodeproj        # then Run (⌘R)
 ```
 
-Requires Xcode 26. No third-party dependencies.
+Xcode builds are signed "to run locally" out of the box, so macOS asks for Accessibility again after each rebuild.
+To keep the grant across rebuilds, sign with your own team:
+`cp Configs/Local.xcconfig.example Configs/Local.xcconfig` and set `DEVELOPMENT_TEAM`.
 
-## Documentation
+Before you open a pull request, run the gate, the same command CI runs:
 
-- [User guide](docs/user/README.md) — quick start, modes, troubleshooting, privacy
-- [Architecture](ARCHITECTURE.md) — how it works and why
-- [Documentation index](docs/README.md) — every engineering doc with status and when to read it
-- [Agent guide](AGENTS.md) — build facts, module map, invariants (also for humans)
-- [Releasing](docs/RELEASING.md)
+```bash
+bin/install-tools               # pinned SwiftLint, SwiftFormat, shellcheck, actionlint → .tools/bin
+bin/gate                        # lint, format, docs, scripts, workflows, tests, Release build
+```
+
+## Contributing
+
+Contributions are welcome: bug reports with the app and macOS version, verification on hardware the tests can't
+cover (multiple displays, ProMotion, non-US layouts), and code. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Where to read next:
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): how it works and why, with diagrams
+- [docs/](docs/README.md): every engineering doc, the [decision records](docs/decisions/README.md) and the
+  [roadmap](docs/roadmap.md)
+- [AGENTS.md](AGENTS.md): build facts, module map and invariants in one page (written for coding agents, useful for
+  humans)
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see [SECURITY.md](SECURITY.md).
+
+## License
+
+Mouseless is free software under the [GNU General Public License v3.0](LICENSE). You may use, study, share and modify
+it; if you distribute a modified version, it must stay under the same license.

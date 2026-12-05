@@ -12,7 +12,7 @@ default was plain ⌥. On every layout that broke typing and shortcuts the momen
 - DE: `⌥E` €, `⌥L` @, `⌥5` [, `⌥Space` non-breaking space, `⌥Q` «; US: dead keys `⌥E` ´, `⌥U` ¨, `⌥I` ˆ.
 - `⌘⌥I` (browser DevTools), `⌘⌥V` (Finder move), `⌘⌥Space` (Finder search), `⌘⌥B`, `⌘⌥F`, `⌘⌥S`.
 
-The setup guide (Paket 04) worked around it by recommending `⌃⌥`, which is the default base of Rectangle and Magnet
+The setup guide worked around it by recommending `⌃⌥`, which is the default base of Rectangle and Magnet
 (`⌃⌥←→↑↓`, `⌃⌥Return`, `⌃⌥C D E F G T U I J K`, `⌃⌥=`/`-`; their documented defaults, not
 re-checked live) and VoiceOver's modifier. Hint Mode also needed a bound key
 (`F`) and a two-step chord.
@@ -24,7 +24,7 @@ re-checked live) and VoiceOver's modifier. Hint Mode also needed a bound key
      held — nothing more. Caps Lock, Fn, numeric pad, help and non-coalesced bits are ignored (arrow keys carry Fn +
      numeric pad). `.superset` keeps the old behavior as an expert option (Settings → General → Activation).
    - *In-layer rule* (`allowsStaying`): once open, the layer survives an added ⇧ (reserved as precision modifier for
-     [Paket 05](../release-1.0/05-cursor-motion-engine.md)); an added ⌘, ⌃, foreign ⌥ or the other side of a
+     [ADR 0009](0009-pointer-geometry-and-motion.md)); an added ⌘, ⌃, foreign ⌥ or the other side of a
      configured key closes it, stopping motion.
 2. **Sides.** `ModifierSide` (`either`/`left`/`right`) is checked against the device-dependent bits from
    `IOKit/hidsystem/IOLLEvent.h` (verified in the macOS 26 SDK): `NX_DEVICELCTLKEYMASK 0x1`, `LSHIFT 0x2`,
@@ -74,8 +74,8 @@ common app/system/window-manager shortcut (`KeyBindingAdvisor`, a hint table —
   work with `either`. Karabiner-Elements posts through a virtual HID keyboard and should report them — not
   live-verified.
 - Routing stays synchronous on the main run loop ([0002](0002-session-event-tap-on-main.md)); the detector and the
-  matchers are value types that move to a tap thread unchanged in [Paket 06](../release-1.0/06-event-tap-threading.md).
-- Tap is not a toggle/latch for users who cannot hold keys; that remains [Paket 09](../release-1.0/09-accessibility.md).
+  matchers are value types that move to a tap thread unchanged ([ADR 0011](0011-event-tap-thread.md)).
+- Tap is not a toggle/latch for users who cannot hold keys; that remains open ([roadmap § Accessibility](../roadmap.md#accessibility-of-mouseless-itself)).
 
 ## References
 
@@ -83,4 +83,3 @@ common app/system/window-manager shortcut (`KeyBindingAdvisor`, a hint table —
 - `Settings/SettingsMigration.swift` (v2), `Keyboard/KeyboardLayout.swift`, `Keyboard/KeyBindingAdvisor.swift`
 - Tests: `ActivationModifierSetTests`, `ActivationGestureDetectorTests`, `EventTapActivationRoutingTests`,
   `KeyBindingEditingTests`, `SettingsMigrationTests`
-- [Paket 02](../release-1.0/02-activation-defaults-input-conflicts.md)

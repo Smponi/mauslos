@@ -1,0 +1,22 @@
+# Keeps the pinned GitHub Actions current. The app has no package dependencies; the landing site's npm packages
+# are grouped into one weekly pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+  - package-ecosystem: npm
+    directory: /landing
+    schedule:
+      interval: weekly
+    groups:
+      landing:
+        patterns: ["*"]
+    commit-message:
+      prefix: build

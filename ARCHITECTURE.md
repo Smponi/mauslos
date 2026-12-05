@@ -3,7 +3,7 @@
 > read_when: any change that crosses a module boundary — routing, modes, Accessibility scanning, overlays, settings,
 > permissions, runtime lifecycle, threading.
 
-This document explains how Mouseless works, why it is built this way, and what you must not break. It is verified against `f284bae`; §3–4 and §6 against Paket 06 (2026-11-07). Subsystem contracts with more depth are linked per section; decisions are recorded in
+This document explains how Mouseless works, why it is built this way, and what you must not break. Subsystem contracts with more depth are linked per section; decisions are recorded in
 [docs/decisions/](docs/decisions/README.md); vocabulary in the [glossary](docs/engineering/glossary.md).
 
 ## 1. The problem in one paragraph
@@ -156,7 +156,7 @@ Things that surprise newcomers:
   `Engine/EventTapManager+Activation.swift`). From `.inactive`, `ActivationModifierSet.allowsEntry` opens it: under the
   default `exact` policy only the configured ⇧⌃⌥⌘ may be held (Caps Lock, Fn, numeric pad ignored), on the configured
   side (default **right ⌥**, checked via `NX_DEVICE*` bits). In `.command`, `allowsStaying` keeps it open while an
-  extra ⇧ is added (precision, Paket 05) and closes it — stopping motion — when ⌘, ⌃, a foreign ⌥ or the other side
+  extra ⇧ is added (precision) and closes it — stopping motion — when ⌘, ⌃, a foreign ⌥ or the other side
   of a configured key appears, or the keys are released. `superset` is the expert policy with the pre-v2 behavior.
 - **Tap vs hold.** `ActivationGestureDetector` (pure value type, injected clock) arms on the exact entry and fires
   when every modifier is released within `activationTapThreshold` (default 220 ms) with nothing in between. Any
@@ -210,11 +210,11 @@ Entering any special mode calls `prepareForModeEntry()`, which deactivates the p
 drag (`cleanup(.incompatibleModeChange)`) and pauses hint preparation. Drag variants (`hintModeDrag`, `gridModeDrag`) press
 nothing: they start a *drag pick* (`DragPick`) — first selection = source, second = target — and then play a
 `DragGesturePlayer` gesture on its own display clock (`EventTapManager+Drag.swift`,
-[interaction-lifecycle.md](docs/interaction-lifecycle.md)). Exiting Grid or Hint resumes hint preparation.
+[interaction-lifecycle.md](docs/architecture/interaction-lifecycle.md)). Exiting Grid or Hint resumes hint preparation.
 
 ## 5. Accessibility layer
 
-The strongest part of the codebase. Contract: [docs/accessibility-scanning.md](docs/accessibility-scanning.md).
+The strongest part of the codebase. Contract: [docs/architecture/accessibility-scanning.md](docs/architecture/accessibility-scanning.md).
 
 ### 5.1 Shape
 
@@ -240,13 +240,13 @@ commit only if pid + generation + task still current
   end-to-end deadline; the 2-s request deadline and checkpoints cover the rest.
 - **Batch reads.** One `AXUIElementCopyMultipleAttributeValues` per visited node. `AXAttributePlan` selects only the
   attributes the operation needs (1–14 instead of a fixed 19) —
-  [attribute profiles](docs/accessibility-attribute-profiles.md).
+  [attribute profiles](docs/architecture/accessibility-attribute-profiles.md).
 - **Scopes:** `.hints`, `.actions(includeMenuBar:includeSystemMenu:)`, `.scrollAreas`. Limits from
   `ScanRequestFactory`: Hint/Action depth = `hintScanningDepth` (default 30), max 300 results; Scroll depth 25, max
   50; every request has a 2-second deadline.
 - **Traversal** prefers `AXVisibleChildren` (an explicitly empty list stops descent), walks frameless containers,
   rejects cycles, treats Chromium wrapper depth specially inside `AXWebArea`, clips to the captured desktop,
-  deduplicates and assigns hint codes after traversal ([visible traversal](docs/ax-visible-traversal.md)).
+  deduplicates and assigns hint codes after traversal ([visible traversal](docs/architecture/ax-visible-traversal.md)).
 
 ### 5.2 Latest wins
 
@@ -296,7 +296,7 @@ sequenceDiagram
     T->>T: exitHintMode → resume preparation
 ```
 
-Preparation ([contract](docs/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
+Preparation ([contract](docs/architecture/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
 (window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, key-downs that reach an
 app, display/Space change, sleep/wake and settings changes **revoke** the current ticket (keys Mouseless consumes do
 not); 250 ms of quiet (no invalidation, no user input, no content notification; coalesced, one timer) starts a new
@@ -306,20 +306,20 @@ retained nodes and falls back to discovery on any mismatch.
 
 Action Mode streams instead: it shows the palette immediately and receives cumulative snapshots (first target, then
 every 32 targets or 40 ms) via `scanUpdates`. Screen results execute as `.validate` + synthesized click; menu
-results use `AXPress`/`AXShowMenu` ([Action Mode contract](docs/action-mode.md)).
+results use `AXPress`/`AXShowMenu` ([Action Mode contract](docs/architecture/action-mode.md)).
 
 ### 5.5 Electron/Chromium
 
 With "Enable Electron App Support" (default **on**), the first scan of each `(pid, bundle id)` sets
 `AXManualAccessibility = true` **and** `AXEnhancedUserInterface = true` on the application element. They are never
 reset. `AXEnhancedUserInterface` is the VoiceOver signal; Chromium apps can get slower and window managers can
-misbehave while it is set ([Paket 07](docs/release-1.0/07-hint-feedback-typeahead.md),
-[electron-accessibility.md](docs/electron-accessibility.md)).
+misbehave while it is set ([roadmap](docs/roadmap.md#hint-feedback-and-type-ahead),
+[electron-accessibility.md](docs/architecture/electron-accessibility.md)).
 
 ## 6. Runtime lifecycle
 
 `MouselessRuntime` (`App/MouselessRuntime.swift`) is the only owner of "Mouseless is on". `AppDelegate` only
-translates application events into runtime calls. Contract: [docs/runtime-lifecycle.md](docs/runtime-lifecycle.md).
+translates application events into runtime calls. Contract: [docs/architecture/runtime-lifecycle.md](docs/architecture/runtime-lifecycle.md).
 
 ```mermaid
 stateDiagram-v2
@@ -350,8 +350,8 @@ stateDiagram-v2
 - **`PermissionFlow`** (`App/PermissionFlow.swift`) decides "may we run": polls trust every second **only while the
   setup window is visible**, starts the runtime as soon as trust appears, and shows Input Monitoring /
   `tccutil reset` help only after two consecutive tap failures despite trust. No relaunch path exists
-  ([permissions.md](docs/permissions.md)).
-- **Drag safety** ([interaction-lifecycle.md](docs/interaction-lifecycle.md)): `InteractionSession` is the only
+  ([permissions.md](docs/architecture/permissions.md)).
+- **Drag safety** ([interaction-lifecycle.md](docs/architecture/interaction-lifecycle.md)): `InteractionSession` is the only
   module that posts drag events. Every terminal path ends in `cleanup`, which posts exactly one `leftMouseUp` at the
   last posted point; if the event cannot be created, ownership is kept so a retry can release it.
 
@@ -370,7 +370,7 @@ corners, slides along edges that border nothing), `localRects` (overlay content 
 `ScreenGeometry.current` caches the snapshot until `didChangeScreenParametersNotification`.
 Grid computes cells in the target display's local top-left space and converts once. Hint, Action-hint and Scroll
 overlays use one window per display (`DisplayOverlayPool`). A display change cancels an active mode
-(`EventTapManager+Displays`). Details: [multi-monitor.md](docs/multi-monitor.md).
+(`EventTapManager+Displays`). Details: [multi-monitor.md](docs/architecture/multi-monitor.md).
 
 ## 8. Input synthesis: movement, clicks, scroll
 
@@ -392,7 +392,7 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   px/s (the old 2 px/tick at 62.5 Hz), the same exponential ramp after 0.3 s up to `scrollAccelerationMax`, sub-pixel
   remainder carried between frames. Scroll Mode posts at the validated target midpoint, bursts for `d`/`u` (±500 px)
   and `G`/`gg` (±50,000 px).
-- **Sign convention (inconsistent, [Paket 08](docs/release-1.0/08-scroll-semantics-settings.md)):** Scroll Mode
+- **Sign convention (inconsistent, [roadmap](docs/roadmap.md#scroll-direction-semantics)):** Scroll Mode
   treats positive `dy` as "up" (`k` = +1, `u` = +500, `gg` = +50,000). The `MouseAction.scrollUp` vector is
   `dy −1`. Settings → Keys compensates by listing `.scrollDown` under "Scroll Up". The default `B` key is bound
   to `.scrollUp` (label "Scroll Up") and posts the same sign as Scroll Mode's `j` ("down"). Which direction content
@@ -428,18 +428,18 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
 - **Settings UI facade:** `SettingsStore` (ADR 0012) mirrors values into `@Observable` properties for the Settings
   window and re-reads on `objectWillChange`. Fresh-install values live once in `UserSettings.Default`.
 - `@AppStorage` outside SwiftUI views does not reliably publish changes; the target model (`@Observable` + typed
-  persistence) is [Paket 10](docs/release-1.0/10-codebase-hygiene-swift6.md) / [ADR 0007](docs/decisions/0007-settings-persistence.md).
+  persistence) is on the [roadmap](docs/roadmap.md#code-hygiene-and-swift-6) / [ADR 0007](docs/decisions/0007-settings-persistence.md).
 
 ## 10. Presentation
 
 - **Hint/Action overlay:** `HintOverlay` keeps one `HintOverlayWindow` per display (`DisplayOverlayPool`), each with
   a layer-backed `HintOverlayDrawingView` that draws CoreText badges itself; no SwiftUI per hint
-  ([hint-rendering.md](docs/hint-rendering.md), [ADR 0006](docs/decisions/0006-appkit-hint-overlay.md)). Windows are
+  ([hint-rendering.md](docs/architecture/hint-rendering.md), [ADR 0006](docs/decisions/0006-appkit-hint-overlay.md)). Windows are
   transparent, ignore mouse events, are reused across activations, and are ordered out on displays without targets.
 - **Action palette:** a nonactivating `NSPanel` that becomes key but never main; a native `NSTextField` owns query
   editing (IME, dead keys, undo). The target app stays frontmost.
 - **Grid:** SwiftUI Liquid Glass cells with per-column tints; layouts cached by exact screen size × columns × rows
-  ([grid-layout-cache.md](docs/grid-layout-cache.md)).
+  ([grid-layout-cache.md](docs/architecture/grid-layout-cache.md)).
 - **FeedbackHUD:** non-focusable glass HUD for "no clickable elements" / scan failure, announced to VoiceOver.
 - **Menu bar:** template SF Symbol per `MenuBarStatus` (active / paused / needs permission / failed), following
   `MouselessStatusModel` through observation. Clicking it opens a native `NSMenu` (`MenuBarMenuController`), so the
@@ -457,8 +457,8 @@ Default off (`VIMModeConfig.enabled = false`); a stored opt-in is preserved. Whe
 timer or focus read exists. When on, VIM routes before modes: Insert passes keys, `⌥Esc` (configurable modifier)
 enters Normal (blocked if focus is secure/unknown), `h j k l` move, Space-leader sequences enter modes.
 `SecureFocusMonitor` keeps a lock-backed, fail-closed "is focus a secure field?" cache so the tap never does AX.
-Known P0 risk COR-01: some leader actions run through both the delegate and the returned effect (duplicate actions).
-Policy and invariants: [docs/vim-mode.md](docs/vim-mode.md), [ADR 0005](docs/decisions/0005-vim-experimental-default-off.md).
+Known risk: some leader actions run through both the delegate and the returned effect (duplicate actions).
+Policy and invariants: [docs/architecture/vim-mode.md](docs/architecture/vim-mode.md), [ADR 0005](docs/decisions/0005-vim-experimental-default-off.md).
 
 ## 12. Permissions and distribution
 
@@ -519,14 +519,14 @@ mouseless/
 ├── Features/
 │   ├── Hint/       controller, idle preparation, AppKit/CoreText overlay, matcher
 │   ├── Grid/       geometry-only controller, native overlay, intent strip, click echo, layout cache
-│   ├── Action/     palette controller, nonactivating panel, off-main search  (contract: docs/action-mode.md)
+│   ├── Action/     palette controller, nonactivating panel, off-main search  (contract: docs/architecture/action-mode.md)
 │   ├── Scroll/     scroll-area selection, validation, highlight
 │   ├── Drag/       pick-source/pick-target gesture player, drag feedback
 │   └── VIM/        experimental state machine, secure-focus monitor, indicator  (default off)
 ├── Settings/       UserSettings + versioned migration
 ├── UI/             Settings window, MenuBar, Onboarding (setup guide), Keys (recorders), Overlays (HUD, debug)
 ├── Support/        Logger, DI protocols
-└── Resources/      Info.plist, Assets.xcassets (placeholder icon, docs/app-icon.md), Localizable.xcstrings (en + de)
+└── Resources/      Info.plist, Assets.xcassets (placeholder icon, docs/architecture/app-icon.md), Localizable.xcstrings (en + de)
 mouselessTests/     same tree + Performance/ (opt-in audits) + TestSupport/ (fakes, AX fixtures)
 bin/                gate, tool installer, doc-ref checker, Xcode selection, xcresult summary
 scripts/release/    packaging, release notes, Homebrew cask

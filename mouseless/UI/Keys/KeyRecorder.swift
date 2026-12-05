@@ -276,7 +276,8 @@ extension MouseAction {
         case .click: String(localized: "Click")
         case .rightClick: String(localized: "Right Click")
         case .doubleClick: String(localized: "Double Click")
-        // Scroll Mode semantics: `.scrollDown` moves content toward the top (Paket 08). Names match the Keys page.
+        // Scroll Mode semantics: `.scrollDown` moves content toward the top (docs/architecture/scroll-mode.md). Names
+        // match the Keys page.
         case .scrollUp: String(localized: "Scroll Down")
         case .scrollDown: String(localized: "Scroll Up")
         case .scrollLeft: String(localized: "Scroll Left")

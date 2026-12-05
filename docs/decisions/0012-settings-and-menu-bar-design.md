@@ -57,7 +57,7 @@ Information architecture (what people come to change, not which module implement
 | Modes | Hints · Grid · Action Palette · Scrolling (each with its master switch in the page header) |
 | More | Advanced (app compatibility, diagnostics) · VIM Mode (experimental) |
 
-- Every key binding lives on **Keys** (scroll keys moved there from the old Scroll tab; labels keep the Paket-08
+- Every key binding lives on **Keys** (scroll keys moved there from the old Scroll tab; labels keep the
   compensation). Mode switches moved from General onto their pages (System Settings idiom: the page's switch in its
   header). Electron support, heuristics and scan depth moved to Advanced → App Compatibility.
 - The old "Animations" toggle only ever animated the Scroll Mode highlight (`ScrollModeController`); it now lives on
@@ -78,7 +78,7 @@ Information architecture (what people come to change, not which module implement
 
 ### Data: `SettingsStore`, an `@Observable` facade
 
-- Persistence stays in `UserSettings` (ADR 0007, Paket 10). `SettingsStore` mirrors values into `@Observable`
+- Persistence stays in `UserSettings` (ADR 0007; replacement on the [roadmap](../roadmap.md#code-hygiene-and-swift-6)). `SettingsStore` mirrors values into `@Observable`
   properties and writes through in `didSet`. A view re-renders only for the values it reads; a slider on one page no
   longer invalidates every row (`SettingsModelTests.testStoreObservesOnlyWhatAViewReads`).
 - Changes from elsewhere (setup guide, popover) arrive via `UserSettings.objectWillChange`, coalesced to one re-read per
@@ -104,7 +104,7 @@ Information architecture (what people come to change, not which module implement
 ## Rejected
 
 - `MenuBarExtra(.window)`, `NSMenu` with SwiftUI views (above).
-- Rebuilding the persistence model now (Paket 10).
+- Rebuilding the persistence model now (roadmap: hygiene).
 - Keeping the hosting controller alive between openings: costs memory and observation while closed for a 10-ms build.
 - Custom-drawn switches/sliders to reach 16-ms page builds: loses native look, keyboard and VoiceOver behavior.
 
@@ -113,4 +113,4 @@ Information architecture (what people come to change, not which module implement
 - `UI/MenuBar/*`, `UI/Settings/*`, `UI/UIInstrumentation.swift`, `App/SettingsWindowManager.swift`
 - Tests: `SettingsModelTests`, `MenuBarStatusTests`, `SettingsSnapshotTests` (opt-in), `SettingsUIPerformanceTests`
   (opt-in), `MenuBarPopoverIntegrationTests` (opt-in)
-- [Paket 09](../release-1.0/09-accessibility.md) (settings items), [ADR 0007](0007-settings-persistence.md)
+- [Roadmap § Accessibility](../roadmap.md#accessibility-of-mouseless-itself), [ADR 0007](0007-settings-persistence.md)

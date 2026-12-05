@@ -11,10 +11,10 @@ of rewriting an accepted one; mark the old one *Superseded by NNNN*.
 | [0001](0001-app-sandbox-off.md) | App Sandbox off | Accepted |
 | [0002](0002-session-event-tap-on-main.md) | Active session-level event tap on the main run loop | Superseded by 0011 |
 | [0003](0003-ax-actor-custom-executor.md) | Accessibility in one actor on a custom serial executor, 0.1 s per-handle timeout | Accepted |
-| [0004](0004-ad-hoc-signing.md) | Ad-hoc signing instead of Developer ID (for now) | Accepted, temporary (Paket 01) |
+| [0004](0004-ad-hoc-signing.md) | Ad-hoc signing instead of Developer ID (for now) | Accepted, temporary (until Developer ID) |
 | [0005](0005-vim-experimental-default-off.md) | VIM mode experimental and default-off | Accepted |
 | [0006](0006-appkit-hint-overlay.md) | AppKit/CoreText drawing for the hint overlay, SwiftUI elsewhere | Accepted |
-| [0007](0007-settings-persistence.md) | Settings in `UserDefaults` via `@AppStorage` + JSON blobs | Accepted, to be replaced (Paket 10) |
+| [0007](0007-settings-persistence.md) | Settings in `UserDefaults` via `@AppStorage` + JSON blobs | Accepted, to be replaced |
 | [0008](0008-activation-model.md) | Activation: right ⌥, exact entry rule, tap for hints, key-up pairing | Accepted |
 | [0009](0009-pointer-geometry-and-motion.md) | Pointer: typed coordinate spaces, display-link motion model, real events, one click engine | Accepted |
 | [0010](0010-ci-gate-and-test-hermeticity.md) | CI gate = `bin/gate`, pinned tools, inert test host, no desktop state in gate tests | Accepted |

@@ -126,7 +126,8 @@ nonisolated struct PointerMotionModel {
 // MARK: - ScrollMotionProfile
 
 /// Scroll speed curve in pixels per second. The pre-0009 curve, converted from 62.5-Hz ticks to time: `speed` px/s
-/// for 0.3 s, then `1 + (1 − e^(−1.5 t))(maxFactor − 1)` × `speed`. Signs and directions are untouched (Paket 08).
+/// for 0.3 s, then `1 + (1 − e^(−1.5 t))(maxFactor − 1)` × `speed`. Signs and directions are untouched
+/// (docs/architecture/scroll-mode.md).
 nonisolated struct ScrollMotionProfile: Equatable, Sendable {
     // MARK: - Lifecycle
 

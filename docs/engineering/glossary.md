@@ -43,5 +43,4 @@
 | **Desktop union** | Bounding rect of all displays (AppKit or AX variant). | `ScreenGeometry.desktopFrame`, `accessibilityDesktopFrame` |
 | **Translocation** | Gatekeeper running a quarantined app from a random read-only path; breaks persistent TCC grants. | `AccessibilityManager.isRunningFromAppTranslocation` |
 | **TCC** | Transparency, Consent and Control — macOS privacy permission database (Accessibility, Input Monitoring). | `tccutil` |
-| **Paket NN** | Work package of the 1.0 plan. | `docs/release-1.0/NN-*.md` |
-| **COR-01 etc.** | Finding IDs from audits (COR = correctness, MOV = movement, UI, WIN, HYG, ARC …). | `docs/reviews/` |
+| **COR-01 etc.** | Finding IDs from internal audits before the project went public; still cited in some ADRs. | [known-issues.md](known-issues.md) |

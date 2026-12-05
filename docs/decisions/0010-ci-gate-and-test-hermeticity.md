@@ -7,7 +7,7 @@ Status: Accepted · Date: 2026-11-07
 
 ## Context
 
-Review 2026-10-31 (Paket 11, P0-8): `ci.yml` ran SwiftLint, SwiftFormat and the tests with `continue-on-error: true`,
+A review on 2026-10-31 found that `ci.yml` ran SwiftLint, SwiftFormat and the tests with `continue-on-error: true`,
 so only the build could turn CI red; the reports printed placeholders and a stale `$?`. Tools came from unpinned
 `brew install`, Xcode was "the newest in /Applications". About 11 000 changed lines landed without a working gate.
 
@@ -61,12 +61,12 @@ shared with an installed copy; the clipboard test wrote the user's general paste
   visible on the first run). A green check means all of them ran clean.
 - Bumping a tool is an explicit change to `tools/versions.env` plus whatever the new version reports.
 - The gate cannot see focus, real AX, TCC or multi-display behaviour; those stay in opt-in suites and the manual
-  checklists ([testing guide](../engineering/testing.md), [RELEASING.md](../RELEASING.md)).
+  checklists ([testing guide](../engineering/testing.md), [RELEASING.md](../engineering/releasing.md)).
 - VIM still observes `NSWorkspace` directly (experimental, default off, no affected tests); move it onto the seam when
   VIM tests need app switches.
 
 ## References
 
-- [Paket 11](../release-1.0/11-ci-and-docs.md), [testing guide](../engineering/testing.md) (hermeticity rules, flake
+- [Testing guide](../engineering/testing.md) (hermeticity rules, flake
   investigation, required checks).
 - `bin/gate`, `tools/versions.env`, `mouseless/App/LaunchContext.swift`, `mouselessTests/TestSupport/HermeticDesktop.swift`.

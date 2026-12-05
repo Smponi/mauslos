@@ -18,7 +18,7 @@ extension PerformanceAuditTests {
         }
     }
 
-    /// Cost of distributing 300 hints over one vs. two per-display windows (renderer unchanged; Paket 03).
+    /// Cost of distributing 300 hints over one vs. two per-display windows (renderer unchanged).
     @MainActor
     func testPerDisplayHintOverlayMeasurement() async throws {
         try requireAudit()

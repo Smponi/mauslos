@@ -11,7 +11,7 @@ struct DragPick: Equatable {
 
 // MARK: - EventTapManager + Drag
 
-/// Keyboard drag and drop (docs/interaction-lifecycle.md):
+/// Keyboard drag and drop (docs/architecture/interaction-lifecycle.md):
 /// - **Pick drag** (Hint/Grid Drag): pick source → pick target → `DragGesturePlayer` plays a hardware-like gesture on
 ///   its own display clock. Button down only while the gesture plays (well under a second).
 /// - **Live drag** (Toggle Drag): press at the pointer, carry with motion keys, toggle again to drop.

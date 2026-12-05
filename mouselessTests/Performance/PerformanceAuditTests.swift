@@ -215,7 +215,7 @@ final class PerformanceAuditTests: XCTestCase {
 
     func requireAudit() throws {
         guard ProcessInfo.processInfo.environment["MOUSELESS_PERFORMANCE_AUDIT"] == "1" else {
-            throw XCTSkip("Opt-in performance audit; see docs/reviews/2026-09-05-performance-audit.md")
+            throw XCTSkip("Opt-in performance audit; see docs/engineering/testing.md")
         }
     }
 
