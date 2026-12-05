@@ -46,7 +46,7 @@ const de: Dict = {
       'Auf jedem klickbaren Element der vorderen App erscheint ein Kürzel. Tipp es ein, und es wird geklickt. Nochmal antippen blendet alles aus.',
     holdTitle: 'Gedrückt halten',
     holdBody:
-      'Solange du sie hältst, tippen Buchstaben nicht mehr, sie handeln: <kbd>Y</kbd><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd> bewegen den Zeiger, <kbd class="k-wide">Leertaste</kbd> klickt, <kbd>E</kbd> klickt rechts, <kbd>F</kbd><kbd>G</kbd><kbd>A</kbd><kbd>S</kbd> öffnen die Modi. Loslassen – und deine Tastatur ist wieder eine Tastatur.',
+      'Solange du sie hältst, tippen Buchstaben nicht mehr, sie handeln: <kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> bewegen den Zeiger, <kbd class="k-wide">Leertaste</kbd> klickt, <kbd>E</kbd> klickt rechts, <kbd>F</kbd><kbd>G</kbd><kbd>A</kbd><kbd>S</kbd> öffnen die Modi. Loslassen – und deine Tastatur ist wieder eine Tastatur.',
     fine: 'Die linke ⌥ schreibt weiter € @ und Akzente, Kurzbefehle wie ⌘⌥I erreichen weiter deine Apps. Keine rechte ⌥? Wähl im Einrichtungsassistenten Control + Umschalt. Gemeint sind Tastenpositionen: Auf deutschen Tastaturen liegt Z dort, wo hier Y steht.',
     live: 'Diese Zeichnung hört auf deine Tastatur. Halte die rechte ⌥ und sieh zu, wie die Ebene aufleuchtet.',
     legend: {
@@ -167,7 +167,7 @@ const de: Dict = {
     badge: 'JK',
     kicker: 'Zeiger',
     title: 'Ein Zeiger, der sich anfühlt wie deiner.',
-    body: 'Halte <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd>: Der Zeiger startet langsam, damit du genau triffst, und wird schneller, je länger du hältst. Mit <kbd>⇧</kbd> wird er fein. Er bewegt sich im Takt deines Displays – Hover-Effekte und Tooltips reagieren wie bei einer Maus.',
+    body: 'Halte <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd>: Der Zeiger startet langsam, damit du genau triffst, und wird schneller, je länger du hältst. Mit <kbd>⇧</kbd> wird er fein. Er bewegt sich im Takt deines Displays – Hover-Effekte und Tooltips reagieren wie bei einer Maus.',
     stats: [
       ['0,68 s', 'quer über ein MacBook-Display (1.512 pt), Taste gehalten'],
       ['120 fps', 'auf ProMotion – jedes Bild, im Takt des Displays'],
@@ -262,9 +262,9 @@ const de: Dict = {
       '<strong>Nach einem Update:</strong> Reagieren die Tasten nicht, obwohl der Schalter noch an ist, entferne Mouseless mit <kbd>−</kbd> aus der Bedienungshilfen-Liste und füge es neu hinzu. Jede Vorschau-Version hat eine neue Signatur; mit beglaubigten Versionen entfällt dieser Schritt.',
     reqTitle: 'Voraussetzungen',
     req: ['macOS 26 Tahoe oder neuer', 'Freigabe für Bedienungshilfen', 'Eine Tastatur. Das war’s.'],
-    popoverAlt:
-      'Das Mouseless-Menü in der Menüleiste: Status Aktiv, darunter die Kurzbefehle – Y U I O bewegen, Q klicken, E Rechtsklick, F Hinweise, G Raster, S Scrollbereich, A Aktionen.',
-    popoverCaption: 'Wohnt in der Menüleiste. Deine Kurzbefehle sind immer einen Klick entfernt.',
+    menuAlt:
+      'Das Mouseless-Menü in der Menüleiste: Status Aktiv, Mouseless pausieren, darunter die Kurzbefehle – H J K L bewegen, Q klicken, E Rechtsklick, F Hinweise, G Raster, S Scrollbereich, A Aktionen.',
+    menuCaption: 'Wohnt in der Menüleiste. Deine Kurzbefehle sind immer einen Klick entfernt.',
     placeholder: 'Der Download-Link folgt mit der ersten öffentlichen Version.',
   },
   faq: {
@@ -309,10 +309,9 @@ const de: Dict = {
   footer: {
     tagline: 'Gemacht für den Mac, bedient ohne Maus.',
     changelog: 'Änderungen',
-    privacy: 'Datenschutz',
-    imprint: 'Impressum',
     source: 'Quellcode',
     noTracking: 'Diese Seite nutzt keine Cookies, keine Analyse und keine Anfragen an Dritte.',
+    license: 'Mouseless ist freie Software unter der GNU GPL v3.',
   },
   changelog: {
     title: 'Änderungen',
@@ -321,19 +320,6 @@ const de: Dict = {
     highlights: 'Das Wichtigste',
     types: { stable: 'Version', beta: 'Beta', alpha: 'Vorschau' },
     notesLang: 'Die Versionshinweise gibt es nur auf Englisch.',
-  },
-  legal: {
-    placeholder:
-      'Platzhalter. Die gesetzlich vorgeschriebenen Angaben werden vor dem öffentlichen Start ergänzt – sie gehören bewusst noch nicht ins Repository.',
-    imprintTitle: 'Impressum',
-    privacyTitle: 'Datenschutzerklärung',
-    privacyIntro:
-      'Die App Mouseless erhebt keine Daten. Diese Seite betrifft die Website. Sie setzt keine Cookies, nutzt keine Analyse, bettet keine Inhalte Dritter ein und lädt jede Datei – auch die Schriften – vom eigenen Server.',
-    hostingTitle: 'Hosting',
-    hostingBody:
-      'Wie jeder Webserver verarbeitet der Hoster technische Verbindungsdaten (etwa IP-Adresse und Zeitpunkt des Abrufs), um die Seiten auszuliefern. Angaben zum Hoster und zur Speicherdauer folgen vor dem Start.',
-    appTitle: 'Die App',
-    appBody: 'Was die App liest und speichert, steht in ihren Datenschutzhinweisen: Nichts verlässt deinen Mac.',
   },
   notFound: {
     title: 'Hier gibt’s nichts zu klicken.',

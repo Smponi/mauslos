@@ -12,8 +12,6 @@ export const dict = (lang: Lang): Dict => dicts[lang];
 const routes = {
   home: { en: '/', de: '/de/' },
   changelog: { en: '/changelog/', de: '/de/changelog/' },
-  privacy: { en: '/privacy/', de: '/de/datenschutz/' },
-  imprint: { en: '/imprint/', de: '/de/impressum/' },
 } as const;
 
 export type Route = keyof typeof routes;

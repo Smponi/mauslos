@@ -2,10 +2,10 @@
 import { getImage } from 'astro:assets';
 import { DOWNLOAD_IS_PLACEHOLDER, downloadHref } from '../config';
 import { dict, type Lang } from '../i18n';
-import popDeDark from '../assets/shots/popover-de-dark.png';
-import popDeLight from '../assets/shots/popover-de-light.png';
-import popEnDark from '../assets/shots/popover-en-dark.png';
-import popEnLight from '../assets/shots/popover-en-light.png';
+import menuDeDark from '../assets/shots/menubar-de-dark.png';
+import menuDeLight from '../assets/shots/menubar-de-light.png';
+import menuEnDark from '../assets/shots/menubar-en-dark.png';
+import menuEnLight from '../assets/shots/menubar-en-light.png';
 import DownloadIcon from './DownloadIcon.astro';
 import SectionHead from './SectionHead.astro';
 
@@ -14,22 +14,25 @@ interface Props {
 }
 const { lang } = Astro.props;
 const t = dict(lang).install;
-const [light, dark] = lang === 'de' ? [popDeLight, popDeDark] : [popEnLight, popEnDark];
+const [light, dark] = lang === 'de' ? [menuDeLight, menuDeDark] : [menuEnLight, menuEnDark];
 
-// Popover shot is 640 px (2×) → shown at 320 CSS px. AVIF + WebP, light and dark.
-const widths = [320, 640];
+// Menu bar shots are 2× renders (SettingsSnapshotTests.testRenderMenuBarMenu) → shown at half size.
+// AVIF + WebP, light and dark.
+const cssWidth = Math.round(light.width / 2);
+const cssHeight = Math.round(light.height / 2);
+const widths = [cssWidth, light.width];
 const set = async (src: typeof light, format: 'avif' | 'webp') => {
   const imgs = await Promise.all(widths.map((width) => getImage({ src, width, format })));
   return imgs.map((img, i) => `${img.src} ${widths[i]}w`).join(', ');
 };
-const sizes = '320px';
+const sizes = `${cssWidth}px`;
 const sources = {
   darkAvif: await set(dark, 'avif'),
   darkWebp: await set(dark, 'webp'),
   lightAvif: await set(light, 'avif'),
   lightWebp: await set(light, 'webp'),
 };
-const fallback = await getImage({ src: light, width: 640, format: 'png' });
+const fallback = await getImage({ src: light, width: light.width, format: 'png' });
 ---
 
 <section class="section" id="install" aria-labelledby="install-title">
@@ -61,9 +64,16 @@ const fallback = await getImage({ src: light, width: 640, format: 'png' });
           <source media="(prefers-color-scheme: dark)" type="image/webp" srcset={sources.darkWebp} sizes={sizes} />
           <source type="image/avif" srcset={sources.lightAvif} sizes={sizes} />
           <source type="image/webp" srcset={sources.lightWebp} sizes={sizes} />
-          <img src={fallback.src} width="320" height="330" alt={t.popoverAlt} loading="lazy" decoding="async" />
+          <img
+            src={fallback.src}
+            width={cssWidth}
+            height={cssHeight}
+            alt={t.menuAlt}
+            loading="lazy"
+            decoding="async"
+          />
         </picture>
-        <figcaption>{t.popoverCaption}</figcaption>
+        <figcaption>{t.menuCaption}</figcaption>
       </figure>
     </div>
 
@@ -142,11 +152,11 @@ const fallback = await getImage({ src: light, width: 640, format: 'png' });
     justify-self: center;
     display: grid;
     gap: 1rem;
-    max-width: 320px;
+    max-width: 300px;
   }
 
   .shot img {
-    width: 320px;
+    width: 300px;
     height: auto;
     border-radius: 18px;
     box-shadow: var(--shadow-xl);

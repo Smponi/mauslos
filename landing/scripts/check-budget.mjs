@@ -112,7 +112,6 @@ for (const f of textFiles) {
 // ---------- placeholders ----------
 if (!process.env.PUBLIC_DOWNLOAD_URL) warns.push('PUBLIC_DOWNLOAD_URL unset — download buttons point to #install');
 if (!process.env.SITE_URL) warns.push(`SITE_URL unset — canonical/OG URLs use ${site}`);
-warns.push('Imprint/privacy pages are placeholders (noindex) — fill before a public launch');
 
 console.log(`JS total: ${kb(jsGz)} gzip (${js.length} files) · budget ${kb(BUDGET.jsGz)}`);
 console.table(report);

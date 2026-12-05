@@ -36,13 +36,13 @@ src/
   i18n/index.ts        locales, localized route names
   layouts/Base.astro   head/meta/hreflang/OG, header, footer, page Hint Mode
   components/          one file per section (Hero, Activation, Modes + demos, Pointer, Uses, Principles,
-                       Install, Faq, Closing) + Page/Legal/Changelog shells
+                       Install, Faq, Closing) + Page/Changelog shells
   scripts/             vanilla TS: page-hints, keyboard-echo, grid-, action-, scroll-, pointer-demo
   styles/tokens.css    palette (light = paper, dark = graphite), radii, easing
   styles/base.css      reset, type, keycaps, hint badges, buttons
   data/releases/       release notes — contract with scripts/release/extract-release-notes.sh
   assets/fonts/        Atkinson Hyperlegible Next + Mono (OFL), Latin subset WOFF2
-  assets/shots/        menu-bar popover screenshots (en/de × light/dark), converted at build
+  assets/shots/        menu bar menu screenshots (en/de × light/dark), converted at build
 public/                favicon, apple-touch-icon, og-en.png, og-de.png
 scripts/check-budget.mjs   budget + privacy gate
 scripts/og/og.html         OG image template
@@ -55,12 +55,9 @@ scripts/og/og.html         OG image template
 | Download link | env `PUBLIC_DOWNLOAD_URL` (read in `src/config.ts`) | unset → buttons jump to `#install`, which says the link follows |
 | Source code link | env `PUBLIC_SOURCE_URL` | unset → link hidden |
 | Site URL (canonical, hreflang, OG, sitemap) | env `SITE_URL` (read in `astro.config.mjs`) | `https://mouseless.example` |
-| Imprint (Impressum) | `src/components/Legal.astro`, `src/i18n/*.ts` → `legal` | placeholder text, `noindex` |
-| Privacy policy (Datenschutzerklärung) | same | site/app facts written, hoster + controller details missing, `noindex` |
 
-German law (DDG § 5, GDPR Art. 13) requires name, address and contact in the imprint and the controller + hoster
-in the privacy policy. They are deliberately **not** in the repo; add them at deploy time or in a private commit,
-then drop `noindex` in `Legal.astro` and add the pages to `src/pages/sitemap.xml.ts`.
+The site has no imprint or privacy-policy pages on purpose: Mouseless is a free, non-commercial open-source project,
+and the site sets no cookies, runs no analytics and loads nothing from other origins.
 
 ```bash
 SITE_URL=https://example.org PUBLIC_DOWNLOAD_URL=https://example.org/Mouseless.zip pnpm check
@@ -78,11 +75,15 @@ SITE_URL=https://example.org PUBLIC_DOWNLOAD_URL=https://example.org/Mouseless.z
 
 ## Images
 
-- Popover screenshots: replace the PNGs in `src/assets/shots/` (640 px wide = 2×); AVIF/WebP are generated.
+- Menu bar screenshots: 2× renders from the app's opt-in snapshot test, shown at half size; AVIF/WebP are
+  generated. Regenerate per language (`-testLanguage en|de`) with
+  `TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=<dir> xcodebuild test -scheme mouseless -destination 'platform=macOS'
+  CODE_SIGNING_ALLOWED=NO -only-testing:mouselessTests/SettingsSnapshotTests/testRenderMenuBarMenu` and copy
+  `menubar-active.png` / `menubar-active-dark.png` to `src/assets/shots/menubar-<lang>-{light,dark}.png`.
 - OG images: open `scripts/og/og.html` (and `?lang=de`) in a Chromium at 1200 × 630 and save a screenshot to
   `public/og-en.png` / `og-de.png`, e.g. `chrome --headless --screenshot=og-en.png --window-size=1200,630
   "file://$PWD/scripts/og/og.html"`.
-- Favicons come from the placeholder app icon (`docs/app-icon.md`); regenerate when the real icon lands.
+- Favicons come from the placeholder app icon (`docs/architecture/app-icon.md`); regenerate when the real icon lands.
 
 ## Rules
 

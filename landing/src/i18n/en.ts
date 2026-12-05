@@ -46,7 +46,7 @@ const en = {
       'Labels appear on every clickable control of the app in front. Type one to click it. Tap again to hide them.',
     holdTitle: 'Hold it',
     holdBody:
-      'While it’s held, letter keys stop typing and start doing: <kbd>Y</kbd><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd> move the pointer, <kbd class="k-wide">Space</kbd> clicks, <kbd>E</kbd> right-clicks, <kbd>F</kbd><kbd>G</kbd><kbd>A</kbd><kbd>S</kbd> open the modes. Let go, and your keyboard is a keyboard again.',
+      'While it’s held, letter keys stop typing and start doing: <kbd>H</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> move the pointer, <kbd class="k-wide">Space</kbd> clicks, <kbd>E</kbd> right-clicks, <kbd>F</kbd><kbd>G</kbd><kbd>A</kbd><kbd>S</kbd> open the modes. Let go, and your keyboard is a keyboard again.',
     fine: 'The left ⌥ still types € @ and accents, and shortcuts like ⌘⌥I still reach your apps. No right ⌥? Choose Control + Shift in the setup guide. Keys are physical positions — on a German keyboard, Z sits where Y is shown here.',
     live: 'This drawing listens to your keyboard. Hold the right ⌥ and watch the layer light up.',
     legend: {
@@ -167,7 +167,7 @@ const en = {
     badge: 'JK',
     kicker: 'Pointer',
     title: 'A pointer that moves like it’s yours.',
-    body: 'Hold <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> and the pointer starts slowly, for precise placement, then speeds up the longer you hold. Add <kbd>⇧</kbd> for fine control. It moves in step with your display, so hover effects and tooltips react just as they do for a mouse.',
+    body: 'Hold <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> and the pointer starts slowly, for precise placement, then speeds up the longer you hold. Add <kbd>⇧</kbd> for fine control. It moves in step with your display, so hover effects and tooltips react just as they do for a mouse.',
     stats: [
       ['0.68 s', 'to cross a MacBook display (1,512 pt) when held'],
       ['120 fps', 'on ProMotion — every frame, in step with the screen'],
@@ -262,9 +262,9 @@ const en = {
       '<strong>After an update:</strong> if keys stop working while the switch still shows on, remove Mouseless from the Accessibility list with <kbd>−</kbd> and add it again. Each preview build has a new signature; notarized builds will make this step go away.',
     reqTitle: 'Requirements',
     req: ['macOS 26 Tahoe or later', 'Accessibility permission', 'A keyboard. That’s it.'],
-    popoverAlt:
-      'The Mouseless menu bar popover: status Active, and the shortcuts — Y U I O move, Q click, E right-click, F hints, G grid, S scroll target, A actions.',
-    popoverCaption: 'Lives in the menu bar. Your shortcuts are always one click away.',
+    menuAlt:
+      'The Mouseless menu in the menu bar: status Active, Pause Mouseless, and the shortcuts — H J K L move, Q click, E right-click, F hints, G grid, S scroll target, A actions.',
+    menuCaption: 'Lives in the menu bar. Your shortcuts are always one click away.',
     placeholder: 'Download link coming with the first public build.',
   },
   faq: {
@@ -309,10 +309,9 @@ const en = {
   footer: {
     tagline: 'Made for the Mac, operated without a mouse.',
     changelog: 'Changelog',
-    privacy: 'Privacy',
-    imprint: 'Imprint',
     source: 'Source code',
     noTracking: 'This site uses no cookies, no analytics and no third-party requests.',
+    license: 'Mouseless is free software under the GNU GPL v3.',
   },
   changelog: {
     title: 'Changelog',
@@ -321,19 +320,6 @@ const en = {
     highlights: 'Highlights',
     types: { stable: 'Release', beta: 'Beta', alpha: 'Preview' } as Record<string, string>,
     notesLang: '',
-  },
-  legal: {
-    placeholder:
-      'Placeholder. The legally required details are added before the public launch — they are deliberately not part of the repository yet.',
-    imprintTitle: 'Imprint',
-    privacyTitle: 'Privacy policy',
-    privacyIntro:
-      'The Mouseless app collects no data. This page covers the website. The site sets no cookies, runs no analytics, embeds no third-party content and loads every file — including fonts — from its own server.',
-    hostingTitle: 'Hosting',
-    hostingBody:
-      'Like any web server, the host processes technical connection data (such as IP address and time of request) to deliver the pages. Details about the host and retention follow before launch.',
-    appTitle: 'The app',
-    appBody: 'What the app reads and stores is described in the in-app privacy notes: nothing leaves your Mac.',
   },
   notFound: {
     title: 'Nothing to click here.',

@@ -29,8 +29,8 @@ Honesty rules: pre-1.0, ad-hoc signed, macOS 26+. Say it once, kindly, where it 
 5. **Where you stop reaching.** Six concrete scenes (train/sofa, Xcode, browser, two displays, writing, sore wrists).
 6. **Principles.** Free. Private. Native. Huge words revealed by scroll (motion moment 2), short proof under each.
 7. **Install in a minute.** Three steps incl. the "Open Anyway" Gatekeeper step and the re-grant-after-update note,
-   the real menu-bar popover as screenshot (en/de, light/dark).
-8. **FAQ** (native `<details>`), footer with changelog, privacy, imprint, optional source link.
+   the real menu bar menu as screenshot (en/de, light/dark).
+8. **FAQ** (native `<details>`), footer with changelog, optional source link, license note.
 
 ## Visual direction
 

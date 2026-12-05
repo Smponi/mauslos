@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { type Lang, langs, path, releasePath } from '../i18n';
 import { releases } from '../lib/releases';
 
-// Indexable pages only (legal placeholders are noindex until they are filled in).
+// Indexable pages only (the 404 page is noindex).
 const pages = (lang: Lang): string[] => [
   path('home', lang),
   path('changelog', lang),

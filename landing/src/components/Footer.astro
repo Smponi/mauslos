@@ -18,8 +18,6 @@ const t = dict(lang);
     </div>
     <ul role="list" class="links">
       <li><a href={path('changelog', lang)}>{t.footer.changelog}</a></li>
-      <li><a href={path('privacy', lang)}>{t.footer.privacy}</a></li>
-      <li><a href={path('imprint', lang)}>{t.footer.imprint}</a></li>
       {
         SOURCE_URL && (
           <li>
@@ -28,7 +26,7 @@ const t = dict(lang);
         )
       }
     </ul>
-    <p class="note">{t.footer.noTracking}</p>
+    <p class="note">{t.footer.noTracking} {t.footer.license}</p>
   </div>
 </footer>
 
