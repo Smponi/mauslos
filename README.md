@@ -3,7 +3,7 @@
 **Click, drag and scroll on macOS without touching the mouse.**
 
 [![CI](https://github.com/Smponi/mouseless/actions/workflows/ci.yml/badge.svg)](https://github.com/Smponi/mouseless/actions/workflows/ci.yml)
-[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black.svg)
 ![Swift](https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-orange.svg)
 
@@ -142,5 +142,6 @@ Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see [S
 
 ## License
 
-Mouseless is free software under the [GNU General Public License v3.0](LICENSE). You may use, study, share and modify
-it; if you distribute a modified version, it must stay under the same license.
+Mouseless is free software under the [GNU General Public License, version 3 only](LICENSE)
+(SPDX: `GPL-3.0-only`). You may use, study, share and modify it; if you distribute a modified version, it must stay
+under the same license.

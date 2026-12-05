@@ -46,7 +46,7 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 
 ### Project
 
-- Open-sourced under the GPL-3.0, with contributing guide, code of conduct and security policy.
+- Open-sourced under the GPL-3.0-only, with contributing guide, code of conduct and security policy.
 - Source tree organized by layer and feature; CI runs the same `bin/gate` as local development.
 
 ## [1.0.0] - 2026-05-17

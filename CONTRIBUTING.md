@@ -106,5 +106,5 @@ significant design choice gets a short decision record in [`docs/decisions/`](do
 
 ## License
 
-Mouseless is licensed under the [GNU General Public License v3.0](LICENSE). By contributing, you agree that your
-contribution is licensed under the same terms.
+Mouseless is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). By
+contributing, you agree that your contribution is licensed under the same terms.
