@@ -65,3 +65,6 @@ fastlane/test_output
 
 # pnpm store (must never live in the repo)
 .pnpm-store/
+
+# Personal signing team for local builds (Configs/Local.xcconfig.example)
+Configs/Local.xcconfig
