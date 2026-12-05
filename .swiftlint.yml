@@ -225,7 +225,7 @@ custom_rules:
   hermetic_test_displays:
     name: "Hermetic Test Displays"
     included: "/mouselessTests/"
-    excluded: "/mouselessTests/PerformanceAuditTests"
+    excluded: "/mouselessTests/Performance/"
     regex: 'ScreenGeometry\.current|NSScreen\.(screens|main)\b'
     message: "Gate tests must not read real displays; use ActionModeDesktop.fixture or DisplayGeometry(appKitFrames:)"
     severity: error

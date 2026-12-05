@@ -98,7 +98,8 @@
 --enable markTypes
 --enable organizeDeclarations
 --enable sortImports
---enable wrapConditionalBodies
+--enable wrapIfStatementBodies
+--enable wrapGuardStatementBodies
 --enable wrapEnumCases
 --enable wrapMultilineConditionalAssignment
 --enable wrapSwitchCases
