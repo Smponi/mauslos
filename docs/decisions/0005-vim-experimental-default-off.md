@@ -27,4 +27,4 @@ path, and audit finding COR-01 showed some leader actions are applied twice (del
 ## References
 
 - [vim-mode.md](../vim-mode.md), [secure-focus-monitoring.md](../secure-focus-monitoring.md)
-- `VIM/VIMModeController.swift`, `VIM/VIMTypes.swift`, `mouselessTests/VIMProductPolicyTests.swift`
+- `Features/VIM/VIMModeController.swift`, `Features/VIM/VIMTypes.swift`, `mouselessTests/Features/VIM/VIMProductPolicyTests.swift`

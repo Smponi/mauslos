@@ -262,7 +262,7 @@ Do not mark a budget achieved from unit-test durations or a single harness run.
 - AX observer run-loop sources are added to the **main** run loop in `.defaultMode`; callbacks only emit value
   signals, but delivery pauses while Mouseless's own UI runs a tracking loop.
 - The project remains Swift 5 with default MainActor isolation. A forced Swift 6 complete build currently fails in
-  pre-existing `Core/AccessibilityManager.swift` and test conformances; the Accessibility scanner itself compiles
+  pre-existing `App/AccessibilityManager.swift` and test conformances; the Accessibility scanner itself compiles
   through complete checking without a new unchecked escape hatch.
 - Provisional latency budgets still require repeatable real-application traces.
 

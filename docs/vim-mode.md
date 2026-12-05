@@ -3,8 +3,8 @@
 **Read when:** modifying VIM product policy/defaults, preference migration, runtime ownership, secure-focus
 interception, leader sequences, key routing, Settings warning, or indicator UI.
 
-Key files: `VIM/VIMModeController.swift`, `VIM/SecureFocusMonitor.swift`, `VIM/VIMTypes.swift`,
-`VIM/VIMIndicatorWindow.swift`.
+Key files: `Features/VIM/VIMModeController.swift`, `Features/VIM/SecureFocusMonitor.swift`, `Features/VIM/VIMTypes.swift`,
+`Features/VIM/VIMIndicatorWindow.swift`.
 
 ## Product status and release policy
 

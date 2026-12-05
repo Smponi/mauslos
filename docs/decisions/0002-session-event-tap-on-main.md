@@ -29,6 +29,6 @@ other mouse buttons; mouse events are passed through unchanged and only invalida
 
 ## References
 
-- `Core/EventTapManager.swift`, `Core/EventTapManager+Routing.swift`
+- `Engine/EventTapManager.swift`, `Engine/EventTapManager+Routing.swift`
 - [ARCHITECTURE.md § Threading](../../ARCHITECTURE.md#3-threading-and-isolation)
 - Apple: [Quartz Event Services](https://developer.apple.com/documentation/coregraphics/quartz-event-services)

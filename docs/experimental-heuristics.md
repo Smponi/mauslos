@@ -63,4 +63,4 @@ behavior coherent.
 | `Accessibility/AccessibilityScanner+Traversal.swift` | standard and heuristic candidacy, dedupe |
 | `Accessibility/SystemAccessibilityTransport.swift` | batch value extraction |
 | `Accessibility/AccessibilityScanModels.swift` | immutable configuration and target values |
-| `Core/UserSettings.swift` | persisted opt-in setting |
+| `Settings/UserSettings.swift` | persisted opt-in setting |

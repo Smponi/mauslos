@@ -6,8 +6,8 @@
 Key files:
 
 - `Accessibility/AccessibilityScanner+Traversal.swift` — common scoped detection;
-- `ScrollMode/ScrollModeController.swift` — state and target lifecycle;
-- `ScrollMode/ScrollHighlightOverlay.swift` — selected-area highlight.
+- `Features/Scroll/ScrollModeController.swift` — state and target lifecycle;
+- `Features/Scroll/ScrollHighlightOverlay.swift` — selected-area highlight.
 
 ## State machine
 

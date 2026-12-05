@@ -77,7 +77,7 @@ click. Hint, Grid and Action share one click policy (ADR 0009): move (a real `mo
 The Action overlay is a nonactivating `NSPanel` that becomes key, never main, without activating Mouseless. Its native
 `NSTextField` owns query editing; the event tap passes keyboard events through. The hosting view accepts the first mouse
 click. The target application is captured before showing the panel and remains active; dismissal releases keyboard
-focus before execution. See [native input](../mouseless/ActionMode/ActionMode.md#native-text-input).
+focus before execution. See [native input](action-mode.md#native-text-input).
 
 A rendered result's click closure captures its immutable item and query. At execution it resolves the item's current
 index and uses the normal validated selection path. It never carries a positional index across streamed updates.

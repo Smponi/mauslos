@@ -71,7 +71,7 @@ of *bound* keys are taken by design (left ⌥ types them).
 - VIM exit block copied four times in `EventTapManager+Modes`.
 - `UserSettings`: `ObservableObject` + `@AppStorage` + JSON + notifications ([ADR 0007](../decisions/0007-settings-persistence.md));
   `UserSettings.shared` / `MouseController.shared` used despite DI.
-- Swift 5 language mode; per the earlier audits, Swift 6 complete checking fails in `Core/AccessibilityManager.swift`
+- Swift 5 language mode; per the earlier audits, Swift 6 complete checking fails in `App/AccessibilityManager.swift`
   and some test conformances (not re-run for these docs).
 - German comments/strings in code (`MouseController`, `UserSettings`).
 - `EventTapMainRelay` is `@unchecked Sendable` with a `@MainActor weak var` (pattern kept from the invalidation relay).

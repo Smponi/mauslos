@@ -44,7 +44,7 @@ Language: evergreen docs are English; reviews and the 1.0 work packages are Germ
 | [ax-visible-traversal.md](ax-visible-traversal.md) | `AXVisibleChildren` handling; includes 2026-09-06 measurements | current |
 | [hint-preparation-and-action-streaming.md](hint-preparation-and-action-streaming.md) | Hint activation, idle preparation, target authority, Action streaming | current |
 | [hint-rendering.md](hint-rendering.md) | Hint/Action overlay drawing; measurements | current |
-| [../mouseless/ActionMode/ActionMode.md](../mouseless/ActionMode/ActionMode.md) | Action Mode flow, keyboard, native text input | current |
+| [action-mode.md](action-mode.md) | Action Mode flow, keyboard, native text input | current |
 | [action-search-pipeline.md](action-search-pipeline.md) | Action fuzzy search, ranking, query generations | current |
 | [scroll-mode.md](scroll-mode.md) | Scroll Mode detection, validation, keys, sign convention | current |
 | [grid-layout-cache.md](grid-layout-cache.md) | Grid geometry cache | current |

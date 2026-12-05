@@ -16,7 +16,7 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
 
 ## Decision
 
-1. **Pure router.** `InputRouter` (`Core/Input/InputRouter.swift`) is a nonisolated value state machine: mode,
+1. **Pure router.** `InputRouter` (`Input/InputRouter.swift`) is a nonisolated value state machine: mode,
    mode generation, `consumedKeyDowns`, `ActivationGestureDetector`, precision ⇧. It reads only a `RoutingSnapshot`
    of the settings (activation set + policy, tap threshold, mode switches, key map, click-config keys) and returns
    consume/pass plus effects. Same pipeline order as before: paired key-up/auto-repeat → activation tap → [VIM] →
@@ -87,8 +87,8 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
 
 ## References
 
-- `Core/Input/` (router, core, queue, context, host, thread, instrumentation), `Core/EventTapManager+Effects.swift`,
-  `+ModeKeys`, `+Hosting`, `+Routing` (main path), `HintMode/HintPreparationController.swift`
+- `Input/` (router, core, queue, context, host, thread, instrumentation), `Engine/EventTapManager+Effects.swift`,
+  `+ModeKeys`, `+Hosting`, `+Routing` (main path), `Features/Hint/HintPreparationController.swift`
 - [ARCHITECTURE.md § Threading](../../ARCHITECTURE.md#3-threading-and-isolation), [Paket 06](../release-1.0/06-event-tap-threading.md)
 - Apple: [Quartz Event Services](https://developer.apple.com/documentation/coregraphics/quartz-event-services),
   [CFRunLoop](https://developer.apple.com/documentation/corefoundation/cfrunloop)

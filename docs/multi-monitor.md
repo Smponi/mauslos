@@ -4,10 +4,10 @@
 > AX/UI coordinates into on-screen UI. The coordinate rules themselves:
 > [engineering/coordinate-systems.md](engineering/coordinate-systems.md).
 
-Key files: `Core/GlobalGeometry.swift`, `Core/DisplayGeometry.swift`, `Core/ScreenGeometry.swift`,
-`Core/MouseController.swift`, `Core/EventTapManager+Displays.swift`, `UI/DisplayOverlayPool.swift`,
-`HintMode/HintOverlayWindow.swift`, `GridMode/GridModeController.swift`, `GridMode/GridTypes.swift`,
-`ScrollMode/ScrollHighlightOverlay.swift`.
+Key files: `Geometry/GlobalGeometry.swift`, `Geometry/DisplayGeometry.swift`, `Geometry/ScreenGeometry.swift`,
+`Pointer/MouseController.swift`, `Engine/EventTapManager+Displays.swift`, `UI/Overlays/DisplayOverlayPool.swift`,
+`Features/Hint/HintOverlayWindow.swift`, `Features/Grid/GridModeController.swift`, `Features/Grid/GridTypes.swift`,
+`Features/Scroll/ScrollHighlightOverlay.swift`.
 
 ## Behavior
 

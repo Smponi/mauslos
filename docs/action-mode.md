@@ -77,7 +77,7 @@ Per-keystroke protections:
 - cached lowercase hint codes;
 - linear attributed-string highlighting.
 
-Search pipeline contract: [action-search-pipeline.md](../../docs/action-search-pipeline.md).
+Search pipeline contract: [action-search-pipeline.md](action-search-pipeline.md).
 
 ## Keyboard
 
@@ -114,7 +114,7 @@ pasteboard), selection and marked-text preservation, Return/Shift+Return executi
 focus and app switches cancelling, and event-tap passthrough. Gate tests never take real focus: the controller gets an
 `ActionModeDesktop` (screen frame, displays, `OverlayPresenting`) and app switches through its workspace; tests use
 `ActionModeDesktop.fixture`. Real key focus, AppKit's undo notifications and the general pasteboard are checked by the
-opt-in `ActionPanelFocusIntegrationTests` ([testing guide](../../docs/engineering/testing.md)).
+opt-in `ActionPanelFocusIntegrationTests` ([testing guide](engineering/testing.md)).
 
 AppKit contracts: [nonactivating panels](https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel)
 and [text command delegation](https://developer.apple.com/documentation/appkit/nscontroltexteditingdelegate/control(_:textview:docommandby:)).
@@ -132,4 +132,4 @@ and [text command delegation](https://developer.apple.com/documentation/appkit/n
 | `ActionItem.swift` | value models |
 | `ActionOverlayWindow.swift` / `ActionOverlayView.swift` | palette UI and keyboard focus |
 | `ActionSearchField.swift` | native editing and palette command delegation |
-| `../Accessibility/AccessibilityScanner+Menu.swift` | confined menu traversal |
+| `Accessibility/AccessibilityScanner+Menu.swift` | confined menu traversal |

@@ -56,7 +56,7 @@ swiftformat .                # fix formatting
   re-sign drops it, see [ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
 - Bundle id `com.phil.mouseless`, product `mouseless.app`, version fixed `1.0 (1)` (`MARKETING_VERSION`,
   `CURRENT_PROJECT_VERSION`).
-- `Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, recorder; most Settings strings English-only.
+- `Resources/Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, recorder; most Settings strings English-only.
 - No third-party dependencies. No Sparkle, no SwiftData, no networking code.
 
 ## Event flow (one key press)
@@ -64,7 +64,7 @@ swiftformat .                # fix formatting
 ```
 Tap thread com.phil.mouseless.event-tap (own CFRunLoop, .userInteractive)            ADR 0011, docs/engineering/input-pipeline.md
   keyboard CGEventTap (.cgSessionEventTap, .headInsertEventTap, .defaultTap; keys + flags only)
-  → EventTapContext → KeyInput (from CGEvent fields) → InputRoutingCore (Mutex<InputRouter>)   Core/Input/
+  → EventTapContext → KeyInput (from CGEvent fields) → InputRoutingCore (Mutex<InputRouter>)   Input/
      0. tapDisabledByTimeout/UserInput → re-enable; timeout also ends the interaction; pass
      1. key-up / auto-repeat of a key-down the command layer consumed → consume
      1b. click echo armed (after a Grid click): Space inside the double-click interval → consume + `.clickEcho`;
@@ -87,45 +87,43 @@ Details + diagrams: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Module map
 
-Paths relative to `mouseless/`. ★ = read first.
+Paths relative to `mouseless/`; `mouselessTests/` mirrors the tree. ★ = read first. Layering and folder rationale:
+[ARCHITECTURE.md § Project layout](ARCHITECTURE.md#15-project-layout).
 
 | Area | File | Role |
 |---|---|---|
-| App | `mouselessApp.swift` | `@main MouselessMain`: `MouselessApp` (+ `AppDelegate`) or inert `TestHostApp` |
+| App | `App/MouselessApp.swift` | `@main MouselessMain`: `MouselessApp` (+ `AppDelegate`) or inert `TestHostApp` |
 | | `App/LaunchContext.swift` | app vs test host (decided once); `UserDefaults.mouseless` = the only settings store |
-| | ★ `AppDelegate.swift` | menu bar, permission observer, sleep observer, setup guide, owns `MouselessRuntime` |
+| | ★ `App/AppDelegate.swift` | menu bar, permission observer, sleep observer, setup guide, owns `MouselessRuntime` |
 | | ★ `App/MouselessRuntime.swift` | runtime state machine: transactional start, quiesce, drain, failed state |
 | | `App/MouselessRuntimePresentation.swift` | debug overlay + VIM indicator while running |
 | | `App/PermissionFlow.swift` | relaunch-free permission state machine (`PermissionStage`) |
 | | `App/Notifications.swift` | `Notification.Name`s: settings changes, VIM state, `hintTargetSelected` |
 | | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window (built on open, frame + last page in `.mouseless`); `SMAppService` login item |
-| Core | ★ `Core/Input/InputRouter.swift`, `InputRoutingTypes.swift` | **pure** consume/pass state machine (mode, generation, pairing, tap gesture) on a `RoutingSnapshot`; effects as values |
-| | ★ `Core/Input/InputRoutingCore.swift` | `Mutex` boundary + `InputEffectQueue` (FIFO to main, one hop per burst) |
-| | `Core/Input/EventTapContext.swift`, `EventTapHost.swift`, `EventTapThread.swift` | C callbacks, tap pair (keyboard filter + mouse listen-only), `EventTapFactory` seam, tap thread |
-| | `Core/Input/InputPipelineInstrumentation.swift` | signposts: tap-callback interval, effect latency, slow-callback warning |
-| | ★ `Core/EventTapManager.swift` (+`Effects`, `+ModeKeys`, `+Hosting`, `+Routing`, `+Activation`, `+Modes`, `+Actions`, `+Delegates`) | main side: tap lifecycle, effect application, router sync, main-hosted path (VIM), mode entry/exit, delegate glue |
-| | `Core/EventTapManager+Drag.swift`, `Core/DragGesture.swift` | keyboard drag: pick source → pick target (`DragPick`), pure `DragGesturePlayer` (hover, press, lift, eased path, dwell, release) on its own display clock; Toggle Drag; aborts return to the source |
-| | ★ `Core/ActivationModifiers.swift` | `ActivationModifierSet` (keys + `ModifierSide`), `ActivationMatchPolicy`, entry/in-layer rules |
-| | `Core/ActivationGestureDetector.swift` | pure tap-vs-hold state machine; `KeyCodeSet` (allocation-free key pairing) |
-| | `Core/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`: click state 1 + deltas like hardware) |
-| | `Core/MouseController.swift` | posts `mouseMoved`, clicks, scroll via `MouseEventPosting`; tracks last posted position |
-| | ★ `Core/EventTapManager+Motion.swift` | display-clock motion loop: key vectors → models → pointer/scroll; precision ⇧; hover-then-click |
-| | `Core/PointerMotionModel.swift` | pure pt/s ramp + scroll px/s model (closed-form integral, frame-rate independent); `PointerSpeed` |
-| | `Core/MouseEvents.swift` | `MouseClick` (the one click engine), `ClickPolicy`, synthetic event values, `SystemMouseEventPoster` |
-| | `Core/FrameDriver.swift` | `FrameDriving`; `DisplayLinkFrameDriver` (`NSScreen.displayLink`, runs only while keys are held) |
-| | `Core/MouseAction.swift` | `MouseAction`, `ModifierKey`, `MouseButton`, `ClickActionConfig`, `ModeClickConfig` |
-| | `Core/KeyMapEditor.swift`, `Core/KeyBindingAdvisor.swift` | pure key-map edits (multi-key, conflicts, reset); binding warnings |
-| | ★ `Core/UserSettings.swift` | `ObservableObject` settings singleton (`@AppStorage` + JSON blobs) |
-| | `Core/SettingsMigration.swift` | versioned one-time defaults migration (v1–v4; v4: Y U I O movement → H J K L), runs inside `UserSettings.init` — never log there |
-| | ★ `Core/GlobalGeometry.swift` | `GlobalPoint`/`GlobalRect` (CG/AX, top-left) vs `AppKitPoint`/`AppKitRect` — the space is the type |
-| | ★ `Core/DisplayGeometry.swift` | pure display snapshot: the **only** global↔AppKit conversion, clamp, edge-aware `step`, per-display rects |
-| | `Core/ScreenGeometry.swift` | live `NSScreen` access: cached `current` snapshot (rebuilt on display change), display under cursor |
-| | `Core/EventTapManager+Displays.swift` | display-change observer: cancels an active mode on plug/unplug/resolution |
-| | `Core/AccessibilityManager.swift` | `AXIsProcessTrusted`, prompts, Settings deep links, translocation check |
-| | `Core/KeyboardLayout.swift`, `Core/KeyCodeHelper.swift` | injectable layout (UCKeyTranslate ± modifiers), live layout monitor, key labels |
-| | `Core/SystemKeyboardLayout.swift` | Grid's physical key rows + characters |
-| | `Core/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
-| | `Core/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling`, `OverlayPresenting` … |
+| | `App/AccessibilityManager.swift` | `AXIsProcessTrusted`, prompts, Settings deep links, translocation check |
+| Input | ★ `Input/InputRouter.swift`, `InputRoutingTypes.swift` | **pure** consume/pass state machine (mode, generation, pairing, tap gesture) on a `RoutingSnapshot`; effects as values |
+| | ★ `Input/InputRoutingCore.swift` | `Mutex` boundary + `InputEffectQueue` (FIFO to main, one hop per burst) |
+| | `Input/EventTapContext.swift`, `EventTapHost.swift`, `EventTapThread.swift` | C callbacks, tap pair (keyboard filter + mouse listen-only), `EventTapFactory` seam, tap thread |
+| | `Input/InputPipelineInstrumentation.swift` | signposts: tap-callback interval, effect latency, slow-callback warning |
+| | ★ `Input/ActivationModifiers.swift` | `ActivationModifierSet` (keys + `ModifierSide`), `ActivationMatchPolicy`, entry/in-layer rules |
+| | `Input/ActivationGestureDetector.swift` | pure tap-vs-hold state machine; `KeyCodeSet` (allocation-free key pairing) |
+| Engine | ★ `Engine/EventTapManager.swift` (+`Effects`, `+ModeKeys`, `+Hosting`, `+Routing`, `+Activation`, `+Modes`, `+Actions`, `+Delegates`) | main side: tap lifecycle, effect application, router sync, main-hosted path (VIM), mode entry/exit, delegate glue |
+| | ★ `Engine/EventTapManager+Motion.swift` | display-clock motion loop: key vectors → models → pointer/scroll; precision ⇧; hover-then-click |
+| | `Engine/EventTapManager+Displays.swift` | display-change observer: cancels an active mode on plug/unplug/resolution |
+| Pointer | `Pointer/InteractionSession.swift` | **sole** owner of synthesized drag state (`SystemDragEventPoster`: click state 1 + deltas like hardware) |
+| | `Pointer/MouseController.swift` | posts `mouseMoved`, clicks, scroll via `MouseEventPosting`; tracks last posted position |
+| | `Pointer/PointerMotionModel.swift` | pure pt/s ramp + scroll px/s model (closed-form integral, frame-rate independent); `PointerSpeed` |
+| | `Pointer/MouseEvents.swift` | `MouseClick` (the one click engine), `ClickPolicy`, synthetic event values, `SystemMouseEventPoster` |
+| | `Pointer/FrameDriver.swift` | `FrameDriving`; `DisplayLinkFrameDriver` (`NSScreen.displayLink`, runs only while keys are held) |
+| | `Pointer/MouseAction.swift` | `MouseAction`, `ModifierKey`, `MouseButton`, `ClickActionConfig`, `ModeClickConfig` |
+| Geometry | ★ `Geometry/GlobalGeometry.swift` | `GlobalPoint`/`GlobalRect` (CG/AX, top-left) vs `AppKitPoint`/`AppKitRect` — the space is the type |
+| | ★ `Geometry/DisplayGeometry.swift` | pure display snapshot: the **only** global↔AppKit conversion, clamp, edge-aware `step`, per-display rects |
+| | `Geometry/ScreenGeometry.swift` | live `NSScreen` access: cached `current` snapshot (rebuilt on display change), display under cursor |
+| Keyboard | `Keyboard/KeyMapEditor.swift`, `Keyboard/KeyBindingAdvisor.swift` | pure key-map edits (multi-key, conflicts, reset); binding warnings |
+| | `Keyboard/KeyboardLayout.swift`, `Keyboard/KeyCodeHelper.swift` | injectable layout (UCKeyTranslate ± modifiers), live layout monitor, key labels |
+| | `Keyboard/SystemKeyboardLayout.swift` | Grid's physical key rows + characters |
+| Settings | ★ `Settings/UserSettings.swift` | `ObservableObject` settings singleton (`@AppStorage` + JSON blobs) |
+| | `Settings/SettingsMigration.swift` | versioned one-time defaults migration (v1–v4; v4: Y U I O movement → H J K L), runs inside `UserSettings.init` — never log there |
 | Accessibility | ★ `Accessibility/AccessibilityScanner.swift` (+`Traversal`, `+Menu`, `+TargetResolution`, `+Preparation`) | `actor` on custom serial executor; all AX IPC |
 | | `Accessibility/AccessibilityTransport.swift` | transport protocol (test seam) |
 | | `Accessibility/SystemAccessibilityTransport.swift` | real AX calls, batch reads, 0.1 s timeout per handle, Electron flags |
@@ -137,38 +135,41 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Accessibility/ChromiumRuntime.swift` | Chromium/Electron detection from the app bundle → scanner fast paths in web content |
 | | `Accessibility/AccessibilityScanStream.swift`, `PreparedHintScan.swift` | streaming snapshots; prepared-hint ticket |
 | | `Accessibility/AccessibilityScanInstrumentation.swift` | signposts + count-only logs |
-| HintMode | ★ `HintMode/HintModeDelegate.swift` | `HintModeController` + `HintModeDelegate` |
-| | `HintMode/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, coalesced 250 ms quiet period (`PreparationActivity`: tap input + AX content), epochs; monitor = app/wake/Space/screen only (keys come via the tap) |
-| | `HintMode/HintPreparationChangeInbox.swift` | AX notification coalescing: content one hop per burst, context one hop per main turn (never swallowed) |
-| | `HintMode/HintOverlayWindow.swift`, `HintOverlayDrawingView.swift`, `HintBadgeDrawing.swift` | AppKit/CoreText overlay (shared with Action) |
-| | `HintMode/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
-| | `HintMode/HintActivationInstrumentation.swift` | activation signposts |
-| GridMode | `GridMode/GridModeController.swift`, `GridTypes.swift` | column → cell → sub-cell state machine, geometry; `GridClickIntent`/`GridModifierRules`/`GridCommit`; 450 ms hesitation → intent strip |
-| | `GridMode/GridOverlayWindow.swift`, `GridOverlayDrawingView.swift`, `GridKeycapDrawing.swift`, `GridIntentStripView.swift`, `GridOverlayModel.swift`, `GridLayoutCache.swift` | AppKit/CoreText overlay: progressive steps (column keycaps → lane → cell + dots), aim ring layer, intent strip; one accent (`systemOrange`); MainActor layout cache |
-| ActionMode | `ActionMode/ActionModeController.swift` | palette lifecycle, streaming commit, execution |
-| | `ActionMode/LatestActionSearchCoordinator.swift`, `ActionSearchWorker.swift`, `ActionSearchRanking.swift` | off-main fuzzy search |
-| | `ActionMode/ActionOverlayWindow.swift`, `ActionOverlayView.swift`, `ActionSearchField.swift` | nonactivating `NSPanel`, native `NSTextField` |
-| | `ActionMode/ActionScanner.swift`, `ActionItem.swift` | pure snapshot → item mapper; values. Contract: `ActionMode/ActionMode.md` |
-| ScrollMode | `ScrollMode/ScrollModeController.swift`, `ScrollHighlightOverlay.swift` | area scan → validate → scroll; highlight |
-| VIM | `VIM/VIMModeController.swift`, `VIMTypes.swift`, `VIMModeControlling.swift` | experimental state machine, config types |
-| | `VIM/SecureFocusMonitor.swift`, `SecureFocusStateStore.swift`, `SecureFocusObservationCallback.swift` | fail-closed secure-field detection |
-| | `VIM/VIMIndicatorWindow.swift`, `VIMIndicatorView.swift` | mode pill |
+| Features/Hint | ★ `Features/Hint/HintModeDelegate.swift` | `HintModeController` + `HintModeDelegate` |
+| | `Features/Hint/HintPreparationController.swift`, `HintPreparationMonitor.swift` | idle pre-scan, coalesced 250 ms quiet period (`PreparationActivity`: tap input + AX content), epochs; monitor = app/wake/Space/screen only (keys come via the tap) |
+| | `Features/Hint/HintPreparationChangeInbox.swift` | AX notification coalescing: content one hop per burst, context one hop per main turn (never swallowed) |
+| | `Features/Hint/HintOverlayWindow.swift`, `HintOverlayDrawingView.swift`, `HintBadgeDrawing.swift` | AppKit/CoreText overlay (shared with Action) |
+| | `Features/Hint/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
+| | `Features/Hint/HintActivationInstrumentation.swift` | activation signposts |
+| Features/Grid | `Features/Grid/GridModeController.swift`, `GridTypes.swift` | column → cell → sub-cell state machine, geometry; `GridClickIntent`/`GridModifierRules`/`GridCommit`; 450 ms hesitation → intent strip |
+| | `Features/Grid/GridOverlayWindow.swift`, `GridOverlayDrawingView.swift`, `GridKeycapDrawing.swift`, `GridIntentStripView.swift`, `GridOverlayModel.swift`, `GridLayoutCache.swift` | AppKit/CoreText overlay: progressive steps (column keycaps → lane → cell + dots), aim ring layer, intent strip; one accent (`systemOrange`); MainActor layout cache |
+| | `Features/Grid/ClickEchoFeedback.swift`, `Engine/EventTapManager+ClickEcho.swift` | Grid commit click + click echo: cell folds into a ring, "␣ Double-click" countdown (`ClickEchoPresenting`) |
+| Features/Action | `Features/Action/ActionModeController.swift` | palette lifecycle, streaming commit, execution |
+| | `Features/Action/LatestActionSearchCoordinator.swift`, `ActionSearchWorker.swift`, `ActionSearchRanking.swift` | off-main fuzzy search |
+| | `Features/Action/ActionOverlayWindow.swift`, `ActionOverlayView.swift`, `ActionSearchField.swift` | nonactivating `NSPanel`, native `NSTextField` |
+| | `Features/Action/ActionScanner.swift`, `ActionItem.swift` | pure snapshot → item mapper; values. Contract: [docs/action-mode.md](docs/action-mode.md) |
+| Features/Scroll | `Features/Scroll/ScrollModeController.swift`, `ScrollHighlightOverlay.swift` | area scan → validate → scroll; highlight |
+| Features/Drag | `Engine/EventTapManager+Drag.swift`, `Features/Drag/DragGesture.swift` | keyboard drag: pick source → pick target (`DragPick`), pure `DragGesturePlayer` (hover, press, lift, eased path, dwell, release) on its own display clock; Toggle Drag; aborts return to the source |
+| | `Features/Drag/DragFeedback.swift` | drag guidance: HUD line per step + pulsing ring on the picked source (`DragFeedbackPresenting`) |
+| Features/VIM | `Features/VIM/VIMModeController.swift`, `VIMTypes.swift`, `VIMModeControlling.swift` | experimental state machine, config types |
+| | `Features/VIM/SecureFocusMonitor.swift`, `SecureFocusStateStore.swift`, `SecureFocusObservationCallback.swift` | fail-closed secure-field detection |
+| | `Features/VIM/VIMIndicatorWindow.swift`, `VIMIndicatorView.swift` | mode pill |
 | UI | `UI/Onboarding/*` | setup guide: Welcome → Accessibility → Activation Keys → Practice → Done |
 | | ★ `UI/MenuBar/MenuBarMenuController.swift`, `MenuBarMenuContent.swift`, `MenuBarMenuViews.swift` | status item `NSMenu`: entries as values → native items act, SwiftUI rows only display; built on open, updated while open, released on close (ADR 0013) |
 | | `UI/MenuBar/MouselessStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNotice+Copy.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, menu, Settings; status = symbol + text; v2 notice copy + launch HUD |
-| | `UI/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
-| | `UI/DragFeedback.swift` | drag guidance: HUD line per step + pulsing ring on the picked source (`DragFeedbackPresenting`) |
-| | `UI/ClickEchoFeedback.swift`, `Core/EventTapManager+ClickEcho.swift` | Grid commit click + click echo: cell folds into a ring, "␣ Double-click" countdown (`ClickEchoPresenting`) |
+| | `UI/Overlays/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
 | | ★ `UI/Settings/SettingsStore.swift` | `@Observable` read/write facade over `UserSettings`; views observe only what they read; restore defaults |
 | | `UI/Settings/SettingsRootView.swift`, `SettingsSection.swift`, `SettingsSearch.swift`, `SettingsComponents.swift` | sidebar (`NavigationSplitView`), page model, search over `SettingID`, page header/anchors |
 | | `UI/Settings/Pages/*.swift`, `HintKeyboardPickerView.swift` | one file per page (General … VIM); previews reuse `HintBadgeDrawing`, `PointerMotionProfile` |
-| | `UI/KeyRecorder.swift`, `KeyCaptureField.swift`, `ActivationShortcutRecorder.swift` | key-binding rows (conflict + reset dialogs); VIM leader capture; activation recorder |
+| | `UI/Keys/KeyRecorder.swift`, `KeyCaptureField.swift`, `ActivationShortcutRecorder.swift` | key-binding rows (conflict + reset dialogs); VIM leader capture; activation recorder |
 | | `UI/UIInstrumentation.swift` | signposts `Popover Open` / `Settings Open` / `Settings Section` |
-| | `UI/StatusOverlay.swift` | debug overlay (default off) |
+| | `UI/Overlays/StatusOverlay.swift` | debug overlay (default off) |
+| Support | `Support/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
+| | `Support/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling`, `OverlayPresenting` … |
 
 Tests: `mouselessTests/` (73 Swift files, 514 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
-AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
+AX fixtures in `mouselessTests/TestSupport/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
 `bin/gate`, `bin/install-tools`, `bin/select-xcode`, `bin/xcresult-summary`, `bin/check-doc-refs`,
 `scripts/generate-placeholder-icon.swift`, `scripts/release/*.sh`.

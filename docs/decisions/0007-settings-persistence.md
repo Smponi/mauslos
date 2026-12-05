@@ -10,7 +10,7 @@ paths (cursor speed per tick). Structured values (key map, click configs, VIM co
 ## Decision
 
 - `class UserSettings: ObservableObject, SettingsProviding`, singleton `UserSettings.shared`, in
-  `Core/UserSettings.swift`.
+  `Settings/UserSettings.swift`.
 - Scalars: `@AppStorage` properties in `UserDefaults.standard`.
 - Structured: `@Published` properties mirrored to JSON `Data` (`keyMapping`, `modeClickConfigData`,
   `vimModeConfigData` via `VIMModeConfigStoring`), written by explicit `update…`/`save…` methods.
@@ -31,5 +31,5 @@ paths (cursor speed per tick). Structured values (key map, click configs, VIM co
 
 ## References
 
-- `Core/UserSettings.swift`, `Core/SettingsMigration.swift`, `Core/Protocols/SettingsProviding.swift`, `App/Notifications.swift`
+- `Settings/UserSettings.swift`, `Settings/SettingsMigration.swift`, `Support/Protocols/SettingsProviding.swift`, `App/Notifications.swift`
 - [ARCHITECTURE.md § Settings](../../ARCHITECTURE.md#9-settings)

@@ -3,7 +3,7 @@
 
 Checks every tracked Markdown file (outside excluded trees) for:
   1. relative Markdown links  [text](path) / [text](path#anchor) / [text](#anchor)
-  2. repository paths written as code or prose, e.g. `mouseless/Core/EventTapManager.swift`
+  2. repository paths written as code or prose, e.g. `mouseless/Engine/EventTapManager.swift`
   3. bare Swift file names, e.g. `HintPreparationController.swift`
 
 Historical snapshots (reviews, release work packages, archive) are pinned to an older commit; they are skipped

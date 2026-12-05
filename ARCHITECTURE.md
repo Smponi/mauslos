@@ -47,8 +47,8 @@ flowchart LR
     US -.read live.-> ETM & Modes & MC
 ```
 
-**Code tour order:** `AppDelegate.swift` → `App/MouselessRuntime.swift` → `Core/EventTapManager.swift` →
-`Core/Input/InputRouter.swift` → `Core/EventTapManager+Effects.swift` → `HintMode/HintModeDelegate.swift` → `Accessibility/AccessibilityScanner.swift`
+**Code tour order:** `App/AppDelegate.swift` → `App/MouselessRuntime.swift` → `Engine/EventTapManager.swift` →
+`Input/InputRouter.swift` → `Engine/EventTapManager+Effects.swift` → `Features/Hint/HintModeDelegate.swift` → `Accessibility/AccessibilityScanner.swift`
 → `Accessibility/AccessibilityScanner+TargetResolution.swift`.
 
 ## 3. Threading and isolation
@@ -121,7 +121,7 @@ C callback or the tap thread is a lock-protected value, never a live object.
 
 ## 4. Event routing
 
-`InputRouter.route` (`Core/Input/InputRouter.swift`, on the tap thread) is a fixed pipeline. The first stage that
+`InputRouter.route` (`Input/InputRouter.swift`, on the tap thread) is a fixed pipeline. The first stage that
 decides wins; every stage changes router state at once and queues effects for main
 (`EventTapManager+Effects`/`+ModeKeys`). The main-hosted path (VIM on, tests) is `EventTapManager.handleEvent`:
 same router, VIM between prefix and suffix, effects drained before it returns.
@@ -153,7 +153,7 @@ flowchart TD
 Things that surprise newcomers:
 
 - **The command layer is a state with two rules** ([ADR 0008](docs/decisions/0008-activation-model.md),
-  `Core/EventTapManager+Activation.swift`). From `.inactive`, `ActivationModifierSet.allowsEntry` opens it: under the
+  `Engine/EventTapManager+Activation.swift`). From `.inactive`, `ActivationModifierSet.allowsEntry` opens it: under the
   default `exact` policy only the configured ⇧⌃⌥⌘ may be held (Caps Lock, Fn, numeric pad ignored), on the configured
   side (default **right ⌥**, checked via `NX_DEVICE*` bits). In `.command`, `allowsStaying` keeps it open while an
   extra ⇧ is added (precision, Paket 05) and closes it — stopping motion — when ⌘, ⌃, a foreign ⌥ or the other side
@@ -306,7 +306,7 @@ retained nodes and falls back to discovery on any mismatch.
 
 Action Mode streams instead: it shows the palette immediately and receives cumulative snapshots (first target, then
 every 32 targets or 40 ms) via `scanUpdates`. Screen results execute as `.validate` + synthesized click; menu
-results use `AXPress`/`AXShowMenu` ([ActionMode.md](mouseless/ActionMode/ActionMode.md)).
+results use `AXPress`/`AXShowMenu` ([Action Mode contract](docs/action-mode.md)).
 
 ### 5.5 Electron/Chromium
 
@@ -364,7 +364,7 @@ Two systems, one bug class. Guide: [docs/engineering/coordinate-systems.md](docs
 | Global "CG/AX" | top-left of primary display | down | `GlobalPoint`/`GlobalRect`: `CGEvent.location`, posted events, AX frames, `ScanRequest.desktop` |
 | AppKit | bottom-left of primary display | up | `AppKitPoint`/`AppKitRect`: `NSScreen.frame`, `NSEvent.mouseLocation`, `NSWindow.frame` |
 
-The space is part of the type (`Core/GlobalGeometry.swift`); `DisplayGeometry` is the only converter and holds the
+The space is part of the type (`Geometry/GlobalGeometry.swift`); `DisplayGeometry` is the only converter and holds the
 pure display rules: `clamp` (absolute targets → nearest display), `step` (relative movement crosses shared edges and
 corners, slides along edges that border nothing), `localRects` (overlay content per display).
 `ScreenGeometry.current` caches the snapshot until `didChangeScreenParametersNotification`.
@@ -377,7 +377,7 @@ overlays use one window per display (`DisplayOverlayPool`). A display change can
 Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-motion.md); curve and measurements:
 [pointer-motion.md](docs/engineering/pointer-motion.md).
 
-- **Movement** (`Core/EventTapManager+Motion.swift`, `Core/PointerMotionModel.swift`): key down stores a unit vector
+- **Movement** (`Engine/EventTapManager+Motion.swift`, `Pointer/PointerMotionModel.swift`): key down stores a unit vector
   per key code and starts `DisplayLinkFrameDriver` on the display under the pointer; the last key-up stops it (no
   idle wakeups). Each frame sums the vectors, normalizes them, and `PointerMotionModel` turns the elapsed time into
   points: 0.4× "Pointer speed" (default 1,250 pt/s) for 120 ms, then an exponential approach to 4×; ⇧ held = 0.1×
@@ -385,7 +385,7 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   the same path; `dt` is capped at 50 ms. A settings snapshot is taken per hold. Steps go through
   `DisplayGeometry.step`; the clock follows the pointer to another display's link. `MouseController` posts
   `.mouseMoved` (hover, tooltips), or `InteractionSession.updateDrag` posts `.leftMouseDragged` during a drag.
-- **Clicks** (`Core/MouseEvents.swift`): one engine, `MouseClick(button, count, modifiers)` → down/up pairs with click
+- **Clicks** (`Pointer/MouseEvents.swift`): one engine, `MouseClick(button, count, modifiers)` → down/up pairs with click
   state 1…count, posted as one batch. Hint, Grid and Action move first and click after `ClickPolicy.hoverLead`
   (20 ms) so hover handlers see the pointer; command-layer clicks happen in place.
 - **Scroll:** pixel-unit `CGEvent(scrollWheelEvent2Source:)` per frame from `ScrollMotionModel`: `scrollSpeed × 125`
@@ -400,7 +400,7 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
 
 ## 9. Settings
 
-`Core/UserSettings.swift` — `class UserSettings: ObservableObject, SettingsProviding`, singleton `UserSettings.shared`.
+`Settings/UserSettings.swift` — `class UserSettings: ObservableObject, SettingsProviding`, singleton `UserSettings.shared`.
 
 - **Persistence:** scalar settings are `@AppStorage(…, store: .mouseless)` properties. `UserDefaults.mouseless` is
   `.standard` (domain `com.phil.mouseless`) in the app and a private suite in the test host (`App/LaunchContext.swift`,
@@ -449,7 +449,7 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
 - **Settings window** (`App/SettingsWindowManager.swift`, `UI/Settings/`): `NavigationSplitView` with task-based pages
   and search, one page built at a time, resizable, frame + last page restored. Views read `SettingsStore`
   (`@Observable` facade, write-through to `UserSettings`). Exists only while open.
-- **Debug overlay** (`UI/StatusOverlay.swift`): default off; shows mode and last actions when enabled.
+- **Debug overlay** (`UI/Overlays/StatusOverlay.swift`): default off; shows mode and last actions when enabled.
 
 ## 11. VIM (experimental)
 
@@ -504,21 +504,32 @@ Before merging a change that touches these areas, check:
 
 ## 15. Project layout
 
+Folders follow the layers in §2: system seams at the bottom, features on top, UI at the edge.
+`mouselessTests/` mirrors the same tree.
+
 ```text
 mouseless/
-├── App/            runtime, permission flow, notifications, login item, settings window
-├── Core/           event tap + routing, mouse synthesis, drag session, settings + migration, geometry, logging, DI protocols
-├── Accessibility/  request/snapshot model, scanner actor + extensions, transport, observer, coordinators, metrics
-├── HintMode/       controller, preparation, AppKit/CoreText overlay, matcher
-├── GridMode/       geometry-only controller, Liquid Glass overlay, layout cache
-├── ActionMode/     palette controller, nonactivating panel, search worker/ranking  (contract: ActionMode.md)
-├── ScrollMode/     scroll-area selection, validation, highlight
-├── VIM/            experimental state machine, secure-focus monitor, indicator
-├── UI/             Settings/ (window pages, store, search), MenuBar/ (status item menu), setup guide (Onboarding/), feedback HUD, debug overlay
-├── Assets.xcassets placeholder app icon (docs/app-icon.md)
-└── Localizable.xcstrings  en + de
-mouselessTests/     unit + integration tests, TestSupport/
-tools/ax-dumper.swift   standalone AX tree dumper
-scripts/            release packaging, placeholder icon generator
-bin/check-doc-refs  doc link checker
+├── App/            entry point, AppDelegate, runtime state machine, permission flow, login item, settings window
+├── Input/          tap thread: event taps, pure InputRouter, routing core + effect queue, activation model
+├── Engine/         EventTapManager (+ extensions): main side of input — effects, mode glue, motion, drag, displays
+├── Pointer/        synthesized mouse output: clicks, moves, scroll, drag session, motion model, frame clock
+├── Geometry/       GlobalPoint/AppKitPoint types, DisplayGeometry (the only converter), live screen snapshot
+├── Keyboard/       layouts, key labels, key-map editing, binding advice
+├── Accessibility/  scanner actor + extensions, transport, observer, request/snapshot values, coordinators
+├── Features/
+│   ├── Hint/       controller, idle preparation, AppKit/CoreText overlay, matcher
+│   ├── Grid/       geometry-only controller, native overlay, intent strip, click echo, layout cache
+│   ├── Action/     palette controller, nonactivating panel, off-main search  (contract: docs/action-mode.md)
+│   ├── Scroll/     scroll-area selection, validation, highlight
+│   ├── Drag/       pick-source/pick-target gesture player, drag feedback
+│   └── VIM/        experimental state machine, secure-focus monitor, indicator  (default off)
+├── Settings/       UserSettings + versioned migration
+├── UI/             Settings window, MenuBar, Onboarding (setup guide), Keys (recorders), Overlays (HUD, debug)
+├── Support/        Logger, DI protocols
+└── Resources/      Info.plist, Assets.xcassets (placeholder icon, docs/app-icon.md), Localizable.xcstrings (en + de)
+mouselessTests/     same tree + Performance/ (opt-in audits) + TestSupport/ (fakes, AX fixtures)
+bin/                gate, tool installer, doc-ref checker, Xcode selection, xcresult summary
+scripts/release/    packaging, release notes, Homebrew cask
+tools/              ax-dumper.swift (dump the focused app's AX tree), versions.env (pinned gate tools)
+landing/            product website (Astro, own toolchain)
 ```

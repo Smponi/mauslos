@@ -19,7 +19,7 @@ Review 2026-10-31 (Paket 03, 05) found the pointer layer wrong on multiple displ
 
 ## Decision
 
-1. **The coordinate space is part of the type** (`Core/GlobalGeometry.swift`): `GlobalPoint`/`GlobalRect` vs
+1. **The coordinate space is part of the type** (`Geometry/GlobalGeometry.swift`): `GlobalPoint`/`GlobalRect` vs
    `AppKitPoint`/`AppKitRect`; raw values enter via `init(global:)` / `init(appKit:)`. `DisplayGeometry` is the only
    converter and holds the display rules (`clamp`, edge-aware `step`, per-display `localRects`). Pointer APIs take
    `GlobalPoint` only. Names follow Apple's "global display coordinate space"; "AppKit" instead of "screen

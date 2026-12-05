@@ -4,7 +4,7 @@
 
 ## Logging
 
-`Core/Logger.swift` wraps `os_log`. Subsystem = bundle id (`com.phil.mouseless`), categories from `LogCategory`:
+`Support/Logger.swift` wraps `os_log`. Subsystem = bundle id (`com.phil.mouseless`), categories from `LogCategory`:
 `EventTap`, `HintMode`, `GridMode`, `Mouse`, `Accessibility`, `Settings`, `ScrollMode`.
 
 - **Opt-in at runtime.** Nothing is emitted unless `loggingEnabled` is true; `loggingLevel` filters
@@ -48,7 +48,7 @@ CLI profiling with `xctrace` works too; record the app process, not the test hos
 ## Debug overlay
 
 Settings → General → Developer → *Show Debug Overlay* (default off since migration v1). Shows ACTIVE/INACTIVE, last
-action, its key code and cursor position (`UI/StatusOverlay.swift`). It is runtime presentation: visible only while the
+action, its key code and cursor position (`UI/Overlays/StatusOverlay.swift`). It is runtime presentation: visible only while the
 runtime is running.
 
 ## Inspecting another app's AX tree

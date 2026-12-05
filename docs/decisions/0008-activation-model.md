@@ -19,7 +19,7 @@ re-checked live) and VoiceOver's modifier. Hint Mode also needed a bound key
 
 ## Decision
 
-1. **Two rules, modeled separately** (`ActivationModifierSet`, `Core/ActivationModifiers.swift`):
+1. **Two rules, modeled separately** (`ActivationModifierSet`, `Input/ActivationModifiers.swift`):
    - *Entry rule* (`allowsEntry`): with `ActivationMatchPolicy.exact` (default) exactly the configured ⇧⌃⌥⌘ must be
      held — nothing more. Caps Lock, Fn, numeric pad, help and non-coalesced bits are ignored (arrow keys carry Fn +
      numeric pad). `.superset` keeps the old behavior as an expert option (Settings → General → Activation).
@@ -79,8 +79,8 @@ common app/system/window-manager shortcut (`KeyBindingAdvisor`, a hint table —
 
 ## References
 
-- `Core/ActivationModifiers.swift`, `Core/ActivationGestureDetector.swift`, `Core/EventTapManager+Activation.swift`
-- `Core/SettingsMigration.swift` (v2), `Core/KeyboardLayout.swift`, `Core/KeyBindingAdvisor.swift`
+- `Input/ActivationModifiers.swift`, `Input/ActivationGestureDetector.swift`, `Engine/EventTapManager+Activation.swift`
+- `Settings/SettingsMigration.swift` (v2), `Keyboard/KeyboardLayout.swift`, `Keyboard/KeyBindingAdvisor.swift`
 - Tests: `ActivationModifierSetTests`, `ActivationGestureDetectorTests`, `EventTapActivationRoutingTests`,
   `KeyBindingEditingTests`, `SettingsMigrationTests`
 - [Paket 02](../release-1.0/02-activation-defaults-input-conflicts.md)

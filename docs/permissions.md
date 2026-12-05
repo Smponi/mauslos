@@ -81,7 +81,7 @@ requirement), not for a path.
   user to move the app to `/Applications` (also checked: `isRunningFromApplications`).
 - **Gatekeeper:** builds are not notarized. On current macOS the only way to open them is System Settings → Privacy &
   Security → *Open Anyway* (the Finder right-click bypass was removed in macOS 15).
-- **Usage strings** (`mouseless/Info.plist`): `NSAccessibilityUsageDescription`, `NSInputMonitoringUsageDescription`;
+- **Usage strings** (`mouseless/Resources/Info.plist`): `NSAccessibilityUsageDescription`, `NSInputMonitoringUsageDescription`;
   `LSUIElement = true` (no Dock icon).
 - **Test host:** unit tests run inside a separately built `mouseless.app`; it needs its own grant for the opt-in
   real-app harness (see [testing.md](engineering/testing.md)).
@@ -118,11 +118,11 @@ Current behavior:
 
 ## Code References
 
-- Startup decision: [mouseless/AppDelegate.swift](../mouseless/AppDelegate.swift)
+- Startup decision: [mouseless/App/AppDelegate.swift](../mouseless/App/AppDelegate.swift)
 - Permission state machine: [mouseless/App/PermissionFlow.swift](../mouseless/App/PermissionFlow.swift)
-- Permission helpers: [mouseless/Core/AccessibilityManager.swift](../mouseless/Core/AccessibilityManager.swift)
+- Permission helpers: [mouseless/App/AccessibilityManager.swift](../mouseless/App/AccessibilityManager.swift)
 - Setup guide UI: [mouseless/UI/Onboarding/](../mouseless/UI/Onboarding/)
-- Event tap startup: [mouseless/Core/EventTapManager.swift](../mouseless/Core/EventTapManager.swift)
+- Event tap startup: [mouseless/Engine/EventTapManager.swift](../mouseless/Engine/EventTapManager.swift)
 
 ---
 

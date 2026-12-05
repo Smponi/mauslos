@@ -1,6 +1,6 @@
 # Input pipeline: tap thread, router, effects
 
-> read_when: touching `Core/Input/`, the event-tap callbacks, routing order, mode entry/exit glue, tap lifecycle,
+> read_when: touching `Input/`, the event-tap callbacks, routing order, mode entry/exit glue, tap lifecycle,
 > or anything that could make a key press wait; measuring typing latency.
 
 Decision record: [ADR 0011](../decisions/0011-event-tap-thread.md). Architecture overview:

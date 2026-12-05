@@ -25,10 +25,10 @@ Both use points (not pixels) and share x. Converting a rect: `y_global = primary
 
 ## The rule: the space is part of the type
 
-`Core/GlobalGeometry.swift` defines the four wrappers. A raw `CGPoint`/`CGRect` becomes one only through a labelled
+`Geometry/GlobalGeometry.swift` defines the four wrappers. A raw `CGPoint`/`CGRect` becomes one only through a labelled
 initializer that names the source's contract — `GlobalPoint(global: event.location)`, `GlobalRect(global: axFrame)`,
 `AppKitPoint(appKit: NSEvent.mouseLocation)`. Converting **between** the spaces exists in exactly one type:
-`DisplayGeometry` (`Core/DisplayGeometry.swift`), which knows the primary display's height.
+`DisplayGeometry` (`Geometry/DisplayGeometry.swift`), which knows the primary display's height.
 
 - `MouseControlling`, `InteractionSession` (`DragMouseEvent.point`), the Hint/Grid delegates and
   `ScrollModeControlling.scrollTargetPoint` take `GlobalPoint` only. Passing AppKit coordinates does not compile.
