@@ -90,7 +90,7 @@ struct DebugOverlayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Header mit pulsierendem Status
+            // Header with pulsing status dot
             HStack(spacing: 8) {
                 Circle()
                     .fill(stateObject.isActive ? Color.green : Color.red)
@@ -182,7 +182,7 @@ struct LabeledValue: View {
 
 // MARK: - VisualEffectView
 
-/// Helper für das native Material
+/// Hosts an `NSVisualEffectView` for the native material.
 struct VisualEffectView: NSViewRepresentable {
     let material: NSVisualEffectView.Material
     let blendingMode: NSVisualEffectView.BlendingMode

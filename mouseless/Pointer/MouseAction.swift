@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - MouseAction
 
-/// Alle verfügbaren Aktionen
+/// Every action a key can be bound to.
 nonisolated enum MouseAction: String, CaseIterable, Codable, Identifiable {
     case moveUp
     case moveDown

@@ -127,7 +127,7 @@ struct AuditContextMenuHintLabel: View {
         )
         // Kleiner Indicator Pfeil nach rechts?
         .overlay(alignment: .trailing) {
-            // Optional: kleiner Punkt oder Pfeil
+            // Optional: small dot or arrow
         }
     }
 }

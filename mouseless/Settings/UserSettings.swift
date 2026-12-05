@@ -112,7 +112,7 @@ class UserSettings: ObservableObject, SettingsProviding {
         0x01: .scrollMode, // S
     ]
 
-    // --- Einstellungen ---
+    // --- Preferences ---
     /// Points per second (ADR 0009). Migration v3 converts the old `cursorSpeed` (points per 16-ms tick).
     @AppStorage("pointerSpeed", store: .mouseless) var pointerSpeed = Default.pointerSpeed
     @AppStorage("pointerAcceleration", store: .mouseless) var pointerAcceleration = Default.pointerAcceleration

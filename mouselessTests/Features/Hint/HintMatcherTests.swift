@@ -3,7 +3,7 @@ import XCTest
 
 // MARK: - HintMatcherTests
 
-/// Tests für HintMatcher - matcht Hint-Codes gegen UI-Elemente.
+/// Tests for `HintMatcher`: matching hint codes against UI elements.
 ///
 final class HintMatcherTests: XCTestCase {
     // MARK: - Internal
@@ -17,13 +17,13 @@ final class HintMatcherTests: XCTestCase {
         XCTAssertEqual(elements.map(\.target.identity.pid), Array(repeating: 0, count: 5))
     }
 
-    /// Testet nur das Erstellen einer reinen Matching-Engine.
+    /// Creating a bare matching engine.
     func testHintMatcherCreation() {
         let engine = HintMatchEngine()
         XCTAssertEqual(engine.typedChars, "")
     }
 
-    /// Testet das Verhalten das im HintMatcher passiert: Array wird kopiert und gespeichert.
+    /// The matcher copies and keeps the element array.
     func testArrayStorageInClass() {
         // Simuliert was HintMatcher.init macht
         class ArrayHolder {
@@ -38,7 +38,7 @@ final class HintMatcherTests: XCTestCase {
         XCTAssertEqual(holder.elements.count, 5)
     }
 
-    /// Testet MatchResult enum mit HintableElement.
+    /// `MatchResult` carrying a `HintableElement`.
     func testMatchResultEnum() {
         enum TestMatchResult {
             case partial([String])
@@ -61,7 +61,7 @@ final class HintMatcherTests: XCTestCase {
 
     // MARK: - Test Helpers
 
-    /// Erstellt Mock-Elemente für die Tests.
+    /// Builds mock elements for the tests.
     ///
     func createMockElements() -> [HintableElement] {
         [
