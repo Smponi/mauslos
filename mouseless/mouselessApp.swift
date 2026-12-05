@@ -1,10 +1,3 @@
-//
-//  mouselessApp.swift
-//  mouseless
-//
-//  Created by Smponi on 30.12.25.
-//
-
 import SwiftUI
 
 // MARK: - MouselessMain

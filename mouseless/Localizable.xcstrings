@@ -582,7 +582,6 @@
         }
       }
     },
-    "Add Item" : {},
     "Add key for %@" : {
       "localizations" : {
         "de" : {
@@ -1632,7 +1631,6 @@
         }
       }
     },
-    "Item at %@" : {},
     "Its accessibility information is unavailable right now." : {
       "localizations" : {
         "de" : {

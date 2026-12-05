@@ -75,7 +75,7 @@ older audits are historical.
 
 | Doc | Superseded by |
 |---|---|
-| [IMPLEMENTATION.de.md](archive/IMPLEMENTATION.de.md) | ARCHITECTURE.md (root `IMPLEMENTATION.md` is a stub kept for the Xcode project) |
+| [IMPLEMENTATION.de.md](archive/IMPLEMENTATION.de.md) | ARCHITECTURE.md |
 | [OPTIMIZATION_PLAN.md](archive/OPTIMIZATION_PLAN.md) | accessibility-scanning.md, known-issues.md |
 | [action-mode-performance.md](archive/action-mode-performance.md) | hint-preparation-and-action-streaming.md, action-search-pipeline.md |
 | [axuielement-memory-issue.md](archive/axuielement-memory-issue.md) | ADR 0003 |

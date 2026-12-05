@@ -1,10 +1,3 @@
-//
-//  HintModeDelegate.swift
-//  mouseless
-//
-//  Created by Smponi on 30.12.25.
-//
-
 import Cocoa
 
 // MARK: - HintModeDelegate
@@ -198,31 +191,6 @@ class HintModeController: HintModeControlling {
                 cancel()
             }
         )
-    }
-
-    func handleKey(_ keyCode: UInt16) -> Bool {
-        guard isActive else {
-            return false
-        }
-
-        // Escape cancels
-        if keyCode == 0x35 {
-            deactivate()
-            delegate?.hintModeDidCancel()
-            return true
-        }
-
-        // Backspace
-        if keyCode == 0x33 {
-            return handleBackspace()
-        }
-
-        // Get character for hint matching
-        guard let char = KeyBindings.character(for: keyCode) else {
-            return false
-        }
-
-        return handleChar(char)
     }
 
     func deactivate() {

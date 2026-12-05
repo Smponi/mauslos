@@ -67,9 +67,6 @@ of *bound* keys are taken by design (left ⌥ types them).
 
 ## P2 — hygiene (Paket [10](../release-1.0/10-codebase-hygiene-swift6.md), after 02–08)
 
-- Dead code: `Core/KeyBindings.swift` (+ `KeyBindingsTests`, `ActionTests`), `HintMode/KnownElectronApps.swift`
-  (no references), `ContentView.swift` + `Item.swift` (SwiftData template, still linked),
-  `HintModeController.handleKey`, tracked `default.profraw`. (`UserSettings.keyCodeToString` removed in Paket 02.)
 - Magic key codes (`0x35`, `0x33`, `0x31`, `0x24`, `0x05` …) across routing, Grid, Hint, Scroll.
 - VIM exit block copied four times in `EventTapManager+Modes`.
 - `UserSettings`: `ObservableObject` + `@AppStorage` + JSON + notifications ([ADR 0007](../decisions/0007-settings-persistence.md));
@@ -93,8 +90,6 @@ of *bound* keys are taken by design (left ⌥ types them).
   `UserSettings.shared` during its own init) whenever v1 added bindings. Fixed in Paket 02 — migrations never log.
 - **Paket-02 docs claim `⌥L` was hijacked** — `L` is unbound by default, so only bound keys (`E`, `U`, `I`, `Space`,
   `Q`, `A`, `F`, `G`, `S`, `B`, `V`, `Y`, `O`) were affected under the old ⌥ default.
-- **Xcode resources:** `README.md`, `ARCHITECTURE.md`, `IMPLEMENTATION.md` are copied into the app bundle
-  (`project.pbxproj` Resources phase). Pointless in the product; also why `IMPLEMENTATION.md` cannot simply be deleted.
 - **Historical docs** under `docs/release-1.0/` link the pre-move location of `OnboardingWindow.swift`
   directly under `mouseless/UI/` (now in `UI/Onboarding/`).
 

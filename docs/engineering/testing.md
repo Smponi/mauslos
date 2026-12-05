@@ -130,7 +130,6 @@ two macOS jobs.
 | Mouse / clicks | `MouseControllerTests` (recorded event sequences: click state per click type, moves, scroll), `ClickConfigTests`, `ClickIntegrationTests` |
 | Motion | `PointerMotionModelTests` (curve, 60/120 Hz/dropped frames, precision, scroll remainder), `MotionEngineTests` (keys → frame clock → output, idle = no clock, display retarget, hover-then-click) |
 | VIM | `SecureFocusMonitorTests`, `VIMProductPolicyTests` |
-| Dead code (to delete with it, Paket 10) | `KeyBindingsTests`, `ActionTests` |
 | Opt-in | `ActionPanelFocusIntegrationTests` (real focus), `AccessibilityRealWorkloadHarnessTests`, `PerformanceAuditTests` (+ `PerformanceAuditTests+Motion`: real display link fps/distance/idle, per-display hint overlay), `OnboardingSnapshotTests`, `SettingsSnapshotTests`, `SettingsUIPerformanceTests`, `MenuBarPopoverIntegrationTests` (+ measurement methods inside `HintPreparation*Tests`, `AccessibilityVisibleTraversalTests`) |
 
 ## Seams and fakes

@@ -57,7 +57,7 @@ swiftformat .                # fix formatting
 - Bundle id `com.phil.mouseless`, product `mouseless.app`, version fixed `1.0 (1)` (`MARKETING_VERSION`,
   `CURRENT_PROJECT_VERSION`).
 - `Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, recorder; most Settings strings English-only.
-- No third-party dependencies. No Sparkle, no SwiftData use (template leftovers only), no networking code.
+- No third-party dependencies. No Sparkle, no SwiftData, no networking code.
 
 ## Event flow (one key press)
 
@@ -126,7 +126,6 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `Core/SystemKeyboardLayout.swift` | Grid's physical key rows + characters |
 | | `Core/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
 | | `Core/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling`, `OverlayPresenting` … |
-| | `Core/KeyBindings.swift` | **dead** (see below) |
 | Accessibility | ★ `Accessibility/AccessibilityScanner.swift` (+`Traversal`, `+Menu`, `+TargetResolution`, `+Preparation`) | `actor` on custom serial executor; all AX IPC |
 | | `Accessibility/AccessibilityTransport.swift` | transport protocol (test seam) |
 | | `Accessibility/SystemAccessibilityTransport.swift` | real AX calls, batch reads, 0.1 s timeout per handle, Electron flags |
@@ -144,7 +143,6 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `HintMode/HintOverlayWindow.swift`, `HintOverlayDrawingView.swift`, `HintBadgeDrawing.swift` | AppKit/CoreText overlay (shared with Action) |
 | | `HintMode/HintMatcher.swift`, `HintableElement.swift`, `HintLabel.swift` | prefix matching; UI value projection; SwiftUI label (Scroll + settings preview) |
 | | `HintMode/HintActivationInstrumentation.swift` | activation signposts |
-| | `HintMode/KnownElectronApps.swift` | **dead** — no references |
 | GridMode | `GridMode/GridModeController.swift`, `GridTypes.swift` | column → cell → sub-cell state machine, geometry; `GridClickIntent`/`GridModifierRules`/`GridCommit`; 450 ms hesitation → intent strip |
 | | `GridMode/GridOverlayWindow.swift`, `GridOverlayDrawingView.swift`, `GridKeycapDrawing.swift`, `GridIntentStripView.swift`, `GridOverlayModel.swift`, `GridLayoutCache.swift` | AppKit/CoreText overlay: progressive steps (column keycaps → lane → cell + dots), aim ring layer, intent strip; one accent (`systemOrange`); MainActor layout cache |
 | ActionMode | `ActionMode/ActionModeController.swift` | palette lifecycle, streaming commit, execution |
@@ -167,9 +165,8 @@ Paths relative to `mouseless/`. ★ = read first.
 | | `UI/KeyRecorder.swift`, `KeyCaptureField.swift`, `ActivationShortcutRecorder.swift` | key-binding rows (conflict + reset dialogs); VIM leader capture; activation recorder |
 | | `UI/UIInstrumentation.swift` | signposts `Popover Open` / `Settings Open` / `Settings Section` |
 | | `UI/StatusOverlay.swift` | debug overlay (default off) |
-| Template | `ContentView.swift`, `Item.swift` | **dead** SwiftData template |
 
-Tests: `mouselessTests/` (75 Swift files, 530 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mouselessTests/` (73 Swift files, 514 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mouselessTests/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
@@ -242,9 +239,6 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
 - **Type-ahead lost:** keys typed before the hint scan commits are consumed and dropped. Paket 07.
 - **Ad-hoc signing:** every new build = new code identity → Accessibility grant silently stops working after
   update; remove + re-add the app in System Settings. [ADR 0004](docs/decisions/0004-ad-hoc-signing.md).
-- **Dead code — don't extend, don't "fix"; removal is Paket 10:** `Core/KeyBindings.swift` (only used by
-  never-called `HintModeController.handleKey` + `KeyBindingsTests`), `HintMode/KnownElectronApps.swift`,
-  `ContentView.swift` + `Item.swift` (SwiftData template), tracked `default.profraw`.
 
 ## Where docs live
 

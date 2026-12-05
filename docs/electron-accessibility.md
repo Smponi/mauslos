@@ -24,8 +24,7 @@ scan (not only Chromium), and they are never reset — not on mode exit, not on 
 `AXEnhancedUserInterface` is what VoiceOver sets; Chromium-based apps can use noticeably more CPU in that mode, and
 window managers (Rectangle and similar) and window animations can behave differently. `AXManualAccessibility` alone is
 the Electron-documented switch. Planned: set `AXEnhancedUserInterface` only where `AXManualAccessibility` is
-unsupported, reset afterwards, and measure target-app CPU before/after. `HintMode/KnownElectronApps.swift` exists but
-is not referenced anywhere.
+unsupported, reset afterwards, and measure target-app CPU before/after.
 
 ## Deep wrapper trees
 

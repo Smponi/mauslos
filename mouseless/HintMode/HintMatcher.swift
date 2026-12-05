@@ -1,10 +1,3 @@
-//
-//  HintMatcher.swift
-//  mouseless
-//
-//  Created by Smponi on 30.12.25.
-//
-
 import Foundation
 
 // MARK: - HintMatchEngine

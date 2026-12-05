@@ -7,9 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		172CAD9A2F041C72002E0661 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD992F041C72002E0661 /* README.md */; };
-		172CAD9C2F041C84002E0661 /* ARCHITECTURE.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */; };
-		172CAD9E2F041C9C002E0661 /* IMPLEMENTATION.md in Resources */ = {isa = PBXBuildFile; fileRef = 172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,7 +24,6 @@
 		172CAD882F040FA9002E0661 /* mouselessTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = mouselessTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		172CAD992F041C72002E0661 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */ = {isa = PBXFileReference; lastKnownFileType = text; path = ARCHITECTURE.md; sourceTree = "<group>"; };
-		172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = IMPLEMENTATION.md; sourceTree = "<group>"; };
 		172CADB42F07CAA2002E0661 /* CLAUDE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CLAUDE.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -79,7 +75,6 @@
 			isa = PBXGroup;
 			children = (
 				172CADB42F07CAA2002E0661 /* CLAUDE.md */,
-				172CAD9D2F041C9C002E0661 /* IMPLEMENTATION.md */,
 				172CAD9B2F041C84002E0661 /* ARCHITECTURE.md */,
 				172CAD992F041C72002E0661 /* README.md */,
 				172CAD292F03D9D5002E0661 /* mouseless */,
@@ -190,9 +185,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				172CAD9A2F041C72002E0661 /* README.md in Resources */,
-				172CAD9E2F041C9C002E0661 /* IMPLEMENTATION.md in Resources */,
-				172CAD9C2F041C84002E0661 /* ARCHITECTURE.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

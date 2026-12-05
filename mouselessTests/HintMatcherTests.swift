@@ -1,10 +1,3 @@
-//
-//  HintMatcherTests.swift
-//  mouseless
-//
-//  Created by Smponi on 30.12.25.
-//
-
 @testable import mouseless
 import XCTest
 
