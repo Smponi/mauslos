@@ -62,13 +62,22 @@ struct SettingsWindowContent: View {
 /// System Settings layout: searchable sidebar of pages, one page at a time in the detail column. Only the visible
 /// page exists, so a page switch builds one small form and nothing else re-renders.
 struct SettingsRootView: View {
+    // MARK: - Internal
+
     @Bindable var navigation: SettingsNavigation
 
     let statusModel: MauslosStatusModel?
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             SettingsSidebar(navigation: navigation)
+                .toolbar(removing: .sidebarToggle)
+                .toolbar {
+                    ToolbarItem {
+                        SidebarToggleButton(visibility: $columnVisibility)
+                    }
+                    ToolbarSpacer(.flexible)
+                }
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
         } detail: {
             // One page at a time, built on demand and released on switch. Build cost is the page's AppKit controls
@@ -86,6 +95,31 @@ struct SettingsRootView: View {
             minWidth: SettingsWindowState.minimumContentSize.width,
             minHeight: SettingsWindowState.minimumContentSize.height
         )
+    }
+
+    // MARK: - Private
+
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
+}
+
+// MARK: - SidebarToggleButton
+
+/// Replaces the split view's own toggle, which jumps between the sidebar's trailing edge and the window controls as
+/// the sidebar opens and closes. This one stays next to the window controls in both states: an automatic item in the
+/// sidebar's toolbar section, followed by a flexible space (`.navigation` would put it after the sidebar instead).
+private struct SidebarToggleButton: View {
+    @Binding var visibility: NavigationSplitViewVisibility
+
+    var body: some View {
+        Button {
+            withAnimation {
+                visibility = visibility == .detailOnly ? .all : .detailOnly
+            }
+        } label: {
+            Label("Toggle Sidebar", systemImage: "sidebar.leading")
+        }
+        .help(Text("Toggle Sidebar"))
+        .keyboardShortcut("s", modifiers: [.command, .control])
     }
 }
 

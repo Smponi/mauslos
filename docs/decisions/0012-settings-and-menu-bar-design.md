@@ -67,6 +67,8 @@ Information architecture (what people come to change, not which module implement
 - `NavigationSplitView` in an AppKit `NSWindow` (`sceneBridgingOptions = [.toolbars, .title]`), resizable, minimum
   640×440, default 780×580. Frame (`frameDescriptor`) and last page are stored in `UserDefaults.mauslos`
   (`SettingsWindowState`) — not via `setFrameAutosaveName`, which writes the standard store.
+- Own sidebar toggle (⌃⌘S) instead of the split view's: the system one jumps from the sidebar's trailing edge to the
+  window controls when the sidebar closes. Ours sits next to the window controls in both states (`SidebarToggleButton`).
 - **Search** in the sidebar over `SettingID` (≈ 40 settings; title = row label, localized keywords; every word must
   match). A result opens its page, scrolls to the row and highlights it for 1.6 s. Pure and synchronous: < 0.1 ms.
 - Every page: header (System Settings tile, title, one sentence), grouped `Form`, native controls with a subtitle that
