@@ -10,7 +10,7 @@ Decision record: [ADR 0011](../decisions/0011-event-tap-thread.md). Architecture
 
 | Thread | Code | May touch |
 |---|---|---|
-| `com.phil.mouseless.event-tap` (QoS userInteractive) | `EventTapContext` callbacks → `InputRoutingCore.route` / `noteMouse` | router state (under its `Mutex`), `PreparationActivity` (mouse + passed key-downs), effect queue, `CGEvent` fields, signposts. **No** AppKit, `UserSettings`, controllers, AX, logging through `Logger`. |
+| `com.phil.mauslos.event-tap` (QoS userInteractive) | `EventTapContext` callbacks → `InputRoutingCore.route` / `noteMouse` | router state (under its `Mutex`), `PreparationActivity` (mouse + passed key-downs), effect queue, `CGEvent` fields, signposts. **No** AppKit, `UserSettings`, controllers, AX, logging through `Logger`. |
 | main (MainActor) | `EventTapManager` (+`Effects`, `+ModeKeys`, `+Modes`, `+Motion`, `+Hosting`), controllers, display link | everything MainActor; the router only through `update` / `adopt` / `start` / `stop` |
 | main, VIM opted in | same tap pair on the main run loop; `handleEvent` = prefix → VIM → suffix, effects drained before returning | as before ADR 0011 |
 
@@ -64,7 +64,7 @@ keep it. Time is the router's `now` (no timer); main's `ClickEchoFeedback` only 
 
 Listen-only tap, same thread. User events cancel an armed activation tap (timestamps: an event older than the press
 does not). `PreparationActivity.record()` returns true only for the first event of a burst; that one queues
-`.invalidatePreparation`. Mouseless's own events (`MouselessEventMarker`) never cancel the gesture and revoke
+`.invalidatePreparation`. Mauslos's own events (`MauslosEventMarker`) never cancel the gesture and revoke
 preparation only when they scroll. A routing step that enters a special mode ends the burst inside the same lock
 (`endInputBurstOnModeEntry`), so the first input decided after the entry revokes before main has even paused
 preparation; events older than the entering event (`InputRouter.modeEntryTimestamp`, `predatesModeEntry`) never
@@ -72,7 +72,7 @@ revoke the interaction.
 
 ## Keyboard input and hint preparation
 
-A key-down whose final decision is pass-through (it reaches an app, or Mouseless's own Action panel / Settings window:
+A key-down whose final decision is pass-through (it reaches an app, or Mauslos's own Action panel / Settings window:
 the session tap sees those too) feeds the same `PreparationActivity` burst as mouse input, inside the decision's router
 lock (`InputRoutingCore.notePassedKeyDown`), so the effect lands in decision order and the tap path stays at one router
 lock per event. Cost per passed key-down: one uncontended `Mutex` and one monotonic clock read; consumed keys, key-ups
@@ -95,13 +95,13 @@ Release, Apple-silicon MacBook Pro, 2026-11-07:
 | Decision, after (tap thread) | 2000 | 0.0021 ms | 0.0047 ms | 0.0091 ms | 0.019 ms |
 | Effect latency after (decision → applied on main) | 39 batches | 0.014 ms | 99.9 ms | 99.96 ms | 99.96 ms |
 
-Effects wait for main by design (they are Mouseless's own UI and pointer). With `MOUSELESS_AUDIT_ASSERT_CONTRACTS=1` the
+Effects wait for main by design (they are Mauslos's own UI and pointer). With `MAUSLOS_AUDIT_ASSERT_CONTRACTS=1` the
 test asserts decision p99 < 1 ms.
 
 ### Real measurement with Instruments (needs you at the keyboard)
 
 1. Build Release, grant Accessibility to that build (ad-hoc signing: re-grant after every build, ADR 0004), run it.
-2. Instruments → *os_signpost* (or Points of Interest + Logging) → record `mouseless`, subsystem `com.phil.mouseless`,
+2. Instruments → *os_signpost* (or Points of Interest + Logging) → record `mauslos`, subsystem `com.phil.mauslos`,
    category `InputPipeline`.
 3. While recording: type in TextEdit; open Settings, the setup guide and the Action panel; show hints repeatedly;
    scroll in Safari.
@@ -114,7 +114,7 @@ test asserts decision p99 < 1 ms.
 thread handshake (≤ 1 s, once) → enable both → manager reports running. `stop`: disable + invalidate both, stop the
 run loop, return. `drain`: await thread exit. A failed start rolls back both taps. `tapDisabledByTimeout`: re-enable +
 cancel the interaction; `tapDisabledByUserInput`: re-enable, keep the mode. Mach-port invalidation by the system →
-`EventTapMainRelay` → `quiesce` → `MouselessRuntime.stop(.eventTapFailure)`.
+`EventTapMainRelay` → `quiesce` → `MauslosRuntime.stop(.eventTapFailure)`.
 
 ## Rules
 

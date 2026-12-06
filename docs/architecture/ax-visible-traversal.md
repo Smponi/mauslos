@@ -71,11 +71,11 @@ web-wrapper depth, synchronous stalls and target-identity ambiguity remain open 
 ## Reproduce
 
 ```sh
-TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1 xcodebuild test \
-  -scheme mouseless -configuration Release -enableCodeCoverage NO \
-  -destination 'platform=macOS' -derivedDataPath /tmp/mouseless-ax-visible-build \
-  -only-testing:mouselessTests/AccessibilityVisibleTraversalTests \
-  -parallel-testing-enabled NO -resultBundlePath /tmp/mouseless-ax-visible-results.xcresult \
+TEST_RUNNER_MAUSLOS_PERFORMANCE_AUDIT=1 xcodebuild test \
+  -scheme mauslos -configuration Release -enableCodeCoverage NO \
+  -destination 'platform=macOS' -derivedDataPath /tmp/mauslos-ax-visible-build \
+  -only-testing:mauslosTests/AccessibilityVisibleTraversalTests \
+  -parallel-testing-enabled NO -resultBundlePath /tmp/mauslos-ax-visible-results.xcresult \
   CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES
 ```
 

@@ -75,7 +75,7 @@ A viable experiment would:
 - keep a single module and strict small bound;
 - use isolated per-worker transports without sharing live handles;
 - preserve deterministic result order;
-- measure target-app CPU/main-thread impact, not just Mouseless wall time;
+- measure target-app CPU/main-thread impact, not just Mauslos wall time;
 - compare p50/p95 across native-simple, Electron, and Xcode workloads.
 
 ### 5. Alternate discovery sources
@@ -105,7 +105,7 @@ For every experiment, record:
 - cold/warm target-process state;
 - 20+ sample p50/p95 for total and first useful result;
 - visited nodes, AX calls, batch calls, requested attributes, result count;
-- target-app and Mouseless main-thread effects;
+- target-app and Mauslos main-thread effects;
 - cancellation/app-switch behavior;
 - semantic regressions in hint generation, dedupe, coordinates, actions, and scroll selection.
 

@@ -4,19 +4,19 @@
 
 ## The menu bar
 
-Click the Mouseless icon in the menu bar. The icon itself shows the state: a pointer with motion lines while active, a
+Click the Mauslos icon in the menu bar. The icon itself shows the state: a pointer with motion lines while active, a
 crossed-out pointer while paused, a warning triangle when access is missing or a pause failed.
 
 Click the icon for its menu. From top to bottom:
 
-- **Mouseless**, with its state in words: Active, Paused, Starting…, Needs Accessibility Access or Couldn’t Pause.
-- **Pause Mouseless** or **Resume Mouseless**. When something needs you, a short explanation and the fix take this
+- **Mauslos**, with its state in words: Active, Paused, Starting…, Needs Accessibility Access or Couldn’t Pause.
+- **Pause Mauslos** or **Resume Mauslos**. When something needs you, a short explanation and the fix take this
   place:
   - missing access: *Grant Access…*
   - a pause that could not release a held mouse button: *Try Again*
 - **The one-time note** that the activation keys changed, with *Got It* and *Change…*.
 - **Shortcuts**: the keys you bound, as key caps in your keyboard layout (QWERTZ shows `Z` where QWERTY shows `Y`).
-- *Settings…* (⌘,), *Setup Guide…*, *Quit Mouseless* (⌘Q).
+- *Settings…* (⌘,), *Setup Guide…*, *Quit Mauslos* (⌘Q).
 
 It is a normal macOS menu:
 - ↑/↓ and Return choose an item, Esc closes the menu.
@@ -25,13 +25,13 @@ It is a normal macOS menu:
 
 ## The Settings window
 
-*Settings…* in the menu bar menu, or ⌘, while the menu is open or Mouseless is in front. The window can be resized and remembers its size,
+*Settings…* in the menu bar menu, or ⌘, while the menu is open or Mauslos is in front. The window can be resized and remembers its size,
 position and the last page. Type in the search field at the top of the sidebar to find any setting (English words
 like "cursor" or "Electron" work in every language); choosing a result opens its page and highlights it.
 
 | Page | What you change there |
 |---|---|
-| General | Mouseless on/off with its state, your shortcuts at a glance, Open at Login, the setup guide |
+| General | Mauslos on/off with its state, your shortcuts at a glance, Open at Login, the setup guide |
 | Activation | The activation keys, which side counts (either / left only / right only), tap to show hints and how short a tap is, and the expert switch *Activate Even With Other Modifiers* |
 | Keys | Every key binding: move, click, open modes, scroll, drag and drop. A key belongs to one action; an action can have several keys. ⚠︎ marks keys that would type a character with your activation |
 | Clicks | Extra click mappings per mode: other mouse buttons, double/triple clicks, clicks with ⌘ ⇧ ⌥ ⌃ |

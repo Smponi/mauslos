@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSAccessibilityUsageDescription</key>
+	<string>Mauslos needs accessibility access to control your cursor and detect clickable elements.</string>
+	<key>NSInputMonitoringUsageDescription</key>
+	<string>Mauslos monitors keyboard input globally to trigger hint mode, grid navigation, and cursor control.</string>
+	<key>LSUIElement</key>
+	<true/>
+</dict>
+</plist>

@@ -27,11 +27,11 @@ Measured on macOS 26 (probe app, 2026-11-13):
   - The status item stays highlighted.
   - Arrow keys, type-select, Return and Esc navigate the menu, and VoiceOver reads it.
   - ⌘, and ⌘Q are shown and work while the menu is open.
-  - Opening the menu does not activate Mouseless or take focus from the frontmost app.
+  - Opening the menu does not activate Mauslos or take focus from the frontmost app.
 - **Everything that acts is a native `NSMenuItem`.** This answers 0012's objection to `NSMenu` (custom views take no part
   in keyboard navigation): no control lives in a custom view. The items are pause/resume (named after the state;
   disabled while a transition runs), Grant Access…, Try Again, Got It and Change… for the activation notice,
-  Settings… ⌘,, Setup Guide…, and Quit Mouseless ⌘Q.
+  Settings… ⌘,, Setup Guide…, and Quit Mauslos ⌘Q.
 - **SwiftUI only draws display-only rows**, as disabled view items that keyboard navigation skips:
   - the header: app icon, name, status as symbol and words;
   - notes that explain the next command (missing access, failed pause, activation change), with no repeat of the
@@ -45,7 +45,7 @@ Measured on macOS 26 (probe app, 2026-11-13):
   a self-re-arming `withObservationTracking` that runs only while the menu is open. After `menuDidClose` the items
   are released one main-queue turn later (AppKit sends the chosen action after `menuDidClose`). A closed menu holds
   nothing and observes nothing.
-- Windows opened from the menu (Settings, the setup guide) activate Mouseless themselves (`NSApp.activate()`). Without
+- Windows opened from the menu (Settings, the setup guide) activate Mauslos themselves (`NSApp.activate()`). Without
   activation on open, the old "hand focus back on close" logic is gone.
 - Signpost `Menu Open`: items built (`menuNeedsUpdate`) → `menuWillOpen`.
 

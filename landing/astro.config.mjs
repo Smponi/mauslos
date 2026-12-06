@@ -1,7 +1,7 @@
 import { defineConfig, fontProviders } from 'astro/config';
 
 // Placeholder until the public domain is decided — see README § Placeholders.
-const site = process.env.SITE_URL || 'https://mouseless.example';
+const site = process.env.SITE_URL || 'https://mauslos.example';
 
 export default defineConfig({
   site,

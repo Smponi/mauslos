@@ -4,7 +4,7 @@
 
 ## Logging
 
-`Support/Logger.swift` wraps `os_log`. Subsystem = bundle id (`com.phil.mouseless`), categories from `LogCategory`:
+`Support/Logger.swift` wraps `os_log`. Subsystem = bundle id (`com.phil.mauslos`), categories from `LogCategory`:
 `EventTap`, `HintMode`, `GridMode`, `Mouse`, `Accessibility`, `Settings`, `ScrollMode`.
 
 - **Opt-in at runtime.** Nothing is emitted unless `loggingEnabled` is true; `loggingLevel` filters
@@ -12,9 +12,9 @@
 - Enable without the UI:
 
   ```bash
-  defaults write com.phil.mouseless loggingEnabled -bool true
-  defaults write com.phil.mouseless loggingLevel -int 0
-  log stream --predicate 'subsystem == "com.phil.mouseless"' --level debug
+  defaults write com.phil.mauslos loggingEnabled -bool true
+  defaults write com.phil.mauslos loggingLevel -int 0
+  log stream --predicate 'subsystem == "com.phil.mauslos"' --level debug
   ```
 
 - Messages are logged as `%{public}`. That is why the content rule matters: **counts, durations, states — never UI
@@ -59,15 +59,15 @@ swift tools/ax-dumper.swift 50
 ```
 
 The output contains real UI text from that app — keep it local, don't paste it into public issues, delete it after
-use. Mouseless itself never logs that content.
+use. Mauslos itself never logs that content.
 
 ## Typical investigations
 
 | Symptom | Look at |
 |---|---|
 | Keys do nothing | menu bar status; `EventTap` logs ("CGEvent tap creation failed…"); setup guide stage; [permissions.md](../architecture/permissions.md) |
-| System-wide typing lag | `Tap Callback` signpost durations and `Slow event-tap callback` warnings; is VIM opted in (main-hosted tap)? Time Profiler on the `com.phil.mouseless.event-tap` thread ([ADR 0011](../decisions/0011-event-tap-thread.md)) |
-| Mouseless reacts late (overlay, pointer) but typing is fine | `Effects Applied` `latency_us` = main is busy; Time Profiler on the main thread |
+| System-wide typing lag | `Tap Callback` signpost durations and `Slow event-tap callback` warnings; is VIM opted in (main-hosted tap)? Time Profiler on the `com.phil.mauslos.event-tap` thread ([ADR 0011](../decisions/0011-event-tap-thread.md)) |
+| Mauslos reacts late (overlay, pointer) but typing is fine | `Effects Applied` `latency_us` = main is busy; Time Profiler on the main thread |
 | Hint shows nothing in an app | `AccessibilityScan` metrics (visited nodes, results); `tools/ax-dumper.swift`; Electron toggle; scan depth |
 | Click went to the wrong place | multi-display arrangement ([coordinate-systems.md](coordinate-systems.md)); was the target validated (`HintMode` "Hint target selected")? |
 | Mode closes immediately | stale validation (`.staleTarget` → cancel), app switch observer, zero results |
@@ -77,15 +77,15 @@ use. Mouseless itself never logs that content.
 ## Resetting state
 
 ```bash
-defaults delete com.phil.mouseless                     # all settings
-defaults delete com.phil.mouseless onboardingCompleted # rerun setup guide
-tccutil reset Accessibility com.phil.mouseless         # permission
-open mouseless.app --args -MouselessForceOnboarding YES -MouselessOnboardingStep practice
+defaults delete com.phil.mauslos                     # all settings
+defaults delete com.phil.mauslos onboardingCompleted # rerun setup guide
+tccutil reset Accessibility com.phil.mauslos         # permission
+open mauslos.app --args -MauslosForceOnboarding YES -MauslosOnboardingStep practice
 ```
 
-If an old sandbox container `~/Library/Containers/com.phil.mouseless` exists (template era), `defaults` reads and
-writes *that* instead of the app's real `~/Library/Preferences/com.phil.mouseless.plist`; check with
-`plutil -p ~/Library/Preferences/com.phil.mouseless.plist` and remove the stale container first. Test runs never touch
+If an old sandbox container `~/Library/Containers/com.phil.mauslos` exists (template era), `defaults` reads and
+writes *that* instead of the app's real `~/Library/Preferences/com.phil.mauslos.plist`; check with
+`plutil -p ~/Library/Preferences/com.phil.mauslos.plist` and remove the stale container first. Test runs never touch
 either (private suite, [ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)).
 
-Onboarding steps for `-MouselessOnboardingStep`: `welcome`, `permission`, `shortcut`, `practice`, `done`.
+Onboarding steps for `-MauslosOnboardingStep`: `welcome`, `permission`, `shortcut`, `practice`, `done`.

@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 env:
-  SCHEME: mouseless
+  SCHEME: mauslos
   DESTINATION: platform=macOS
 
 jobs:
@@ -67,12 +67,12 @@ jobs:
       - name: Generate Homebrew cask
         run: |
           VERSION="${{ steps.release.outputs.version }}"
-          URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Mouseless-${VERSION}.zip"
+          URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Mauslos-${VERSION}.zip"
           scripts/release/homebrew-cask.sh \
             "$VERSION" \
-            "build/release/Mouseless-${VERSION}.zip" \
+            "build/release/Mauslos-${VERSION}.zip" \
             "$URL" \
-            "build/release/mouseless.rb" > build/release/homebrew-sha256.txt
+            "build/release/mauslos.rb" > build/release/homebrew-sha256.txt
 
       - name: Sign Sparkle update
         env:
@@ -91,7 +91,7 @@ jobs:
           KEY_PATH="$RUNNER_TEMP/sparkle_ed25519"
           echo "$SPARKLE_PRIVATE_KEY_BASE64" | base64 --decode > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
-          sign_update "build/release/Mouseless-${{ steps.release.outputs.version }}.zip" \
+          sign_update "build/release/Mauslos-${{ steps.release.outputs.version }}.zip" \
             --ed-key-file "$KEY_PATH" > build/release/sparkle-signature.txt
 
       - name: Append release automation details
@@ -105,7 +105,7 @@ jobs:
             echo "### Homebrew"
             echo ""
             echo '```ruby'
-            cat build/release/mouseless.rb
+            cat build/release/mauslos.rb
             echo '```'
             echo ""
             echo "SHA-256: \`$(cat build/release/homebrew-sha256.txt)\`"
@@ -126,22 +126,22 @@ jobs:
         run: |
           TAG="${{ steps.release.outputs.tag }}"
           VERSION="${{ steps.release.outputs.version }}"
-          ARTIFACT="build/release/Mouseless-${VERSION}.zip"
+          ARTIFACT="build/release/Mauslos-${VERSION}.zip"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" \
-              --title "Mouseless ${TAG}" \
+              --title "Mauslos ${TAG}" \
               --notes-file build/release-notes.md
             gh release upload "$TAG" \
               "$ARTIFACT" \
               "${ARTIFACT}.sha256" \
-              "build/release/mouseless.rb" \
+              "build/release/mauslos.rb" \
               --clobber
           else
             gh release create "$TAG" \
-              --title "Mouseless ${TAG}" \
+              --title "Mauslos ${TAG}" \
               --notes-file build/release-notes.md \
               "$ARTIFACT" \
               "${ARTIFACT}.sha256" \
-              "build/release/mouseless.rb"
+              "build/release/mauslos.rb"
           fi

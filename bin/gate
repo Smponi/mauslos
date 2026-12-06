@@ -29,9 +29,9 @@ export PATH="$root/.tools/bin:$PATH"
 out="${GATE_OUT:-$root/build/gate}"
 derived_data="$out/DerivedData"
 in_ci="${GITHUB_ACTIONS:-false}"
-prefs_file="$HOME/Library/Preferences/com.phil.mouseless.plist"
+prefs_file="$HOME/Library/Preferences/com.phil.mauslos.plist"
 xcodebuild_common=(
-    -scheme mouseless
+    -scheme mauslos
     -destination 'platform=macOS'
     -derivedDataPath "$derived_data"
     CODE_SIGNING_ALLOWED=NO
@@ -166,7 +166,7 @@ run_tests() {
     local name="$1" bundle="$out/$1.xcresult" status before after other_app
     shift
     rm -rf "$bundle"
-    other_app="$(pgrep -x mouseless || true)"
+    other_app="$(pgrep -x mauslos || true)"
     before="$(prefs_fingerprint)"
     xcodebuild_logged "$name" test "${xcodebuild_common[@]}" -configuration Debug -resultBundlePath "$bundle" \
         "${test_timeouts[@]}" "$@"
@@ -182,10 +182,10 @@ run_tests() {
     # The test host must never touch the user's real settings (TestHostIsolationTests checks from inside).
     if [[ "$before" != "$after" ]]; then
         if [[ -n "$other_app" ]]; then
-            echo "warning: $prefs_file changed, but an installed Mouseless (pid $other_app) was running — inconclusive" >&2
+            echo "warning: $prefs_file changed, but an installed Mauslos (pid $other_app) was running — inconclusive" >&2
         else
             echo "error: the test run changed $prefs_file (real defaults domain)" >&2
-            summary "**❌ The test run changed the real defaults domain \`com.phil.mouseless\`.**"
+            summary "**❌ The test run changed the real defaults domain \`com.phil.mauslos\`.**"
             status=1
         fi
     fi

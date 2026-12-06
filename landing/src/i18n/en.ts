@@ -4,25 +4,25 @@
 const en = {
   lang: 'en',
   meta: {
-    title: 'Mouseless — the mouse is optional',
+    title: 'Mauslos — the mouse is optional',
     description:
-      'Mouseless is a free, native macOS app that lets you click, point and scroll with the keyboard. Labels on everything clickable, a two-key screen grid, a searchable action palette. No data collected.',
-    ogAlt: 'Mouseless: hint labels on a Mac window, with the headline “The mouse is optional.”',
+      'Mauslos is a free, native macOS app that lets you click, point and scroll with the keyboard. Labels on everything clickable, a two-key screen grid, a searchable action palette. No data collected.',
+    ogAlt: 'Mauslos: hint labels on a Mac window, with the headline “The mouse is optional.”',
   },
   a11y: {
     skip: 'Skip to content',
     nav: 'Main',
     langSwitch: 'Deutsch',
     langSwitchLabel: 'Diese Seite auf Deutsch',
-    home: 'Mouseless home',
+    home: 'Mauslos home',
     live: 'Demo status',
-    opensDownload: 'Download Mouseless',
+    opensDownload: 'Download Mauslos',
   },
   nav: { modes: 'Modes', uses: 'Everyday', privacy: 'Privacy', install: 'Install', download: 'Download' },
   hero: {
     eyebrow: 'Free for macOS 26',
     title: 'The mouse is <em>optional.</em>',
-    lede: 'Mouseless puts a label on everything you can click. Type the label, and it’s clicked. Point, scroll and drag the same way — your hands never leave the keys.',
+    lede: 'Mauslos puts a label on everything you can click. Type the label, and it’s clicked. Point, scroll and drag the same way — your hands never leave the keys.',
     cta: 'Download for Mac',
     secondary: 'See how it works',
     facts: ['Free', 'No account', 'Collects no data', 'macOS 26 or later'],
@@ -69,7 +69,7 @@ const en = {
       badge: 'DF',
       name: 'Hint Mode',
       title: 'Click anything by its name tag.',
-      body: 'Every button, link and field of the front app gets a one- to three-letter label from the home row. Type it, and Mouseless checks the control is still there, moves the pointer onto it and clicks. If it moved or vanished, nothing is clicked.',
+      body: 'Every button, link and field of the front app gets a one- to three-letter label from the home row. Type it, and Mauslos checks the control is still there, moves the pointer onto it and clicks. If it moved or vanished, nothing is clicked.',
       keys: [
         ['<kbd class="k-wide">right ⌥</kbd> tap', 'show labels'],
         ['<kbd>a</kbd><kbd>s</kbd>', 'type a label'],
@@ -134,7 +134,7 @@ const en = {
       badge: 'HJ',
       name: 'Scroll Mode',
       title: 'Pick an area. Then glide.',
-      body: 'Hold ⌥, press <kbd>S</kbd>. Mouseless finds the scrollable areas and labels them. Pick one, and scroll it without the pointer: <kbd>j</kbd> <kbd>k</kbd> down and up, <kbd>d</kbd> <kbd>u</kbd> half a page, <kbd>g</kbd><kbd>g</kbd> and <kbd>G</kbd> to top and bottom.',
+      body: 'Hold ⌥, press <kbd>S</kbd>. Mauslos finds the scrollable areas and labels them. Pick one, and scroll it without the pointer: <kbd>j</kbd> <kbd>k</kbd> down and up, <kbd>d</kbd> <kbd>u</kbd> half a page, <kbd>g</kbd><kbd>g</kbd> and <kbd>G</kbd> to top and bottom.',
       keys: [
         ['<kbd>j</kbd> <kbd>k</kbd>', 'down · up'],
         ['<kbd>d</kbd> <kbd>u</kbd>', 'half page'],
@@ -144,7 +144,7 @@ const en = {
       stage: 'Scroll Mode demo: notes',
       howto: 'Focus the list, then j, k, d, u, gg or G.',
       lines: [
-        'Mouseless keeps a map of the front app — in memory only.',
+        'Mauslos keeps a map of the front app — in memory only.',
         'Labels come from the home row: a s d f g h j k l.',
         'Hint clicks re-check the control right before clicking.',
         'Grid works where apps expose nothing: Dock, menu bar, desktop.',
@@ -213,7 +213,7 @@ const en = {
       {
         tag: 'Wrists',
         title: 'When your wrist says stop.',
-        body: 'RSI, tendon pain or limited fine motor control turn every precise click into a cost. Mouseless can’t heal a wrist, but it takes the aiming out of your day.',
+        body: 'RSI, tendon pain or limited fine motor control turn every precise click into a cost. Mauslos can’t heal a wrist, but it takes the aiming out of your day.',
       },
     ],
   },
@@ -224,30 +224,30 @@ const en = {
       {
         word: 'Free.',
         title: 'For everyone, for good.',
-        body: 'No price, no trial, no account, no ads. Mouseless is for anyone who wants a faster, calmer Mac — and for anyone who can’t comfortably use a mouse.',
+        body: 'No price, no trial, no account, no ads. Mauslos is for anyone who wants a faster, calmer Mac — and for anyone who can’t comfortably use a mouse.',
       },
       {
         word: 'Private.',
         title: 'Nothing leaves your Mac.',
-        body: 'The app contains no networking code. It reads the front app’s controls only to label them, keeps that in memory, and stores nothing but your settings. Debug logs are off by default, and nothing Mouseless logs ever holds what’s on screen or what you type. This website sets no cookies and loads nothing from anyone else.',
+        body: 'The app contains no networking code. It reads the front app’s controls only to label them, keeps that in memory, and stores nothing but your settings. Debug logs are off by default, and nothing Mauslos logs ever holds what’s on screen or what you type. This website sets no cookies and loads nothing from anyone else.',
       },
       {
         word: 'Native.',
         title: 'Built for the Mac, measured.',
-        body: 'Swift and AppKit, in your menu bar, no Dock icon. Each key press is decided on its own thread — 0.009 ms at the 99th percentile in our stress test — so typing never waits on Mouseless’s interface.',
+        body: 'Swift and AppKit, in your menu bar, no Dock icon. Each key press is decided on its own thread — 0.009 ms at the 99th percentile in our stress test — so typing never waits on Mauslos’s interface.',
       },
     ],
-    daily: 'We built Mouseless because we wanted it. We use it every day — and we can’t go back.',
+    daily: 'We built Mauslos because we wanted it. We use it every day — and we can’t go back.',
   },
   install: {
     badge: 'SA',
     kicker: 'Install',
     title: 'Up and running in two minutes.',
-    lede: 'Mouseless is a public preview: signed builds with automatic updates are on the way. Until then, macOS asks a few extra questions — here they are, answered.',
+    lede: 'Mauslos is a public preview: signed builds with automatic updates are on the way. Until then, macOS asks a few extra questions — here they are, answered.',
     steps: [
       {
         title: 'Move it to Applications',
-        body: 'Unzip, then drag Mouseless into <strong>Applications</strong> <em>before</em> opening it. Opened from Downloads, macOS runs a temporary copy that forgets its permission.',
+        body: 'Unzip, then drag Mauslos into <strong>Applications</strong> <em>before</em> opening it. Opened from Downloads, macOS runs a temporary copy that forgets its permission.',
       },
       {
         title: 'Choose “Open Anyway” once',
@@ -255,15 +255,15 @@ const en = {
       },
       {
         title: 'Allow Accessibility',
-        body: 'The setup guide opens the right pane for you. Switch Mouseless on — it starts within a second, no relaunch. A short practice round, and you’re done.',
+        body: 'The setup guide opens the right pane for you. Switch Mauslos on — it starts within a second, no relaunch. A short practice round, and you’re done.',
       },
     ],
     update:
-      '<strong>After an update:</strong> if keys stop working while the switch still shows on, remove Mouseless from the Accessibility list with <kbd>−</kbd> and add it again. Each preview build has a new signature; notarized builds will make this step go away.',
+      '<strong>After an update:</strong> if keys stop working while the switch still shows on, remove Mauslos from the Accessibility list with <kbd>−</kbd> and add it again. Each preview build has a new signature; notarized builds will make this step go away.',
     reqTitle: 'Requirements',
     req: ['macOS 26 Tahoe or later', 'Accessibility permission', 'A keyboard. That’s it.'],
     menuAlt:
-      'The Mouseless menu in the menu bar: status Active, Pause Mouseless, and the shortcuts — H J K L move, Q click, E right-click, F hints, G grid, S scroll target, A actions.',
+      'The Mauslos menu in the menu bar: status Active, Pause Mauslos, and the shortcuts — H J K L move, Q click, E right-click, F hints, G grid, S scroll target, A actions.',
     menuCaption: 'Lives in the menu bar. Your shortcuts are always one click away.',
     placeholder: 'Download link coming with the first public build.',
   },
@@ -277,12 +277,12 @@ const en = {
         a: 'Yes. No price, no in-app purchase, no account, no ads.',
       },
       {
-        q: 'What does Mouseless see on my Mac?',
+        q: 'What does Mauslos see on my Mac?',
         a: 'Through the macOS Accessibility API it reads the front app’s controls — roles, positions, titles — when you open a mode, plus a quick pre-scan so hints appear instantly. That stays in memory and is thrown away on the next change. The keyboard tap sees key presses to recognise the activation key; they are passed on or consumed on the spot and never recorded.',
       },
       {
         q: 'Does it work with my keyboard layout?',
-        a: 'Mouseless binds physical key positions, so the home-row feel is the same on every layout. The menu bar and Settings show the labels of your layout — on QWERTZ you’ll see Z where QWERTY shows Y.',
+        a: 'Mauslos binds physical key positions, so the home-row feel is the same on every layout. The menu bar and Settings show the labels of your layout — on QWERTZ you’ll see Z where QWERTY shows Y.',
       },
       {
         q: 'My keyboard has no right Option key.',
@@ -290,11 +290,11 @@ const en = {
       },
       {
         q: 'Why does nothing happen in a password field?',
-        a: 'That’s Secure Input, a macOS protection: while a password field has focus, no app can see keystrokes — Mouseless included. Move the focus elsewhere and it’s back.',
+        a: 'That’s Secure Input, a macOS protection: while a password field has focus, no app can see keystrokes — Mauslos included. Move the focus elsewhere and it’s back.',
       },
       {
         q: 'Chrome, Slack, VS Code?',
-        a: 'Yes. Mouseless switches on the accessibility mode of Chromium and Electron apps (Settings → Advanced). The first scan wakes them up; some use a bit more CPU in that mode until they’re restarted.',
+        a: 'Yes. Mauslos switches on the accessibility mode of Chromium and Electron apps (Settings → Advanced). The first scan wakes them up; some use a bit more CPU in that mode until they’re restarted.',
       },
       {
         q: 'What isn’t finished yet?',
@@ -311,11 +311,11 @@ const en = {
     changelog: 'Changelog',
     source: 'Source code',
     noTracking: 'This site uses no cookies, no analytics and no third-party requests.',
-    license: 'Mouseless is free software under the GNU GPL v3.',
+    license: 'Mauslos is free software under the GNU GPL v3.',
   },
   changelog: {
     title: 'Changelog',
-    lede: 'What changed in each Mouseless build.',
+    lede: 'What changed in each Mauslos build.',
     back: 'All releases',
     highlights: 'Highlights',
     types: { stable: 'Release', beta: 'Beta', alpha: 'Preview' } as Record<string, string>,

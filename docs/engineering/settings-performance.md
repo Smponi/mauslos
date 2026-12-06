@@ -9,9 +9,9 @@ Design and reasons: [ADR 0012](../decisions/0012-settings-and-menu-bar-design.md
 `SettingsUIPerformanceTests` (opt-in), Release build, offscreen borderless window, median of 10–30 samples:
 
 ```bash
-TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1 TEST_RUNNER_MOUSELESS_UI_PERF_OUT=/tmp/ui-perf.txt \
-  xcodebuild test -scheme mouseless -configuration Release -enableCodeCoverage NO -destination 'platform=macOS' \
-  CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES -only-testing:mouselessTests/SettingsUIPerformanceTests
+TEST_RUNNER_MAUSLOS_PERFORMANCE_AUDIT=1 TEST_RUNNER_MAUSLOS_UI_PERF_OUT=/tmp/ui-perf.txt \
+  xcodebuild test -scheme mauslos -configuration Release -enableCodeCoverage NO -destination 'platform=macOS' \
+  CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES -only-testing:mauslosTests/SettingsUIPerformanceTests
 ```
 
 - *build + layout*: create the hosting view, `layoutSubtreeIfNeeded` — SwiftUI graph + AppKit layout.
@@ -19,7 +19,7 @@ TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1 TEST_RUNNER_MOUSELESS_UI_PERF_OUT=/tmp
   the GPU; treat it as an upper bound.
 - In the app: signposts `Menu Open` (items built → `menuWillOpen`) / `Settings Open` (open → `viewDidAppear`) and
   `Settings Section` events,
-  subsystem `com.phil.mouseless`, category `UI` (Instruments → os_signpost). With debug logging on, the same
+  subsystem `com.phil.mauslos`, category `UI` (Instruments → os_signpost). With debug logging on, the same
   durations are logged.
 
 The "before" column is `789b65e` measured with the same harness (old API swapped in). Machine: the owner's Apple

@@ -2,7 +2,7 @@
 //
 // Default: "Sign to Run Locally" (ad hoc) — works without an Apple account. macOS then treats every rebuild as a new
 // app, so re-grant Accessibility after rebuilding (remove + re-add in System Settings, or
-// `tccutil reset Accessibility com.phil.mouseless`).
+// `tccutil reset Accessibility com.phil.mauslos`).
 //
 // With an Apple Development certificate the code identity survives rebuilds and the grant sticks: copy
 // Local.xcconfig.example to Local.xcconfig in this folder (git-ignored) and set your team.

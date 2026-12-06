@@ -8,7 +8,7 @@
 import AppKit
 
 let outputDirectory = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first
-    ?? "mouseless/Resources/Assets.xcassets/AppIcon.appiconset")
+    ?? "mauslos/Resources/Assets.xcassets/AppIcon.appiconset")
 
 func color(_ hex: UInt32, alpha: CGFloat = 1) -> CGColor {
     CGColor(

@@ -14,11 +14,11 @@ Invalidation is coalesced ([ADR 0011](../decisions/0011-event-tap-thread.md)): e
 ticket at once (epochs), but only one quiet timer exists at a time; later invalidations just move its deadline.
 
 User input never hops to main per event. The event-tap thread records mouse input and every key-down it passes
-through to an app (or to Mouseless's own windows) in `PreparationActivity` (a `Mutex`), inside the routing lock; only
+through to an app (or to Mauslos's own windows) in `PreparationActivity` (a `Mutex`), inside the routing lock; only
 the first event of a burst queues one `invalidatePreparation` effect, and the quiet timer closes the burst. 1,000
-scroll events or a typed paragraph therefore cost one main hop and at most one preparation. Keys Mouseless consumes
+scroll events or a typed paragraph therefore cost one main hop and at most one preparation. Keys Mauslos consumes
 (Hint/Grid/Scroll Mode, bound command-layer keys, VIM), key-ups and modifier changes never count: a hint letter must
-not revoke the interaction it belongs to. Mouseless's own events (`MouselessEventMarker`) count only when they scroll;
+not revoke the interaction it belongs to. Mauslos's own events (`MauslosEventMarker`) count only when they scroll;
 its own clicks and drag frames do not (a Hint-drag's own mouse-down must not cancel it). Entering a special mode ends
 the input burst in the router's own decision (and again when main pauses preparation), so the first mouse event or
 passed key decided after the entry revokes again (and closes visible hints), even if a burst was open before and main
@@ -74,7 +74,7 @@ the returned frame center. This matches Hint's screen interaction, including out
 row without opening its file. Unsupported or stale validation produces no click; menu failure never retries as a mouse
 click. Hint, Grid and Action share one click policy (ADR 0009): move (a real `mouseMoved`), then click after the
 20 ms hover lead.
-The Action overlay is a nonactivating `NSPanel` that becomes key, never main, without activating Mouseless. Its native
+The Action overlay is a nonactivating `NSPanel` that becomes key, never main, without activating Mauslos. Its native
 `NSTextField` owns query editing; the event tap passes keyboard events through. The hosting view accepts the first mouse
 click. The target application is captured before showing the panel and remains active; dismissal releases keyboard
 focus before execution. See [native input](action-mode.md#native-text-input).
@@ -112,10 +112,10 @@ clearing the query resets it. This avoids tinting a large first target blue befo
 Run the regular test gate plus the opt-in measurements:
 
 ```sh
-TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1 xcodebuild test -scheme mouseless -configuration Release \
+TEST_RUNNER_MAUSLOS_PERFORMANCE_AUDIT=1 xcodebuild test -scheme mauslos -configuration Release \
   -enableCodeCoverage NO -destination 'platform=macOS' -parallel-testing-enabled NO \
-  -only-testing:mouselessTests/HintPreparationTests \
-  -only-testing:mouselessTests/HintPreparationLifecycleTests \
+  -only-testing:mauslosTests/HintPreparationTests \
+  -only-testing:mauslosTests/HintPreparationLifecycleTests \
   CODE_SIGNING_ALLOWED=NO ENABLE_TESTABILITY=YES
 ```
 

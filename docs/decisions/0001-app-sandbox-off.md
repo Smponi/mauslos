@@ -4,7 +4,7 @@ Status: Accepted · Date: 2025-12 (project start)
 
 ## Context
 
-Mouseless must read the UI of whatever app is frontmost (`AXUIElementCreateApplication(pid)`, attribute reads,
+Mauslos must read the UI of whatever app is frontmost (`AXUIElementCreateApplication(pid)`, attribute reads,
 actions, hit-tests) and install a session-wide event tap. Inside the App Sandbox, cross-process Accessibility calls
 fail with `AXErrorCannotComplete (-25211)`; there is no entitlement that grants general AX access to other apps.
 
@@ -24,5 +24,5 @@ Hardened Runtime stays enabled in the project (`ENABLE_HARDENED_RUNTIME = YES`).
 
 ## References
 
-- [permissions.md](../architecture/permissions.md) · `mouseless.xcodeproj/project.pbxproj` (`ENABLE_APP_SANDBOX`)
+- [permissions.md](../architecture/permissions.md) · `mauslos.xcodeproj/project.pbxproj` (`ENABLE_APP_SANDBOX`)
 - Apple: [AXUIElement](https://developer.apple.com/documentation/applicationservices/axuielement)

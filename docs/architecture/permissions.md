@@ -9,7 +9,7 @@
 ### Accessibility
 
 - **TCC category:** `Privacy_Accessibility`
-- **Why:** Mouseless needs it for `AXUIElement` scanning and for the keyboard interception workflow
+- **Why:** Mauslos needs it for `AXUIElement` scanning and for the keyboard interception workflow
 - **Check used today:** `AXIsProcessTrusted()`
 - **Settings URL:** `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`
 
@@ -34,7 +34,7 @@
 
 ## Startup Flow
 
-`PermissionFlow` (`mouseless/App/PermissionFlow.swift`) is the single state machine for "is Mouseless allowed to run".
+`PermissionFlow` (`mauslos/App/PermissionFlow.swift`) is the single state machine for "is Mauslos allowed to run".
 It is pure logic with injected `isTrusted`, `isRuntimeRunning` and `startRuntime` closures (tested in
 `PermissionFlowTests`). Stages:
 
@@ -58,21 +58,21 @@ App launches
 ```
 
 - Polling runs **only while the setup window is visible** and stops once `ready`.
-- `com.apple.AXEnabledChanged` also triggers `refresh()` on grant (unless the user paused Mouseless from the menu).
+- `com.apple.AXEnabledChanged` also triggers `refresh()` on grant (unless the user paused Mauslos from the menu).
 - There is no relaunch path anymore (the old `/bin/sh sleep 0.5; open` workaround is gone).
 - `AccessibilityManager.openAccessibilitySettings()` calls `AXIsProcessTrustedWithOptions(prompt: true)` first so the
   app appears in the list, then opens the pane.
 
 ## Code identity, TCC and distribution
 
-TCC remembers a grant for a **code identity** (bundle id `com.phil.mouseless` + the signature's designated
+TCC remembers a grant for a **code identity** (bundle id `com.phil.mauslos` + the signature's designated
 requirement), not for a path.
 
 - **Ad-hoc signed builds** (every release today, [ADR 0004](../decisions/0004-ad-hoc-signing.md)) have a designated
   requirement equal to their cdhash. Each new build is a new identity. After an update the Accessibility switch can
   still show "on" while `AXIsProcessTrusted()` returns false or the tap fails. Fix: remove the entry (−) and add it again,
-  or `tccutil reset Accessibility com.phil.mouseless`. Input Monitoring is the TCC service `ListenEvent`
-  (`tccutil reset ListenEvent com.phil.mouseless`).
+  or `tccutil reset Accessibility com.phil.mauslos`. Input Monitoring is the TCC service `ListenEvent`
+  (`tccutil reset ListenEvent com.phil.mauslos`).
 - **Local Xcode builds** are signed per `Configs/Signing.xcconfig`: ad hoc by default (every rebuild is a new identity,
   re-grant after rebuilding), or with your Apple Development team via a git-ignored `Configs/Local.xcconfig`
   (identity survives rebuilds). Switching between Xcode builds, CI artifacts and `/Applications` copies creates separate entries. Remove stale
@@ -82,9 +82,9 @@ requirement), not for a path.
   user to move the app to `/Applications` (also checked: `isRunningFromApplications`).
 - **Gatekeeper:** builds are not notarized. On current macOS the only way to open them is System Settings → Privacy &
   Security → *Open Anyway* (the Finder right-click bypass was removed in macOS 15).
-- **Usage strings** (`mouseless/Resources/Info.plist`): `NSAccessibilityUsageDescription`, `NSInputMonitoringUsageDescription`;
+- **Usage strings** (`mauslos/Resources/Info.plist`): `NSAccessibilityUsageDescription`, `NSInputMonitoringUsageDescription`;
   `LSUIElement = true` (no Dock icon).
-- **Test host:** unit tests run inside a separately built `mouseless.app`; it needs its own grant for the opt-in
+- **Test host:** unit tests run inside a separately built `mauslos.app`; it needs its own grant for the opt-in
   real-app harness (see [testing.md](../engineering/testing.md)).
 
 ## Runtime Behavior
@@ -119,11 +119,11 @@ Current behavior:
 
 ## Code References
 
-- Startup decision: [mouseless/App/AppDelegate.swift](../../mouseless/App/AppDelegate.swift)
-- Permission state machine: [mouseless/App/PermissionFlow.swift](../../mouseless/App/PermissionFlow.swift)
-- Permission helpers: [mouseless/App/AccessibilityManager.swift](../../mouseless/App/AccessibilityManager.swift)
-- Setup guide UI: [mouseless/UI/Onboarding/](../../mouseless/UI/Onboarding/)
-- Event tap startup: [mouseless/Engine/EventTapManager.swift](../../mouseless/Engine/EventTapManager.swift)
+- Startup decision: [mauslos/App/AppDelegate.swift](../../mauslos/App/AppDelegate.swift)
+- Permission state machine: [mauslos/App/PermissionFlow.swift](../../mauslos/App/PermissionFlow.swift)
+- Permission helpers: [mauslos/App/AccessibilityManager.swift](../../mauslos/App/AccessibilityManager.swift)
+- Setup guide UI: [mauslos/UI/Onboarding/](../../mauslos/UI/Onboarding/)
+- Event tap startup: [mauslos/Engine/EventTapManager.swift](../../mauslos/Engine/EventTapManager.swift)
 
 ---
 
@@ -131,11 +131,11 @@ Current behavior:
 
 **Setup guide appears immediately**
 → Accessibility is not trusted yet, the guide was never completed, or it was forced via
-`-MouselessForceOnboarding YES`.
+`-MauslosForceOnboarding YES`.
 
-**Accessibility is granted, but Mouseless still cannot start**
+**Accessibility is granted, but Mauslos still cannot start**
 → The guide switches to Input Monitoring help after two failed tap attempts. If the entry is stale (app moved or
-re-signed), remove it with − or run `tccutil reset Accessibility com.phil.mouseless`, then grant again.
+re-signed), remove it with − or run `tccutil reset Accessibility com.phil.mauslos`, then grant again.
 
 **Nothing happens when pressing the hint key on "Click Me" during practice**
 → The activation keys must be held while pressing the hint key. Zero hints or an unresponsive app show a short HUD.

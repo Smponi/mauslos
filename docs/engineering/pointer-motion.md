@@ -39,7 +39,7 @@ Width crossed: 1,512 pt (MacBook) in 0.68 s, 2,560 pt (5K at default scaling) in
 - **Acceleration off:** constant "Pointer speed" (the old behavior, now time-based).
 - **Diagonals** are normalized; opposite keys cancel.
 - **Why hold time:** macOS pointer acceleration scales gain with hand speed. Keys have no speed, only duration — the
-  same proxy macOS Mouse Keys and Mouseless's scroll ramp use. 120 ms is longer than a tap and shorter than a
+  same proxy macOS Mouse Keys and Mauslos's scroll ramp use. 120 ms is longer than a tap and shorter than a
   deliberate hold; τ = 0.4 s keeps a half-second hold close to the old distance (856 vs 625 pt) while long holds
   get 4× faster.
 
@@ -61,7 +61,7 @@ clicks happen at the current position immediately. Flags on moves are explicitly
 
 Apple M1 Pro, built-in 1512 × 982 display (120 Hz max), macOS 26.6.2, Release, `ENABLE_TESTABILITY=YES`, no coverage.
 Opt-in tests: `PerformanceAuditTests.testMotionClockMeasurement`, `testPerDisplayHintOverlayMeasurement`
-(`TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1`, command in [testing.md](testing.md)). 2026-11-01.
+(`TEST_RUNNER_MAUSLOS_PERFORMANCE_AUDIT=1`, command in [testing.md](testing.md)). 2026-11-01.
 
 | Measurement | Result |
 |---|---|

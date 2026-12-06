@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with the menu bar icon: it shows whether Mouseless is **active**, **paused** or **needs permission**
+Start with the menu bar icon: it shows whether Mauslos is **active**, **paused** or **needs permission**
 (a triangle). Its menu says the same in words.
 
 ## Permission is on but nothing works
@@ -9,37 +9,37 @@ Most common cause: the Accessibility entry belongs to an *older copy* of the app
 so macOS treats every new build — every update — as a different app. The switch still shows "on" but no longer
 applies.
 
-1. Quit Mouseless.
-2. System Settings → Privacy & Security → **Accessibility**: select Mouseless, click **−**.
+1. Quit Mauslos.
+2. System Settings → Privacy & Security → **Accessibility**: select Mauslos, click **−**.
 3. Make sure the app is in `/Applications` (not Downloads, not a mounted disk image).
-4. Open Mouseless; the setup guide asks again; switch it on.
+4. Open Mauslos; the setup guide asks again; switch it on.
 
 Shortcut for step 2 (Terminal):
 
 ```bash
-tccutil reset Accessibility com.phil.mouseless
+tccutil reset Accessibility com.phil.mauslos
 ```
 
 If the guide shows **"Accessibility is on, but macOS still blocks keyboard input"**: the keyboard tap was refused
-twice although access is granted. Use its buttons to open **Input Monitoring** and enable Mouseless there too, or run
-the copied `tccutil` command and grant again. Mouseless keeps retrying in the background and starts as soon as macOS
+twice although access is granted. Use its buttons to open **Input Monitoring** and enable Mauslos there too, or run
+the copied `tccutil` command and grant again. Mauslos keeps retrying in the background and starts as soon as macOS
 allows it.
 
 ## The setup guide keeps waiting
 
 - Leave the guide window open — it only checks for the permission while visible (once per second).
-- Opened from Downloads? The guide warns *"Move Mouseless to Applications first"*. Move it, reopen, grant again.
-- You paused Mouseless from the menu? Then a re-grant does not auto-start it; choose **Resume** in the menu.
+- Opened from Downloads? The guide warns *"Move Mauslos to Applications first"*. Move it, reopen, grant again.
+- You paused Mauslos from the menu? Then a re-grant does not auto-start it; choose **Resume** in the menu.
 
 ## Holding the keys types characters / steals shortcuts
 
-Mouseless reacts only when exactly the activation keys are held. With the default **right ⌥**:
+Mauslos reacts only when exactly the activation keys are held. With the default **right ⌥**:
 
 - `€`, `@`, `[`, accents: type them with the **left** ⌥. Right ⌥ + a *bound* letter (`E`, `U`, `I`, `Space` …) acts
   instead — by design.
 - `⌘⌥I`, `⌘⌥V`, `⌃⌥←` (Rectangle, Magnet) always reach their app, because ⌘ or ⌃ is held too.
 - Using **Control + Option**? Window managers (Rectangle, Magnet) and VoiceOver share it; their `⌃⌥` + bound letter
-  goes to Mouseless. Switch to right ⌥ or **Control + Shift** in Settings → Activation.
+  goes to Mauslos. Switch to right ⌥ or **Control + Shift** in Settings → Activation.
 - Turned on *Activate even when other modifiers are held*? Then `⌘⌥I` and friends are captured again — turn it off.
 - Settings → Keys marks a binding with ⚠︎ when, with an either-side activation, it would type a character or dead
   key in your layout or is a common shortcut.
@@ -62,7 +62,7 @@ Settings → Activation → *Which Side*: *Either Side*, and/or *Activate Even W
 ## Nothing happens in a password field or Terminal
 
 That is **Secure Input**, a macOS protection: while a password field (or Terminal's *Secure Keyboard Entry*, some
-password managers) has focus, no app can see keystrokes — Mouseless included. Move focus elsewhere or use the mouse
+password managers) has focus, no app can see keystrokes — Mauslos included. Move focus elsewhere or use the mouse
 for that field.
 
 To find which app holds Secure Input:
@@ -84,7 +84,7 @@ The `kCGSSessionSecureInputPID` value is the process ID; look it up in Activity 
 
 ## An Electron/Chromium app got slower or window snapping behaves oddly
 
-With Electron support on, Mouseless switches the app's accessibility mode on (`AXManualAccessibility` and
+With Electron support on, Mauslos switches the app's accessibility mode on (`AXManualAccessibility` and
 `AXEnhancedUserInterface`) and never switches it off. Some Chromium apps use more CPU in that mode, and window managers
 can animate differently. Quit and reopen that app to reset it; turn off Electron App Support if it keeps bothering
 you.
@@ -104,25 +104,25 @@ as Xcode can take a moment).
 
 ## Typing lags in every app
 
-Mouseless sees every key press on its main thread. If it is busy, all typing waits. Pause Mouseless from the menu to
+Mauslos sees every key press on its main thread. If it is busy, all typing waits. Pause Mauslos from the menu to
 confirm; if the lag disappears, please report the app and what you were doing (debug logging helps, see below).
 
 ## A mouse button seems stuck
 
-Mouseless releases its own drags on pause, sleep, permission loss and quit. Press `Esc` in the active mode or pause
+Mauslos releases its own drags on pause, sleep, permission loss and quit. Press `Esc` in the active mode or pause
 and resume from the menu. A physical click also releases the button.
 
 ## Collecting logs
 
 Settings → Advanced → **Debug Logging**, pick a level, reproduce, then open Console.app and filter for
-`com.phil.mouseless`. Logs never contain UI text, typed keys or coordinates. *Show Debug Overlay* displays on screen
-whether Mouseless is active, the last action, its key code and the pointer position.
+`com.phil.mauslos`. Logs never contain UI text, typed keys or coordinates. *Show Debug Overlay* displays on screen
+whether Mauslos is active, the last action, its key code and the pointer position.
 
 ## Starting over
 
 ```bash
-defaults delete com.phil.mouseless
-tccutil reset Accessibility com.phil.mouseless
+defaults delete com.phil.mauslos
+tccutil reset Accessibility com.phil.mauslos
 ```
 
 This removes all settings (key bindings included) and the permission. The setup guide runs again on next launch.

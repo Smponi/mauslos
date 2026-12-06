@@ -3,7 +3,7 @@
 
 Checks every tracked Markdown file (outside excluded trees) for:
   1. relative Markdown links  [text](path) / [text](path#anchor) / [text](#anchor)
-  2. repository paths written as code or prose, e.g. `mouseless/Engine/EventTapManager.swift`
+  2. repository paths written as code or prose, e.g. `mauslos/Engine/EventTapManager.swift`
   3. bare Swift file names, e.g. `HintPreparationController.swift`
 
 Usage: bin/check-doc-refs [--verbose]
@@ -89,8 +89,8 @@ def resolve_repo_path(token: str, doc: Path) -> bool:
     candidates = [
         (doc.parent / token),
         ROOT / token,
-        ROOT / "mouseless" / token,
-        ROOT / "mouselessTests" / token,
+        ROOT / "mauslos" / token,
+        ROOT / "mauslosTests" / token,
     ]
     return any(candidate.resolve().exists() for candidate in candidates)
 

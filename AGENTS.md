@@ -6,7 +6,7 @@ Style: telegraph. Every claim here is checked against code; if you find drift, f
 
 ## What this is
 
-**Mouseless** — native macOS menu-bar app (`LSUIElement`), keyboard replaces mouse. Modes: **Hint** (labels on
+**Mauslos** — native macOS menu-bar app (`LSUIElement`), keyboard replaces mouse. Modes: **Hint** (labels on
 clickable AX elements), **Grid** (2-key screen grid), **Action** (searchable palette of on-screen controls + menu
 items), **Scroll** (pick scroll area, drive it with keys), plus experimental **VIM** (default off). AppKit + SwiftUI,
 macOS 26+ (Liquid Glass). Status: pre-1.0; open work in the [roadmap](docs/roadmap.md).
@@ -20,20 +20,20 @@ other apps' UI). Everything else is UI and state.
 bin/gate                     # THE gate = exactly what CI runs: tools lint format docs shell actions test release
 bin/gate lint format         # single steps (also: docs shell actions test release tsan asan)
 bin/install-tools            # pinned SwiftLint/SwiftFormat/shellcheck/actionlint → .tools/bin (checksummed, no global install)
-xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
-  -only-testing:mouselessTests/SomeTestClass/testMethod      # single test
+xcodebuild test -scheme mauslos -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
+  -only-testing:mauslosTests/SomeTestClass/testMethod      # single test
 swiftformat .                # fix formatting
 ```
 
 - Before handoff/push: `bin/gate` green. Nothing else counts as green ([ADR 0010](docs/decisions/0010-ci-gate-and-test-hermeticity.md)).
 - Tool versions: `tools/versions.env` (one source). Gate fails on other SwiftLint/SwiftFormat versions → `bin/install-tools`.
 - Test host is inert (`LaunchContext` → `TestHostApp`: no AppDelegate/runtime/tap/menu bar/setup window) and uses a
-  private defaults suite (`UserDefaults.mouseless`); an installed Mouseless may run meanwhile.
+  private defaults suite (`UserDefaults.mauslos`); an installed Mauslos may run meanwhile.
 - Gate tests are hermetic: no real focus, displays, app switches, general pasteboard, timing budgets — rules + flake
   procedure in the [testing guide](docs/engineering/testing.md). Real-focus checks: opt-in
   `ActionPanelFocusIntegrationTests`. Other opt-in measurement/snapshot/real-app tests: env vars, same guide.
 - Tests run serially (scheme `parallelizable = NO`).
-- Xcode project uses file-system-synchronized groups: new files under `mouseless/` or `mouselessTests/` join the
+- Xcode project uses file-system-synchronized groups: new files under `mauslos/` or `mauslosTests/` join the
   target automatically; no `project.pbxproj` edit.
 
 ### CI reality
@@ -50,13 +50,13 @@ swiftformat .                # fix formatting
 
 - `SWIFT_VERSION = 5.0` — **Swift 5 language mode, not Swift 6.**
 - App target: `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, `SWIFT_APPROACHABLE_CONCURRENCY = YES` → every
-  unannotated type/function in `mouseless/` is MainActor-isolated. Off-main code must say `nonisolated` or be an
+  unannotated type/function in `mauslos/` is MainActor-isolated. Off-main code must say `nonisolated` or be an
   actor. Test target has no default isolation.
 - `MACOSX_DEPLOYMENT_TARGET = 26.0`, `ENABLE_APP_SANDBOX = NO`, `ENABLE_HARDENED_RUNTIME = YES` (but release
   re-sign drops it, see [ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
 - Signing: no team in the project; `Configs/Signing.xcconfig` (project-level base config) signs ad hoc, an optional
   git-ignored `Configs/Local.xcconfig` sets a personal team. Gate/CI build with `CODE_SIGNING_ALLOWED=NO`.
-- Bundle id `com.phil.mouseless`, product `mouseless.app`, version fixed `1.0 (1)` (`MARKETING_VERSION`,
+- Bundle id `com.phil.mauslos`, product `mauslos.app`, version fixed `1.0 (1)` (`MARKETING_VERSION`,
   `CURRENT_PROJECT_VERSION`).
 - `Resources/Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, Settings; VIM picker names and the
   Action palette's own strings are English only.
@@ -65,7 +65,7 @@ swiftformat .                # fix formatting
 ## Event flow (one key press)
 
 ```
-Tap thread com.phil.mouseless.event-tap (own CFRunLoop, .userInteractive)            ADR 0011, docs/engineering/input-pipeline.md
+Tap thread com.phil.mauslos.event-tap (own CFRunLoop, .userInteractive)            ADR 0011, docs/engineering/input-pipeline.md
   keyboard CGEventTap (.cgSessionEventTap, .headInsertEventTap, .defaultTap; keys + flags only)
   → EventTapContext → KeyInput (from CGEvent fields) → InputRoutingCore (Mutex<InputRouter>)   Input/
      0. tapDisabledByTimeout/UserInput → re-enable; timeout also ends the interaction; pass
@@ -83,26 +83,26 @@ Tap thread com.phil.mouseless.event-tap (own CFRunLoop, .userInteractive)       
      mode entry ends the burst in the router; events older than the entry never revoke it
 Main: EventTapManager.drainInputEffects → apply FIFO (modes, controller keys, clicks, motion); main-initiated
   mode changes → withModeTransaction → router.adopt (generation check)
-  → MouseController / InteractionSession post CGEvents (.cghidEventTap, tagged MouselessEventMarker)
+  → MouseController / InteractionSession post CGEvents (.cghidEventTap, tagged MauslosEventMarker)
 ```
 
 Details + diagrams: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Module map
 
-Paths relative to `mouseless/`; `mouselessTests/` mirrors the tree. ★ = read first. Layering and folder rationale:
+Paths relative to `mauslos/`; `mauslosTests/` mirrors the tree. ★ = read first. Layering and folder rationale:
 [ARCHITECTURE.md § Project layout](ARCHITECTURE.md#15-project-layout).
 
 | Area | File | Role |
 |---|---|---|
-| App | `App/MouselessApp.swift` | `@main MouselessMain`: `MouselessApp` (+ `AppDelegate`) or inert `TestHostApp` |
-| | `App/LaunchContext.swift` | app vs test host (decided once); `UserDefaults.mouseless` = the only settings store |
-| | ★ `App/AppDelegate.swift` | menu bar, permission observer, sleep observer, setup guide, owns `MouselessRuntime` |
-| | ★ `App/MouselessRuntime.swift` | runtime state machine: transactional start, quiesce, drain, failed state |
-| | `App/MouselessRuntimePresentation.swift` | debug overlay + VIM indicator while running |
+| App | `App/MauslosApp.swift` | `@main MauslosMain`: `MauslosApp` (+ `AppDelegate`) or inert `TestHostApp` |
+| | `App/LaunchContext.swift` | app vs test host (decided once); `UserDefaults.mauslos` = the only settings store |
+| | ★ `App/AppDelegate.swift` | menu bar, permission observer, sleep observer, setup guide, owns `MauslosRuntime` |
+| | ★ `App/MauslosRuntime.swift` | runtime state machine: transactional start, quiesce, drain, failed state |
+| | `App/MauslosRuntimePresentation.swift` | debug overlay + VIM indicator while running |
 | | `App/PermissionFlow.swift` | relaunch-free permission state machine (`PermissionStage`) |
 | | `App/Notifications.swift` | `Notification.Name`s: settings changes, VIM state, `hintTargetSelected` |
-| | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window (built on open, frame + last page in `.mouseless`); `SMAppService` login item |
+| | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window (built on open, frame + last page in `.mauslos`); `SMAppService` login item |
 | | `App/AccessibilityManager.swift` | `AXIsProcessTrusted`, prompts, Settings deep links, translocation check |
 | Input | ★ `Input/InputRouter.swift`, `InputRoutingTypes.swift` | **pure** consume/pass state machine (mode, generation, pairing, tap gesture) on a `RoutingSnapshot`; effects as values |
 | | ★ `Input/InputRoutingCore.swift` | `Mutex` boundary + `InputEffectQueue` (FIFO to main, one hop per burst) |
@@ -159,7 +159,7 @@ Paths relative to `mouseless/`; `mouselessTests/` mirrors the tree. ★ = read f
 | | `Features/VIM/VIMIndicatorWindow.swift`, `VIMIndicatorView.swift` | mode pill |
 | UI | `UI/Onboarding/*` | setup guide: Welcome → Accessibility → Activation Keys → Practice → Done |
 | | ★ `UI/MenuBar/MenuBarMenuController.swift`, `MenuBarMenuContent.swift`, `MenuBarMenuViews.swift` | status item `NSMenu`: entries as values → native items act, SwiftUI rows only display; built on open, updated while open, released on close (ADR 0013) |
-| | `UI/MenuBar/MouselessStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNotice+Copy.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, menu, Settings; status = symbol + text; v2 notice copy + launch HUD |
+| | `UI/MenuBar/MauslosStatusModel.swift`, `MenuBarStatus.swift`, `ActivationChangeNotice+Copy.swift` | `@Observable` status (runtime + `PermissionFlow`) for status item, menu, Settings; status = symbol + text; v2 notice copy + launch HUD |
 | | `UI/Overlays/FeedbackHUD.swift` | non-modal HUD for 0 hints / scan failure (VoiceOver announcement) |
 | | ★ `UI/Settings/SettingsStore.swift` | `@Observable` read/write facade over `UserSettings`; views observe only what they read; restore defaults |
 | | `UI/Settings/SettingsRootView.swift`, `SettingsSection.swift`, `SettingsSearch.swift`, `SettingsComponents.swift` | sidebar (`NavigationSplitView`), page model, search over `SettingID`, page header/anchors |
@@ -170,9 +170,9 @@ Paths relative to `mouseless/`; `mouselessTests/` mirrors the tree. ★ = read f
 | Support | `Support/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
 | | `Support/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling`, `OverlayPresenting` … |
 
-Tests: `mouselessTests/` (73 Swift files, 514 test methods); fakes in `mouselessTests/TestSupport/MockDependencies.swift`,
+Tests: `mauslosTests/` (73 Swift files, 514 test methods); fakes in `mauslosTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
-AX fixtures in `mouselessTests/TestSupport/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
+AX fixtures in `mauslosTests/TestSupport/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
 `bin/gate`, `bin/install-tools`, `bin/select-xcode`, `bin/xcresult-summary`, `bin/check-doc-refs`,
 `scripts/generate-placeholder-icon.swift`, `scripts/release/*.sh`.
@@ -192,9 +192,9 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
    tap failure, quit, deinit) converges on `InteractionSession.cleanup` → exactly one `leftMouseUp`.
 6. **Never make the tap path wait for main, and never block main.** The keyboard decision runs on the tap thread
    from router state alone (ADR 0011); no `DispatchQueue.main.sync`, no `assumeIsolated` off main. Main stalls still
-   delay Mouseless's own effects (overlays, pointer) and, with VIM opted in, every key (VIM keeps the main-hosted tap).
+   delay Mauslos's own effects (overlays, pointer) and, with VIM opted in, every key (VIM keeps the main-hosted tap).
 7. **Never report `running` before the tap is enabled**, and never `disabled` before drain completed
-   (`MouselessRuntime`).
+   (`MauslosRuntime`).
 8. **Never pass a raw `CGPoint`/`CGRect` across the AX/CG ↔ AppKit boundary.** Global (CG/AX, top-left, y down) values
    are `GlobalPoint`/`GlobalRect`, AppKit (bottom-left, y up) values `AppKitPoint`/`AppKitRect`; raw values enter only via
    `init(global:)`/`init(appKit:)`, and converting exists only in `DisplayGeometry`. Pointer APIs (`MouseControlling`,
@@ -273,7 +273,7 @@ Index with status: [docs/README.md](docs/README.md). Start here by task:
 - Bug fix → regression test when it fits. DI fakes over real system calls; tests never post global events.
 - Files < 500 LOC (lint warns at 500, errors at 1000); function body < 60 lines; cyclomatic complexity < 15.
 - No `print()` (custom lint rule) → `logInfo`/`logDebug`/`logWarn`/`logError`. Logging is opt-in at runtime.
-- No `UserDefaults.standard` / `@AppStorage` without `store: .mouseless` in app code (lint error, ADR 0010).
+- No `UserDefaults.standard` / `@AppStorage` without `store: .mauslos` in app code (lint error, ADR 0010).
 - No hardcoded colors (custom rule: `NSColor(red:`, `.init(red:` …) → semantic/asset colors.
 - No force unwraps (`force_unwrapping`). 4-space indent, 120 cols, sorted imports, no explicit `self`
   (SwiftFormat). SwiftLint: ~70 opt-in rules, strict.

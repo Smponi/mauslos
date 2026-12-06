@@ -6,7 +6,7 @@ Status: Accepted · Date: 2026-11-07 · Supersedes [ADR 0002](0002-session-event
 
 An active `CGEventTap` sits in the input path of the whole login session: macOS holds every key press until the
 callback answers. Under ADR 0002 the tap ran on the main run loop and routed through MainActor code, so every key
-press in every app waited for Mouseless's main thread — SwiftUI settings, onboarding, the Action panel, overlay
+press in every app waited for Mauslos's main thread — SwiftUI settings, onboarding, the Action panel, overlay
 construction, AX commits. The same filter also received scroll, button and drag events (up to ~120/s on a trackpad)
 only to cancel the activation tap and invalidate hint preparation, and each of those re-armed a 200-ms `Task.sleep`.
 
@@ -46,7 +46,7 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
    Key-downs the keyboard tap passes through feed the same burst, inside the decision's router lock (consumed keys,
    key-ups and modifier changes never count); this replaced the per-key `NSEvent` monitors. Entering a special mode
    ends the burst in the router's decision; mouse events older than that entry never revoke it.
-8. **Own events are tagged** (`MouselessEventMarker`, `eventSourceUserData`). They never cancel the tap gesture; for
+8. **Own events are tagged** (`MauslosEventMarker`, `eventSourceUserData`). They never cancel the tap gesture; for
    preparation only own *scroll* counts (content moved). Own mouse-down/drag frames are ignored — otherwise a
    Hint-drag's own mouse-down revoked preparation, which cancels visible hints.
 9. **Coalesced preparation.** One quiet timer in `HintPreparationController`: invalidation revokes at once (epochs,
@@ -63,7 +63,7 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
     pair; router state survives. With VIM off (default), no VIM code runs (Invariant 10).
 12. **Motion stays on main.** The display link and motion frames read and write MainActor state (`movementVectors`,
     `InteractionSession`, `MouseController` position cache). Posting events would be thread-safe, the state is not.
-    A main stall delays only Mouseless's *own* pointer, never another app's input; the closed-form motion model
+    A main stall delays only Mauslos's *own* pointer, never another app's input; the closed-form motion model
     (ADR 0009, `dt` capped at 50 ms) bounds the catch-up. Moving it needs thread-safe drag/position ownership —
     left for later if measurements under load ever show a need.
 
@@ -71,13 +71,13 @@ hint/grid/scroll controllers, `InteractionSession`, `MouseController` and the mo
 
 - Measured (Release, `PerformanceAuditTests.testTapDecisionLatencyUnderMainLoad`, main blocked in 100-ms slices):
   decision latency before p50 91.9 ms / p99 95.3 ms (ADR 0002 model: decision on main), after p50 0.002 ms / p99
-  0.009 ms / max 0.019 ms. Effects still wait for main (p95 ≈ 100 ms under that load) — that is Mouseless's own UI,
+  0.009 ms / max 0.019 ms. Effects still wait for main (p95 ≈ 100 ms under that load) — that is Mauslos's own UI,
   not other apps' input. Details: [input-pipeline.md](../engineering/input-pipeline.md).
 - Race windows are explicit and tested (`InputPipelineRaceTests`): keys typed before main applies a mode entry reach
   the controller in order; a key decided for a mode main has just left is consumed and dropped (it was typed while
   that mode was still up — same as before for keys during hint validation).
 - Settings reach the router as snapshots: on start, on `settingsDidChange`, and one coalesced refresh per main turn
-  after any write to `UserDefaults.mouseless`. A key pressed in the same main turn as a settings write may still see
+  after any write to `UserDefaults.mauslos`. A key pressed in the same main turn as a settings write may still see
   the old snapshot.
 - `start()` blocks main once for the thread handshake (normally well under a millisecond, bounded at 1 s).
 - New `@unchecked Sendable` boxes, each justified in code: `TapPort` (CFMachPort), `EventTapThread`'s run-loop handle

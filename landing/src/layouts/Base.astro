@@ -19,8 +19,8 @@ interface Props {
 
 const { lang, title, description, alternate, self, noindex = false } = Astro.props;
 const t = dict(lang);
-const site = Astro.site ?? new URL('https://mouseless.example');
-const pageTitle = title ? `${title} · Mouseless` : t.meta.title;
+const site = Astro.site ?? new URL('https://mauslos.example');
+const pageTitle = title ? `${title} · Mauslos` : t.meta.title;
 const pageDescription = description ?? t.meta.description;
 const canonical = new URL(self, site).href;
 const alt = new URL(alternate, site).href;
@@ -49,7 +49,7 @@ const ogImage = new URL(`/og-${lang}.png`, site).href;
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Mouseless" />
+    <meta property="og:site_name" content="Mauslos" />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:url" content={canonical} />

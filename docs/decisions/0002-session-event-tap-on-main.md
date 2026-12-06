@@ -4,7 +4,7 @@ Status: Superseded by [0011](0011-event-tap-thread.md) (2026-11-07) · Date: 202
 
 ## Context
 
-Mouseless must *consume* key presses (otherwise bound keys would also type), so a listen-only tap is not enough.
+Mauslos must *consume* key presses (otherwise bound keys would also type), so a listen-only tap is not enough.
 Options: `.cghidEventTap` (lowest level, needs more privilege, sees events before key-repeat/remapping),
 `.cgSessionEventTap` (per login session, after HID processing), `.cgAnnotatedSessionEventTap`. Routing state (modes,
 controllers, overlays) is all MainActor code because the target compiles with default MainActor isolation.
@@ -20,7 +20,7 @@ other mouse buttons; mouse events are passed through unchanged and only invalida
 
 - Simple and race-free: routing reads mode state directly; no locks, no hops.
 - **System-wide latency coupling:** every key press (and every scroll/click, because of the mouse mask) waits until
-  Mouseless's main thread runs the callback. Main-thread stalls (SwiftUI layout, overlay construction) become typing
+  Mauslos's main thread runs the callback. Main-thread stalls (SwiftUI layout, overlay construction) become typing
   lag in all apps; very slow callbacks make macOS send `tapDisabledByTimeout` (handled: cancel interaction, re-enable).
 - Rule for contributors: nothing slow or blocking on the main thread, and no AX in the callback
   (`EventTapAccessibilityIsolationTests`).

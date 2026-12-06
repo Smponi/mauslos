@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/Smponi/mouseless/security/advisories/new
+    url: https://github.com/Smponi/mauslos/security/advisories/new
     about: Report privately, please don't open a public issue.
   - name: Troubleshooting guide
-    url: https://github.com/Smponi/mouseless/blob/master/docs/user/troubleshooting.md
+    url: https://github.com/Smponi/mauslos/blob/master/docs/user/troubleshooting.md
     about: Permission stuck, nothing happens, Secure Input, Electron apps, multiple displays.

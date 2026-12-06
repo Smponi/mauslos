@@ -4,7 +4,7 @@
 
 ## Positioning
 
-**The mouse is optional.** Mouseless is the free, native way to click, scroll and point on a Mac with the keyboard.
+**The mouse is optional.** Mauslos is the free, native way to click, scroll and point on a Mac with the keyboard.
 Three promises carry the page, each one checkable:
 
 | Promise | Proof the page offers |

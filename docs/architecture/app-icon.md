@@ -4,7 +4,7 @@
 
 ## Status: PLACEHOLDER
 
-`mouseless/Assets.xcassets/AppIcon.appiconset/*.png` is a **generated placeholder** (graphite squircle, light key cap,
+`mauslos/Assets.xcassets/AppIcon.appiconset/*.png` is a **generated placeholder** (graphite squircle, light key cap,
 cursor arrow, amber hint badge "F"). It exists so Finder, the Accessibility list, the onboarding drag tile and About
 show a recognizable icon. Replace it with a designed Icon Composer (`.icon`) asset before the public 1.0 release.
 

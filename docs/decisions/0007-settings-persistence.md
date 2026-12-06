@@ -25,7 +25,7 @@ paths (cursor speed per tick). Structured values (key map, click configs, VIM co
   view does not reliably publish; a setting added without a notification takes effect lazily.
 - DI is partial: `MouseController`, `Logger`, runtime presentation and others read `UserSettings.shared` directly, so
   tests of those paths touch real defaults.
-- Tests and the installed app share the `com.phil.mouseless` defaults domain (test host).
+- Tests and the installed app share the `com.phil.mauslos` defaults domain (test host).
 - Target: an `@Observable` store with a typed persistence adapter, one change stream, and value snapshots for hot
   paths. Key codes stay physical (`UInt16`), labels come from the active layout.
 

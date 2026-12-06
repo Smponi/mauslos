@@ -3,11 +3,11 @@ set -euo pipefail
 
 tag="${1:?usage: package-release.sh v1.2.3}"
 version="${tag#v}"
-scheme="${SCHEME:-mouseless}"
+scheme="${SCHEME:-mauslos}"
 configuration="${CONFIGURATION:-Release}"
 destination="${DESTINATION:-platform=macOS}"
 build_dir="${BUILD_DIR:-build/release}"
-artifact_path="${build_dir}/Mouseless-${version}.zip"
+artifact_path="${build_dir}/Mauslos-${version}.zip"
 products_dir="${build_dir}/Products"
 derived_data_path="${build_dir}/DerivedData"
 app_path="${APP_PATH:-}"

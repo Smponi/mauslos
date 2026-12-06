@@ -1,0 +1,4469 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Drag modes: pick what to move, then where it goes — Mauslos drags it there. Toggle Drag holds the button at the pointer until you press it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zieh-Modi: erst wählen, was bewegt wird, dann wohin – Mauslos zieht es dorthin. „Ziehen ein/aus“ hält die Maustaste am Zeiger, bis du die Taste erneut drückst."
+          }
+        }
+      }
+    },
+    "Drag: pick what to move" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen: wähle, was du bewegen willst"
+          }
+        }
+      }
+    },
+    "Esc cancels — nothing is moved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc bricht ab – nichts wird bewegt"
+          }
+        }
+      }
+    },
+    "Holding the mouse button" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maustaste gehalten"
+          }
+        }
+      }
+    },
+    "Move with your keys, press Toggle Drag again to drop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit den Tasten bewegen, „Ziehen ein/aus“ erneut drücken zum Ablegen"
+          }
+        }
+      }
+    },
+    "Now pick where to drop it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt wählen, wo es abgelegt wird"
+          }
+        }
+      }
+    },
+    "Pick its spot on the grid · Esc cancels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle seine Stelle im Raster · Esc bricht ab"
+          }
+        }
+      }
+    },
+    "Type its label · Esc cancels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe sein Kürzel · Esc bricht ab"
+          }
+        }
+      }
+    },
+    "›" : {},
+    "“%@” is assigned to “%@”. Use it for “%@”?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ gehört zu „%2$@“. Für „%3$@“ verwenden?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” is assigned to “%2$@”. Use it for “%3$@”?"
+          }
+        }
+      }
+    },
+    "%@ %@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@: %@"
+          }
+        }
+      }
+    },
+    "%@ is %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ist %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is %2$@."
+          }
+        }
+      }
+    },
+    "%@ now only activates Mauslos on its own: shortcuts that add another modifier reach your apps. Tap %@ to show hints." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aktiviert Mauslos jetzt nur noch allein gedrückt: Kurzbefehle mit einer weiteren Sondertaste kommen bei deinen Apps an. Tippe %@ an, um Hinweise zu zeigen."
+          }
+        }
+      }
+    },
+    "%@ recognized." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ erkannt."
+          }
+        }
+      }
+    },
+    "%@ types “%@” in your keyboard layout." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ tippt in deiner Tastaturbelegung „%2$@“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ types “%2$@” in your keyboard layout."
+          }
+        }
+      }
+    },
+    "%@ types an accent in your keyboard layout." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tippt in deiner Tastaturbelegung einen Akzent."
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        }
+      }
+    },
+    "%lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
+    "%lld ms" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ms"
+          }
+        }
+      }
+    },
+    "%lld points per second" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Punkte pro Sekunde"
+          }
+        }
+      }
+    },
+    "%lld results" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Treffer"
+          }
+        }
+      }
+    },
+    "⇧ Shift" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⇧ Umschalt"
+          }
+        }
+      }
+    },
+    "+ %@ move, %@ clicks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %@ bewegen, %@ klickt"
+          }
+        }
+      }
+    },
+    "⌃ Control" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃ Control"
+          }
+        }
+      }
+    },
+    "⌘ Command" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ Befehl"
+          }
+        }
+      }
+    },
+    "⌥ Option" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ Wahl"
+          }
+        }
+      }
+    },
+    "⌫ picks another item · Esc cancels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌫ wählt ein anderes Element · Esc bricht ab"
+          }
+        }
+      }
+    },
+    "⏎" : {},
+    "1 s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 s"
+          }
+        }
+      }
+    },
+    "½ s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "½ s"
+          }
+        }
+      }
+    },
+    "¼ s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¼ s"
+          }
+        }
+      }
+    },
+    "a common ⌥⌘ shortcut (developer tools, Finder, Zoom, windows)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein verbreiteter ⌥⌘-Kurzbefehl (Entwicklerwerkzeuge, Finder, Zoom, Fenster)"
+          }
+        }
+      }
+    },
+    "A key belongs to one action; an action can have several keys. ⚠︎ marks keys that would type a character instead with this activation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Taste gehört zu einer Aktion, eine Aktion kann mehrere Tasten haben. ⚠︎ markiert Tasten, die mit dieser Aktivierung stattdessen ein Zeichen tippen würden."
+          }
+        }
+      }
+    },
+    "a macOS shortcut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein macOS-Kurzbefehl"
+          }
+        }
+      }
+    },
+    "A mouse button Mauslos was holding could not be released." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine von Mauslos gehaltene Maustaste ließ sich nicht loslassen."
+          }
+        }
+      }
+    },
+    "A press shorter than this counts as a tap." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kürzerer Druck zählt als Antippen."
+          }
+        }
+      }
+    },
+    "A single key remembers its side (right ⌥). Combinations work with either side." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine einzelne Taste merkt sich ihre Seite (rechte ⌥). Kombinationen gelten für beide Seiten."
+          }
+        }
+      }
+    },
+    "a standard app shortcut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein üblicher App-Kurzbefehl"
+          }
+        }
+      }
+    },
+    "a text-editing shortcut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein Kurzbefehl zur Textbearbeitung"
+          }
+        }
+      }
+    },
+    "a window shortcut in Rectangle and Magnet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein Fenster-Kurzbefehl in Rectangle und Magnet"
+          }
+        }
+      }
+    },
+    "Acceleration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschleunigung"
+          }
+        }
+      }
+    },
+    "Access granted — Mauslos is running." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff erteilt – Mauslos läuft."
+          }
+        }
+      }
+    },
+    "Access granted. Mauslos is running." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff erteilt. Mauslos läuft."
+          }
+        }
+      }
+    },
+    "Accessibility" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedienungshilfen"
+          }
+        }
+      }
+    },
+    "Accessibility is on, but macOS still blocks keyboard input" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedienungshilfen sind aktiv, aber macOS blockiert noch die Tastatureingabe"
+          }
+        }
+      }
+    },
+    "Action Palette" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionspalette"
+          }
+        }
+      }
+    },
+    "Action:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktion:"
+          }
+        }
+      }
+    },
+    "Actions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen"
+          }
+        }
+      }
+    },
+    "Activate Even With Other Modifiers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch mit weiteren Sondertasten aktivieren"
+          }
+        }
+      }
+    },
+    "Activation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivierung"
+          }
+        }
+      }
+    },
+    "Activation Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivierungstasten"
+          }
+        }
+      }
+    },
+    "Activation keys changed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivierungstasten geändert"
+          }
+        }
+      }
+    },
+    "Active" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv"
+          }
+        }
+      }
+    },
+    "ACTIVE" : {},
+    "Add" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinzufügen"
+          }
+        }
+      }
+    },
+    "Add a key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste hinzufügen"
+          }
+        }
+      }
+    },
+    "Add another key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Taste hinzufügen"
+          }
+        }
+      }
+    },
+    "Add App" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Click…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klick hinzufügen …"
+          }
+        }
+      }
+    },
+    "Add key for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste für %@ hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Leader Sequence" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leader-Sequenz hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Sequence" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sequenz hinzufügen"
+          }
+        }
+      }
+    },
+    "Adds Apple menu items such as About This Mac and System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimmt Einträge aus dem Apple-Menü auf, etwa „Über diesen Mac“ und „Systemeinstellungen“."
+          }
+        }
+      }
+    },
+    "Adds it to hint labels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimmt sie in die Hinweis-Labels auf"
+          }
+        }
+      }
+    },
+    "Advanced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert"
+          }
+        }
+      }
+    },
+    "After a short hold, scrolling ramps up over about two seconds." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach kurzem Halten wird das Scrollen über etwa zwei Sekunden schneller."
+          }
+        }
+      }
+    },
+    "After Hint or Grid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Hinweis oder Raster"
+          }
+        }
+      }
+    },
+    "Allow Accessibility Access" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff auf Bedienungshilfen erlauben"
+          }
+        }
+      }
+    },
+    "Animate Highlight" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hervorhebung animieren"
+          }
+        }
+      }
+    },
+    "App Compatibility" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Kompatibilität"
+          }
+        }
+      }
+    },
+    "Auto-Insert Apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps mit automatischem Einfügemodus"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        }
+      }
+    },
+    "Blocks Option characters like € and @ while held." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blockiert Wahltasten-Zeichen wie € und @, solange gedrückt."
+          }
+        }
+      }
+    },
+    "Both keys of the pair activate Mauslos." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide Tasten des Paars aktivieren Mauslos."
+          }
+        }
+      }
+    },
+    "Button" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste"
+          }
+        }
+      }
+    },
+    "Button 4" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste 4"
+          }
+        }
+      }
+    },
+    "Button 5" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste 5"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        }
+      }
+    },
+    "Capture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnehmen"
+          }
+        }
+      }
+    },
+    "Change them on the Activation and Keys pages." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändern kannst du sie unter „Aktivierung“ und „Tasten“."
+          }
+        }
+      }
+    },
+    "Change which keys scroll on the Keys page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Tasten scrollen, legst du unter „Tasten“ fest."
+          }
+        }
+      }
+    },
+    "Change…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändern …"
+          }
+        }
+      }
+    },
+    "Choose an app that should start in Insert mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine App, die im Einfügemodus starten soll"
+          }
+        }
+      }
+    },
+    "Choose Your Activation Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deine Aktivierungstaste"
+          }
+        }
+      }
+    },
+    "Click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicken"
+          }
+        }
+      }
+    },
+    "Click anything with hints" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles per Hinweis anklicken"
+          }
+        }
+      }
+    },
+    "Click Me" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klick mich"
+          }
+        }
+      }
+    },
+    "Click to record" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Aufnehmen klicken"
+          }
+        }
+      }
+    },
+    "Click, scroll and navigate your Mac without reaching for the mouse." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke, scrolle und navigiere auf deinem Mac, ohne zur Maus zu greifen."
+          }
+        }
+      }
+    },
+    "Clicks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicks"
+          }
+        }
+      }
+    },
+    "Close! That was another button. Look for the label on “Click Me”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knapp! Das war eine andere Taste. Achte auf die Beschriftung auf „Klick mich“."
+          }
+        }
+      }
+    },
+    "Come back here. Mauslos starts on its own — no restart." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komm hierher zurück. Mauslos startet von selbst – ohne Neustart."
+          }
+        }
+      }
+    },
+    "Compatibility with hard-to-read apps, and tools for reporting problems." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kompatibilität mit schwer lesbaren Apps und Werkzeuge, um Probleme zu melden."
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortfahren"
+          }
+        }
+      }
+    },
+    "Control + Option" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control + Wahl"
+          }
+        }
+      }
+    },
+    "Control + Shift" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control + Umschalt"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren"
+          }
+        }
+      }
+    },
+    "Copy command" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehl kopieren"
+          }
+        }
+      }
+    },
+    "Copy Terminal command" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminal-Befehl kopieren"
+          }
+        }
+      }
+    },
+    "Couldn’t Pause" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausieren fehlgeschlagen"
+          }
+        }
+      }
+    },
+    "Current" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktuell"
+          }
+        }
+      }
+    },
+    "Custom Clicks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Klicks"
+          }
+        }
+      }
+    },
+    "Custom Shortcut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigener Kurzbefehl"
+          }
+        }
+      }
+    },
+    "Custom…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene …"
+          }
+        }
+      }
+    },
+    "Debug" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debug"
+          }
+        }
+      }
+    },
+    "Debug Logging" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnoseprotokoll"
+          }
+        }
+      }
+    },
+    "Debug Overlay" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnose-Overlay"
+          }
+        }
+      }
+    },
+    "Deep scans find more nested controls but take noticeably longer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefe Scans finden mehr verschachtelte Bedienelemente, dauern aber spürbar länger."
+          }
+        }
+      }
+    },
+    "Defaults restored" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardwerte wiederhergestellt"
+          }
+        }
+      }
+    },
+    "Diagnostics" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnose"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        }
+      }
+    },
+    "Double Click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doppelklick"
+          }
+        }
+      }
+    },
+    "Down" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runter"
+          }
+        }
+      }
+    },
+    "Downloaded apps can run from a temporary location. Grant access to the copy in Applications, then open that copy." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geladene Apps laufen evtl. von einem temporären Ort. Erteile den Zugriff der Kopie in „Programme“ und öffne dann diese Kopie."
+          }
+        }
+      }
+    },
+    "Drag and Drop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen und Ablegen"
+          }
+        }
+      }
+    },
+    "Drag into the list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In die Liste ziehen"
+          }
+        }
+      }
+    },
+    "Drag this into the Accessibility list in System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zieh dies in die Bedienungshilfen-Liste der Systemeinstellungen."
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
+          }
+        }
+      }
+    },
+    "Either Option key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide Wahltasten"
+          }
+        }
+      }
+    },
+    "Either Side" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide Seiten"
+          }
+        }
+      }
+    },
+    "Electron App Support" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electron-Apps unterstützen"
+          }
+        }
+      }
+    },
+    "Enable Experimental VIM Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentellen VIM-Modus einschalten"
+          }
+        }
+      }
+    },
+    "Error" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehler"
+          }
+        }
+      }
+    },
+    "Every button gets a short label. Type it to click." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Taste erhält eine kurze Beschriftung. Tippe sie, um zu klicken."
+          }
+        }
+      }
+    },
+    "Exit Behavior" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Beenden"
+          }
+        }
+      }
+    },
+    "Experimental" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentell"
+          }
+        }
+      }
+    },
+    "Expert" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Fortgeschrittene"
+          }
+        }
+      }
+    },
+    "Fades the frame around the chosen scroll area in and out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet den Rahmen um den gewählten Scrollbereich weich ein und aus."
+          }
+        }
+      }
+    },
+    "Fast" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnell"
+          }
+        }
+      }
+    },
+    "Find Hidden Buttons" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versteckte Tasten finden"
+          }
+        }
+      }
+    },
+    "Fine-tune with the movement keys. Press Space again to double-click." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit den Bewegungstasten feinjustieren. Erneut Leertaste für einen Doppelklick."
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemein"
+          }
+        }
+      }
+    },
+    "Get Started" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los geht’s"
+          }
+        }
+      }
+    },
+    "Got It" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        }
+      }
+    },
+    "Grant Access…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff erlauben …"
+          }
+        }
+      }
+    },
+    "Grid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raster"
+          }
+        }
+      }
+    },
+    "Grid Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raster-Modus"
+          }
+        }
+      }
+    },
+    "Grid Mode (Drag)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raster-Modus (Ziehen)"
+          }
+        }
+      }
+    },
+    "Guesses clickable spots from size and layout in apps that describe themselves poorly (Obsidian…). Can label things that are not clickable." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errät klickbare Stellen anhand von Größe und Aufbau in Apps, die sich schlecht beschreiben (Obsidian …). Kann auch Nicht-Klickbares beschriften."
+          }
+        }
+      }
+    },
+    "Held ½ s: %lld pt · 1 s: %lld pt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "½ s gehalten: %1$lld pt · 1 s: %2$lld pt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held ½ s: %1$lld pt · 1 s: %2$lld pt"
+          }
+        }
+      }
+    },
+    "Help" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe"
+          }
+        }
+      }
+    },
+    "HINT" : {},
+    "Hint Characters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis-Zeichen"
+          }
+        }
+      }
+    },
+    "Hint Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis-Modus"
+          }
+        }
+      }
+    },
+    "Hint Mode (Drag)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis-Modus (Ziehen)"
+          }
+        }
+      }
+    },
+    "Hint mode has no key yet. Assign one in Settings › Controls, then come back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Hinweismodus hat noch keine Taste. Lege eine unter „Einstellungen“ › „Steuerung“ fest und komm dann zurück."
+          }
+        }
+      }
+    },
+    "Hints" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweise"
+          }
+        }
+      }
+    },
+    "Hold" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte"
+          }
+        }
+      }
+    },
+    "Hold %@ and press a key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte %@ gedrückt und drücke eine Taste"
+          }
+        }
+      }
+    },
+    "Hold %@ and press:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte %@ gedrückt und drücke:"
+          }
+        }
+      }
+    },
+    "Hold %@ for commands; hints only open with their key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte %@ für Befehle gedrückt; Hinweise öffnen sich nur mit ihrer Taste."
+          }
+        }
+      }
+    },
+    "Hold %@, press %@, then type the label shown on Click Me." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte %1$@ gedrückt, drücke %2$@ und tippe dann die Beschriftung auf „Klick mich“."
+          }
+        }
+      }
+    },
+    "Hold ⇧ while moving for fine control, at a tenth of the speed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte beim Bewegen ⇧ für Feinsteuerung – mit einem Zehntel des Tempos."
+          }
+        }
+      }
+    },
+    "Hold ⇧ while moving for fine control." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte beim Bewegen ⇧ für Feinsteuerung."
+          }
+        }
+      }
+    },
+    "Hold it while you press Space, Return or a position key to right-click instead. ⌘ is passed to the click." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte sie beim Drücken von Leertaste, Return oder einer Positionstaste, um stattdessen rechts zu klicken. ⌘ wird an den Klick weitergegeben."
+          }
+        }
+      }
+    },
+    "How deep Mauslos looks into nested controls. Default: 30." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie tief Mauslos in verschachtelte Bedienelemente schaut. Standard: 30."
+          }
+        }
+      }
+    },
+    "How fast the pointer moves while you hold a movement key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie schnell sich der Zeiger bewegt, solange du eine Bewegungstaste hältst."
+          }
+        }
+      }
+    },
+    "How It Works" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So funktioniert’s"
+          }
+        }
+      }
+    },
+    "How much faster than a single press scrolling can get." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel schneller als ein einzelner Druck das Scrollen werden kann."
+          }
+        }
+      }
+    },
+    "If Mauslos is already listed, remove it with − and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist Mauslos schon aufgeführt, entferne es mit − und füge es erneut hinzu."
+          }
+        }
+      }
+    },
+    "INACTIVE" : {},
+    "Include Apple Menu" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple-Menü einbeziehen"
+          }
+        }
+      }
+    },
+    "Include Menu Bar Commands" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehle aus der Menüleiste einbeziehen"
+          }
+        }
+      }
+    },
+    "Indicator" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeige"
+          }
+        }
+      }
+    },
+    "Info" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        }
+      }
+    },
+    "Its accessibility information is unavailable right now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre Bedienungshilfen-Informationen sind gerade nicht verfügbar."
+          }
+        }
+      }
+    },
+    "Jump anywhere with the grid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem Raster überallhin springen"
+          }
+        }
+      }
+    },
+    "Keep them held together for the combo." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte sie für die Kombination gemeinsam gedrückt."
+          }
+        }
+      }
+    },
+    "key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste"
+          }
+        }
+      }
+    },
+    "Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste"
+          }
+        }
+      }
+    },
+    "Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten"
+          }
+        }
+      }
+    },
+    "Keys that click a hint target. To drag, bind “Hint Mode (Drag)” on the Keys page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten, die ein Hinweis-Ziel anklicken. Zum Ziehen belegst du „Hinweis-Modus (Ziehen)“ unter „Tasten“."
+          }
+        }
+      }
+    },
+    "Keys that click after a grid cell is chosen. To drag, bind “Grid Mode (Drag)” on the Keys page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten, die nach der Wahl einer Rasterzelle klicken. Zum Ziehen belegst du „Raster-Modus (Ziehen)“ unter „Tasten“."
+          }
+        }
+      }
+    },
+    "Keys you hold with the activation keys. Add ⌘ or ⇧ to send ⌘-click or ⇧-click." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten, die du zusammen mit den Aktivierungstasten drückst. Mit ⌘ oder ⇧ sendest du ⌘-Klick oder ⇧-Klick."
+          }
+        }
+      }
+    },
+    "Keys:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasten:"
+          }
+        }
+      }
+    },
+    "Label Size" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label-Größe"
+          }
+        }
+      }
+    },
+    "Labels are built from these keys, shortest first. Home-row keys are fastest to type; more keys mean shorter labels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus diesen Tasten entstehen die Labels, kürzeste zuerst. Tasten der Grundreihe tippst du am schnellsten; mehr Tasten ergeben kürzere Labels."
+          }
+        }
+      }
+    },
+    "Labels mark each result on screen, so you can also pick it by typing its label." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labels markieren jeden Treffer auf dem Bildschirm – du kannst ihn auch über sein Label wählen."
+          }
+        }
+      }
+    },
+    "Labels on everything clickable. Type a label to click it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labels auf allem, was klickbar ist. Tippe ein Label, um es anzuklicken."
+          }
+        }
+      }
+    },
+    "Leader Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leader-Taste"
+          }
+        }
+      }
+    },
+    "Leader Key Timeout" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartezeit der Leader-Taste"
+          }
+        }
+      }
+    },
+    "left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "links"
+          }
+        }
+      }
+    },
+    "Left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links"
+          }
+        }
+      }
+    },
+    "Left %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linke %@"
+          }
+        }
+      }
+    },
+    "Left Button" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linke Taste"
+          }
+        }
+      }
+    },
+    "Left Only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur links"
+          }
+        }
+      }
+    },
+    "Log Level" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protokollstufe"
+          }
+        }
+      }
+    },
+    "MENU" : {},
+    "Middle Button" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittlere Taste"
+          }
+        }
+      }
+    },
+    "Modal editing-style control without holding a key. Not ready for daily use." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modale Steuerung wie in Vim, ohne eine Taste zu halten. Noch nicht alltagstauglich."
+          }
+        }
+      }
+    },
+    "Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modus"
+          }
+        }
+      }
+    },
+    "Modes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modi"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere"
+          }
+        }
+      }
+    },
+    "More actions are loading" : {},
+    "Mauslos — %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos – %@"
+          }
+        }
+      }
+    },
+    "Mauslos isn't running yet. Go back and allow Accessibility access." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos läuft noch nicht. Geh zurück und erlaube den Zugriff auf die Bedienungshilfen."
+          }
+        }
+      }
+    },
+    "Mauslos keeps retrying and starts as soon as macOS allows it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos versucht es weiter und startet, sobald macOS es erlaubt."
+          }
+        }
+      }
+    },
+    "Mauslos lives in the menu bar. Change keys anytime in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos wohnt in der Menüleiste. Tasten kannst du jederzeit in den Einstellungen ändern."
+          }
+        }
+      }
+    },
+    "Mauslos now listens to %@ only. The left ⌥ types €, @ and accents again, and shortcuts like ⌘⌥I always reach your apps. Tap %@ to show hints." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos reagiert jetzt nur noch auf %@. Die linke ⌥ tippt wieder €, @ und Akzente, und Kurzbefehle wie ⌘⌥I kommen immer bei deinen Apps an. Tippe %@ an, um Hinweise zu zeigen."
+          }
+        }
+      }
+    },
+    "Mauslos reads the buttons on screen and clicks them for you. macOS asks for your approval first. Nothing leaves your Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos liest die Tasten auf dem Bildschirm und klickt sie für dich. macOS fragt dich vorher um Erlaubnis. Nichts verlässt deinen Mac."
+          }
+        }
+      }
+    },
+    "Mauslos Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos-Einstellungen"
+          }
+        }
+      }
+    },
+    "Mauslos starts in the menu bar when you log in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos startet nach dem Anmelden in der Menüleiste."
+          }
+        }
+      }
+    },
+    "Move" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegen"
+          }
+        }
+      }
+    },
+    "Move Down" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach unten"
+          }
+        }
+      }
+    },
+    "Move Left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach links"
+          }
+        }
+      }
+    },
+    "Move Mauslos to Applications first" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege Mauslos zuerst in „Programme“"
+          }
+        }
+      }
+    },
+    "Move Right" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach rechts"
+          }
+        }
+      }
+    },
+    "Move Up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach oben"
+          }
+        }
+      }
+    },
+    "Moves at one constant speed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt sich mit gleichbleibendem Tempo."
+          }
+        }
+      }
+    },
+    "Needs Accessibility Access" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedienungshilfen-Zugriff erforderlich"
+          }
+        }
+      }
+    },
+    "Nice — that was a real hint click." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Super – das war ein echter Hinweis-Klick."
+          }
+        }
+      }
+    },
+    "No apps configured" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Apps hinzugefügt"
+          }
+        }
+      }
+    },
+    "No clickable elements found" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine klickbaren Elemente gefunden"
+          }
+        }
+      }
+    },
+    "No custom clicks in this mode yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Modus noch keine eigenen Klicks."
+          }
+        }
+      }
+    },
+    "No keys selected — hints need at least two." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Tasten gewählt – Hinweise brauchen mindestens zwei."
+          }
+        }
+      }
+    },
+    "No sequences configured" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Sequenzen festgelegt"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        }
+      }
+    },
+    "Nor this one" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese auch nicht"
+          }
+        }
+      }
+    },
+    "Not production-ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht alltagstauglich"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht belegt"
+          }
+        }
+      }
+    },
+    "Not this one" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht diese"
+          }
+        }
+      }
+    },
+    "Now %@ only. Details in the menu bar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nur noch %@. Details in der Menüleiste."
+          }
+        }
+      }
+    },
+    "Off: %@ only works on its own. Shortcuts that add another modifier, and characters typed with an extra ⇧, reach your apps." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus: %@ wirkt nur allein. Kurzbefehle mit einer weiteren Sondertaste und mit zusätzlichem ⇧ getippte Zeichen kommen bei deinen Apps an."
+          }
+        }
+      }
+    },
+    "On: %@ also activates while ⌘, ⌃ or another modifier is held — those shortcuts no longer reach your apps." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein: %@ aktiviert auch, wenn ⌘, ⌃ oder eine andere Sondertaste gehalten wird – diese Kurzbefehle erreichen deine Apps dann nicht mehr."
+          }
+        }
+      }
+    },
+    "Once access is granted, your shortcuts appear here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald der Zugriff erlaubt ist, erscheinen hier deine Tastenkürzel."
+          }
+        }
+      }
+    },
+    "Only exactly these keys will activate Mauslos." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur genau diese Tasten aktivieren Mauslos."
+          }
+        }
+      }
+    },
+    "Only the key to the right of the space bar activates Mauslos; the left one keeps typing € @ and accents. No right key on your keyboard? Choose “Either Side” or record another combination." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur die Taste rechts der Leertaste aktiviert Mauslos; die linke tippt weiter €, @ und Akzente. Keine rechte Taste auf deiner Tastatur? Wähle „Beide Seiten“ oder nimm eine andere Kombination auf."
+          }
+        }
+      }
+    },
+    "Only the left key activates Mauslos; the right one keeps typing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur die linke Taste aktiviert Mauslos; die rechte tippt weiter."
+          }
+        }
+      }
+    },
+    "Only the settings on this page change." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur die Einstellungen auf dieser Seite ändern sich."
+          }
+        }
+      }
+    },
+    "Open Accessibility" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedienungshilfen öffnen"
+          }
+        }
+      }
+    },
+    "Open at Login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Anmelden öffnen"
+          }
+        }
+      }
+    },
+    "Open Console.app and filter for “mauslos”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne die Konsole und filtere nach „mauslos“."
+          }
+        }
+      }
+    },
+    "Open Input Monitoring" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabeüberwachung öffnen"
+          }
+        }
+      }
+    },
+    "Open Input Monitoring and turn on Mauslos." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Eingabeüberwachung“ und schalte Mauslos ein."
+          }
+        }
+      }
+    },
+    "Open Modes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modi öffnen"
+          }
+        }
+      }
+    },
+    "Open Mauslos at login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos beim Anmelden öffnen"
+          }
+        }
+      }
+    },
+    "Open Privacy & Security › Accessibility." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Datenschutz & Sicherheit“ › „Bedienungshilfen“."
+          }
+        }
+      }
+    },
+    "Open System Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systemeinstellungen öffnen"
+          }
+        }
+      }
+    },
+    "Open…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen …"
+          }
+        }
+      }
+    },
+    "Other modifiers no longer trigger Mauslos. Details in the menu bar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Sondertasten lösen Mauslos nicht mehr aus. Details in der Menüleiste."
+          }
+        }
+      }
+    },
+    "Pause Mauslos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos pausieren"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert"
+          }
+        }
+      }
+    },
+    "Pausing…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird pausiert …"
+          }
+        }
+      }
+    },
+    "Permission, activation keys and a short practice — the same steps as on first launch." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berechtigung, Aktivierungstasten und eine kurze Übung – dieselben Schritte wie beim ersten Start."
+          }
+        }
+      }
+    },
+    "Pick a scroll area or search every action of the current app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Scrollbereich oder durchsuche alle Aktionen der aktuellen App."
+          }
+        }
+      }
+    },
+    "Pick a scroll area with a hint and drive it with keys; set how fast keys scroll." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Scrollbereich per Hinweis und steuere ihn mit Tasten; lege fest, wie schnell Tasten scrollen."
+          }
+        }
+      }
+    },
+    "Pointer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiger"
+          }
+        }
+      }
+    },
+    "Pointer Speed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigergeschwindigkeit"
+          }
+        }
+      }
+    },
+    "Position" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position"
+          }
+        }
+      }
+    },
+    "Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausprobieren"
+          }
+        }
+      }
+    },
+    "Practice target. Select it with a hint." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übungsziel. Wähle es mit einem Hinweis aus."
+          }
+        }
+      }
+    },
+    "Press" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke"
+          }
+        }
+      }
+    },
+    "Press “Click Me” without touching the mouse." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke „Klick mich“, ohne die Maus zu berühren."
+          }
+        }
+      }
+    },
+    "Press %@ now to check it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drück jetzt %@ zum Testen."
+          }
+        }
+      }
+    },
+    "Press a home-row key to pick a column." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke eine Taste der Grundreihe, um eine Spalte zu wählen."
+          }
+        }
+      }
+    },
+    "Press a key for a finer spot, or Space or Return to click where the pointer is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke eine Taste für eine genauere Stelle – oder Leertaste bzw. Return, um am Zeiger zu klicken."
+          }
+        }
+      }
+    },
+    "Press a key…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste drücken …"
+          }
+        }
+      }
+    },
+    "Press any letter key to pick a cell — the pointer jumps there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke eine Buchstabentaste, um eine Zelle zu wählen – der Zeiger springt dorthin."
+          }
+        }
+      }
+    },
+    "Press only %@, no other modifier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drück nur %@, keine weitere Sondertaste."
+          }
+        }
+      }
+    },
+    "Press the leader key, then a sequence, within the timeout." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke die Leader-Taste und dann innerhalb der Wartezeit eine Sequenz."
+          }
+        }
+      }
+    },
+    "Press your modifiers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke deine Sondertasten"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau"
+          }
+        }
+      }
+    },
+    "Preview: hint labels %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau: Hinweis-Labels %@"
+          }
+        }
+      }
+    },
+    "Preview: ten columns, one per home-row key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau: zehn Spalten, eine pro Taste der Grundreihe"
+          }
+        }
+      }
+    },
+    "Quit Mauslos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos beenden"
+          }
+        }
+      }
+    },
+    "Recommended" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfohlen"
+          }
+        }
+      }
+    },
+    "Record any combination of up to three modifier keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm eine beliebige Kombination aus bis zu drei Sondertasten auf."
+          }
+        }
+      }
+    },
+    "Record Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste aufnehmen"
+          }
+        }
+      }
+    },
+    "Recording" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme"
+          }
+        }
+      }
+    },
+    "Recording key for %@. Press Escape to cancel." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste für %@ wird aufgenommen. Mit Escape abbrechen."
+          }
+        }
+      }
+    },
+    "Release to review" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loslassen zum Prüfen"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entfernen"
+          }
+        }
+      }
+    },
+    "Removes it from hint labels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernt sie aus den Hinweis-Labels"
+          }
+        }
+      }
+    },
+    "Replace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen"
+          }
+        }
+      }
+    },
+    "Replacing keeps the other keys of both actions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Ersetzen bleiben die übrigen Tasten beider Aktionen erhalten."
+          }
+        }
+      }
+    },
+    "Restore Default" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore default keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardtasten wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore default keys for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardtasten für %@ wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore Defaults" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardwerte wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore Defaults…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardwerte wiederherstellen …"
+          }
+        }
+      }
+    },
+    "Restore the defaults for “%@”?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardwerte für „%@“ wiederherstellen?"
+          }
+        }
+      }
+    },
+    "Restoring the default also takes %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Standard übernimmt dabei auch %@."
+          }
+        }
+      }
+    },
+    "Resume Mauslos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos fortsetzen"
+          }
+        }
+      }
+    },
+    "Retry Pause" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausieren erneut versuchen"
+          }
+        }
+      }
+    },
+    "Review this warning before opting in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lies diese Warnung, bevor du einschaltest."
+          }
+        }
+      }
+    },
+    "right" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rechts"
+          }
+        }
+      }
+    },
+    "Right" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechts"
+          }
+        }
+      }
+    },
+    "Right %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte %@"
+          }
+        }
+      }
+    },
+    "Right Button" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte Taste"
+          }
+        }
+      }
+    },
+    "Right Click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtsklick"
+          }
+        }
+      }
+    },
+    "Right Only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur rechts"
+          }
+        }
+      }
+    },
+    "Right Option" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte Wahltaste"
+          }
+        }
+      }
+    },
+    "Right-Click Modifier" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sondertaste für Rechtsklick"
+          }
+        }
+      }
+    },
+    "Scan Depth" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scantiefe"
+          }
+        }
+      }
+    },
+    "Scanning actions..." : {},
+    "Scroll" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollen"
+          }
+        }
+      }
+    },
+    "Scroll and run menu commands" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollen und Menübefehle ausführen"
+          }
+        }
+      }
+    },
+    "Scroll Down" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach unten scrollen"
+          }
+        }
+      }
+    },
+    "Scroll Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrolltasten"
+          }
+        }
+      }
+    },
+    "Scroll Left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach links scrollen"
+          }
+        }
+      }
+    },
+    "Scroll Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll-Modus"
+          }
+        }
+      }
+    },
+    "Scroll Right" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach rechts scrollen"
+          }
+        }
+      }
+    },
+    "Scroll Speed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrolltempo"
+          }
+        }
+      }
+    },
+    "Scroll Target" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollbereich"
+          }
+        }
+      }
+    },
+    "Scroll Up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach oben scrollen"
+          }
+        }
+      }
+    },
+    "Scroll Up moves toward the top of the page. Hold a key to keep scrolling." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Nach oben scrollen“ bewegt zum Seitenanfang. Halte eine Taste, um weiterzuscrollen."
+          }
+        }
+      }
+    },
+    "Scrolling" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollen"
+          }
+        }
+      }
+    },
+    "Search buttons and menu commands by name and run them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche Tasten und Menübefehle nach Namen und führe sie aus."
+          }
+        }
+      }
+    },
+    "Search Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen durchsuchen"
+          }
+        }
+      }
+    },
+    "Search the frontmost app’s menus too, not only what is visible in its window." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchsucht auch die Menüs der vordersten App, nicht nur, was im Fenster sichtbar ist."
+          }
+        }
+      }
+    },
+    "search.actionHintLabels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "labels overlay markierung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "badges overlay"
+          }
+        }
+      }
+    },
+    "search.actionMenuBar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menüs befehle menüleiste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menus commands"
+          }
+        }
+      }
+    },
+    "search.actionMode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "befehlspalette suche menü aktionen palette"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "command palette search menu"
+          }
+        }
+      }
+    },
+    "search.actionSystemMenu" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "apple menü über diesen mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "apple menu about"
+          }
+        }
+      }
+    },
+    "search.activationKeys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sondertaste wahl option control befehl kurzbefehl hotkey auslöser"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "modifier option control command shortcut hotkey trigger"
+          }
+        }
+      }
+    },
+    "search.activationSide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "links rechts wahl option alt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "left right option alt"
+          }
+        }
+      }
+    },
+    "search.animations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "animation bewegung einblenden effekte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "motion fade animation effects"
+          }
+        }
+      }
+    },
+    "search.clickMappings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mittlere taste befehl klick dreifach sondertaste maustaste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "middle button command click triple modifier"
+          }
+        }
+      }
+    },
+    "search.debugOverlay" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "entwickler diagnose debug"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "developer diagnostics"
+          }
+        }
+      }
+    },
+    "search.electron" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chromium vs code slack discord kompatibilität electron"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chromium vs code slack discord compatibility"
+          }
+        }
+      }
+    },
+    "search.enabled" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein aus pausieren fortsetzen aktivieren deaktivieren status on off"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "on off pause resume enable disable status"
+          }
+        }
+      }
+    },
+    "search.gridMode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "raster spalten zellen springen bildschirm grid"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "columns cells jump screen"
+          }
+        }
+      }
+    },
+    "search.gridRightClick" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "umschalt rechtsklick kontextmenü"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shift secondary context"
+          }
+        }
+      }
+    },
+    "search.heuristics" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "experimentell obsidian erkennung heuristik"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "experimental obsidian detection"
+          }
+        }
+      }
+    },
+    "search.hintCharacters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "buchstaben alphabet grundreihe zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "letters alphabet home row"
+          }
+        }
+      }
+    },
+    "search.hintMode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "labels hinweise buchstaben klicken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "labels badges letters click"
+          }
+        }
+      }
+    },
+    "search.hintSize" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "größe größer kleiner schrift label skalierung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scale bigger smaller font badge"
+          }
+        }
+      }
+    },
+    "search.keyClicks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "linksklick rechtsklick doppelklick klick"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "left click right click double click"
+          }
+        }
+      }
+    },
+    "search.keyDrag" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ziehen ablegen drag drop maustaste halten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "drag drop hold mouse button"
+          }
+        }
+      }
+    },
+    "search.keyModes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hinweise raster aktionen scrollen belegung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hint grid action scroll bindings"
+          }
+        }
+      }
+    },
+    "search.keyMovement" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hoch runter links rechts pfeile belegung tastenbelegung cursor zeiger"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "up down left right arrows bindings keymap cursor"
+          }
+        }
+      }
+    },
+    "search.keyScrolling" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scrollen hoch runter links rechts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scroll up down left right"
+          }
+        }
+      }
+    },
+    "search.launchAtLogin" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "start anmelden autostart login hochfahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "startup login autostart boot"
+          }
+        }
+      }
+    },
+    "search.logging" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "konsole protokoll logs entwickler stufe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "console logs developer level"
+          }
+        }
+      }
+    },
+    "search.matchPolicy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "umschalt shift sondertasten exakt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shift modifiers exact superset"
+          }
+        }
+      }
+    },
+    "search.pointerAcceleration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beschleunigung rampe präzision"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ramp precision"
+          }
+        }
+      }
+    },
+    "search.pointerSpeed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cursor maus zeiger schnell langsam tempo geschwindigkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cursor mouse fast slow velocity"
+          }
+        }
+      }
+    },
+    "search.scanDepth" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "leistung verschachtelt tief cpu scan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "performance nested deep cpu"
+          }
+        }
+      }
+    },
+    "search.scrollAcceleration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beschleunigung halten rampe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ramp hold"
+          }
+        }
+      }
+    },
+    "search.scrollMaxSpeed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "maximum faktor höchsttempo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "maximum multiplier"
+          }
+        }
+      }
+    },
+    "search.scrollMode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scrollbereich ziel scrollen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scroll area target"
+          }
+        }
+      }
+    },
+    "search.scrollSpeed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schnell langsam rad tempo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fast slow wheel"
+          }
+        }
+      }
+    },
+    "search.setupGuide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einrichtung onboarding anleitung berechtigung hilfe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "onboarding tutorial permission help"
+          }
+        }
+      }
+    },
+    "search.tapLength" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dauer zeit millisekunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "duration timing milliseconds"
+          }
+        }
+      }
+    },
+    "search.tapToShowHints" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "antippen tippen hinweise kurz tap"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tap press hints quick"
+          }
+        }
+      }
+    },
+    "search.vimMode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vi vim modal normal einfügen leader experimentell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vi modal normal insert leader experimental"
+          }
+        }
+      }
+    },
+    "Select an item" : {},
+    "Selected: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählt: %@"
+          }
+        }
+      }
+    },
+    "Send other buttons, double clicks or ⌘-clicks from a key, separately for each mode." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Maustasten, Doppelklicks oder ⌘-Klicks auf eine Taste legen – für jeden Modus einzeln."
+          }
+        }
+      }
+    },
+    "Send With Modifiers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Sondertasten senden"
+          }
+        }
+      }
+    },
+    "Set Up…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichten …"
+          }
+        }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen …"
+          }
+        }
+      }
+    },
+    "Setup Guide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtungsassistent"
+          }
+        }
+      }
+    },
+    "Setup Guide…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtungsassistent …"
+          }
+        }
+      }
+    },
+    "Setup takes about a minute." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einrichtung dauert etwa eine Minute."
+          }
+        }
+      }
+    },
+    "Shortcuts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel"
+          }
+        }
+      }
+    },
+    "show hints, tap again to hide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweise zeigen, erneut tippen zum Ausblenden"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Finder zeigen"
+          }
+        }
+      }
+    },
+    "Show Labels on Screen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labels auf dem Bildschirm zeigen"
+          }
+        }
+      }
+    },
+    "Show Mode Indicator" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modusanzeige einblenden"
+          }
+        }
+      }
+    },
+    "Shows the current mode and the last action in a small panel." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt den aktuellen Modus und die letzte Aktion in einem kleinen Fenster."
+          }
+        }
+      }
+    },
+    "Single Click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfachklick"
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringen"
+          }
+        }
+      }
+    },
+    "Slow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsam"
+          }
+        }
+      }
+    },
+    "Speed of a single scroll key press." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo bei einem einzelnen Druck auf eine Scrolltaste."
+          }
+        }
+      }
+    },
+    "Speed Up While Held" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Halten beschleunigen"
+          }
+        }
+      }
+    },
+    "Start Using Mauslos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos verwenden"
+          }
+        }
+      }
+    },
+    "Starting Mauslos…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos wird gestartet …"
+          }
+        }
+      }
+    },
+    "Starting…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gestartet …"
+          }
+        }
+      }
+    },
+    "Starts experimental VIM focus monitoring and keyboard routing. Disable it to stop those resources." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet die experimentelle Fokusüberwachung und Tastenweiterleitung für VIM. Ausschalten beendet beides."
+          }
+        }
+      }
+    },
+    "Starts slow for precision and speeds up the longer you hold a key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet langsam für Präzision und wird schneller, je länger du eine Taste hältst."
+          }
+        }
+      }
+    },
+    "Step %lld of %lld: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schritt %lld von %lld: %@"
+          }
+        }
+      }
+    },
+    "Still stuck? Reset the permission in Terminal, then grant it again:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klappt es immer noch nicht? Setze die Berechtigung im Terminal zurück und erteile sie erneut:"
+          }
+        }
+      }
+    },
+    "Takes ⌃⌥ letter shortcuts from Rectangle, Magnet and VoiceOver." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernimmt ⌃⌥-Buchstabenkürzel von Rectangle, Magnet und VoiceOver."
+          }
+        }
+      }
+    },
+    "Tap" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe"
+          }
+        }
+      }
+    },
+    "Tap %@ alone to show hints, tap again to hide them. Hold it for commands." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe %@ allein an, um Hinweise zu zeigen, und erneut, um sie auszublenden. Halte sie für Befehle."
+          }
+        }
+      }
+    },
+    "Tap %@ for hints. Hold it and press:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ antippen für Hinweise. Gedrückt halten und drücken:"
+          }
+        }
+      }
+    },
+    "Tap %@, then type the label shown on Click Me." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe %@ an und gib dann das Kürzel auf „Click Me“ ein."
+          }
+        }
+      }
+    },
+    "Tap it to show hints. Hold it and letter keys move, click and scroll instead of typing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antippen zeigt Hinweise. Gedrückt halten, und Buchstabentasten bewegen, klicken und scrollen, statt zu tippen."
+          }
+        }
+      }
+    },
+    "Tap Length" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dauer des Antippens"
+          }
+        }
+      }
+    },
+    "Tap to Show Hints" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antippen zeigt Hinweise"
+          }
+        }
+      }
+    },
+    "Tapping" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antippen"
+          }
+        }
+      }
+    },
+    "That was another button. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das war eine andere Taste. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "That was the mouse. Try it with the keys above." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das war die Maus. Versuch es mit den Tasten oben."
+          }
+        }
+      }
+    },
+    "That was the mouse. Try it with the keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das war die Maus. Versuch es mit den Tasten."
+          }
+        }
+      }
+    },
+    "That's the left one. Use the key to the right of the space bar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das war die linke. Nimm die Taste rechts neben der Leertaste."
+          }
+        }
+      }
+    },
+    "That's the right one. Use the key to the left of the space bar." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das war die rechte. Nimm die Taste links neben der Leertaste."
+          }
+        }
+      }
+    },
+    "The keys you hold to command the pointer, and what a quick tap does." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tasten, die du hältst, um den Zeiger zu steuern – und was kurzes Antippen bewirkt."
+          }
+        }
+      }
+    },
+    "The left ⌥ keeps typing € @ and accents. No right ⌥? Pick Control + Shift." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die linke ⌥ tippt weiter € @ und Akzente. Keine rechte ⌥? Wähle Control + Umschalt."
+          }
+        }
+      }
+    },
+    "The left ⌥ keeps typing. VoiceOver keeps Control + Option." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die linke ⌥ tippt weiter. VoiceOver behält Control + Wahl."
+          }
+        }
+      }
+    },
+    "The size also applies to labels in the Action Palette and Scroll Mode." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Größe gilt auch für Labels in der Aktionspalette und im Scroll-Modus."
+          }
+        }
+      }
+    },
+    "This app didn't respond" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App hat nicht geantwortet"
+          }
+        }
+      }
+    },
+    "Timeout" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartezeit"
+          }
+        }
+      }
+    },
+    "Toggle Drag" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen ein/aus"
+          }
+        }
+      }
+    },
+    "Top Speed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchsttempo"
+          }
+        }
+      }
+    },
+    "Triple Click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dreifachklick"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        }
+      }
+    },
+    "Try Grid instead: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probier stattdessen das Raster: %@"
+          }
+        }
+      }
+    },
+    "Try It: Click with a Hint" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probier’s aus: Klicken mit einem Hinweis"
+          }
+        }
+      }
+    },
+    "Turn Mauslos on or off, start it at login, and find the setup guide." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos ein- oder ausschalten, beim Anmelden starten und den Einrichtungsassistenten finden."
+          }
+        }
+      }
+    },
+    "Turn on Mauslos, or drag the tile into the list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte Mauslos ein oder zieh die Kachel in die Liste."
+          }
+        }
+      }
+    },
+    "Turns on accessibility in Electron and Chromium apps (VS Code, Slack, Discord…) so hints and the Action Palette can see their controls. Some window managers notice the change." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Bedienungshilfen in Electron- und Chromium-Apps ein (VS Code, Slack, Discord …), damit Hinweise und Aktionspalette deren Bedienelemente sehen. Manche Fenstermanager bemerken die Änderung."
+          }
+        }
+      }
+    },
+    "Two keys jump the pointer anywhere on screen, even where there is nothing to click." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Tasten lassen den Zeiger überall hinspringen – auch dorthin, wo nichts klickbar ist."
+          }
+        }
+      }
+    },
+    "Two keys, never types a character." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Tasten, tippt nie ein Zeichen."
+          }
+        }
+      }
+    },
+    "Two keystrokes land the pointer on any spot of the screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Tastendrücke setzen den Zeiger an jede Stelle des Bildschirms."
+          }
+        }
+      }
+    },
+    "Type the label on “Click Me”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe die Beschriftung auf „Klick mich“"
+          }
+        }
+      }
+    },
+    "Up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch"
+          }
+        }
+      }
+    },
+    "Use Mauslos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos verwenden"
+          }
+        }
+      }
+    },
+    "Use Shortcut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl verwenden"
+          }
+        }
+      }
+    },
+    "Use This Activation Shortcut?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Aktivierungskurzbefehl verwenden?"
+          }
+        }
+      }
+    },
+    "use your Mauslos keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deine Mauslos-Tasten nutzen"
+          }
+        }
+      }
+    },
+    "VIM Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VIM-Modus"
+          }
+        }
+      }
+    },
+    "VIM Mode can cause unexpected behavior, including duplicated actions. A production-ready redesign is planned for V2." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der VIM-Modus kann sich unerwartet verhalten und Aktionen doppelt auslösen. Eine alltagstaugliche Neufassung ist für V2 geplant."
+          }
+        }
+      }
+    },
+    "VIM switches to Insert mode when these apps are focused — useful for terminals and editors with their own VIM mode." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VIM wechselt in den Einfügemodus, sobald eine dieser Apps im Vordergrund ist – praktisch für Terminals und Editoren mit eigenem VIM-Modus."
+          }
+        }
+      }
+    },
+    "Waiting for access…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warte auf Zugriff …"
+          }
+        }
+      }
+    },
+    "Waiting for your hint click…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warte auf deinen Hinweis-Klick …"
+          }
+        }
+      }
+    },
+    "Warning" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnung"
+          }
+        }
+      }
+    },
+    "We'll capture the full combo and confirm it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir erfassen die ganze Kombination und fragen dann nach."
+          }
+        }
+      }
+    },
+    "Welcome" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen"
+          }
+        }
+      }
+    },
+    "Welcome to Mauslos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei Mauslos"
+          }
+        }
+      }
+    },
+    "When on, ⌥ Esc switches between Insert and Normal mode; in Normal mode h, j, k and l move the pointer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingeschaltet wechselt ⌥ Esc zwischen Einfüge- und Normalmodus; im Normalmodus bewegen h, j, k und l den Zeiger."
+          }
+        }
+      }
+    },
+    "Which key moves, clicks, scrolls and opens each mode while you hold the activation keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Taste bewegt, klickt, scrollt und welchen Modus öffnet, solange du die Aktivierungstasten hältst."
+          }
+        }
+      }
+    },
+    "Which Side" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Seite"
+          }
+        }
+      }
+    },
+    "Without it, Mauslos can’t see your keys or the controls on screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne ihn erkennt Mauslos weder deine Tasten noch die Bedienelemente auf dem Bildschirm."
+          }
+        }
+      }
+    },
+    "Writes counts and timings to the system log — never what is on screen or what you type." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibt Anzahlen und Zeiten ins Systemprotokoll – nie, was auf dem Bildschirm steht oder was du tippst."
+          }
+        }
+      }
+    },
+    "You're All Set" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles bereit"
+          }
+        }
+      }
+    },
+    "Right-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtsklick"
+          }
+        }
+      }
+    },
+    "Command-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehlsklick"
+          }
+        }
+      }
+    },
+    "Double-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doppelklick"
+          }
+        }
+      }
+    },
+    "Triple-click" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dreifachklick"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

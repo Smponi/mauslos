@@ -2,7 +2,7 @@
 
 > read_when: picking up work, judging how important a fix is, or asking "is this planned?".
 
-Mouseless is pre-1.0. This page names what stands between today and a 1.0 people can install without workarounds,
+Mauslos is pre-1.0. This page names what stands between today and a 1.0 people can install without workarounds,
 and what comes after. Each item lists the cause in code, so it can be picked up without archaeology. Bugs and
 limitations with their causes live in [known issues](engineering/known-issues.md); this page is the plan.
 
@@ -37,7 +37,7 @@ The most important trust anchor of a permission app is a stable code identity. T
 
 Plan: Developer ID signing with Hardened Runtime and timestamp (no `--deep`), notarization and stapling in
 `.github/workflows/release.yml`, version and build number from the tag, Sparkle with EdDSA-signed appcast. Decide the
-final bundle id and product name (`Mouseless.app`) **before** the first notarized build: changing either later resets
+final bundle id and product name (`Mauslos.app`) **before** the first notarized build: changing either later resets
 the Accessibility grant and all settings.
 
 Done when a `0.9.x → 1.0.0` update keeps the grant, `spctl -a -vv` reports a notarized Developer ID, and Sparkle
@@ -57,7 +57,7 @@ Tests are hermetic by design, so a few things can only be checked by hand. Befor
   reaches a 1-pt target; a drag across displays moves a window.
 - **Lifecycle:** typing stays instant while Settings, the setup guide and the Action palette are open; sleep/wake;
   revoking and re-granting Accessibility; toggling VIM while running.
-- **Permissions:** granting Accessibility starts Mouseless within 2 s without a relaunch.
+- **Permissions:** granting Accessibility starts Mauslos within 2 s without a relaunch.
 
 ## 1.0 — should ship
 
@@ -81,9 +81,9 @@ Plan: one semantic direction in the model (what the user sees move), exactly one
 deltas, labels equal actions, and a settings migration that keeps the perceived behavior of existing key maps.
 Half-page/top/bottom jumps should use the viewport height (or AX page actions) instead of pixel constants.
 
-### Accessibility of Mouseless itself
+### Accessibility of Mauslos itself
 
-Mouseless serves people with RSI, tremor or limited fine motor control; accessibility is the product, not a bonus.
+Mauslos serves people with RSI, tremor or limited fine motor control; accessibility is the product, not a bonus.
 
 - **Hold-only command layer:** no latch/toggle mode, no story for Sticky Keys users (tap only opens hints).
 - **System preferences ignored by overlays:** Reduce Motion, Reduce Transparency, Increase Contrast, Differentiate

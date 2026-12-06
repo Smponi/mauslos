@@ -87,7 +87,7 @@ synthetic move; it releases at the last successfully posted point.
 | Escape or mode cancellation | mode exit/cancel delegate | picking: nothing posted; live drag: exactly one `up(lastKnownPoint)` |
 | Any terminal path below while a gesture plays | `resetDragInteraction()` | `dragged(source)`, then exactly one `up(source)` |
 | Incompatible mode entry | `prepareForModeEntry()` | prior mode deactivated, then exactly one `up` |
-| Mouseless disabled | `MouselessRuntime.stop(.appDisabled)` | tap/modes/timers stopped, then exactly one successful `up` |
+| Mauslos disabled | `MauslosRuntime.stop(.appDisabled)` | tap/modes/timers stopped, then exactly one successful `up` |
 | Event-tap creation failure | `start()` failure | interaction cancelled and released |
 | Event-tap timeout/user disable | `reenableTapIfNeeded` | interaction released before tap re-enable |
 | Event-tap invalidation | Mach-port invalidation callback | input quiesced; runtime performs full cache/UI drain |

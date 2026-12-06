@@ -1,17 +1,23 @@
-# Mouseless
+# Mauslos
 
 **Click, drag and scroll on macOS without touching the mouse.**
 
-[![CI](https://github.com/Smponi/mouseless/actions/workflows/ci.yml/badge.svg)](https://github.com/Smponi/mouseless/actions/workflows/ci.yml)
+[![CI](https://github.com/Smponi/mauslos/actions/workflows/ci.yml/badge.svg)](https://github.com/Smponi/mauslos/actions/workflows/ci.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black.svg)
 ![Swift](https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-orange.svg)
 
-Mouseless is a native menu bar app that turns the keyboard into a precise pointing device. Tap one key and every
-clickable control on screen gets a short label: type it, and Mouseless clicks. Hold the same key and your letter keys
+Mauslos is a native menu bar app that turns the keyboard into a precise pointing device. Tap one key and every
+clickable control on screen gets a short label: type it, and Mauslos clicks. Hold the same key and your letter keys
 move the pointer, click, scroll and open the other modes. Let go, and the keyboard types again.
 
 It is built for people who live on the keyboard and for people whose hands hurt when they reach for the mouse.
+
+> [!TIP]
+> **Why "Mauslos"?** It is German for *mouseless*: *Maus* is the mouse, *los* means free of it (say *mouse-lohs*).
+> The name tells you where the app was made and what it believes: everyday work does not need a mouse. Your hands
+> already rest on the keyboard; every trip to the mouse to press a button, scroll a page or drag a file is a detour.
+> Mauslos takes the detour out.
 
 | Mode | What it does |
 |---|---|
@@ -19,7 +25,7 @@ It is built for people who live on the keyboard and for people whose hands hurt 
 | **Grid** | Two keystrokes jump the pointer anywhere: one picks a column, one a cell. |
 | **Action** | A search palette over every control and menu command you can see. |
 | **Scroll** | Pick a scroll area by label, then drive it with `j` `k` `d` `u`. |
-| **Drag** | Pick a source, then a target, by label or grid cell; Mouseless plays a real drag between them. |
+| **Drag** | Pick a source, then a target, by label or grid cell; Mauslos plays a real drag between them. |
 
 Fast by design: keyboard decisions run on a dedicated thread in microseconds, so typing never waits for the UI; the
 pointer moves in step with your display, and its clock runs only while a key is held. No network code, no telemetry, no third-party dependencies.
@@ -37,19 +43,19 @@ pointer moves in step with your display, and its clock runs only while a key is 
 ## Install
 
 There is no notarized release yet. Build from source ([below](#build-from-source)) or download an ad-hoc signed zip
-from [GitHub Releases](https://github.com/Smponi/mouseless/releases), then:
+from [GitHub Releases](https://github.com/Smponi/mauslos/releases), then:
 
-1. Move `mouseless.app` to `/Applications` **before** the first launch. Launched from Downloads, macOS runs a
+1. Move `mauslos.app` to `/Applications` **before** the first launch. Launched from Downloads, macOS runs a
    randomized copy (*App Translocation*) and the Accessibility grant will not stick.
 2. macOS blocks the first launch (not notarized): **System Settings → Privacy & Security**, scroll down,
    **Open Anyway**, confirm.
-3. The setup guide opens. Grant Accessibility in the pane it opens; Mouseless notices within a second and starts,
+3. The setup guide opens. Grant Accessibility in the pane it opens; Mauslos notices within a second and starts,
    no relaunch needed.
 
 > [!IMPORTANT]
 > **After every update** each ad-hoc build is a new code identity to macOS. If keys stop working although the
-> Accessibility switch is still on, remove Mouseless from the list with **−** and add it again, or run
-> `tccutil reset Accessibility com.phil.mouseless`. Details: [Troubleshooting](docs/user/troubleshooting.md).
+> Accessibility switch is still on, remove Mauslos from the list with **−** and add it again, or run
+> `tccutil reset Accessibility com.phil.mauslos`. Details: [Troubleshooting](docs/user/troubleshooting.md).
 
 ## Using it
 
@@ -85,7 +91,7 @@ Guides: [Quick start](docs/user/quick-start.md) · [Modes, key by key](docs/user
 
 ## Privacy
 
-Mouseless reads other apps' UI structure (roles, frames, labels) through the macOS Accessibility API when you
+Mauslos reads other apps' UI structure (roles, frames, labels) through the macOS Accessibility API when you
 activate a mode, plus an idle pre-scan of the front app so hints appear instantly. Nothing is stored except your
 settings, nothing leaves your Mac, and the app contains no networking code. Logging is off by default and never
 records UI text, typed keys or coordinates. Full statement: [Privacy](docs/user/privacy.md).
@@ -98,7 +104,7 @@ records UI text, typed keys or coordinates. Full statement: [Privacy](docs/user/
 - **Scroll direction naming** of the `B` / `V` actions and the Settings labels disagree; a fix is planned.
 - **Keys typed before hints appear** are dropped.
 - **Secure Input** (password fields, some terminals) blocks keyboard interception. That is a macOS rule.
-- **Electron/Chromium apps** expose incomplete UI trees until Mouseless switches on their accessibility mode, which
+- **Electron/Chromium apps** expose incomplete UI trees until Mauslos switches on their accessibility mode, which
   can cost CPU in those apps.
 - **VIM mode** is an experimental preview, off by default.
 
@@ -109,9 +115,9 @@ Full list with causes: [known issues](docs/engineering/known-issues.md).
 You need macOS 26+ and Xcode 27 (CI pins the exact version in [`tools/versions.env`](tools/versions.env)).
 
 ```bash
-git clone https://github.com/Smponi/mouseless.git
-cd mouseless
-open mouseless.xcodeproj        # then Run (⌘R)
+git clone https://github.com/Smponi/mauslos.git
+cd mauslos
+open mauslos.xcodeproj        # then Run (⌘R)
 ```
 
 Xcode builds are signed "to run locally" out of the box, so macOS asks for Accessibility again after each rebuild.
@@ -142,6 +148,6 @@ Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see [S
 
 ## License
 
-Mouseless is free software under the [GNU General Public License, version 3 only](LICENSE)
+Mauslos is free software under the [GNU General Public License, version 3 only](LICENSE)
 (SPDX: `GPL-3.0-only`). You may use, study, share and modify it; if you distribute a modified version, it must stay
 under the same license.

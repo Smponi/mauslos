@@ -5,19 +5,19 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please check the [roadmap](https://github.com/Smponi/mouseless/blob/master/docs/roadmap.md) first; it may already be planned.
+        Please check the [roadmap](https://github.com/Smponi/mauslos/blob/master/docs/roadmap.md) first; it may already be planned.
   - type: textarea
     id: problem
     attributes:
       label: What are you trying to do?
-      description: Describe the task and where Mouseless gets in the way. The problem matters more than a solution.
+      description: Describe the task and where Mauslos gets in the way. The problem matters more than a solution.
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
       label: Idea
-      description: How could Mouseless help? Key bindings, behavior, examples from other tools.
+      description: How could Mauslos help? Key bindings, behavior, examples from other tools.
   - type: textarea
     id: context
     attributes:

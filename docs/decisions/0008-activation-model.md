@@ -75,7 +75,7 @@ common app/system/window-manager shortcut (`KeyBindingAdvisor`, a hint table —
   live-verified.
 - Routing stays synchronous on the main run loop ([0002](0002-session-event-tap-on-main.md)); the detector and the
   matchers are value types that move to a tap thread unchanged ([ADR 0011](0011-event-tap-thread.md)).
-- Tap is not a toggle/latch for users who cannot hold keys; that remains open ([roadmap § Accessibility](../roadmap.md#accessibility-of-mouseless-itself)).
+- Tap is not a toggle/latch for users who cannot hold keys; that remains open ([roadmap § Accessibility](../roadmap.md#accessibility-of-mauslos-itself)).
 
 ## References
 

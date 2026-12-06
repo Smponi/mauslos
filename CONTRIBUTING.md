@@ -1,6 +1,6 @@
-# Contributing to Mouseless
+# Contributing to Mauslos
 
-Thanks for wanting to help. Mouseless sits in the input path of the whole Mac, so the bar is "never surprise the
+Thanks for wanting to help. Mauslos sits in the input path of the whole Mac, so the bar is "never surprise the
 user": no lost keys, no stuck mouse button, no UI text in logs. This page gets you from clone to merged pull request.
 
 ## Ways to help
@@ -21,9 +21,9 @@ an evening on it.
 Requirements: macOS 26+, Xcode 27 (exact CI version in [`tools/versions.env`](tools/versions.env)).
 
 ```bash
-git clone https://github.com/Smponi/mouseless.git && cd mouseless
+git clone https://github.com/Smponi/mauslos.git && cd mauslos
 bin/install-tools               # pinned SwiftLint, SwiftFormat, shellcheck, actionlint → .tools/bin (checksummed)
-open mouseless.xcodeproj        # Run (⌘R)
+open mauslos.xcodeproj        # Run (⌘R)
 ```
 
 **Signing and the Accessibility grant.** Xcode builds are signed "to run locally" by default
@@ -34,14 +34,14 @@ asks for Accessibility again. To keep the grant across rebuilds, sign with your 
 cp Configs/Local.xcconfig.example Configs/Local.xcconfig   # git-ignored; set DEVELOPMENT_TEAM
 ```
 
-If the grant gets stuck anyway: `tccutil reset Accessibility com.phil.mouseless`, then grant again.
+If the grant gets stuck anyway: `tccutil reset Accessibility com.phil.mauslos`, then grant again.
 
 ## Find your way
 
 1. [ARCHITECTURE.md](ARCHITECTURE.md): the three system seams (event tap, Accessibility, synthesized mouse events),
    threading, and the invariants you must not break. Read §1–3 before touching input or accessibility code.
-2. Project layout: [ARCHITECTURE.md § Project layout](ARCHITECTURE.md#15-project-layout). `mouselessTests/` mirrors
-   `mouseless/`.
+2. Project layout: [ARCHITECTURE.md § Project layout](ARCHITECTURE.md#15-project-layout). `mauslosTests/` mirrors
+   `mauslos/`.
 3. [docs/README.md](docs/README.md): every subsystem doc with a "read when" hint, plus the
    [decision records](docs/decisions/README.md) that explain why things are the way they are.
 4. [AGENTS.md](AGENTS.md): the dense one-page version (module map, invariants, pitfalls). Written for coding agents,
@@ -53,14 +53,14 @@ If the grant gets stuck anyway: `tccutil reset Accessibility com.phil.mouseless`
 bin/gate                        # everything CI runs: lint, format, docs, shell, actions, tests, Release build
 bin/gate lint format            # single steps
 swiftformat .                   # fix formatting
-xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
-  -only-testing:mouselessTests/InputRouterTests          # one test class
+xcodebuild test -scheme mauslos -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
+  -only-testing:mauslosTests/InputRouterTests          # one test class
 ```
 
 A pull request is ready when `bin/gate` is green locally. CI runs exactly the same command. The test host is inert
-(no event tap, no menu bar item, private settings), so tests run while your own Mouseless keeps running.
+(no event tap, no menu bar item, private settings), so tests run while your own Mauslos keeps running.
 
-## Rules that keep Mouseless safe
+## Rules that keep Mauslos safe
 
 The full list with reasons is in [ARCHITECTURE.md § Invariants](ARCHITECTURE.md#14-invariants-checklist). The ones
 reviews check first:
@@ -79,7 +79,7 @@ reviews check first:
 - The app target defaults to `@MainActor` (Swift 5 language mode with approachable concurrency): off-main code says
   `nonisolated` or is an actor.
 - Files under 500 lines, functions under 60, no force unwraps, no `print` (use `logInfo` / `logDebug` …), no
-  hard-coded colors, settings only through `UserDefaults.mouseless`.
+  hard-coded colors, settings only through `UserDefaults.mauslos`.
 - No new third-party dependencies without an issue discussing it first.
 - Comments explain *why*, in English.
 
@@ -87,7 +87,7 @@ reviews check first:
 
 - A bug fix comes with a regression test when it can.
 - Tests are hermetic: no real focus, displays, app switches, general pasteboard or timing budgets. Inject fakes
-  (`mouselessTests/TestSupport/`). Rules and the flake procedure: [testing guide](docs/engineering/testing.md).
+  (`mauslosTests/TestSupport/`). Rules and the flake procedure: [testing guide](docs/engineering/testing.md).
 - Tests never post global events or move the real cursor.
 
 ## Docs
@@ -106,5 +106,5 @@ significant design choice gets a short decision record in [`docs/decisions/`](do
 
 ## License
 
-Mouseless is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). By
+Mauslos is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). By
 contributing, you agree that your contribution is licensed under the same terms.

@@ -3,9 +3,9 @@ set -euo pipefail
 
 version="${1:?usage: homebrew-cask.sh 1.2.3 artifact.zip [download-url] [output-file]}"
 artifact="${2:?usage: homebrew-cask.sh 1.2.3 artifact.zip [download-url] [output-file]}"
-repository="${GITHUB_REPOSITORY:-philipp/mouseless}"
-download_url="${3:-https://github.com/${repository}/releases/download/v${version}/Mouseless-${version}.zip}"
-output="${4:-build/release/mouseless.rb}"
+repository="${GITHUB_REPOSITORY:-philipp/mauslos}"
+download_url="${3:-https://github.com/${repository}/releases/download/v${version}/Mauslos-${version}.zip}"
+output="${4:-build/release/mauslos.rb}"
 
 if [[ ! -f "$artifact" ]]; then
     echo "Artifact not found: $artifact" >&2
@@ -13,19 +13,19 @@ if [[ ! -f "$artifact" ]]; then
 fi
 
 sha256="$(shasum -a 256 "$artifact" | awk '{ print $1 }')"
-app_bundle_name="${APP_BUNDLE_NAME:-mouseless.app}"
+app_bundle_name="${APP_BUNDLE_NAME:-mauslos.app}"
 
 mkdir -p "$(dirname "$output")"
 
 cat > "$output" <<CASK
-cask "mouseless" do
+cask "mauslos" do
   version "${version}"
   sha256 "${sha256}"
 
   url "${download_url}"
-  name "Mouseless"
+  name "Mauslos"
   desc "Keyboard-driven macOS input tool"
-  homepage "https://mouseless.app"
+  homepage "https://mauslos.app"
 
   app "${app_bundle_name}"
 

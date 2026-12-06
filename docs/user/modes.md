@@ -1,7 +1,7 @@
 # Modes
 
-Mouseless has one "always available" layer and four modes. Keys below are default bindings at US-layout positions;
-Mouseless binds *physical keys*, so on QWERTZ the key labelled `Z` sits where `Y` is listed here. The menu bar menu
+Mauslos has one "always available" layer and four modes. Keys below are default bindings at US-layout positions;
+Mauslos binds *physical keys*, so on QWERTZ the key labelled `Z` sits where `Y` is listed here. The menu bar menu
 and the setup guide's last page show labels for your layout.
 
 ## Command layer — hold the activation key
@@ -55,13 +55,13 @@ dragging; otherwise *Hint Mode (Drag)* / *Grid Mode (Drag)* below are faster.
 Tap right `⌥` (or hold it and press `F`). Every clickable control of the frontmost app gets a 1–3 letter label from the home row
 (`a s d f g h j k l`, configurable).
 
-- Type a label → Mouseless re-checks that exact control is still there, moves the pointer to its center and clicks.
+- Type a label → Mauslos re-checks that exact control is still there, moves the pointer to its center and clicks.
   If it moved, disappeared or was replaced, nothing is clicked and the mode closes.
 - Typing a prefix narrows the labels to those that still match. `⌫` removes the last letter. A wrong letter resets the input.
 - `Esc` cancels. Switching apps cancels.
 - No clickable elements → a short notice suggests Grid Mode instead.
 - **Drag and drop:** bind *Hint Mode (Drag)*. Type the label of what to move — a ring marks it — then the label of
-  where it goes. Mouseless drags it there like a hand on the mouse (press, lift, glide, drop). `⌫` picks another
+  where it goes. Mauslos drags it there like a hand on the mouse (press, lift, glide, drop). `⌫` picks another
   item, `Esc` cancels without moving anything. Nothing is pressed until you pick the target.
 - Type only after the labels appear: letters typed earlier are swallowed (known issue).
 - Only the frontmost app is scanned: Dock, menu bar extras and Notification Center need Grid Mode.
@@ -112,7 +112,7 @@ Hold right `⌥`, press `A`. A search panel opens immediately; results stream in
 
 ## Scroll Mode — pick an area, then scroll it
 
-Hold right `⌥`, press `S`. Mouseless finds scrollable areas (lists, tables, text views, web content).
+Hold right `⌥`, press `S`. Mauslos finds scrollable areas (lists, tables, text views, web content).
 
 - One area → selected automatically. Several → each gets a label; type it.
 - Then, without holding anything:
@@ -137,6 +137,6 @@ Settings → VIM Mode → *Enable Experimental VIM Mode*. Not ready for daily us
 - Starts in **Insert**: keys type normally.
 - `⌥Esc` (modifier configurable) → **Normal**: `h j k l` move the pointer; `Space` is the leader key —
   `Space h` Hint, `Space g` Grid, `Space a` Action (1 s timeout). `Esc` → Insert.
-- Mouseless stays in Insert while a password field (or an unknown focus state) is focused, and for listed apps such as
+- Mauslos stays in Insert while a password field (or an unknown focus state) is focused, and for listed apps such as
   Terminal, iTerm2 and VS Code.
 - A small on-screen pill shows the current state.

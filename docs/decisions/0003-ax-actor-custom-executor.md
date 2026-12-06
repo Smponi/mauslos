@@ -14,7 +14,7 @@ an earlier investigation of `AXUIElement` lifetimes.
 ## Decision
 
 - `AccessibilityScanner` is an `actor` whose `unownedExecutor` is a dedicated `DispatchSerialQueue`
-  (`com.phil.mouseless.accessibility`, `.userInitiated`). `SystemAccessibilityObserver` shares the same queue.
+  (`com.phil.mauslos.accessibility`, `.userInitiated`). `SystemAccessibilityObserver` shares the same queue.
   One queue, one owner for every live handle.
 - All AX goes through the `AccessibilityTransport` protocol; `SystemAccessibilityTransport` is the only production
   implementation. Tests inject in-memory fixtures.

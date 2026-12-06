@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const BUDGET = { jsGz: 30 * 1024, cssGz: 40 * 1024, imgPerPage: 300 * 1024 };
-const site = process.env.SITE_URL || 'https://mouseless.example';
+const site = process.env.SITE_URL || 'https://mauslos.example';
 const siteOrigin = new URL(site).origin;
 const errors = [];
 const warns = [];
@@ -84,7 +84,7 @@ const textFiles = files.filter((f) => /\.(html|js|css|txt|xml|svg|json)$/.test(f
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const personal = [/[\w.+-]+@[\w-]+\.[a-z]{2,}/i];
 try {
-  const pbx = readFileSync(new URL('../../mouseless.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
+  const pbx = readFileSync(new URL('../../mauslos.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
   for (const m of pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = "?([\w.-]+)"?;/g)) {
     personal.push(new RegExp(escape(m[1].split('.').slice(0, 2).join('.')), 'i')); // e.g. the reverse-DNS owner
   }

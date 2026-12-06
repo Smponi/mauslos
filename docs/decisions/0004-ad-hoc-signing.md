@@ -10,14 +10,14 @@ still wants downloadable builds from GitHub Releases and a Homebrew cask.
 ## Decision
 
 `scripts/release/package-release.sh` builds Release with `CODE_SIGNING_ALLOWED=NO`, then signs ad hoc:
-`codesign --force --deep --sign - mouseless.app` (opt out with `ADHOC_SIGN=0`), zips with `ditto`, writes a SHA-256.
+`codesign --force --deep --sign - mauslos.app` (opt out with `ADHOC_SIGN=0`), zips with `ditto`, writes a SHA-256.
 `release.yml` runs this on `v*` tags after lint/format/build/test.
 
 ## Consequences
 
 - **TCC breaks on every update.** An ad-hoc signature's designated requirement is its cdhash; every build is a new
   identity. The Accessibility switch can still look "on" but no longer applies. Users must remove and re-add the app
-  (or `tccutil reset Accessibility com.phil.mouseless`). Documented in [troubleshooting](../user/troubleshooting.md).
+  (or `tccutil reset Accessibility com.phil.mauslos`). Documented in [troubleshooting](../user/troubleshooting.md).
 - **Gatekeeper friction.** Not notarized → blocked on first launch; on current macOS the only path is System Settings
   → Privacy & Security → *Open Anyway*.
 - **Hardened Runtime is not in the shipped binary**: re-signing without `--options runtime` drops it, even though the

@@ -100,7 +100,7 @@ mouse caret placement, clipboard operations, undo, keyboard layouts, dead keys, 
 updates never assign text into an active editor, preserving marked text and selection while results stream in.
 Committed editing notifications feed the existing latest-query search pipeline.
 
-The nonactivating `NSPanel` can become key, but never main. It captures keyboard focus without activating Mouseless;
+The nonactivating `NSPanel` can become key, but never main. It captures keyboard focus without activating Mauslos;
 the original target application remains active. Action-mode event-tap routing passes keyboard events through to AppKit.
 The panel supplies standard Edit-menu actions to its field editor because the accessory app has no visible Edit menu
 while the target app is active. These commands use AppKit editing operations; there is no custom query manipulation.

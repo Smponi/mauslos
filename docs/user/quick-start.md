@@ -2,11 +2,11 @@
 
 ## 1. Install
 
-1. Put `mouseless.app` in **/Applications** (or `~/Applications`) before you open it. Opening it straight from
+1. Put `mauslos.app` in **/Applications** (or `~/Applications`) before you open it. Opening it straight from
    Downloads runs a temporary, randomized copy (*App Translocation*) and the permission you grant will not stick.
 2. Open it. Because current builds are not notarized, macOS refuses the first launch. Go to **System Settings →
-   Privacy & Security**, scroll to the message about Mouseless, click **Open Anyway** and confirm.
-3. Mouseless has no Dock icon. Look for the cursor symbol in the menu bar.
+   Privacy & Security**, scroll to the message about Mauslos, click **Open Anyway** and confirm.
+3. Mauslos has no Dock icon. Look for the cursor symbol in the menu bar.
 
 ## 2. Setup guide
 
@@ -14,7 +14,7 @@ The guide opens automatically on first launch (and whenever Accessibility access
 menu bar icon → **Setup Guide…**.
 
 1. **Welcome.**
-2. **Accessibility.** Click the button to open System Settings, switch Mouseless on (or drag the tile from the guide
+2. **Accessibility.** Click the button to open System Settings, switch Mauslos on (or drag the tile from the guide
    into the list). Keep the guide open: it checks every second and continues by itself — no restart. If it keeps
    waiting although the switch is on, see [Troubleshooting](troubleshooting.md#permission-is-on-but-nothing-works).
 3. **Activation key.** The guide recommends the **right Option key** and shows a live check: press it and its key
@@ -29,7 +29,7 @@ menu bar icon → **Setup Guide…**.
 | Do this | What happens |
 |---|---|
 | Tap right `⌥` | Letters appear on every clickable control of the front app (tap again to hide) |
-| Type the letters of a control | Mouseless checks the control is still there, moves the pointer, clicks |
+| Type the letters of a control | Mauslos checks the control is still there, moves the pointer, clicks |
 | Hold right `⌥`, hold `H` / `J` / `K` / `L` | Pointer moves left / down / up / right (vim keys) |
 | Hold right `⌥`, press `Space` | Left click at the pointer (`Q` also clicks, `E` right-clicks) |
 | Hold right `⌥`, press `A` | Search box with every control and menu command; type, then `Return` |

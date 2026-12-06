@@ -1,4 +1,4 @@
-# Releasing Mouseless
+# Releasing Mauslos
 
 > read_when: cutting a release, changing packaging/signing, the release workflow, Homebrew, or release notes.
 
@@ -18,12 +18,12 @@ proper 1.0 is [roadmap § Distribution](../roadmap.md#distribution-and-updates).
 
 ## Version
 
-`MARKETING_VERSION = 1.0` and `CURRENT_PROJECT_VERSION = 1` are fixed in `mouseless.xcodeproj/project.pbxproj`; the
+`MARKETING_VERSION = 1.0` and `CURRENT_PROJECT_VERSION = 1` are fixed in `mauslos.xcodeproj/project.pbxproj`; the
 release scripts do **not** inject the tag. Either bump both in the project before tagging, or accept that the artifact
 says `1.0 (1)`. Automatic injection from the tag is on the [roadmap](../roadmap.md#distribution-and-updates).
 
 ```bash
-grep -n "MARKETING_VERSION\|CURRENT_PROJECT_VERSION" mouseless.xcodeproj/project.pbxproj
+grep -n "MARKETING_VERSION\|CURRENT_PROJECT_VERSION" mauslos.xcodeproj/project.pbxproj
 ```
 
 ## Release notes
@@ -45,7 +45,7 @@ git push origin vX.Y.Z
 1. Pinned Xcode (`bin/select-xcode`), pinned tools (`bin/install-tools`), then `bin/gate` — the same gate as CI.
 2. Extract release notes.
 3. `scripts/release/package-release.sh vX.Y.Z`: Release build with `CODE_SIGNING_ALLOWED=NO`, then
-   `codesign --force --deep --sign -` (ad hoc), `ditto` zip `Mouseless-X.Y.Z.zip` + `.sha256`.
+   `codesign --force --deep --sign -` (ad hoc), `ditto` zip `Mauslos-X.Y.Z.zip` + `.sha256`.
 4. `scripts/release/homebrew-cask.sh` generates a cask stanza and appends it to the notes.
 5. *Optional, inert today:* if the secret `SPARKLE_PRIVATE_KEY_BASE64` is set **and** Sparkle's `sign_update` is on the
    runner, an EdDSA signature is appended to the notes as text. There is no Sparkle framework in the app and no
@@ -56,7 +56,7 @@ Manual packaging uses the same script:
 
 ```bash
 scripts/release/package-release.sh vX.Y.Z                       # build + ad-hoc sign + zip
-APP_PATH=/path/to/mouseless.app scripts/release/package-release.sh vX.Y.Z   # package an existing build
+APP_PATH=/path/to/mauslos.app scripts/release/package-release.sh vX.Y.Z   # package an existing build
 ADHOC_SIGN=0 scripts/release/package-release.sh vX.Y.Z           # skip signing entirely
 ```
 
@@ -67,18 +67,18 @@ ADHOC_SIGN=0 scripts/release/package-release.sh vX.Y.Z           # skip signing 
 - **Translocation:** launched from Downloads, the app runs from a random path; the setup guide warns. Tell users to
   move it to `/Applications` first.
 - **TCC after updates:** every build has a new ad-hoc identity (designated requirement = cdhash). After updating,
-  Accessibility looks enabled but does not apply; users must remove and re-add Mouseless or run
-  `tccutil reset Accessibility com.phil.mouseless`. Put this in every release note until Developer ID signing lands.
+  Accessibility looks enabled but does not apply; users must remove and re-add Mauslos or run
+  `tccutil reset Accessibility com.phil.mauslos`. Put this in every release note until Developer ID signing lands.
 - **Hardened Runtime** is not present in the shipped binary (ad-hoc re-sign without `--options runtime`).
 
 ## Homebrew
 
 ```bash
-scripts/release/homebrew-cask.sh X.Y.Z build/release/Mouseless-X.Y.Z.zip \
-  https://github.com/<owner>/mouseless/releases/download/vX.Y.Z/Mouseless-X.Y.Z.zip
+scripts/release/homebrew-cask.sh X.Y.Z build/release/Mauslos-X.Y.Z.zip \
+  https://github.com/<owner>/mauslos/releases/download/vX.Y.Z/Mauslos-X.Y.Z.zip
 ```
 
-Writes a cask file (4th argument, default `build/release/mouseless.rb`, `app "mouseless.app"`; override with
+Writes a cask file (4th argument, default `build/release/mauslos.rb`, `app "mauslos.app"`; override with
 `APP_BUNDLE_NAME`) and prints the zip's `sha256`. A personal tap works;
 `homebrew/cask` effectively requires a notarized artifact.
 
@@ -93,7 +93,7 @@ backup location is noted in `CLAUDE.md`.
 ## Post-release smoke test (manual, on a clean user account)
 
 - [ ] Download via Safari (quarantine), move to `/Applications`, *Open Anyway* works.
-- [ ] Setup guide: grant Accessibility → Mouseless starts within ~2 s, no relaunch.
+- [ ] Setup guide: grant Accessibility → Mauslos starts within ~2 s, no relaunch.
 - [ ] Hint, Grid, Action, Scroll activate with default bindings; practice step completes.
 - [ ] Typing `€`/`@`/accents with the left ⌥ is unaffected under the default right-⌥ activation; tapping right ⌥
   shows hints.

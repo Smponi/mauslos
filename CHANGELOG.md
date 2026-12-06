@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to Mouseless. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
+Notable changes to Mauslos. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
 follow [Semantic Versioning](https://semver.org). User-facing release notes per version live in
 `landing/src/data/releases/` ([releasing guide](docs/engineering/releasing.md#release-notes)).
 
@@ -11,7 +11,7 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 - **Exact, side-aware activation:** the right ⌥ on its own opens the command layer; the left ⌥ keeps typing `€`, `@`
   and accents, and `⌘⌥` / `⌃⌥` shortcuts reach their apps. Tap the key alone to toggle hints.
 - **Setup guide** without relaunch: Accessibility, activation key with a live check, a practice step, launch at login.
-- **Drag:** pick a source and a target by hint or grid cell; Mouseless plays a hardware-like drag. Toggle drag for
+- **Drag:** pick a source and a target by hint or grid cell; Mauslos plays a hardware-like drag. Toggle drag for
   drop zones that only appear while dragging.
 - **Grid Mode** rebuilt as a native overlay with progressive steps, an intent strip after a short hesitation, and
   `Space` click echo for double and triple clicks.
@@ -54,5 +54,5 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 First public build: Hint, Grid, Action and Scroll Mode, Vim-style cursor movement, Homebrew cask metadata.
 Ad-hoc signed. Details: `landing/src/data/releases/v1.0.0.md`.
 
-[Unreleased]: https://github.com/Smponi/mouseless/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/Smponi/mouseless/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Smponi/mauslos/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Smponi/mauslos/releases/tag/v1.0.0

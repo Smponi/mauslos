@@ -2,11 +2,11 @@
 
 > read_when (engineers): adding AX attributes, logging, persistence, networking, or anything that reads other apps.
 
-Short version: Mouseless reads the structure of the app in front of you so it can label and click things. It keeps
+Short version: Mauslos reads the structure of the app in front of you so it can label and click things. It keeps
 that in memory only, stores nothing but your settings, has no networking code, and never logs what is on screen or
 what you type.
 
-## What Mouseless reads, and when
+## What Mauslos reads, and when
 
 Through the macOS Accessibility API, from the **frontmost app only**:
 
@@ -22,28 +22,28 @@ Through the macOS Accessibility API, from the **frontmost app only**:
 When:
 
 - When you activate Hint, Action or Scroll Mode.
-- **In the background while Mouseless is active**: about a quarter of a second after you switch apps, a window or its content changes
-  (typing usually changes content), or you click or scroll, Mouseless pre-scans the frontmost app so Hint Mode opens instantly. The result stays in memory and
+- **In the background while Mauslos is active**: about a quarter of a second after you switch apps, a window or its content changes
+  (typing usually changes content), or you click or scroll, Mauslos pre-scans the frontmost app so Hint Mode opens instantly. The result stays in memory and
   is discarded on the next change or after 30 seconds.
 - Right before a click, to confirm the control is still there.
 
 Note that "value" can be the *current text of a text field*. It is held in memory as a search label and never written
 anywhere.
 
-Keyboard: the event tap sees every key press while Mouseless is running (that is how activation works). Key presses are
+Keyboard: the event tap sees every key press while Mauslos is running (that is how activation works). Key presses are
 evaluated and either passed on or consumed immediately; they are not recorded.
 
 Grid Mode reads nothing from other apps — only screen sizes.
 
-## What Mouseless stores
+## What Mauslos stores
 
-Only its own settings, in `~/Library/Preferences/com.phil.mouseless.plist` (key bindings, activation keys, speeds,
+Only its own settings, in `~/Library/Preferences/com.phil.mauslos.plist` (key bindings, activation keys, speeds,
 toggles, setup-guide state). No scan results, history, analytics or crash reports are written. The setup guide's
 practice step is checked locally and not recorded.
 
 ## What leaves your Mac
 
-Nothing from Mouseless. The app contains no networking code and no third-party SDKs. It only opens System Settings
+Nothing from Mauslos. The app contains no networking code and no third-party SDKs. It only opens System Settings
 deep links and Finder. (Downloading the app and macOS's own Gatekeeper/notarization checks are outside the app.)
 
 ## Logs
@@ -51,7 +51,7 @@ deep links and Finder. (Downloading the app and macOS's own Gatekeeper/notarizat
 - **Debug logging is off by default.** When you enable it (Settings → Advanced → Diagnostics), messages go to the macOS
   unified log (Console.app) on your Mac. They contain mode changes, counts and durations — never UI text, typed
   characters, menu paths, identifiers or coordinates.
-- Independent of that switch, Mouseless emits performance markers (signposts) and count-only scan metrics to the unified
+- Independent of that switch, Mauslos emits performance markers (signposts) and count-only scan metrics to the unified
   log (scan duration, nodes visited, number of results) for Instruments. They contain no content either.
 - The optional *Debug Overlay* shows the pointer position and last action on your own screen only.
 
@@ -63,5 +63,5 @@ deep links and Finder. (Downloading the app and macOS's own Gatekeeper/notarizat
 
 ## Effects on other apps
 
-Mouseless asks Electron/Chromium apps to turn on their accessibility mode (when *Electron App Support* is on, the
+Mauslos asks Electron/Chromium apps to turn on their accessibility mode (when *Electron App Support* is on, the
 default). That changes nothing about your data, but it can make those apps use more CPU until they are restarted.

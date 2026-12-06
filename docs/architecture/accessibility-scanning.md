@@ -6,7 +6,7 @@
 Attribute selection and the per-operation matrix are specified in
 [Accessibility attribute profiles](accessibility-attribute-profiles.md).
 
-This document is the contract for Mouseless's Accessibility subsystem. The implementation favors explicit ownership
+This document is the contract for Mauslos's Accessibility subsystem. The implementation favors explicit ownership
 and real-workload observability over speculative parallelism.
 
 ## Decision record: interface designed twice
@@ -69,7 +69,7 @@ LatestScanCoordinator (PID + generation)
   v
 AccessibilityScanner actor
   |
-  +-- custom DispatchSerialQueue: com.phil.mouseless.accessibility
+  +-- custom DispatchSerialQueue: com.phil.mauslos.accessibility
       +-- synchronous batch attributes
       +-- actions and parent/hit-test queries
       +-- AXObserver setup/teardown
@@ -204,10 +204,10 @@ CI-safe tests use an internal transport, workspace, clock, controlled continuati
 They do not contact foreign processes or assert scheduler timing.
 
 ```bash
-xcodebuild test -scheme mouseless -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
-  -only-testing:mouselessTests/AccessibilityScannerConcurrencyTests \
-  -only-testing:mouselessTests/LatestScanCoordinatorTests \
-  -only-testing:mouselessTests/EventTapAccessibilityIsolationTests
+xcodebuild test -scheme mauslos -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO \
+  -only-testing:mauslosTests/AccessibilityScannerConcurrencyTests \
+  -only-testing:mauslosTests/LatestScanCoordinatorTests \
+  -only-testing:mauslosTests/EventTapAccessibilityIsolationTests
 ```
 
 The suite proves executor confinement, PID/generation binding, latest-wins, cancellation, value-only results, visible
@@ -220,13 +220,13 @@ coordinates, common Hint/Action/Scroll behavior, and fail-closed event-driven se
 foreground process:
 
 ```bash
-TEST_RUNNER_MOUSELESS_AX_PERF_PID=<pid> xcodebuild test -scheme mouseless -destination 'platform=macOS' \
+TEST_RUNNER_MAUSLOS_AX_PERF_PID=<pid> xcodebuild test -scheme mauslos -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO \
-  -only-testing:mouselessTests/AccessibilityRealWorkloadHarnessTests/testExplicitPIDRealWorkload
+  -only-testing:mauslosTests/AccessibilityRealWorkloadHarnessTests/testExplicitPIDRealWorkload
 ```
 
 `xcodebuild` forwards only `TEST_RUNNER_`-prefixed variables to the test process (the prefix is stripped; the
-test reads `MOUSELESS_AX_PERF_PID`, optional `MOUSELESS_AX_PERF_SCOPE`). It performs five scans and attaches count-only samples to the test result. It has no CI timing threshold; machine,
+test reads `MAUSLOS_AX_PERF_PID`, optional `MAUSLOS_AX_PERF_SCOPE`). It performs five scans and attaches count-only samples to the test result. It has no CI timing threshold; machine,
 target state, Accessibility permission, process warm-up, and app workload materially affect latency.
 
 ## Instruments protocol
@@ -260,7 +260,7 @@ Do not mark a budget achieved from unit-test durations or a single harness run.
   one AX element for semantically different content still cannot be distinguished.
 - Menu traversal has no result, depth or cycle bound (`AccessibilityScanner+Menu.swift`).
 - AX observer run-loop sources are added to the **main** run loop in `.defaultMode`; callbacks only emit value
-  signals, but delivery pauses while Mouseless's own UI runs a tracking loop.
+  signals, but delivery pauses while Mauslos's own UI runs a tracking loop.
 - The project remains Swift 5 with default MainActor isolation. A forced Swift 6 complete build currently fails in
   pre-existing `App/AccessibilityManager.swift` and test conformances; the Accessibility scanner itself compiles
   through complete checking without a new unchecked escape hatch.

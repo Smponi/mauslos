@@ -68,11 +68,11 @@ Reproduce with the opt-in `PerformanceAuditTests` ([testing guide](../engineerin
 unchanged input, moving/removing targets and overlapping paint order. Bitmap snapshots verify pixels;
 real passive test windows provide AppKit invalidation semantics.
 
-Run CPU measurements with `TEST_RUNNER_MOUSELESS_PERFORMANCE_AUDIT=1` and the Release test command
+Run CPU measurements with `TEST_RUNNER_MAUSLOS_PERFORMANCE_AUDIT=1` and the Release test command
 in the audit, selecting `testHintLayoutMeasurements` and `testNativeHintDrawingMeasurements`.
-Optionally set `TEST_RUNNER_MOUSELESS_AUDIT_IMAGE_DIR` to an existing directory for PNG inspection.
+Optionally set `TEST_RUNNER_MAUSLOS_AUDIT_IMAGE_DIR` to an existing directory for PNG inspection.
 For visible traces, select `testVisibleHintTrace`, set a unique
-`TEST_RUNNER_MOUSELESS_AUDIT_TRACE_READY_PATH`, attach Animation Hitches to the PID written there,
+`TEST_RUNNER_MAUSLOS_AUDIT_TRACE_READY_PATH`, attach Animation Hitches to the PID written there,
 and create `<ready-path>.start` only after `xctrace --notify-tracing-started` fires.
 Do not treat system-wide render rows as application results.
 

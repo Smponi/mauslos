@@ -18,7 +18,7 @@
 | Origin | top-left of the **primary** display (the one with the menu bar in Displays settings) | bottom-left of the primary display |
 | y grows | down | up |
 | APIs | `CGEvent.location`, `CGEvent(mouseEventSource:…mouseCursorPosition:)`, `CGWarpMouseCursorPosition`, `CGDisplayBounds`, AX `AXPosition`/`AXFrame`, AX hit-test | `NSScreen.frame`/`visibleFrame`, `NSEvent.mouseLocation`, `NSWindow.frame`, `setFrame` |
-| Swift type in Mouseless | `GlobalPoint`, `GlobalRect` | `AppKitPoint`, `AppKitRect` |
+| Swift type in Mauslos | `GlobalPoint`, `GlobalRect` | `AppKitPoint`, `AppKitRect` |
 
 Both use points (not pixels) and share x. Converting a rect: `y_global = primaryHeight − rect.maxY`; a point:
 `y_global = primaryHeight − y`. Backing scale matters only for drawing.

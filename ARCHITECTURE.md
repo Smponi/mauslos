@@ -3,12 +3,12 @@
 > read_when: any change that crosses a module boundary — routing, modes, Accessibility scanning, overlays, settings,
 > permissions, runtime lifecycle, threading.
 
-This document explains how Mouseless works, why it is built this way, and what you must not break. Subsystem contracts with more depth are linked per section; decisions are recorded in
+This document explains how Mauslos works, why it is built this way, and what you must not break. Subsystem contracts with more depth are linked per section; decisions are recorded in
 [docs/decisions/](docs/decisions/README.md); vocabulary in the [glossary](docs/engineering/glossary.md).
 
 ## 1. The problem in one paragraph
 
-Mouseless sits between the keyboard and every other app. It must (a) see every key press system-wide and decide in
+Mauslos sits between the keyboard and every other app. It must (a) see every key press system-wide and decide in
 microseconds whether to swallow it, (b) understand what is clickable in *another* process's UI, and (c) synthesize
 mouse input that macOS treats as real. Each of those is a macOS system seam with sharp edges:
 
@@ -24,9 +24,9 @@ Almost every architectural choice below exists to contain one of these edges.
 
 ```mermaid
 flowchart LR
-    subgraph App["mouseless.app (menu bar, LSUIElement)"]
+    subgraph App["mauslos.app (menu bar, LSUIElement)"]
         AD["AppDelegate<br/>menu bar · permission + sleep observers · setup guide"]
-        RT["MouselessRuntime<br/>start · stop · quiesce · drain"]
+        RT["MauslosRuntime<br/>start · stop · quiesce · drain"]
         PF["PermissionFlow"]
         ETM["Tap thread: InputRouter<br/>EventTapManager (main): effects + mode glue"]
         Modes["Hint · Grid · Action · Scroll<br/>(+ VIM, opt-in)"]
@@ -47,7 +47,7 @@ flowchart LR
     US -.read live.-> ETM & Modes & MC
 ```
 
-**Code tour order:** `App/AppDelegate.swift` → `App/MouselessRuntime.swift` → `Engine/EventTapManager.swift` →
+**Code tour order:** `App/AppDelegate.swift` → `App/MauslosRuntime.swift` → `Engine/EventTapManager.swift` →
 `Input/InputRouter.swift` → `Engine/EventTapManager+Effects.swift` → `Features/Hint/HintModeDelegate.swift` → `Accessibility/AccessibilityScanner.swift`
 → `Accessibility/AccessibilityScanner+TargetResolution.swift`.
 
@@ -59,7 +59,7 @@ an explicit annotation runs on the main actor. Off-main work is opt-in: the even
 
 ```mermaid
 flowchart TB
-    subgraph TapT["Thread com.phil.mouseless.event-tap (.userInteractive, own CFRunLoop)"]
+    subgraph TapT["Thread com.phil.mauslos.event-tap (.userInteractive, own CFRunLoop)"]
         direction TB
         KT["keyboard tap (.defaultTap, keys + flags)<br/>KeyInput → InputRoutingCore.route → consume/pass<br/>passed key-down → PreparationActivity"]
         MT["mouse tap (.listenOnly: scroll, buttons, drags)<br/>noteMouse → gesture cancel · PreparationActivity"]
@@ -72,14 +72,14 @@ flowchart TB
         Eff["EventTapManager.drainInputEffects<br/>apply effects FIFO · reconcile → router.adopt"]
         Tick["NSScreen display link (only while a motion key is held)<br/>movement + scroll frames"]
         Ctl["mode controllers · overlays · InteractionSession<br/>MouseController · UserSettings"]
-        Co["LatestScanCoordinator · HintPreparationController<br/>LatestActionSearchCoordinator · PermissionFlow · MouselessRuntime"]
+        Co["LatestScanCoordinator · HintPreparationController<br/>LatestActionSearchCoordinator · PermissionFlow · MauslosRuntime"]
         Obs["AXObserver run-loop sources<br/>(added to main run loop, default mode)"]
     end
-    subgraph AXQ["DispatchSerialQueue com.phil.mouseless.accessibility (.userInitiated)"]
+    subgraph AXQ["DispatchSerialQueue com.phil.mauslos.accessibility (.userInitiated)"]
         Scan["AccessibilityScanner actor<br/>SystemAccessibilityTransport · SystemAXNode"]
         Ob2["SystemAccessibilityObserver actor<br/>(setup / teardown)"]
     end
-    subgraph SQ["DispatchSerialQueue com.phil.mouseless.action-search"]
+    subgraph SQ["DispatchSerialQueue com.phil.mauslos.action-search"]
         W["ActionSearchWorker actor"]
     end
     RC -- "InputEffectQueue (StampedEffect FIFO, one hop per burst)" --> Eff
@@ -107,12 +107,12 @@ What runs where, and why:
   ([ADR 0003](docs/decisions/0003-ax-actor-custom-executor.md)).
 - **AX notifications arrive on the main run loop.** Observers are registered on the AX executor, but their run-loop
   source is added to `CFRunLoopGetMain()` in `.defaultMode`. The callback does no AX work: it emits a value-only
-  `AccessibilityChange` and advances an epoch. (In `.defaultMode`, delivery pauses while Mouseless's own UI tracks
+  `AccessibilityChange` and advances an epoch. (In `.defaultMode`, delivery pauses while Mauslos's own UI tracks
   a menu or resize.)
 - **Search off main.** `ActionSearchWorker` owns the normalized index on its own serial executor.
 - **Clocks on main.** Movement/scroll frames from a display link on the display under the pointer, only while a
   motion key is held ([ADR 0009](docs/decisions/0009-pointer-geometry-and-motion.md)); they stay on main because the
-  motion and drag state is MainActor, and a main stall delays only Mouseless's own pointer (ADR 0011 § 12). Also on
+  motion and drag state is MainActor, and a main stall delays only Mauslos's own pointer (ADR 0011 § 12). Also on
   main: Scroll Mode revalidation (2 s), the 20-ms hover lead before Hint/Grid/Action clicks, the 250-ms preparation
   quiet timer.
 
@@ -169,7 +169,7 @@ Things that surprise newcomers:
   main posts the next click state (double, then triple) at the same spot; any other key-down or user mouse input ends
   it and passes ([input pipeline](docs/engineering/input-pipeline.md#click-echo-grid)).
 - **Unbound keys pass even while the modifier is held**, so `⌥`-shortcuts of other apps still work if their key is
-  not bound in Mouseless.
+  not bound in Mauslos.
 - **Click configs win over actions.** In command mode, `modeClickConfig.normalMode[keyCode]` (defaults: Space, Q →
   left click; E → right click) is consulted before the bound action — but only for keys that are also bound.
 - **Mouse events never enter the filter.** A separate listen-only tap on the same thread cancels an armed activation
@@ -184,7 +184,7 @@ Things that surprise newcomers:
   when user input disabled it. Both re-enable the tap and emit a signpost; a timeout also ends the active interaction
   (releasing any drag), user-input keeps it.
 - **Mach-port invalidation** (tap destroyed by the system) goes through `EventTapMainRelay` → `quiesce` →
-  `onUnexpectedStop` → `MouselessRuntime.stop(.eventTapFailure)`.
+  `onUnexpectedStop` → `MauslosRuntime.stop(.eventTapFailure)`.
 
 ### Mode state machine
 
@@ -298,7 +298,7 @@ sequenceDiagram
 
 Preparation ([contract](docs/architecture/hint-preparation-and-action-streaming.md)): AX notifications of the frontmost app
 (window, layout, value, selection, focus, destroyed), app activation, mouse buttons, scroll, key-downs that reach an
-app, display/Space change, sleep/wake and settings changes **revoke** the current ticket (keys Mouseless consumes do
+app, display/Space change, sleep/wake and settings changes **revoke** the current ticket (keys Mauslos consumes do
 not); 250 ms of quiet (no invalidation, no user input, no content notification; coalesced, one timer) starts a new
 pre-scan. Epochs (`HintPreparationEpoch`, a `Mutex<UInt64>`) let an observer callback revoke commit authority
 synchronously, for every notification, before its coalesced MainActor hop runs (`HintPreparationChangeInbox`). A ticket never authorizes a click; activation always refreshes the
@@ -318,7 +318,7 @@ misbehave while it is set ([roadmap](docs/roadmap.md#hint-feedback-and-type-ahea
 
 ## 6. Runtime lifecycle
 
-`MouselessRuntime` (`App/MouselessRuntime.swift`) is the only owner of "Mouseless is on". `AppDelegate` only
+`MauslosRuntime` (`App/MauslosRuntime.swift`) is the only owner of "Mauslos is on". `AppDelegate` only
 translates application events into runtime calls. Contract: [docs/architecture/runtime-lifecycle.md](docs/architecture/runtime-lifecycle.md).
 
 ```mermaid
@@ -346,7 +346,7 @@ stateDiagram-v2
 - **Sleep** (`NSWorkspace.willSleepNotification`) cancels the active interaction and invalidates preparation; the
   tap stays installed.
 - **Permission revoked** (`com.apple.AXEnabledChanged`, `AXIsProcessTrusted() == false`) → `stop(.accessibilityPermissionRevoked)`
-  → setup guide opens on the Accessibility step. Re-grant restarts automatically unless the user paused Mouseless.
+  → setup guide opens on the Accessibility step. Re-grant restarts automatically unless the user paused Mauslos.
 - **`PermissionFlow`** (`App/PermissionFlow.swift`) decides "may we run": polls trust every second **only while the
   setup window is visible**, starts the runtime as soon as trust appears, and shows Input Monitoring /
   `tccutil reset` help only after two consecutive tap failures despite trust. No relaunch path exists
@@ -402,8 +402,8 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
 
 `Settings/UserSettings.swift` — `class UserSettings: ObservableObject, SettingsProviding`, singleton `UserSettings.shared`.
 
-- **Persistence:** scalar settings are `@AppStorage(…, store: .mouseless)` properties. `UserDefaults.mouseless` is
-  `.standard` (domain `com.phil.mouseless`) in the app and a private suite in the test host (`App/LaunchContext.swift`,
+- **Persistence:** scalar settings are `@AppStorage(…, store: .mauslos)` properties. `UserDefaults.mauslos` is
+  `.standard` (domain `com.phil.mauslos`) in the app and a private suite in the test host (`App/LaunchContext.swift`,
   [ADR 0010](docs/decisions/0010-ci-gate-and-test-hermeticity.md)); lint forbids the standard store in app code. Structured settings are JSON blobs: `keyMapping` (`[UInt16: MouseAction]`, physical key
   codes, several keys per action), `modeClickConfigData`, `vimModeConfigData` (through `VIMModeConfigStoring`).
   Activation: `activationModifierFlags` (generic mask) + `activationModifierSide`, plus `activationMatchPolicy`,
@@ -421,10 +421,10 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   `KeyboardLayout` (UCKeyTranslate on `TISCopyCurrentKeyboardLayoutInputSource`), cached by
   `KeyboardLayoutMonitor`, which refreshes on `kTISNotifySelectedKeyboardInputSourceChanged`.
 - **Change propagation — three channels:** SwiftUI observes the object; hot paths read properties live on next use;
-  two notifications reach the runtime: `.vimSettingsChanged` → `MouselessRuntime.settingsDidChange()` (VIM
+  two notifications reach the runtime: `.vimSettingsChanged` → `MauslosRuntime.settingsDidChange()` (VIM
   controller reconcile + hint preparation invalidation) and `.debugOverlaySettingChanged` → presentation refresh.
 - **DI gaps:** modes receive `SettingsProviding`, but `Logger`,
-  `MouselessRuntimePresentation`, `VIMIndicatorWindow` and the app delegate read `UserSettings.shared` directly.
+  `MauslosRuntimePresentation`, `VIMIndicatorWindow` and the app delegate read `UserSettings.shared` directly.
 - **Settings UI facade:** `SettingsStore` (ADR 0012) mirrors values into `@Observable` properties for the Settings
   window and re-reads on `objectWillChange`. Fresh-install values live once in `UserSettings.Default`.
 - `@AppStorage` outside SwiftUI views does not reliably publish changes; the target model (`@Observable` + typed
@@ -442,7 +442,7 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
   ([grid-layout-cache.md](docs/architecture/grid-layout-cache.md)).
 - **FeedbackHUD:** non-focusable glass HUD for "no clickable elements" / scan failure, announced to VoiceOver.
 - **Menu bar:** template SF Symbol per `MenuBarStatus` (active / paused / needs permission / failed), following
-  `MouselessStatusModel` through observation. Clicking it opens a native `NSMenu` (`MenuBarMenuController`), so the
+  `MauslosStatusModel` through observation. Clicking it opens a native `NSMenu` (`MenuBarMenuController`), so the
   system keeps an auto-hiding menu bar shown and the item highlighted. Commands are native items; SwiftUI draws only
   display rows (header, notes, key caps). Items are built on open, updated while open when the status changes, and
   released on close. [ADR 0013](docs/decisions/0013-menu-bar-native-menu.md).
@@ -467,7 +467,7 @@ Policy and invariants: [docs/architecture/vim-mode.md](docs/architecture/vim-mod
 - **Accessibility** is required for both the active event tap and AX. **Input Monitoring** is not preflighted; the
   setup guide mentions it only if tap creation fails twice despite trust.
 - **Secure Input** (password fields, apps calling `EnableSecureEventInput`) stops keyboard events from reaching any
-  tap. Mouseless cannot and must not bypass it.
+  tap. Mauslos cannot and must not bypass it.
 - **Ad-hoc signing** (`codesign --sign -` in `scripts/release/package-release.sh`): the designated requirement is the
   cdhash, so every build is a new TCC identity ([ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
 - **App Translocation:** launching from a quarantined location runs a randomized copy; the setup guide detects
@@ -477,8 +477,8 @@ Policy and invariants: [docs/architecture/vim-mode.md](docs/architecture/vim-mod
 
 Mode controllers and `EventTapManager` take protocols (`MouseControlling`, `SettingsProviding`,
 `*ModeControlling`, `AccessibilityAccessing`, `WorkspaceApplicationProviding`, `DragEventPosting`,
-`UserFeedbackPresenting`); production initializers default to the shared singletons. `MouselessRuntime` takes a
-`makeInput` factory and a `RuntimePresenting`. Tests use fakes from `mouselessTests/TestSupport/MockDependencies.swift`
+`UserFeedbackPresenting`); production initializers default to the shared singletons. `MauslosRuntime` takes a
+`makeInput` factory and a `RuntimePresenting`. Tests use fakes from `mauslosTests/TestSupport/MockDependencies.swift`
 and AX fixtures; they never post global events or move the real cursor. Guide: [docs/engineering/testing.md](docs/engineering/testing.md).
 
 ## 14. Invariants checklist
@@ -505,10 +505,10 @@ Before merging a change that touches these areas, check:
 ## 15. Project layout
 
 Folders follow the layers in §2: system seams at the bottom, features on top, UI at the edge.
-`mouselessTests/` mirrors the same tree.
+`mauslosTests/` mirrors the same tree.
 
 ```text
-mouseless/
+mauslos/
 ├── App/            entry point, AppDelegate, runtime state machine, permission flow, login item, settings window
 ├── Input/          tap thread: event taps, pure InputRouter, routing core + effect queue, activation model
 ├── Engine/         EventTapManager (+ extensions): main side of input — effects, mode glue, motion, drag, displays
@@ -527,7 +527,7 @@ mouseless/
 ├── UI/             Settings window, MenuBar, Onboarding (setup guide), Keys (recorders), Overlays (HUD, debug)
 ├── Support/        Logger, DI protocols
 └── Resources/      Info.plist, Assets.xcassets (placeholder icon, docs/architecture/app-icon.md), Localizable.xcstrings (en + de)
-mouselessTests/     same tree + Performance/ (opt-in audits) + TestSupport/ (fakes, AX fixtures)
+mauslosTests/     same tree + Performance/ (opt-in audits) + TestSupport/ (fakes, AX fixtures)
 bin/                gate, tool installer, doc-ref checker, Xcode selection, xcresult summary
 scripts/release/    packaging, release notes, Homebrew cask
 tools/              ax-dumper.swift (dump the focused app's AX tree), versions.env (pinned gate tools)

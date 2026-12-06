@@ -5,8 +5,8 @@
 # INCLUDED/EXCLUDED PATHS
 # ============================================
 included:
-  - mouseless
-  - mouselessTests
+  - mauslos
+  - mauslosTests
 
 excluded:
   - landing
@@ -211,21 +211,21 @@ custom_rules:
     message: "Consider using semantic colors from asset catalog"
     severity: warning
 
-  # Settings live in `UserDefaults.mouseless` (App/LaunchContext.swift): the real domain for the app, a private
+  # Settings live in `UserDefaults.mauslos` (App/LaunchContext.swift): the real domain for the app, a private
   # suite for the test host. Reaching `.standard` directly would let test runs write a user's real settings.
-  mouseless_defaults_store:
-    name: "Mouseless Defaults Store"
-    excluded: "/mouselessTests/"
+  mauslos_defaults_store:
+    name: "Mauslos Defaults Store"
+    excluded: "/mauslosTests/"
     regex: 'UserDefaults\.standard|UserDefaults = \.standard|@AppStorage\([^,()]+\)'
-    message: "Use UserDefaults.mouseless / @AppStorage(key, store: .mouseless) (ADR 0010)"
+    message: "Use UserDefaults.mauslos / @AppStorage(key, store: .mauslos) (ADR 0010)"
     severity: error
 
   # Gate tests run on whatever displays the machine has; reading them makes a test pass or fail with the monitor
   # setup (ADR 0010). Use ActionModeDesktop.fixture / DisplayGeometry(appKitFrames:). Opt-in measurements may.
   hermetic_test_displays:
     name: "Hermetic Test Displays"
-    included: "/mouselessTests/"
-    excluded: "/mouselessTests/Performance/"
+    included: "/mauslosTests/"
+    excluded: "/mauslosTests/Performance/"
     regex: 'ScreenGeometry\.current|NSScreen\.(screens|main)\b'
     message: "Gate tests must not read real displays; use ActionModeDesktop.fixture or DisplayGeometry(appKitFrames:)"
     severity: error

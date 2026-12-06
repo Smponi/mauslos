@@ -6,7 +6,7 @@
 
 ## Decision
 
-`MouselessRuntime` is the sole application-runtime lifecycle module. `AppDelegate` owns only application-wide triggers
+`MauslosRuntime` is the sole application-runtime lifecycle module. `AppDelegate` owns only application-wide triggers
 and asks the runtime to start, stop, or synchronously quiesce for process termination. It does not coordinate the event
 tap, modes, observers, timers, overlays, or drag state separately.
 
@@ -14,10 +14,10 @@ The external interface stays small:
 
 ```swift
 @MainActor
-final class MouselessRuntime {
-    private(set) var state: MouselessRuntimeState
-    func start() async -> MouselessRuntimeStartResult
-    func stop(reason: MouselessRuntimeStopReason) async -> MouselessRuntimeStopResult
+final class MauslosRuntime {
+    private(set) var state: MauslosRuntimeState
+    func start() async -> MauslosRuntimeStartResult
+    func stop(reason: MauslosRuntimeStopReason) async -> MauslosRuntimeStopResult
     func settingsDidChange() async
     func quiesceForTermination()
 }
@@ -36,7 +36,7 @@ also promises a complete asynchronous drain.
 
 ```text
 AppDelegate
-  -> MouselessRuntime
+  -> MauslosRuntime
        -> input session (EventTapManager)
             -> CGEvent tap + run-loop source
             -> Hint/Grid/Action/Scroll mode controllers and overlays (incl. hint feedback HUD, dismissed on quiesce)
@@ -52,7 +52,7 @@ AppDelegate
 
 `AppDelegate` continues to own the status item and its menu, application-wide Accessibility permission observation
 (`PermissionFlow`, see [permissions.md](permissions.md)), the setup guide window, and the application termination
-trigger. Those resources exist whether Mouseless is enabled or disabled and therefore do not belong to a
+trigger. Those resources exist whether Mauslos is enabled or disabled and therefore do not belong to a
 running session.
 
 ## State machine
@@ -100,7 +100,7 @@ uses bounded recovery. Event-tap creation failure is fatal because input interce
 
 ## Live experimental-VIM preference changes
 
-`AppDelegate` converts the VIM settings notification into `MouselessRuntime.settingsDidChange()`. The runtime forwards
+`AppDelegate` converts the VIM settings notification into `MauslosRuntime.settingsDidChange()`. The runtime forwards
 it only while running. `EventTapManager` then reconciles desired state with owned state:
 
 - off + absent: no-op;

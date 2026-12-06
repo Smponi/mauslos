@@ -36,16 +36,16 @@ hard to read and buggy. Causes, verified on `789b65e`:
     navigation (switch and card buttons unreachable), resize poorly while open and update awkwardly during menu
     tracking.
 - The hosting controller is created when the popover opens and released in `popoverDidClose`. Within one opening it is
-  never replaced: `MouselessStatusModel` (`@Observable`; runtime state + `PermissionFlow`, itself observable) updates it.
+  never replaced: `MauslosStatusModel` (`@Observable`; runtime state + `PermissionFlow`, itself observable) updates it.
   `sizingOptions = .preferredContentSize` makes the popover follow the content; height changes animate.
 - Layout like a Control Center module: app + status (symbol **and** words) + switch; cards for what needs attention
   (missing permission with "Grant Access…", failed pause with "Try Again", the activation-change notice); the bound
-  shortcuts as layout-aware key caps; menu-style rows "Settings… ⌘,", "Setup Guide…", "Quit Mouseless ⌘Q".
+  shortcuts as layout-aware key caps; menu-style rows "Settings… ⌘,", "Setup Guide…", "Quit Mauslos ⌘Q".
   Body text `.callout`/`.body`, no `.caption2` for core information.
-- Keyboard: opening activates Mouseless so the popover is key (↑/↓ move a menu-style highlight, Return/Space act;
-  ⌘, and ⌘Q come from the app menu, `MouselessApp.commands`). Closing re-activates the app that was frontmost, unless a
-  Mouseless window was opened from the popover.
-- The status item follows `MouselessStatusModel.status` through a self-re-arming `withObservationTracking` — no polling.
+- Keyboard: opening activates Mauslos so the popover is key (↑/↓ move a menu-style highlight, Return/Space act;
+  ⌘, and ⌘Q come from the app menu, `MauslosApp.commands`). Closing re-activates the app that was frontmost, unless a
+  Mauslos window was opened from the popover.
+- The status item follows `MauslosStatusModel.status` through a self-re-arming `withObservationTracking` — no polling.
 
 ### Settings: sidebar pages by task, one page alive at a time
 
@@ -62,10 +62,10 @@ Information architecture (what people come to change, not which module implement
   header). Electron support, heuristics and scan depth moved to Advanced → App Compatibility.
 - The old "Animations" toggle only ever animated the Scroll Mode highlight (`ScrollModeController`); it now lives on
   Scrolling as "Animate Highlight" instead of promising more than it does.
-- No separate "Accessibility" page: Mouseless has no settings that only matter for assistive use; size, timing and
+- No separate "Accessibility" page: Mauslos has no settings that only matter for assistive use; size, timing and
   activation live where people look for them, and the system's Reduce Motion is honored (pointer preview).
 - `NavigationSplitView` in an AppKit `NSWindow` (`sceneBridgingOptions = [.toolbars, .title]`), resizable, minimum
-  640×440, default 780×580. Frame (`frameDescriptor`) and last page are stored in `UserDefaults.mouseless`
+  640×440, default 780×580. Frame (`frameDescriptor`) and last page are stored in `UserDefaults.mauslos`
   (`SettingsWindowState`) — not via `setFrameAutosaveName`, which writes the standard store.
 - **Search** in the sidebar over `SettingID` (≈ 40 settings; title = row label, localized keywords; every word must
   match). A result opens its page, scrolls to the row and highlights it for 1.6 s. Pure and synchronous: < 0.1 ms.
@@ -113,4 +113,4 @@ Information architecture (what people come to change, not which module implement
 - `UI/MenuBar/*`, `UI/Settings/*`, `UI/UIInstrumentation.swift`, `App/SettingsWindowManager.swift`
 - Tests: `SettingsModelTests`, `MenuBarStatusTests`, `SettingsSnapshotTests` (opt-in), `SettingsUIPerformanceTests`
   (opt-in), `MenuBarPopoverIntegrationTests` (opt-in)
-- [Roadmap § Accessibility](../roadmap.md#accessibility-of-mouseless-itself), [ADR 0007](0007-settings-persistence.md)
+- [Roadmap § Accessibility](../roadmap.md#accessibility-of-mauslos-itself), [ADR 0007](0007-settings-persistence.md)

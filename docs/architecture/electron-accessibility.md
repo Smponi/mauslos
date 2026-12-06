@@ -83,9 +83,9 @@ Scroll scope additionally recognizes large groups/generic elements with many chi
 Do not use a compatibility or latency claim without a named app version and representative state. Run:
 
 ```bash
-TEST_RUNNER_MOUSELESS_AX_PERF_PID=<electron-pid> xcodebuild test -scheme mouseless -destination 'platform=macOS' \
+TEST_RUNNER_MAUSLOS_AX_PERF_PID=<electron-pid> xcodebuild test -scheme mauslos -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO \
-  -only-testing:mouselessTests/AccessibilityRealWorkloadHarnessTests/testExplicitPIDRealWorkload
+  -only-testing:mauslosTests/AccessibilityRealWorkloadHarnessTests/testExplicitPIDRealWorkload
 ```
 
 Then record Points of Interest and Time Profiler as described in
@@ -109,4 +109,4 @@ sensitive UI text; keep it local, do not attach it to public logs, and remove it
 
 - [Electron Accessibility](https://www.electronjs.org/docs/latest/tutorial/accessibility)
 - [Chromium Accessibility](https://www.chromium.org/developers/design-documents/accessibility/)
-- [Mouseless Accessibility scanning](accessibility-scanning.md)
+- [Mauslos Accessibility scanning](accessibility-scanning.md)

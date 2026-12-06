@@ -7,9 +7,9 @@ link, anchor or file path. Each topic doc starts with a `read_when` line.
 
 | Folder | For |
 |---|---|
-| [`user/`](user/README.md) | people using Mouseless: quick start, modes, settings, troubleshooting, privacy |
+| [`user/`](user/README.md) | people using Mauslos: quick start, modes, settings, troubleshooting, privacy |
 | [`architecture/`](#architecture--subsystem-contracts) | how each subsystem works and what it guarantees |
-| [`engineering/`](#engineering--working-on-mouseless) | working on the code: tests, debugging, releasing, known issues |
+| [`engineering/`](#engineering--working-on-mauslos) | working on the code: tests, debugging, releasing, known issues |
 | [`decisions/`](decisions/README.md) | architecture decision records: why things are the way they are |
 | [`roadmap.md`](roadmap.md) | what is planned for 1.0 and after |
 
@@ -55,7 +55,7 @@ link, anchor or file path. Each topic doc starts with a `read_when` line.
 | [app-icon.md](architecture/app-icon.md) | placeholder app icon, menu bar symbols |
 | [scanning-future-strategy.md](architecture/scanning-future-strategy.md) | options for AX scanning beyond today (plan) |
 
-## Engineering — working on Mouseless
+## Engineering — working on Mauslos
 
 | Doc | Read when |
 |---|---|

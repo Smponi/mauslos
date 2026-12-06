@@ -1,6 +1,6 @@
-# Mouseless landing site
+# Mauslos landing site
 
-Static product site for Mouseless: Astro 7, no UI or CSS framework, en (root) + de (`/de/`).
+Static product site for Mauslos: Astro 7, no UI or CSS framework, en (root) + de (`/de/`).
 Concept, palette, type and motion: [docs/concept.md](docs/concept.md). Measurements: [docs/performance.md](docs/performance.md).
 
 ## Commands
@@ -54,13 +54,13 @@ scripts/og/og.html         OG image template
 |---|---|---|
 | Download link | env `PUBLIC_DOWNLOAD_URL` (read in `src/config.ts`) | unset → buttons jump to `#install`, which says the link follows |
 | Source code link | env `PUBLIC_SOURCE_URL` | unset → link hidden |
-| Site URL (canonical, hreflang, OG, sitemap) | env `SITE_URL` (read in `astro.config.mjs`) | `https://mouseless.example` |
+| Site URL (canonical, hreflang, OG, sitemap) | env `SITE_URL` (read in `astro.config.mjs`) | `https://mauslos.example` |
 
-The site has no imprint or privacy-policy pages on purpose: Mouseless is a free, non-commercial open-source project,
+The site has no imprint or privacy-policy pages on purpose: Mauslos is a free, non-commercial open-source project,
 and the site sets no cookies, runs no analytics and loads nothing from other origins.
 
 ```bash
-SITE_URL=https://example.org PUBLIC_DOWNLOAD_URL=https://example.org/Mouseless.zip pnpm check
+SITE_URL=https://example.org PUBLIC_DOWNLOAD_URL=https://example.org/Mauslos.zip pnpm check
 ```
 
 ## Editing content
@@ -77,8 +77,8 @@ SITE_URL=https://example.org PUBLIC_DOWNLOAD_URL=https://example.org/Mouseless.z
 
 - Menu bar screenshots: 2× renders from the app's opt-in snapshot test, shown at half size; AVIF/WebP are
   generated. Regenerate per language (`-testLanguage en|de`) with
-  `TEST_RUNNER_MOUSELESS_SNAPSHOT_DIR=<dir> xcodebuild test -scheme mouseless -destination 'platform=macOS'
-  CODE_SIGNING_ALLOWED=NO -only-testing:mouselessTests/SettingsSnapshotTests/testRenderMenuBarMenu` and copy
+  `TEST_RUNNER_MAUSLOS_SNAPSHOT_DIR=<dir> xcodebuild test -scheme mauslos -destination 'platform=macOS'
+  CODE_SIGNING_ALLOWED=NO -only-testing:mauslosTests/SettingsSnapshotTests/testRenderMenuBarMenu` and copy
   `menubar-active.png` / `menubar-active-dark.png` to `src/assets/shots/menubar-<lang>-{light,dark}.png`.
 - OG images: open `scripts/og/og.html` (and `?lang=de`) in a Chromium at 1200 × 630 and save a screenshot to
   `public/og-en.png` / `og-de.png`, e.g. `chrome --headless --screenshot=og-en.png --window-size=1200,630

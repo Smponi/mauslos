@@ -4,25 +4,25 @@ import type { Dict } from './en';
 const de: Dict = {
   lang: 'de',
   meta: {
-    title: 'Mouseless – die Maus ist optional',
+    title: 'Mauslos – die Maus ist optional',
     description:
-      'Mouseless ist eine kostenlose, native Mac-App: Klicken, Zeigen und Scrollen mit der Tastatur. Kürzel auf allem Klickbaren, ein Bildschirmraster mit zwei Tasten, eine durchsuchbare Aktionspalette. Ohne Datensammlung.',
-    ogAlt: 'Mouseless: Hinweis-Kürzel auf einem Mac-Fenster, dazu die Zeile „Die Maus ist optional.“',
+      'Mauslos ist eine kostenlose, native Mac-App: Klicken, Zeigen und Scrollen mit der Tastatur. Kürzel auf allem Klickbaren, ein Bildschirmraster mit zwei Tasten, eine durchsuchbare Aktionspalette. Ohne Datensammlung.',
+    ogAlt: 'Mauslos: Hinweis-Kürzel auf einem Mac-Fenster, dazu die Zeile „Die Maus ist optional.“',
   },
   a11y: {
     skip: 'Zum Inhalt springen',
     nav: 'Hauptnavigation',
     langSwitch: 'English',
     langSwitchLabel: 'This page in English',
-    home: 'Mouseless Startseite',
+    home: 'Mauslos Startseite',
     live: 'Demo-Status',
-    opensDownload: 'Mouseless laden',
+    opensDownload: 'Mauslos laden',
   },
   nav: { modes: 'Modi', uses: 'Alltag', privacy: 'Datenschutz', install: 'Installation', download: 'Laden' },
   hero: {
     eyebrow: 'Kostenlos für macOS 26',
     title: 'Die Maus ist <em>optional.</em>',
-    lede: 'Mouseless gibt allem, was du anklicken kannst, ein kurzes Kürzel. Tipp es ein – schon ist geklickt. Zeigen, scrollen und ziehen geht genauso, und deine Hände bleiben, wo sie hingehören.',
+    lede: 'Mauslos gibt allem, was du anklicken kannst, ein kurzes Kürzel. Tipp es ein – schon ist geklickt. Zeigen, scrollen und ziehen geht genauso, und deine Hände bleiben, wo sie hingehören.',
     cta: 'Für den Mac laden',
     secondary: 'So funktioniert’s',
     facts: ['Kostenlos', 'Kein Konto', 'Sammelt keine Daten', 'Ab macOS 26'],
@@ -69,7 +69,7 @@ const de: Dict = {
       badge: 'DF',
       name: 'Hinweis-Modus',
       title: 'Klick alles beim Namen.',
-      body: 'Jede Taste, jeder Link und jedes Feld der vorderen App bekommt ein Kürzel aus ein bis drei Buchstaben der Grundreihe. Tippst du es, prüft Mouseless, ob das Element noch da ist, bewegt den Zeiger darauf und klickt. Ist es verschwunden oder verrutscht, wird nichts geklickt.',
+      body: 'Jede Taste, jeder Link und jedes Feld der vorderen App bekommt ein Kürzel aus ein bis drei Buchstaben der Grundreihe. Tippst du es, prüft Mauslos, ob das Element noch da ist, bewegt den Zeiger darauf und klickt. Ist es verschwunden oder verrutscht, wird nichts geklickt.',
       keys: [
         ['<kbd class="k-wide">rechte ⌥</kbd> antippen', 'Kürzel zeigen'],
         ['<kbd>a</kbd><kbd>s</kbd>', 'Kürzel tippen'],
@@ -134,7 +134,7 @@ const de: Dict = {
       badge: 'HJ',
       name: 'Scroll-Modus',
       title: 'Bereich wählen. Dann gleiten.',
-      body: 'Halte ⌥, drück <kbd>S</kbd>. Mouseless findet die scrollbaren Bereiche und beschriftet sie. Wähl einen und scroll ihn ohne Zeiger: <kbd>j</kbd> <kbd>k</kbd> runter und rauf, <kbd>d</kbd> <kbd>u</kbd> eine halbe Seite, <kbd>g</kbd><kbd>g</kbd> und <kbd>G</kbd> an Anfang und Ende.',
+      body: 'Halte ⌥, drück <kbd>S</kbd>. Mauslos findet die scrollbaren Bereiche und beschriftet sie. Wähl einen und scroll ihn ohne Zeiger: <kbd>j</kbd> <kbd>k</kbd> runter und rauf, <kbd>d</kbd> <kbd>u</kbd> eine halbe Seite, <kbd>g</kbd><kbd>g</kbd> und <kbd>G</kbd> an Anfang und Ende.',
       keys: [
         ['<kbd>j</kbd> <kbd>k</kbd>', 'runter · rauf'],
         ['<kbd>d</kbd> <kbd>u</kbd>', 'halbe Seite'],
@@ -144,7 +144,7 @@ const de: Dict = {
       stage: 'Demo Scroll-Modus: Notizen',
       howto: 'Liste fokussieren, dann j, k, d, u, gg oder G.',
       lines: [
-        'Mouseless merkt sich die vordere App – nur im Arbeitsspeicher.',
+        'Mauslos merkt sich die vordere App – nur im Arbeitsspeicher.',
         'Kürzel stammen aus der Grundreihe: a s d f g h j k l.',
         'Vor jedem Hinweis-Klick wird das Element neu geprüft.',
         'Das Raster hilft, wo Apps nichts verraten: Dock, Menüleiste, Schreibtisch.',
@@ -213,7 +213,7 @@ const de: Dict = {
       {
         tag: 'Handgelenk',
         title: 'Wenn das Handgelenk Nein sagt.',
-        body: 'Mausarm, Sehnenschmerzen oder eingeschränkte Feinmotorik machen jeden genauen Klick teuer. Mouseless heilt kein Handgelenk – aber es nimmt das Zielen aus deinem Tag.',
+        body: 'Mausarm, Sehnenschmerzen oder eingeschränkte Feinmotorik machen jeden genauen Klick teuer. Mauslos heilt kein Handgelenk – aber es nimmt das Zielen aus deinem Tag.',
       },
     ],
   },
@@ -224,30 +224,30 @@ const de: Dict = {
       {
         word: 'Kostenlos.',
         title: 'Für alle. Auf Dauer.',
-        body: 'Kein Preis, keine Testphase, kein Konto, keine Werbung. Mouseless ist für alle, die ihren Mac schneller und entspannter bedienen wollen – und für alle, denen die Maus schwerfällt.',
+        body: 'Kein Preis, keine Testphase, kein Konto, keine Werbung. Mauslos ist für alle, die ihren Mac schneller und entspannter bedienen wollen – und für alle, denen die Maus schwerfällt.',
       },
       {
         word: 'Privat.',
         title: 'Nichts verlässt deinen Mac.',
-        body: 'Die App enthält keinen Netzwerkcode. Sie liest die Bedienelemente der vorderen App nur, um sie zu beschriften, behält das im Arbeitsspeicher und speichert nichts außer deinen Einstellungen. Debug-Protokolle sind aus, und nichts, was Mouseless protokolliert, enthält Bildschirminhalte oder Getipptes. Diese Website setzt keine Cookies und lädt nichts von Dritten.',
+        body: 'Die App enthält keinen Netzwerkcode. Sie liest die Bedienelemente der vorderen App nur, um sie zu beschriften, behält das im Arbeitsspeicher und speichert nichts außer deinen Einstellungen. Debug-Protokolle sind aus, und nichts, was Mauslos protokolliert, enthält Bildschirminhalte oder Getipptes. Diese Website setzt keine Cookies und lädt nichts von Dritten.',
       },
       {
         word: 'Nativ.',
         title: 'Für den Mac gebaut. Gemessen.',
-        body: 'Swift und AppKit, in der Menüleiste, ohne Dock-Symbol. Jeder Tastendruck wird auf einem eigenen Thread entschieden – 0,009 ms im 99. Perzentil unseres Belastungstests –, dein Tippen wartet also nie auf die Oberfläche von Mouseless.',
+        body: 'Swift und AppKit, in der Menüleiste, ohne Dock-Symbol. Jeder Tastendruck wird auf einem eigenen Thread entschieden – 0,009 ms im 99. Perzentil unseres Belastungstests –, dein Tippen wartet also nie auf die Oberfläche von Mauslos.',
       },
     ],
-    daily: 'Wir haben Mouseless gebaut, weil wir es selbst wollten. Wir nutzen es jeden Tag – und können nicht mehr ohne.',
+    daily: 'Wir haben Mauslos gebaut, weil wir es selbst wollten. Wir nutzen es jeden Tag – und können nicht mehr ohne.',
   },
   install: {
     badge: 'SA',
     kicker: 'Installation',
     title: 'In zwei Minuten startklar.',
-    lede: 'Mouseless ist eine öffentliche Vorschau: Signierte Versionen mit automatischen Updates sind unterwegs. Bis dahin stellt macOS ein paar Fragen mehr – hier sind die Antworten.',
+    lede: 'Mauslos ist eine öffentliche Vorschau: Signierte Versionen mit automatischen Updates sind unterwegs. Bis dahin stellt macOS ein paar Fragen mehr – hier sind die Antworten.',
     steps: [
       {
         title: 'In „Programme“ legen',
-        body: 'Entpacken und Mouseless in den Ordner <strong>Programme</strong> ziehen, <em>bevor</em> du es öffnest. Aus „Downloads“ gestartet, läuft eine temporäre Kopie, die ihre Freigabe vergisst.',
+        body: 'Entpacken und Mauslos in den Ordner <strong>Programme</strong> ziehen, <em>bevor</em> du es öffnest. Aus „Downloads“ gestartet, läuft eine temporäre Kopie, die ihre Freigabe vergisst.',
       },
       {
         title: 'Einmal „Trotzdem öffnen“',
@@ -255,15 +255,15 @@ const de: Dict = {
       },
       {
         title: 'Bedienungshilfen erlauben',
-        body: 'Der Einrichtungsassistent öffnet die richtige Stelle für dich. Schalte Mouseless ein – es startet binnen einer Sekunde, ohne Neustart. Eine kurze Übungsrunde, fertig.',
+        body: 'Der Einrichtungsassistent öffnet die richtige Stelle für dich. Schalte Mauslos ein – es startet binnen einer Sekunde, ohne Neustart. Eine kurze Übungsrunde, fertig.',
       },
     ],
     update:
-      '<strong>Nach einem Update:</strong> Reagieren die Tasten nicht, obwohl der Schalter noch an ist, entferne Mouseless mit <kbd>−</kbd> aus der Bedienungshilfen-Liste und füge es neu hinzu. Jede Vorschau-Version hat eine neue Signatur; mit beglaubigten Versionen entfällt dieser Schritt.',
+      '<strong>Nach einem Update:</strong> Reagieren die Tasten nicht, obwohl der Schalter noch an ist, entferne Mauslos mit <kbd>−</kbd> aus der Bedienungshilfen-Liste und füge es neu hinzu. Jede Vorschau-Version hat eine neue Signatur; mit beglaubigten Versionen entfällt dieser Schritt.',
     reqTitle: 'Voraussetzungen',
     req: ['macOS 26 Tahoe oder neuer', 'Freigabe für Bedienungshilfen', 'Eine Tastatur. Das war’s.'],
     menuAlt:
-      'Das Mouseless-Menü in der Menüleiste: Status Aktiv, Mouseless pausieren, darunter die Kurzbefehle – H J K L bewegen, Q klicken, E Rechtsklick, F Hinweise, G Raster, S Scrollbereich, A Aktionen.',
+      'Das Mauslos-Menü in der Menüleiste: Status Aktiv, Mauslos pausieren, darunter die Kurzbefehle – H J K L bewegen, Q klicken, E Rechtsklick, F Hinweise, G Raster, S Scrollbereich, A Aktionen.',
     menuCaption: 'Wohnt in der Menüleiste. Deine Kurzbefehle sind immer einen Klick entfernt.',
     placeholder: 'Der Download-Link folgt mit der ersten öffentlichen Version.',
   },
@@ -277,12 +277,12 @@ const de: Dict = {
         a: 'Ja. Kein Preis, kein In-App-Kauf, kein Konto, keine Werbung.',
       },
       {
-        q: 'Was sieht Mouseless auf meinem Mac?',
+        q: 'Was sieht Mauslos auf meinem Mac?',
         a: 'Über die Bedienungshilfen-Schnittstelle von macOS liest es die Bedienelemente der vorderen App – Rolle, Position, Titel –, wenn du einen Modus öffnest, dazu einen kurzen Vorab-Scan, damit Hinweise sofort erscheinen. Das bleibt im Arbeitsspeicher und wird bei der nächsten Änderung verworfen. Tastendrücke sieht es, um die Aktivierungstaste zu erkennen; sie werden sofort durchgereicht oder verbraucht und nie aufgezeichnet.',
       },
       {
         q: 'Klappt das mit meinem Tastaturlayout?',
-        a: 'Mouseless belegt Tastenpositionen, nicht Buchstaben – die Grundreihe fühlt sich auf jedem Layout gleich an. Menüleiste und Einstellungen zeigen die Beschriftung deines Layouts: Auf QWERTZ steht Z, wo QWERTY Y zeigt.',
+        a: 'Mauslos belegt Tastenpositionen, nicht Buchstaben – die Grundreihe fühlt sich auf jedem Layout gleich an. Menüleiste und Einstellungen zeigen die Beschriftung deines Layouts: Auf QWERTZ steht Z, wo QWERTY Y zeigt.',
       },
       {
         q: 'Meine Tastatur hat keine rechte Wahltaste.',
@@ -290,11 +290,11 @@ const de: Dict = {
       },
       {
         q: 'Warum passiert in Passwortfeldern nichts?',
-        a: 'Das ist die sichere Eingabe von macOS: Solange ein Passwortfeld den Fokus hat, sieht keine App Tastendrücke – auch Mouseless nicht. Fokus woandershin, und alles geht wieder.',
+        a: 'Das ist die sichere Eingabe von macOS: Solange ein Passwortfeld den Fokus hat, sieht keine App Tastendrücke – auch Mauslos nicht. Fokus woandershin, und alles geht wieder.',
       },
       {
         q: 'Chrome, Slack, VS Code?',
-        a: 'Ja. Mouseless schaltet den Bedienungshilfen-Modus von Chromium- und Electron-Apps ein (Einstellungen → Erweitert). Der erste Scan weckt sie auf; manche brauchen in diesem Modus etwas mehr CPU, bis sie neu gestartet werden.',
+        a: 'Ja. Mauslos schaltet den Bedienungshilfen-Modus von Chromium- und Electron-Apps ein (Einstellungen → Erweitert). Der erste Scan weckt sie auf; manche brauchen in diesem Modus etwas mehr CPU, bis sie neu gestartet werden.',
       },
       {
         q: 'Was ist noch nicht fertig?',
@@ -311,11 +311,11 @@ const de: Dict = {
     changelog: 'Änderungen',
     source: 'Quellcode',
     noTracking: 'Diese Seite nutzt keine Cookies, keine Analyse und keine Anfragen an Dritte.',
-    license: 'Mouseless ist freie Software unter der GNU GPL v3.',
+    license: 'Mauslos ist freie Software unter der GNU GPL v3.',
   },
   changelog: {
     title: 'Änderungen',
-    lede: 'Was sich in jeder Mouseless-Version geändert hat.',
+    lede: 'Was sich in jeder Mauslos-Version geändert hat.',
     back: 'Alle Versionen',
     highlights: 'Das Wichtigste',
     types: { stable: 'Version', beta: 'Beta', alpha: 'Vorschau' },

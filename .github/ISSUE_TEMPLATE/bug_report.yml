@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Please check the [known issues](https://github.com/Smponi/mouseless/blob/master/docs/engineering/known-issues.md) and [troubleshooting](https://github.com/Smponi/mouseless/blob/master/docs/user/troubleshooting.md) first.
-        Security problem? Don't file it here, see [SECURITY.md](https://github.com/Smponi/mouseless/blob/master/SECURITY.md).
+        Thanks for reporting! Please check the [known issues](https://github.com/Smponi/mauslos/blob/master/docs/engineering/known-issues.md) and [troubleshooting](https://github.com/Smponi/mauslos/blob/master/docs/user/troubleshooting.md) first.
+        Security problem? Don't file it here, see [SECURITY.md](https://github.com/Smponi/mauslos/blob/master/SECURITY.md).
   - type: textarea
     id: what
     attributes:
@@ -45,7 +45,7 @@ body:
   - type: input
     id: build
     attributes:
-      label: Mouseless release or commit
+      label: Mauslos release or commit
       placeholder: "v1.0.0, or commit 45dc95b built from source"
     validations:
       required: true

@@ -65,7 +65,7 @@ A review on 2026-10-31 found the pointer layer wrong on multiple displays and cr
   default. Reduce Motion does not affect pointer movement — it is input, not animation.
 - Main-thread work per frame: model step, one `CGEvent` allocation + post, a display lookup. [ADR 0011](0011-event-tap-thread.md) (tap off main)
   can move the clock with the tap; the motion model and posting seams are thread-agnostic values.
-- Posted `.leftMouseDragged` still passes Mouseless's own tap and invalidates hint preparation per frame (addressed by [ADR 0011](0011-event-tap-thread.md)).
+- Posted `.leftMouseDragged` still passes Mauslos's own tap and invalidates hint preparation per frame (addressed by [ADR 0011](0011-event-tap-thread.md)).
 
 ## References
 
