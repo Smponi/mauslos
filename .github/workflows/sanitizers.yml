@@ -24,14 +24,14 @@ jobs:
       matrix:
         step: [tsan, asan]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select pinned Xcode
         run: bin/select-xcode
       - name: Gate (${{ matrix.step }})
         run: bin/gate ${{ matrix.step }}
       - name: Upload results on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.step }}-results-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
