@@ -43,9 +43,9 @@ final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
         level = .floating
         isOpaque = false
         backgroundColor = .clear
-        // Native NSWindow shadow adds a dark hairline around borderless windows on macOS 26.
-        // The rounded outline comes from ActionPanelShape (SwiftUI clip + blur mask), not from the window.
-        hasShadow = false
+        // The window server derives the shadow from the drawn alpha, so it follows ActionPanelShape (SwiftUI clip +
+        // blur mask). It is recomputed once the appear animation settled (see onAppeared below).
+        hasShadow = true
 
         // Accept keyboard focus without activating Mauslos or changing the target application.
         hidesOnDeactivate = false
@@ -57,8 +57,11 @@ final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
         appearance = NSAppearance(named: .darkAqua)
         delegate = self
 
-        let hostingView = ActionHostingView(rootView: ActionOverlayView(controller: controller))
-        contentView = hostingView
+        let overlayView = ActionOverlayView(controller: controller) { [weak self] in
+            // Drawn at opacity 0 and 95 % scale when ordered in; the shadow must match the settled panel.
+            self?.invalidateShadow()
+        }
+        contentView = ActionHostingView(rootView: overlayView)
     }
 
     // MARK: - Internal

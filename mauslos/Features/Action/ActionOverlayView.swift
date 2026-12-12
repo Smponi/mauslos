@@ -8,6 +8,9 @@ struct ActionOverlayView: View {
 
     @Bindable var controller: ActionModeController
 
+    /// Runs once the appear animation settled: the window shadow is computed from the drawn content.
+    var onAppeared: () -> Void = {}
+
     var body: some View {
         VStack(spacing: 0) {
             searchField
@@ -25,6 +28,8 @@ struct ActionOverlayView: View {
             DispatchQueue.main.async {
                 withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
                     isAppearing = true
+                } completion: {
+                    onAppeared()
                 }
             }
         }
