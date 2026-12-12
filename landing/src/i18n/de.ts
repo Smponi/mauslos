@@ -228,8 +228,8 @@ const de: Dict = {
       },
       {
         word: 'Privat.',
-        title: 'Nichts verlässt deinen Mac.',
-        body: 'Die App enthält keinen Netzwerkcode. Sie liest die Bedienelemente der vorderen App nur, um sie zu beschriften, behält das im Arbeitsspeicher und speichert nichts außer deinen Einstellungen. Debug-Protokolle sind aus, und nichts, was Mauslos protokolliert, enthält Bildschirminhalte oder Getipptes. Diese Website setzt keine Cookies und lädt nichts von Dritten.',
+        title: 'Nichts über dich verlässt deinen Mac.',
+        body: 'Die einzige Anfrage ist eine Update-Prüfung bei GitHub, und die kannst du abschalten. Die App liest die Bedienelemente der vorderen App nur, um sie zu beschriften, behält das im Arbeitsspeicher und speichert nichts außer deinen Einstellungen. Debug-Protokolle sind aus, und nichts, was Mauslos protokolliert, enthält Bildschirminhalte oder Getipptes. Diese Website setzt keine Cookies und lädt nichts von Dritten.',
       },
       {
         word: 'Nativ.',
@@ -243,7 +243,7 @@ const de: Dict = {
     badge: 'SA',
     kicker: 'Installation',
     title: 'In zwei Minuten startklar.',
-    lede: 'Mauslos ist eine öffentliche Vorschau: Signierte Versionen mit automatischen Updates sind unterwegs. Bis dahin stellt macOS ein paar Fragen mehr – hier sind die Antworten.',
+    lede: 'Mauslos aktualisiert sich selbst, ist aber noch nicht beglaubigt. Deshalb stellt macOS ein paar Fragen mehr – hier sind die Antworten.',
     steps: [
       {
         title: 'In „Programme“ legen',
@@ -259,7 +259,7 @@ const de: Dict = {
       },
     ],
     update:
-      '<strong>Nach einem Update:</strong> Reagieren die Tasten nicht, obwohl der Schalter noch an ist, entferne Mauslos mit <kbd>−</kbd> aus der Bedienungshilfen-Liste und füge es neu hinzu. Jede Vorschau-Version hat eine neue Signatur; mit beglaubigten Versionen entfällt dieser Schritt.',
+      '<strong>Nach einem Update:</strong> Reagieren die Tasten nicht, obwohl der Schalter noch an ist, entferne Mauslos mit <kbd>−</kbd> aus der Bedienungshilfen-Liste und füge es neu hinzu. Jede Version hat eine neue Signatur; mit beglaubigten Versionen entfällt dieser Schritt.',
     reqTitle: 'Voraussetzungen',
     req: ['macOS 26 Tahoe oder neuer', 'Freigabe für Bedienungshilfen', 'Eine Tastatur. Das war’s.'],
     menuAlt:
@@ -298,7 +298,7 @@ const de: Dict = {
       },
       {
         q: 'Was ist noch nicht fertig?',
-        a: 'Updates gibt es von Hand, und die Versionen sind nicht beglaubigt. Buchstaben, die du tippst, bevor die Kürzel erscheinen, gehen verloren. Die Namen der Scrolltasten sind in den Einstellungen vertauscht. Der VIM-Modus ist ein Experiment und standardmäßig aus. Alles das steht offen auf dem Weg zu 1.0.',
+        a: 'Die Versionen sind nicht beglaubigt, deshalb braucht jedes Update die Freigabe für Bedienungshilfen neu. Buchstaben, die du tippst, bevor die Kürzel erscheinen, gehen verloren. Die Namen der Scrolltasten sind in den Einstellungen vertauscht. Der VIM-Modus ist ein Experiment und standardmäßig aus. Alles das steht offen auf der Roadmap.',
       },
     ],
   },

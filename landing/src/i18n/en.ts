@@ -228,8 +228,8 @@ const en = {
       },
       {
         word: 'Private.',
-        title: 'Nothing leaves your Mac.',
-        body: 'The app contains no networking code. It reads the front app’s controls only to label them, keeps that in memory, and stores nothing but your settings. Debug logs are off by default, and nothing Mauslos logs ever holds what’s on screen or what you type. This website sets no cookies and loads nothing from anyone else.',
+        title: 'Nothing about you leaves your Mac.',
+        body: 'The only request is an update check against GitHub, and you can turn it off. The app reads the front app’s controls only to label them, keeps that in memory, and stores nothing but your settings. Debug logs are off by default, and nothing Mauslos logs ever holds what’s on screen or what you type. This website sets no cookies and loads nothing from anyone else.',
       },
       {
         word: 'Native.',
@@ -243,7 +243,7 @@ const en = {
     badge: 'SA',
     kicker: 'Install',
     title: 'Up and running in two minutes.',
-    lede: 'Mauslos is a public preview: signed builds with automatic updates are on the way. Until then, macOS asks a few extra questions — here they are, answered.',
+    lede: 'Mauslos updates itself, but builds aren’t notarized yet, so macOS asks a few extra questions — here they are, answered.',
     steps: [
       {
         title: 'Move it to Applications',
@@ -259,7 +259,7 @@ const en = {
       },
     ],
     update:
-      '<strong>After an update:</strong> if keys stop working while the switch still shows on, remove Mauslos from the Accessibility list with <kbd>−</kbd> and add it again. Each preview build has a new signature; notarized builds will make this step go away.',
+      '<strong>After an update:</strong> if keys stop working while the switch still shows on, remove Mauslos from the Accessibility list with <kbd>−</kbd> and add it again. Each build has a new signature; notarized builds will make this step go away.',
     reqTitle: 'Requirements',
     req: ['macOS 26 Tahoe or later', 'Accessibility permission', 'A keyboard. That’s it.'],
     menuAlt:
@@ -298,7 +298,7 @@ const en = {
       },
       {
         q: 'What isn’t finished yet?',
-        a: 'Updates are manual and builds aren’t notarized. Letters typed before labels appear are dropped. The scroll-key names are swapped in Settings. The VIM mode is an experiment, off by default. All of it is tracked openly on the road to 1.0.',
+        a: 'Builds aren’t notarized, so each update needs the Accessibility grant again. Letters typed before labels appear are dropped. The scroll-key names are swapped in Settings. The VIM mode is an experiment, off by default. All of it is tracked openly on the roadmap.',
       },
     ],
   },
