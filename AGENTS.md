@@ -41,7 +41,7 @@ swiftformat .                # fix formatting
 - `.github/workflows/ci.yml` is a real gate: Linux job `bin/gate docs shell actions` and macOS job
   `bin/gate tools lint format` in parallel, then macOS `bin/gate tools test release` (Debug tests + Release build).
   No `continue-on-error`; job summary shows real test counts/failures; xcresult + logs uploaded on failure.
-- `sanitizers.yml`: `bin/gate tsan` / `asan` weekly + `workflow_dispatch`. `release.yml` (tag `v*`): `bin/gate`, then package.
+- `sanitizers.yml`: `bin/gate tsan` / `asan` weekly + `workflow_dispatch`. `release.yml` (tag `v*` only): job `build` (`bin/gate`, package, no secrets) → job `publish` in environment `release` (approval, Sparkle key, attestation, immutable release). Actions pinned by SHA.
 - Runner image `xcode-27` (macOS 27, Apple Silicon; label follows the Xcode major, not macOS), Xcode pinned (`bin/select-xcode`, fails if missing), `CODE_SIGNING_ALLOWED=NO`.
 - CI results are not readable from agent sessions here (no `gh`, private repo). Don't claim CI state you have not seen;
   run `bin/gate` locally. Branch protection (required checks) is set by the owner: testing guide § CI.

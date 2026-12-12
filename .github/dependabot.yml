@@ -1,5 +1,6 @@
-# Keeps the pinned GitHub Actions current. The app has no package dependencies; the landing site's npm packages
-# are grouped into one weekly pull request.
+# Keeps the SHA-pinned GitHub Actions current (Dependabot rewrites SHA + version comment). The landing site's npm
+# packages are grouped into one weekly pull request. Sparkle (the app's one Swift package) is bumped by hand: its
+# exact pin in mauslos.xcodeproj must match SPARKLE_VERSION in tools/versions.env.
 version: 2
 updates:
   - package-ecosystem: github-actions

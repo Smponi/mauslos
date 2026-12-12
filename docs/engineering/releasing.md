@@ -55,15 +55,52 @@ git tag -a vX.Y.Z -m "Release vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
+Job `build` (read-only token, no secrets):
+
 1. Pinned Xcode (`bin/select-xcode`), pinned tools (`bin/install-tools`), then `bin/gate` — the same gate as CI.
 2. Extract release notes.
 3. `scripts/release/package-release.sh vX.Y.Z`: Release build with `CODE_SIGNING_ALLOWED=NO`, then
    `codesign --force --deep --sign -` (ad hoc), `ditto` zip `Mauslos-X.Y.Z.zip` + `.sha256`.
-4. `scripts/release/homebrew-cask.sh` generates a cask stanza and appends it to the notes.
-5. `bin/install-tools sparkle`, then `scripts/release/sparkle-appcast.sh`: checks the app's `SUPublicEDKey` against
-   the secret `SPARKLE_PRIVATE_KEY_BASE64` (missing secret = failed release), signs the zip, writes `appcast.xml`.
-6. Publish the GitHub release with zip, checksum, cask and `appcast.xml`. Installed copies read
+4. `scripts/release/homebrew-cask.sh` generates a cask stanza; everything goes to the next job as a run artifact.
+
+Job `publish` (environment `release`: waits for your approval in the Actions tab):
+
+5. Verifies the zip's checksum and fails if a release for the tag already exists (releases are immutable).
+6. `bin/install-tools sparkle`, then `scripts/release/sparkle-appcast.sh`: checks the app's `SUPublicEDKey` against
+   the environment secret `SPARKLE_PRIVATE_KEY_BASE64` (missing secret = failed release), signs the zip, writes
+   `appcast.xml`.
+7. `actions/attest-build-provenance` attests zip and appcast (public repositories only).
+8. Creates the GitHub release once with zip, checksum, cask and `appcast.xml`. Installed copies read
    `releases/latest/download/appcast.xml`: publish as a normal release; a pre-release or draft is invisible to them.
+
+A failed `publish` can be re-run (*Re-run failed jobs*) as long as no release exists. A broken tag is not moved or
+reused: fix on `master` and tag the next patch version.
+
+## Release security
+
+Sparkle trusts only archives signed with the EdDSA key whose public half ships in the app, so a swapped download or
+appcast is rejected. The remaining risk is someone who can run a workflow with the private key. Repository settings
+(owner, once; the agent sessions here cannot set them):
+
+- [ ] **Environment `release`** (Settings → Environments): required reviewer = maintainer; deployment branches and
+      tags = *Selected*, tag rule `v*`. Store `SPARKLE_PRIVATE_KEY_BASE64` **only** as an environment secret here and
+      delete any repository-level copy.
+- [ ] **Tag ruleset** for `v*` (Settings → Rules): restrict creation to the maintainer, block update and deletion.
+- [ ] **Branch ruleset** for `master`: require the `CI` checks, block force pushes; workflow changes then pass CI and
+      review like code.
+- [ ] **Immutable releases** (Settings → General → Releases): assets and tag of a published release cannot change.
+- [ ] Account: 2FA with a passkey or security key; Actions → General: *Require approval for all outside
+      collaborators*, default `GITHUB_TOKEN` read-only.
+
+In the workflows: every action is pinned to a commit SHA (Dependabot updates SHA and version comment together),
+checkouts keep no credentials, and only `publish` gets `contents: write`. Verify a download:
+
+```bash
+gh attestation verify Mauslos-X.Y.Z.zip --repo <owner>/<repo>
+```
+
+Strongest option, not used: sign locally (key never in GitHub) and upload `appcast.xml` by hand. With the protected
+environment the key is reachable only from an approved run of a protected tag.
 
 Manual packaging uses the same script:
 

@@ -22,6 +22,9 @@ and every build reported `1.0 (1)`. A menu bar app that people forget is running
   `SPARKLE_PRIVATE_KEY_BASE64`, never in the repo. The release fails without the secret, and
   `scripts/release/sparkle-appcast.sh` refuses to publish when the app's public key does not belong to the signing
   key (an update no installed copy would accept).
+- **Key exposure:** the secret lives only in the GitHub environment `release` (required reviewer, `v*` tags only);
+  the gate and packaging run in a separate job without secrets; actions are pinned to commit SHAs; releases are
+  immutable and carry a build-provenance attestation ([releasing § Release security](../engineering/releasing.md#release-security)).
 - **Versions:** `CFBundleShortVersionString` = tag, `CFBundleVersion` = commit count of the tag
   (`scripts/release/package-release.sh`), so it only grows; Sparkle compares the build number.
 - **Builds without a key do not update:** `SparkleAppUpdater` is created only by `AppDelegate` (never in the inert

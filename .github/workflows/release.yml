@@ -1,54 +1,54 @@
 name: Release
 
+# Hardened release (docs/engineering/releasing.md § Release security):
+# - Only a pushed `v*` tag starts it; no manual dispatch on arbitrary refs.
+# - `build` runs the gate and packages with a read-only token and no secrets.
+# - `publish` runs in the `release` environment: it waits for the maintainer's approval, and only there is the Sparkle
+#   signing key available. It signs, attests build provenance, and creates the release once (immutable releases:
+#   an existing release is never edited or overwritten).
+# - Every action is pinned to a commit SHA (Dependabot keeps them current).
+
 on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag, for example v1.2.3'
-        required: true
-        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   SCHEME: mauslos
   DESTINATION: platform=macOS
 
 jobs:
-  release:
-    name: Build and publish release
+  build:
+    name: Gate and package
     runs-on: xcode-27
     timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
           # Full history: the build number (CFBundleVersion) is the commit count of the tag.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Resolve tag
         id: release
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            TAG="$INPUT_TAG"
-          else
-            TAG="$GITHUB_REF_NAME"
-          fi
+          TAG="$GITHUB_REF_NAME"
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
             echo "Not a release tag: $TAG" >&2
             exit 1
           fi
-
-          VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Select pinned Xcode
         run: bin/select-xcode
@@ -76,6 +76,55 @@ jobs:
             "$URL" \
             "build/release/mauslos.rb" > build/release/homebrew-sha256.txt
 
+      - name: Hand over the unsigned release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.release.outputs.version }}
+          path: |
+            build/release-notes.md
+            build/release/Mauslos-${{ steps.release.outputs.version }}.zip
+            build/release/Mauslos-${{ steps.release.outputs.version }}.zip.sha256
+            build/release/mauslos.rb
+            build/release/homebrew-sha256.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Sign, attest and publish
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    # Required reviewer + `v*` tag rule + the only copy of SPARKLE_PRIVATE_KEY_BASE64 live on this environment.
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: build
+
+      - name: Verify artifact checksum
+        run: cd build/release && shasum -a 256 -c "Mauslos-${VERSION}.zip.sha256"
+
+      - name: Refuse to touch an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Releases are immutable: tag a new version instead." >&2
+            exit 1
+          fi
+
       - name: Install Sparkle tools
         run: bin/install-tools sparkle
 
@@ -85,19 +134,27 @@ jobs:
           SPARKLE_PRIVATE_KEY_BASE64: ${{ secrets.SPARKLE_PRIVATE_KEY_BASE64 }}
         run: |
           if [ -z "$SPARKLE_PRIVATE_KEY_BASE64" ]; then
-            echo "Secret SPARKLE_PRIVATE_KEY_BASE64 missing: releases must be signed for Sparkle." >&2
+            echo "Secret SPARKLE_PRIVATE_KEY_BASE64 missing in the release environment." >&2
             exit 1
           fi
-          VERSION="${{ steps.release.outputs.version }}"
           KEY_PATH="$RUNNER_TEMP/sparkle_ed25519"
           umask 077
+          trap 'rm -f "$KEY_PATH"' EXIT
           echo "$SPARKLE_PRIVATE_KEY_BASE64" | base64 --decode > "$KEY_PATH"
           scripts/release/sparkle-appcast.sh \
             "build/release/Mauslos-${VERSION}.zip" \
-            "https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Mauslos-${VERSION}.zip" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Mauslos-${VERSION}.zip" \
             "$KEY_PATH" \
             build/release/appcast.xml
-          rm -f "$KEY_PATH"
+
+      # SLSA build provenance: `gh attestation verify Mauslos-X.Y.Z.zip --repo <owner>/<repo>` proves which commit and
+      # workflow built the zip. Public repositories only (private ones need GitHub Enterprise Cloud).
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            build/release/Mauslos-${{ needs.build.outputs.version }}.zip
+            build/release/appcast.xml
 
       - name: Append release automation details
         run: |
@@ -105,7 +162,12 @@ jobs:
             echo ""
             echo "## Distribution"
             echo ""
-            echo "Release artifact: ad-hoc signed, not notarized. First launch may require right-click → Open."
+            echo "Release artifact: ad-hoc signed, not notarized. First launch: System Settings → Privacy & Security → Open Anyway."
+            echo "Updates are EdDSA-signed for Sparkle. Verify the build's origin:"
+            echo ""
+            echo '```bash'
+            echo "gh attestation verify Mauslos-${VERSION}.zip --repo ${GITHUB_REPOSITORY}"
+            echo '```'
             echo ""
             echo "### Homebrew"
             echo ""
@@ -114,33 +176,20 @@ jobs:
             echo '```'
             echo ""
             echo "SHA-256: \`$(cat build/release/homebrew-sha256.txt)\`"
-
           } >> build/release-notes.md
 
+      # Created once, with all assets (gh uploads to a draft, then publishes), so it works with immutable releases.
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ steps.release.outputs.tag }}"
-          VERSION="${{ steps.release.outputs.version }}"
           ARTIFACT="build/release/Mauslos-${VERSION}.zip"
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" \
-              --title "Mauslos ${TAG}" \
-              --notes-file build/release-notes.md
-            gh release upload "$TAG" \
-              "$ARTIFACT" \
-              "${ARTIFACT}.sha256" \
-              "build/release/mauslos.rb" \
-              "build/release/appcast.xml" \
-              --clobber
-          else
-            gh release create "$TAG" \
-              --title "Mauslos ${TAG}" \
-              --notes-file build/release-notes.md \
-              "$ARTIFACT" \
-              "${ARTIFACT}.sha256" \
-              "build/release/mauslos.rb" \
-              "build/release/appcast.xml"
-          fi
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Mauslos ${TAG}" \
+            --notes-file build/release-notes.md \
+            "$ARTIFACT" \
+            "${ARTIFACT}.sha256" \
+            "build/release/mauslos.rb" \
+            "build/release/appcast.xml"
