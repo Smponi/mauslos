@@ -104,8 +104,10 @@ as Xcode can take a moment).
 
 ## Typing lags in every app
 
-Mauslos sees every key press on its main thread. If it is busy, all typing waits. Pause Mauslos from the menu to
-confirm; if the lag disappears, please report the app and what you were doing (debug logging helps, see below).
+Mauslos decides every key press on its own thread, which never waits for the rest of the app, so it should not slow
+typing. Exception: with the experimental VIM Mode on, keys go through the main thread, and typing waits while it is
+busy. Pause Mauslos from the menu to confirm; if the lag disappears, please report the app and what you were doing
+(debug logging helps, see below).
 
 ## A mouse button seems stuck
 
