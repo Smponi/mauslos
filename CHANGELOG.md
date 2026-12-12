@@ -36,7 +36,8 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
   a separate listen-only tap.
 - Faster Action Mode: search runs off the main thread, latest query wins.
 - Faster hints in Electron and Chromium apps.
-- The app is called `Mauslos.app`; the version comes from the release tag.
+- The app is called `Mauslos.app` with bundle id `com.smponi.mauslos`; the version comes from the release tag.
+  Settings and the Accessibility grant of preview builds (`com.phil.mauslos`) are not carried over.
 - Debug overlay is off by default; `F`, `G`, `S` open Hint, Grid and Scroll Mode by default.
 - VIM mode is an explicit, off-by-default experimental preview.
 

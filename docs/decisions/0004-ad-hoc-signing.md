@@ -17,7 +17,7 @@ still wants downloadable builds from GitHub Releases and a Homebrew cask.
 
 - **TCC breaks on every update.** An ad-hoc signature's designated requirement is its cdhash; every build is a new
   identity. The Accessibility switch can still look "on" but no longer applies. Users must remove and re-add the app
-  (or `tccutil reset Accessibility com.phil.mauslos`). Documented in [troubleshooting](../user/troubleshooting.md).
+  (or `tccutil reset Accessibility com.smponi.mauslos`). Documented in [troubleshooting](../user/troubleshooting.md).
 - **Gatekeeper friction.** Not notarized → blocked on first launch; on current macOS the only path is System Settings
   → Privacy & Security → *Open Anyway*.
 - **Hardened Runtime is not in the shipped binary**: re-signing without `--options runtime` drops it, even though the

@@ -29,7 +29,7 @@ export PATH="$root/.tools/bin:$PATH"
 out="${GATE_OUT:-$root/build/gate}"
 derived_data="$out/DerivedData"
 in_ci="${GITHUB_ACTIONS:-false}"
-prefs_file="$HOME/Library/Preferences/com.phil.mauslos.plist"
+prefs_file="$HOME/Library/Preferences/com.smponi.mauslos.plist"
 xcodebuild_common=(
     -scheme mauslos
     -destination 'platform=macOS'
@@ -185,7 +185,7 @@ run_tests() {
             echo "warning: $prefs_file changed, but an installed Mauslos (pid $other_app) was running — inconclusive" >&2
         else
             echo "error: the test run changed $prefs_file (real defaults domain)" >&2
-            summary "**❌ The test run changed the real defaults domain \`com.phil.mauslos\`.**"
+            summary "**❌ The test run changed the real defaults domain \`com.smponi.mauslos\`.**"
             status=1
         fi
     fi

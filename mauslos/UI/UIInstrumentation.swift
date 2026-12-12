@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Signposts for the menu bar menu and the Settings window (ADR 0012): open → shown (menu: items built →
 /// `menuWillOpen`; Settings: → `viewDidAppear`), and section switches.
-/// Durations only (Invariant 9). Instruments: os_signpost, subsystem `com.phil.mauslos`, category `UI`.
+/// Durations only (Invariant 9). Instruments: os_signpost, subsystem `com.smponi.mauslos`, category `UI`.
 enum UIInstrumentation {
     // MARK: - Internal
 
@@ -45,7 +45,7 @@ enum UIInstrumentation {
 
     // MARK: - Private
 
-    private static let signposter = OSSignposter(subsystem: "com.phil.mauslos", category: "UI")
+    private static let signposter = OSSignposter(subsystem: "com.smponi.mauslos", category: "UI")
 }
 
 // MARK: - InstrumentedHostingController

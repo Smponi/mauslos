@@ -36,7 +36,7 @@ The most important trust anchor of a permission app is a stable code identity. T
 - Sparkle installs updates ([ADR 0014](decisions/0014-sparkle-updates.md)), but each one is a new identity.
 
 Done: version and build number from the tag, Sparkle with an EdDSA-signed appcast, final bundle id and product name
-(`com.phil.mauslos`, `Mauslos.app`). Plan: Developer ID signing with Hardened Runtime and timestamp (no `--deep`),
+(`com.smponi.mauslos`, `Mauslos.app`). Plan: Developer ID signing with Hardened Runtime and timestamp (no `--deep`),
 notarization and stapling in `.github/workflows/release.yml`.
 
 Done when a `0.9.x → 1.0.0` update keeps the grant, `spctl -a -vv` reports a notarized Developer ID, and Sparkle

@@ -19,7 +19,7 @@ TEST_RUNNER_MAUSLOS_PERFORMANCE_AUDIT=1 TEST_RUNNER_MAUSLOS_UI_PERF_OUT=/tmp/ui-
   the GPU; treat it as an upper bound.
 - In the app: signposts `Menu Open` (items built → `menuWillOpen`) / `Settings Open` (open → `viewDidAppear`) and
   `Settings Section` events,
-  subsystem `com.phil.mauslos`, category `UI` (Instruments → os_signpost). With debug logging on, the same
+  subsystem `com.smponi.mauslos`, category `UI` (Instruments → os_signpost). With debug logging on, the same
   durations are logged.
 
 The "before" column is `789b65e` measured with the same harness (old API swapped in). Machine: the owner's Apple

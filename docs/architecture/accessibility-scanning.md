@@ -69,7 +69,7 @@ LatestScanCoordinator (PID + generation)
   v
 AccessibilityScanner actor
   |
-  +-- custom DispatchSerialQueue: com.phil.mauslos.accessibility
+  +-- custom DispatchSerialQueue: com.smponi.mauslos.accessibility
       +-- synchronous batch attributes
       +-- actions and parent/hit-test queries
       +-- AXObserver setup/teardown

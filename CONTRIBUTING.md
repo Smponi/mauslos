@@ -34,7 +34,7 @@ asks for Accessibility again. To keep the grant across rebuilds, sign with your 
 cp Configs/Local.xcconfig.example Configs/Local.xcconfig   # git-ignored; set DEVELOPMENT_TEAM
 ```
 
-If the grant gets stuck anyway: `tccutil reset Accessibility com.phil.mauslos`, then grant again.
+If the grant gets stuck anyway: `tccutil reset Accessibility com.smponi.mauslos`, then grant again.
 
 ## Find your way
 

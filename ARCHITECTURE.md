@@ -59,7 +59,7 @@ an explicit annotation runs on the main actor. Off-main work is opt-in: the even
 
 ```mermaid
 flowchart TB
-    subgraph TapT["Thread com.phil.mauslos.event-tap (.userInteractive, own CFRunLoop)"]
+    subgraph TapT["Thread com.smponi.mauslos.event-tap (.userInteractive, own CFRunLoop)"]
         direction TB
         KT["keyboard tap (.defaultTap, keys + flags)<br/>KeyInput → InputRoutingCore.route → consume/pass<br/>passed key-down → PreparationActivity"]
         MT["mouse tap (.listenOnly: scroll, buttons, drags)<br/>noteMouse → gesture cancel · PreparationActivity"]
@@ -75,11 +75,11 @@ flowchart TB
         Co["LatestScanCoordinator · HintPreparationController<br/>LatestActionSearchCoordinator · PermissionFlow · MauslosRuntime"]
         Obs["AXObserver run-loop sources<br/>(added to main run loop, default mode)"]
     end
-    subgraph AXQ["DispatchSerialQueue com.phil.mauslos.accessibility (.userInitiated)"]
+    subgraph AXQ["DispatchSerialQueue com.smponi.mauslos.accessibility (.userInitiated)"]
         Scan["AccessibilityScanner actor<br/>SystemAccessibilityTransport · SystemAXNode"]
         Ob2["SystemAccessibilityObserver actor<br/>(setup / teardown)"]
     end
-    subgraph SQ["DispatchSerialQueue com.phil.mauslos.action-search"]
+    subgraph SQ["DispatchSerialQueue com.smponi.mauslos.action-search"]
         W["ActionSearchWorker actor"]
     end
     RC -- "InputEffectQueue (StampedEffect FIFO, one hop per burst)" --> Eff
@@ -403,7 +403,7 @@ Decisions and alternatives: [ADR 0009](docs/decisions/0009-pointer-geometry-and-
 `Settings/UserSettings.swift` — `class UserSettings: ObservableObject, SettingsProviding`, singleton `UserSettings.shared`.
 
 - **Persistence:** scalar settings are `@AppStorage(…, store: .mauslos)` properties. `UserDefaults.mauslos` is
-  `.standard` (domain `com.phil.mauslos`) in the app and a private suite in the test host (`App/LaunchContext.swift`,
+  `.standard` (domain `com.smponi.mauslos`) in the app and a private suite in the test host (`App/LaunchContext.swift`,
   [ADR 0010](docs/decisions/0010-ci-gate-and-test-hermeticity.md)); lint forbids the standard store in app code. Structured settings are JSON blobs: `keyMapping` (`[UInt16: MouseAction]`, physical key
   codes, several keys per action), `modeClickConfigData`, `vimModeConfigData` (through `VIMModeConfigStoring`).
   Activation: `activationModifierFlags` (generic mask) + `activationModifierSide`, plus `activationMatchPolicy`,

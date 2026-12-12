@@ -37,7 +37,7 @@ Grid Mode reads nothing from other apps — only screen sizes.
 
 ## What Mauslos stores
 
-Only its own settings, in `~/Library/Preferences/com.phil.mauslos.plist` (key bindings, activation keys, speeds,
+Only its own settings, in `~/Library/Preferences/com.smponi.mauslos.plist` (key bindings, activation keys, speeds,
 toggles, setup-guide state). No scan results, history, analytics or crash reports are written. The setup guide's
 practice step is checked locally and not recorded.
 

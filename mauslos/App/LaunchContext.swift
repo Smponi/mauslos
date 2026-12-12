@@ -31,7 +31,7 @@ nonisolated enum LaunchContext: Equatable {
 // MARK: - Defaults store
 
 extension UserDefaults {
-    /// The one store for Mauslos's own settings. The app uses its domain `com.phil.mauslos`; a test host uses
+    /// The one store for Mauslos's own settings. The app uses its domain `com.smponi.mauslos`; a test host uses
     /// `testHostSuiteName(for:)`, emptied at launch, so test runs never read or write a user's real settings.
     /// SwiftLint (`mauslos_defaults_store`) rejects the standard store and `@AppStorage` without `store:` in app
     /// code.
@@ -53,6 +53,6 @@ extension UserDefaults {
     nonisolated static func testHostSuiteName(for bundlePath: String) -> String {
         // FNV-1a: stable across processes, unlike `Hasher`.
         let hash = bundlePath.utf8.reduce(UInt64(0xCB_F2_9C_E4_84_22_23_25)) { ($0 ^ UInt64($1)) &* 0x1_00_00_00_01_B3 }
-        return "com.phil.mauslos.testhost.\(String(hash, radix: 36))"
+        return "com.smponi.mauslos.testhost.\(String(hash, radix: 36))"
     }
 }

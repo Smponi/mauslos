@@ -65,14 +65,14 @@ App launches
 
 ## Code identity, TCC and distribution
 
-TCC remembers a grant for a **code identity** (bundle id `com.phil.mauslos` + the signature's designated
+TCC remembers a grant for a **code identity** (bundle id `com.smponi.mauslos` + the signature's designated
 requirement), not for a path.
 
 - **Ad-hoc signed builds** (every release today, [ADR 0004](../decisions/0004-ad-hoc-signing.md)) have a designated
   requirement equal to their cdhash. Each new build is a new identity. After an update the Accessibility switch can
   still show "on" while `AXIsProcessTrusted()` returns false or the tap fails. Fix: remove the entry (−) and add it again,
-  or `tccutil reset Accessibility com.phil.mauslos`. Input Monitoring is the TCC service `ListenEvent`
-  (`tccutil reset ListenEvent com.phil.mauslos`).
+  or `tccutil reset Accessibility com.smponi.mauslos`. Input Monitoring is the TCC service `ListenEvent`
+  (`tccutil reset ListenEvent com.smponi.mauslos`).
 - **Local Xcode builds** are signed per `Configs/Signing.xcconfig`: ad hoc by default (every rebuild is a new identity,
   re-grant after rebuilding), or with your Apple Development team via a git-ignored `Configs/Local.xcconfig`
   (identity survives rebuilds). Switching between Xcode builds, CI artifacts and `/Applications` copies creates separate entries. Remove stale
@@ -135,7 +135,7 @@ Current behavior:
 
 **Accessibility is granted, but Mauslos still cannot start**
 → The guide switches to Input Monitoring help after two failed tap attempts. If the entry is stale (app moved or
-re-signed), remove it with − or run `tccutil reset Accessibility com.phil.mauslos`, then grant again.
+re-signed), remove it with − or run `tccutil reset Accessibility com.smponi.mauslos`, then grant again.
 
 **Nothing happens when pressing the hint key on "Click Me" during practice**
 → The activation keys must be held while pressing the hint key. Zero hints or an unresponsive app show a short HUD.

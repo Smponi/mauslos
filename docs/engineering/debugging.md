@@ -4,7 +4,7 @@
 
 ## Logging
 
-`Support/Logger.swift` wraps `os_log`. Subsystem = bundle id (`com.phil.mauslos`), categories from `LogCategory`:
+`Support/Logger.swift` wraps `os_log`. Subsystem = bundle id (`com.smponi.mauslos`), categories from `LogCategory`:
 `EventTap`, `HintMode`, `GridMode`, `Mouse`, `Accessibility`, `Settings`, `ScrollMode`.
 
 - **Opt-in at runtime.** Nothing is emitted unless `loggingEnabled` is true; `loggingLevel` filters
@@ -12,9 +12,9 @@
 - Enable without the UI:
 
   ```bash
-  defaults write com.phil.mauslos loggingEnabled -bool true
-  defaults write com.phil.mauslos loggingLevel -int 0
-  log stream --predicate 'subsystem == "com.phil.mauslos"' --level debug
+  defaults write com.smponi.mauslos loggingEnabled -bool true
+  defaults write com.smponi.mauslos loggingLevel -int 0
+  log stream --predicate 'subsystem == "com.smponi.mauslos"' --level debug
   ```
 
 - Messages are logged as `%{public}`. That is why the content rule matters: **counts, durations, states — never UI
@@ -66,7 +66,7 @@ use. Mauslos itself never logs that content.
 | Symptom | Look at |
 |---|---|
 | Keys do nothing | menu bar status; `EventTap` logs ("CGEvent tap creation failed…"); setup guide stage; [permissions.md](../architecture/permissions.md) |
-| System-wide typing lag | `Tap Callback` signpost durations and `Slow event-tap callback` warnings; is VIM opted in (main-hosted tap)? Time Profiler on the `com.phil.mauslos.event-tap` thread ([ADR 0011](../decisions/0011-event-tap-thread.md)) |
+| System-wide typing lag | `Tap Callback` signpost durations and `Slow event-tap callback` warnings; is VIM opted in (main-hosted tap)? Time Profiler on the `com.smponi.mauslos.event-tap` thread ([ADR 0011](../decisions/0011-event-tap-thread.md)) |
 | Mauslos reacts late (overlay, pointer) but typing is fine | `Effects Applied` `latency_us` = main is busy; Time Profiler on the main thread |
 | Hint shows nothing in an app | `AccessibilityScan` metrics (visited nodes, results); `tools/ax-dumper.swift`; Electron toggle; scan depth |
 | Click went to the wrong place | multi-display arrangement ([coordinate-systems.md](coordinate-systems.md)); was the target validated (`HintMode` "Hint target selected")? |
@@ -77,15 +77,14 @@ use. Mauslos itself never logs that content.
 ## Resetting state
 
 ```bash
-defaults delete com.phil.mauslos                     # all settings
-defaults delete com.phil.mauslos onboardingCompleted # rerun setup guide
-tccutil reset Accessibility com.phil.mauslos         # permission
+defaults delete com.smponi.mauslos                     # all settings
+defaults delete com.smponi.mauslos onboardingCompleted # rerun setup guide
+tccutil reset Accessibility com.smponi.mauslos         # permission
 open Mauslos.app --args -MauslosForceOnboarding YES -MauslosOnboardingStep practice
 ```
 
-If an old sandbox container `~/Library/Containers/com.phil.mauslos` exists (template era), `defaults` reads and
-writes *that* instead of the app's real `~/Library/Preferences/com.phil.mauslos.plist`; check with
-`plutil -p ~/Library/Preferences/com.phil.mauslos.plist` and remove the stale container first. Test runs never touch
-either (private suite, [ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)).
+Settings live in `~/Library/Preferences/com.smponi.mauslos.plist` (`plutil -p` to read). Builds before 1.0 used
+`com.phil.mauslos`; nothing is migrated from there. Test runs never touch either (private suite,
+[ADR 0010](../decisions/0010-ci-gate-and-test-hermeticity.md)).
 
 Onboarding steps for `-MauslosOnboardingStep`: `welcome`, `permission`, `shortcut`, `practice`, `done`.

@@ -50,11 +50,11 @@ nonisolated enum AccessibilityScanInstrumentation {
     // MARK: - Private
 
     private static let signpostLog = OSLog(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.phil.mauslos",
+        subsystem: Bundle.main.bundleIdentifier ?? "com.smponi.mauslos",
         category: .pointsOfInterest
     )
     private static let logger = os.Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.phil.mauslos",
+        subsystem: Bundle.main.bundleIdentifier ?? "com.smponi.mauslos",
         category: "AccessibilityScan"
     )
 }

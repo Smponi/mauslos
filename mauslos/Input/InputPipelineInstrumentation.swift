@@ -63,6 +63,6 @@ nonisolated enum InputPipelineInstrumentation {
 
     // MARK: - Private
 
-    private static let signposter = OSSignposter(subsystem: "com.phil.mauslos", category: "InputPipeline")
-    private static let logger = os.Logger(subsystem: "com.phil.mauslos", category: "InputPipeline")
+    private static let signposter = OSSignposter(subsystem: "com.smponi.mauslos", category: "InputPipeline")
+    private static let logger = os.Logger(subsystem: "com.smponi.mauslos", category: "InputPipeline")
 }

@@ -189,7 +189,7 @@ private struct EventTapHelp: View {
     // MARK: - Private
 
     private var resetCommand: String {
-        "tccutil reset Accessibility \(Bundle.main.bundleIdentifier ?? "com.phil.mauslos")"
+        "tccutil reset Accessibility \(Bundle.main.bundleIdentifier ?? "com.smponi.mauslos")"
     }
 }
 

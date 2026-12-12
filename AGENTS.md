@@ -56,7 +56,7 @@ swiftformat .                # fix formatting
   re-sign drops it, see [ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
 - Signing: no team in the project; `Configs/Signing.xcconfig` (project-level base config) signs ad hoc, an optional
   git-ignored `Configs/Local.xcconfig` sets a personal team. Gate/CI build with `CODE_SIGNING_ALLOWED=NO`.
-- Bundle id `com.phil.mauslos`, product `Mauslos.app` (`PRODUCT_NAME = Mauslos`, module stays `mauslos` →
+- Bundle id `com.smponi.mauslos`, product `Mauslos.app` (`PRODUCT_NAME = Mauslos`, module stays `mauslos` →
   `@testable import mauslos`). Project says `1.0 (1)`; releases inject tag + commit count
   (`scripts/release/package-release.sh`).
 - `Resources/Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, Settings; VIM picker names and the
@@ -68,7 +68,7 @@ swiftformat .                # fix formatting
 ## Event flow (one key press)
 
 ```
-Tap thread com.phil.mauslos.event-tap (own CFRunLoop, .userInteractive)            ADR 0011, docs/engineering/input-pipeline.md
+Tap thread com.smponi.mauslos.event-tap (own CFRunLoop, .userInteractive)            ADR 0011, docs/engineering/input-pipeline.md
   keyboard CGEventTap (.cgSessionEventTap, .headInsertEventTap, .defaultTap; keys + flags only)
   → EventTapContext → KeyInput (from CGEvent fields) → InputRoutingCore (Mutex<InputRouter>)   Input/
      0. tapDisabledByTimeout/UserInput → re-enable; timeout also ends the interaction; pass

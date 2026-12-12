@@ -10,7 +10,7 @@ Decision record: [ADR 0011](../decisions/0011-event-tap-thread.md). Architecture
 
 | Thread | Code | May touch |
 |---|---|---|
-| `com.phil.mauslos.event-tap` (QoS userInteractive) | `EventTapContext` callbacks → `InputRoutingCore.route` / `noteMouse` | router state (under its `Mutex`), `PreparationActivity` (mouse + passed key-downs), effect queue, `CGEvent` fields, signposts. **No** AppKit, `UserSettings`, controllers, AX, logging through `Logger`. |
+| `com.smponi.mauslos.event-tap` (QoS userInteractive) | `EventTapContext` callbacks → `InputRoutingCore.route` / `noteMouse` | router state (under its `Mutex`), `PreparationActivity` (mouse + passed key-downs), effect queue, `CGEvent` fields, signposts. **No** AppKit, `UserSettings`, controllers, AX, logging through `Logger`. |
 | main (MainActor) | `EventTapManager` (+`Effects`, `+ModeKeys`, `+Modes`, `+Motion`, `+Hosting`), controllers, display link | everything MainActor; the router only through `update` / `adopt` / `start` / `stop` |
 | main, VIM opted in | same tap pair on the main run loop; `handleEvent` = prefix → VIM → suffix, effects drained before returning | as before ADR 0011 |
 
@@ -101,7 +101,7 @@ test asserts decision p99 < 1 ms.
 ### Real measurement with Instruments (needs you at the keyboard)
 
 1. Build Release, grant Accessibility to that build (ad-hoc signing: re-grant after every build, ADR 0004), run it.
-2. Instruments → *os_signpost* (or Points of Interest + Logging) → record `mauslos`, subsystem `com.phil.mauslos`,
+2. Instruments → *os_signpost* (or Points of Interest + Logging) → record `mauslos`, subsystem `com.smponi.mauslos`,
    category `InputPipeline`.
 3. While recording: type in TextEdit; open Settings, the setup guide and the Action panel; show hints repeatedly;
    scroll in Safari.

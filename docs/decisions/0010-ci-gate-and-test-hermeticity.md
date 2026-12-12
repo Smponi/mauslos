@@ -19,7 +19,7 @@ Making the tests a hard gate required them to be deterministic first. Measured o
 | same four, with another Mauslos showing its setup window | reported failing together (not reproduced here: the screen locked during these runs) | consistent with code: the old test host ran the full `AppDelegate`; its own setup window called `NSApp.activate()` (the host is never trusted) — focus went to whichever app activated last |
 | `ActionStreamingTests.testRenderedRowClickKeepsItsTargetAfterStreamingReordersResults` (2 s, once) | passes alone | modes cancel on `NSWorkspace.didActivateApplicationNotification` from *any* app; a switch mid-test leaves `waitUntil` waiting 2 s for a commit an inactive controller drops. Injecting such notifications made `ActionModeTaskDrainTests` hang forever (no test timeout) |
 
-Further leaks: the host's `UserSettings` ran `SettingsMigration` on `UserDefaults.standard` of `com.phil.mauslos`,
+Further leaks: the host's `UserSettings` ran `SettingsMigration` on `UserDefaults.standard` of `com.smponi.mauslos`,
 shared with an installed copy; the clipboard test wrote the user's general pasteboard; waits used 1–2 s budgets.
 
 ## Decision
@@ -41,9 +41,9 @@ shared with an installed copy; the clipboard test wrote the user's general paste
    tests): the app gets `MauslosApp` + `AppDelegate`; a test host gets `TestHostApp` — no menu bar item, runtime,
    event tap, setup window or permission prompt. No scattered "is running tests" checks.
 5. **Private defaults.** Every setting goes through `UserDefaults.mauslos`: `.standard` in the app, a per-DerivedData
-   suite (`com.phil.mauslos.testhost.<hash>`, emptied at launch) in the test host. SwiftLint `mauslos_defaults_store`
+   suite (`com.smponi.mauslos.testhost.<hash>`, emptied at launch) in the test host. SwiftLint `mauslos_defaults_store`
    rejects the standard store and `@AppStorage` without `store:` in app code. `TestHostIsolationTests` prove it from
-   inside, `bin/gate test` fingerprints `~/Library/Preferences/com.phil.mauslos.plist` around the run.
+   inside, `bin/gate test` fingerprints `~/Library/Preferences/com.smponi.mauslos.plist` around the run.
 6. **No desktop in gate tests.** State that belongs to the whole machine reaches modes only through injected seams:
    app activation (`WorkspaceApplicationProviding.observeApplicationActivation`, used by Action, Hint, Scroll), key
    focus (`OverlayPresenting`), screen/display geometry (`ActionModeDesktop`), the field editor (pasteboard). Tests use

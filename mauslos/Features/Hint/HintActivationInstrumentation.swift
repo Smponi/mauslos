@@ -21,6 +21,6 @@ nonisolated enum HintActivationInstrumentation {
 
     // MARK: - Private
 
-    private static let log = OSLog(subsystem: "com.phil.mauslos", category: .pointsOfInterest)
-    private static let logger = os.Logger(subsystem: "com.phil.mauslos", category: "HintActivation")
+    private static let log = OSLog(subsystem: "com.smponi.mauslos", category: .pointsOfInterest)
+    private static let logger = os.Logger(subsystem: "com.smponi.mauslos", category: "HintActivation")
 }

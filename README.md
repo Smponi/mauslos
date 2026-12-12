@@ -55,7 +55,7 @@ from [GitHub Releases](https://github.com/Smponi/mauslos/releases), then:
 > [!IMPORTANT]
 > **After every update** each ad-hoc build is a new code identity to macOS. If keys stop working although the
 > Accessibility switch is still on, remove Mauslos from the list with **−** and add it again, or run
-> `tccutil reset Accessibility com.phil.mauslos`. Details: [Troubleshooting](docs/user/troubleshooting.md).
+> `tccutil reset Accessibility com.smponi.mauslos`. Details: [Troubleshooting](docs/user/troubleshooting.md).
 
 ## Using it
 

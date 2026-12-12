@@ -15,7 +15,7 @@ bin/install-tools        # pinned SwiftLint/SwiftFormat/shellcheck/actionlint in
 `bin/gate <steps>` and nothing else. Versions: `tools/versions.env` (one source; SwiftLint/SwiftFormat must match
 exactly, Xcode is a warning locally and an error in CI). Output lands in `build/gate/` (`Test.xcresult`, `*.log`);
 `bin/xcresult-summary build/gate/Test.xcresult` prints counts, failures and skips. The test step also fails when the
-run changed `~/Library/Preferences/com.phil.mauslos.plist` (inconclusive, warning only, while an installed
+run changed `~/Library/Preferences/com.smponi.mauslos.plist` (inconclusive, warning only, while an installed
 Mauslos runs). Hung tests fail after 60 s (`-test-timeouts-enabled`).
 
 ## Run single tests
@@ -36,11 +36,8 @@ Now: 72 Swift files, 503 test methods; 25 of them are opt-in and skip by default
 - **Inert test host.** `mauslosTests` runs inside `Mauslos.app` (`TEST_HOST`), but `LaunchContext` starts
   `TestHostApp` instead of `MauslosApp`: no `AppDelegate`, menu bar item, runtime, event tap, setup window or
   permission prompt. An installed Mauslos can keep running.
-- **Private defaults suite.** In the host `UserDefaults.mauslos` is `com.phil.mauslos.testhost.<hash of the
+- **Private defaults suite.** In the host `UserDefaults.mauslos` is `com.smponi.mauslos.testhost.<hash of the
   DerivedData path>`, emptied at every launch; the real domain is never read or written (`TestHostIsolationTests`).
-  Note: `defaults read com.phil.mauslos` prefers the stale sandbox container
-  `~/Library/Containers/com.phil.mauslos` if it exists; read `~/Library/Preferences/com.phil.mauslos.plist` with
-  `plutil -p` instead.
 - **Serial.** The scheme keeps `parallelizable = NO`; parallel hosts would share the suite of one DerivedData.
 - **Locale.** The host runs in the system language; assert localized strings via `String(localized:)`, not English
   literals.

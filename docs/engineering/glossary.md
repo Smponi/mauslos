@@ -17,7 +17,7 @@
 | **Scope** | What a scan looks for: `.hints`, `.actions(includeMenuBar:includeSystemMenu:)`, `.scrollAreas`. | `AccessibilityScanScope` |
 | **Attribute plan** | The exact AX attribute list for one operation's batch read. | `AXAttributePlan` |
 | **Transport** | Protocol behind which every AX call sits; system vs. fixture implementation. | `AccessibilityTransport`, `SystemAccessibilityTransport` |
-| **AX executor** | The serial dispatch queue `com.phil.mauslos.accessibility` that backs the scanner and observer actors. | `AccessibilityRuntime` |
+| **AX executor** | The serial dispatch queue `com.smponi.mauslos.accessibility` that backs the scanner and observer actors. | `AccessibilityRuntime` |
 | **Generation** | Monotonic counter; a result may commit only if its generation is still current. | `LatestScanCoordinator`, `MauslosRuntime`, `PermissionFlow` (poll) |
 | **Latest wins** | Starting a new scan cancels the previous one and revokes its commit right. | `LatestScanCoordinator` |
 | **Validation** | Just-in-time re-resolution of a target before an effect; returns the fresh frame or `.staleTarget`. | `TargetOperation.validate`, `AccessibilityScanner+TargetResolution` |

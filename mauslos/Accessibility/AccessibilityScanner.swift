@@ -9,7 +9,7 @@ actor AccessibilityScanner<Transport: AccessibilityTransport, Clock: Accessibili
 
     init(transport: Transport, clock: Clock) {
         executor = DispatchSerialQueue(
-            label: "com.phil.mauslos.accessibility",
+            label: "com.smponi.mauslos.accessibility",
             qos: .userInitiated
         )
         self.transport = transport

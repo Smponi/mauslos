@@ -277,7 +277,7 @@ private final class PrivatePasteboardFieldEditor: NSTextView {
 
     // MARK: - Internal
 
-    let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.phil.mauslos.tests.\(UUID().uuidString)"))
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.smponi.mauslos.tests.\(UUID().uuidString)"))
 
     override func copy(_: Any?) {
         copySelection()

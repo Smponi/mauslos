@@ -17,7 +17,7 @@ import Synchronization
 nonisolated final class EventTapThread: Sendable {
     // MARK: - Lifecycle
 
-    init(name: String = "com.phil.mauslos.event-tap") {
+    init(name: String = "com.smponi.mauslos.event-tap") {
         self.name = name
     }
 

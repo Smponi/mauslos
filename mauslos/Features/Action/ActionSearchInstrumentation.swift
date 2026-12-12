@@ -45,7 +45,7 @@ nonisolated enum ActionSearchInstrumentation {
     // MARK: - Private
 
     private static let signpostLog = OSLog(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.phil.mauslos",
+        subsystem: Bundle.main.bundleIdentifier ?? "com.smponi.mauslos",
         category: .pointsOfInterest
     )
 }

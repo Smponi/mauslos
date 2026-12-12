@@ -41,7 +41,7 @@ actor ActionSearchWorker {
 
     init() {
         executor = DispatchSerialQueue(
-            label: "com.phil.mauslos.action-search",
+            label: "com.smponi.mauslos.action-search",
             qos: .userInitiated
         )
     }

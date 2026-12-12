@@ -118,7 +118,7 @@ ADHOC_SIGN=0 scripts/release/package-release.sh vX.Y.Z           # skip signing 
   move it to `/Applications` first.
 - **TCC after updates:** every build has a new ad-hoc identity (designated requirement = cdhash). After updating,
   Accessibility looks enabled but does not apply; users must remove and re-add Mauslos or run
-  `tccutil reset Accessibility com.phil.mauslos`. Put this in every release note until Developer ID signing lands.
+  `tccutil reset Accessibility com.smponi.mauslos`. Put this in every release note until Developer ID signing lands.
 - **Hardened Runtime** is not present in the shipped binary (ad-hoc re-sign without `--options runtime`).
 
 ## Homebrew
@@ -137,7 +137,7 @@ Writes a cask file (4th argument, default `build/release/mauslos.rb`, `app "Maus
 Needs Apple Developer Program membership. Outline: sign with Developer ID + Hardened Runtime + timestamp, per
 component instead of `--deep` (Sparkle's `Autoupdate`, `Updater.app`, then the framework, then the app), `notarytool` +
 `stapler`, verify with `spctl -a -vv` and `codesign --verify --strict`. Bundle id and product name are final
-(`com.phil.mauslos`, `Mauslos.app`).
+(`com.smponi.mauslos`, `Mauslos.app`).
 
 ## Post-release smoke test (manual, on a clean user account)
 

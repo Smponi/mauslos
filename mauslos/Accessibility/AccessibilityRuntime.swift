@@ -84,7 +84,7 @@ final class AccessibilityRuntime {
 
     convenience init() {
         let executor = DispatchSerialQueue(
-            label: "com.phil.mauslos.accessibility",
+            label: "com.smponi.mauslos.accessibility",
             qos: .userInitiated
         )
         self.init(

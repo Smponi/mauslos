@@ -22,7 +22,7 @@ final class TestHostIsolationTests: XCTestCase {
 
     func testSettingsUseAPrivateSuite() throws {
         let realDomain = try XCTUnwrap(Bundle.main.bundleIdentifier)
-        XCTAssertEqual(realDomain, "com.phil.mauslos")
+        XCTAssertEqual(realDomain, "com.smponi.mauslos")
         XCTAssertFalse(UserDefaults.mauslos === UserDefaults.standard)
         let expectedVersion = touchSettings()
         XCTAssertEqual(
@@ -54,7 +54,7 @@ final class TestHostIsolationTests: XCTestCase {
         let first = UserDefaults.testHostSuiteName(for: "/DerivedData/A/mauslos.app")
         XCTAssertEqual(first, UserDefaults.testHostSuiteName(for: "/DerivedData/A/mauslos.app"))
         XCTAssertNotEqual(first, UserDefaults.testHostSuiteName(for: "/DerivedData/B/mauslos.app"))
-        XCTAssertTrue(first.hasPrefix("com.phil.mauslos.testhost."))
+        XCTAssertTrue(first.hasPrefix("com.smponi.mauslos.testhost."))
     }
 
     // MARK: - Private

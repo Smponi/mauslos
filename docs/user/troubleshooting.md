@@ -17,7 +17,7 @@ applies.
 Shortcut for step 2 (Terminal):
 
 ```bash
-tccutil reset Accessibility com.phil.mauslos
+tccutil reset Accessibility com.smponi.mauslos
 ```
 
 If the guide shows **"Accessibility is on, but macOS still blocks keyboard input"**: the keyboard tap was refused
@@ -115,14 +115,14 @@ and resume from the menu. A physical click also releases the button.
 ## Collecting logs
 
 Settings → Advanced → **Debug Logging**, pick a level, reproduce, then open Console.app and filter for
-`com.phil.mauslos`. Logs never contain UI text, typed keys or coordinates. *Show Debug Overlay* displays on screen
+`com.smponi.mauslos`. Logs never contain UI text, typed keys or coordinates. *Show Debug Overlay* displays on screen
 whether Mauslos is active, the last action, its key code and the pointer position.
 
 ## Starting over
 
 ```bash
-defaults delete com.phil.mauslos
-tccutil reset Accessibility com.phil.mauslos
+defaults delete com.smponi.mauslos
+tccutil reset Accessibility com.smponi.mauslos
 ```
 
 This removes all settings (key bindings included) and the permission. The setup guide runs again on next launch.
