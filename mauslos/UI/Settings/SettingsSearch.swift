@@ -8,6 +8,8 @@ enum SettingID: String, CaseIterable, Hashable {
     // General
     case enabled
     case launchAtLogin
+    case automaticUpdates
+    case checkForUpdates
     case setupGuide
     // Activation
     case activationKeys
@@ -59,6 +61,8 @@ enum SettingID: String, CaseIterable, Hashable {
         switch self {
         case .enabled,
              .launchAtLogin,
+             .automaticUpdates,
+             .checkForUpdates,
              .setupGuide: .general
         case .activationKeys,
              .activationSide,
@@ -100,6 +104,8 @@ enum SettingID: String, CaseIterable, Hashable {
         switch self {
         case .enabled: String(localized: "Use Mauslos")
         case .launchAtLogin: String(localized: "Open at Login")
+        case .automaticUpdates: String(localized: "Check for Updates Automatically")
+        case .checkForUpdates: String(localized: "Mauslos Version")
         case .animations: String(localized: "Animate Highlight")
         case .setupGuide: String(localized: "Setup Guide")
         case .activationKeys: String(localized: "Activation Keys")
@@ -142,6 +148,8 @@ enum SettingID: String, CaseIterable, Hashable {
         switch self {
         case .enabled: String(localized: "search.enabled", defaultValue: "on off pause resume enable disable status")
         case .launchAtLogin: String(localized: "search.launchAtLogin", defaultValue: "startup login autostart boot")
+        case .automaticUpdates: String(localized: "search.automaticUpdates", defaultValue: "update upgrade sparkle new")
+        case .checkForUpdates: String(localized: "search.checkForUpdates", defaultValue: "update version release about")
         case .animations: String(localized: "search.animations", defaultValue: "motion fade animation effects")
         case .setupGuide: String(localized: "search.setupGuide", defaultValue: "onboarding tutorial permission help")
         case .activationKeys: String(

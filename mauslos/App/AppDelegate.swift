@@ -79,6 +79,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusModel.onToggle = { [weak self] in self?.toggleMauslos() }
         statusModel.onShowSetup = { [weak self] in self?.showOnboarding(startingAt: .permission) }
         statusModel.onShowSetupGuide = { [weak self] in self?.showOnboarding(startingAt: .welcome) }
+        statusModel.updater = SparkleAppUpdater()
         SettingsWindowManager.shared.statusModel = statusModel
         let controller = MenuBarMenuController(
             model: statusModel,

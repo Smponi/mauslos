@@ -31,7 +31,7 @@ like "cursor" or "Electron" work in every language); choosing a result opens its
 
 | Page | What you change there |
 |---|---|
-| General | Mauslos on/off with its state, your shortcuts at a glance, Open at Login, the setup guide |
+| General | Mauslos on/off with its state, your shortcuts at a glance, Open at Login, updates (automatic check, *Check Now…*, your version), the setup guide |
 | Activation | The activation keys, which side counts (either / left only / right only), tap to show hints and how short a tap is, and the expert switch *Activate Even With Other Modifiers* |
 | Keys | Every key binding: move, click, open modes, scroll, drag and drop. A key belongs to one action; an action can have several keys. ⚠︎ marks keys that would type a character with your activation |
 | Clicks | Extra click mappings per mode: other mouse buttons, double/triple clicks, clicks with ⌘ ⇧ ⌥ ⌃ |

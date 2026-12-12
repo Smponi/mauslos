@@ -3,7 +3,7 @@ set -euo pipefail
 
 version="${1:?usage: homebrew-cask.sh 1.2.3 artifact.zip [download-url] [output-file]}"
 artifact="${2:?usage: homebrew-cask.sh 1.2.3 artifact.zip [download-url] [output-file]}"
-repository="${GITHUB_REPOSITORY:-philipp/mauslos}"
+repository="${GITHUB_REPOSITORY:-Smponi/mauslos}"
 download_url="${3:-https://github.com/${repository}/releases/download/v${version}/Mauslos-${version}.zip}"
 output="${4:-build/release/mauslos.rb}"
 
@@ -13,7 +13,7 @@ if [[ ! -f "$artifact" ]]; then
 fi
 
 sha256="$(shasum -a 256 "$artifact" | awk '{ print $1 }')"
-app_bundle_name="${APP_BUNDLE_NAME:-mauslos.app}"
+app_bundle_name="${APP_BUNDLE_NAME:-Mauslos.app}"
 
 mkdir -p "$(dirname "$output")"
 

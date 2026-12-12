@@ -33,12 +33,11 @@ The most important trust anchor of a permission app is a stable code identity. T
 - the Accessibility grant silently stops working after every update (designated requirement = cdhash);
 - Gatekeeper requires **Open Anyway** in System Settings; Hardened Runtime is lost when
   `scripts/release/package-release.sh` re-signs;
-- there is no update channel, and every build reports `1.0 (1)` because nothing injects the version from the tag.
+- Sparkle installs updates ([ADR 0014](decisions/0014-sparkle-updates.md)), but each one is a new identity.
 
-Plan: Developer ID signing with Hardened Runtime and timestamp (no `--deep`), notarization and stapling in
-`.github/workflows/release.yml`, version and build number from the tag, Sparkle with EdDSA-signed appcast. Decide the
-final bundle id and product name (`Mauslos.app`) **before** the first notarized build: changing either later resets
-the Accessibility grant and all settings.
+Done: version and build number from the tag, Sparkle with an EdDSA-signed appcast, final bundle id and product name
+(`com.phil.mauslos`, `Mauslos.app`). Plan: Developer ID signing with Hardened Runtime and timestamp (no `--deep`),
+notarization and stapling in `.github/workflows/release.yml`.
 
 Done when a `0.9.x → 1.0.0` update keeps the grant, `spctl -a -vv` reports a notarized Developer ID, and Sparkle
 installs an update that starts with a running tap. [RELEASING.md](engineering/releasing.md) describes the current manual flow.

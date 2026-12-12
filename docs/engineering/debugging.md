@@ -80,7 +80,7 @@ use. Mauslos itself never logs that content.
 defaults delete com.phil.mauslos                     # all settings
 defaults delete com.phil.mauslos onboardingCompleted # rerun setup guide
 tccutil reset Accessibility com.phil.mauslos         # permission
-open mauslos.app --args -MauslosForceOnboarding YES -MauslosOnboardingStep practice
+open Mauslos.app --args -MauslosForceOnboarding YES -MauslosOnboardingStep practice
 ```
 
 If an old sandbox container `~/Library/Containers/com.phil.mauslos` exists (template era), `defaults` reads and

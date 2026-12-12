@@ -3,8 +3,8 @@
 > read_when (engineers): adding AX attributes, logging, persistence, networking, or anything that reads other apps.
 
 Short version: Mauslos reads the structure of the app in front of you so it can label and click things. It keeps
-that in memory only, stores nothing but your settings, has no networking code, and never logs what is on screen or
-what you type.
+that in memory only, stores nothing but your settings, talks to no server except an update check you can turn off,
+and never logs what is on screen or what you type.
 
 ## What Mauslos reads, and when
 
@@ -43,8 +43,14 @@ practice step is checked locally and not recorded.
 
 ## What leaves your Mac
 
-Nothing from Mauslos. The app contains no networking code and no third-party SDKs. It only opens System Settings
-deep links and Finder. (Downloading the app and macOS's own Gatekeeper/notarization checks are outside the app.)
+Nothing about you or what is on your screen. The only network request is the **update check** (Sparkle, the one
+third-party library): if you allow it, once a day, or when you choose *Check for Updates…*, Mauslos downloads the file
+`appcast.xml` from the latest release on GitHub. GitHub sees your IP address and the app and Sparkle version in the
+request; no system profile, settings or usage data is sent. Turn it off in Settings → General → Updates. Builds
+without an update key (for example your own builds from source) never check.
+
+Otherwise Mauslos only opens System Settings deep links and Finder. (Downloading the app and macOS's own
+Gatekeeper/notarization checks are outside the app.)
 
 ## Logs
 
@@ -59,7 +65,7 @@ deep links and Finder. (Downloading the app and macOS's own Gatekeeper/notarizat
 
 - **Accessibility** — required for the keyboard tap and for reading other apps' UI.
 - **Input Monitoring** — only if macOS refuses the keyboard tap without it.
-- Nothing else: no Screen Recording, camera, microphone, contacts, files or network permissions.
+- Nothing else: no Screen Recording, camera, microphone, contacts or files permissions.
 
 ## Effects on other apps
 

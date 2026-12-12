@@ -33,7 +33,7 @@ Now: 72 Swift files, 503 test methods; 25 of them are opt-in and skip by default
 
 ### Things to know before you run
 
-- **Inert test host.** `mauslosTests` runs inside `mauslos.app` (`TEST_HOST`), but `LaunchContext` starts
+- **Inert test host.** `mauslosTests` runs inside `Mauslos.app` (`TEST_HOST`), but `LaunchContext` starts
   `TestHostApp` instead of `MauslosApp`: no `AppDelegate`, menu bar item, runtime, event tap, setup window or
   permission prompt. An installed Mauslos can keep running.
 - **Private defaults suite.** In the host `UserDefaults.mauslos` is `com.phil.mauslos.testhost.<hash of the

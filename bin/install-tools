@@ -2,7 +2,8 @@
 # Install the pinned gate tools (tools/versions.env) into .tools/bin of this checkout. Nothing global.
 # Every download is checked against its pinned SHA-256; a mismatch aborts.
 #
-# Usage: bin/install-tools [swiftlint] [swiftformat] [shellcheck] [actionlint]   (default: all for this OS)
+# Usage: bin/install-tools [swiftlint] [swiftformat] [shellcheck] [actionlint] [sparkle]
+#        (default: the four gate tools for this OS; `sparkle` = release tools sign_update + generate_keys, on request)
 # Afterwards bin/gate uses .tools/bin automatically. In GitHub Actions the directory is added to GITHUB_PATH.
 
 set -euo pipefail
@@ -125,13 +126,33 @@ install_actionlint() {
     log "actionlint $ACTIONLINT_VERSION"
 }
 
+install_sparkle() {
+    [[ "$os" == darwin ]] || { log "sparkle: macOS only, skipped"; return; }
+    local stamp="$tools_dir/sparkle-version"
+    if [[ -x "$bin_dir/sign_update" && "$(cat "$stamp" 2>/dev/null)" == "$SPARKLE_VERSION" ]]; then
+        log "sparkle $SPARKLE_VERSION already installed"
+        return
+    fi
+    local work
+    work="$(mktemp -d)"
+    download "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz" \
+        "$SPARKLE_SHA256" "$work/sparkle.tar.xz"
+    mkdir -p "$work/out"
+    tar -xJf "$work/sparkle.tar.xz" -C "$work/out"
+    install -m 0755 "$work/out/bin/sign_update" "$bin_dir/sign_update"
+    install -m 0755 "$work/out/bin/generate_keys" "$bin_dir/generate_keys"
+    printf '%s\n' "$SPARKLE_VERSION" > "$stamp"
+    rm -rf "$work"
+    log "sparkle $SPARKLE_VERSION (sign_update, generate_keys)"
+}
+
 tools=("$@")
 if [[ ${#tools[@]} -eq 0 ]]; then
     tools=(swiftlint swiftformat shellcheck actionlint)
 fi
 for tool in "${tools[@]}"; do
     case "$tool" in
-        swiftlint | swiftformat | shellcheck | actionlint) "install_$tool" ;;
+        swiftlint | swiftformat | shellcheck | actionlint | sparkle) "install_$tool" ;;
         *)
             echo "Unknown tool: $tool" >&2
             exit 64

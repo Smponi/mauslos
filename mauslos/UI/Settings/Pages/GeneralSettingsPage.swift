@@ -34,6 +34,10 @@ struct GeneralSettingsPage: View {
                 .setting(.launchAtLogin)
             }
 
+            if let updater = statusModel?.updater {
+                UpdatesSection(updater: updater)
+            }
+
             Section {
                 LabeledContent {
                     Button(String(localized: "Open…")) {
@@ -55,6 +59,57 @@ struct GeneralSettingsPage: View {
 
     @Environment(SettingsStore.self) private var store
     @ObservedObject private var layoutMonitor = KeyboardLayoutMonitor.shared
+}
+
+// MARK: - UpdatesSection
+
+/// Sparkle keeps its own preference; the toggle reads it once and writes through.
+private struct UpdatesSection: View {
+    // MARK: - Lifecycle
+
+    init(updater: any AppUpdating) {
+        self.updater = updater
+        _automaticChecks = State(initialValue: updater.automaticallyChecksForUpdates)
+    }
+
+    // MARK: - Internal
+
+    let updater: any AppUpdating
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $automaticChecks) {
+                Text(SettingID.automaticUpdates.title)
+                Text("Once a day, Mauslos asks GitHub whether a newer version exists. Nothing else is sent.")
+            }
+            .setting(.automaticUpdates)
+            .onChange(of: automaticChecks) { _, enabled in
+                updater.automaticallyChecksForUpdates = enabled
+            }
+            LabeledContent {
+                Button(String(localized: "Check Now…")) {
+                    updater.checkForUpdates()
+                }
+            } label: {
+                Text(SettingID.checkForUpdates.title)
+                Text(Self.versionText)
+            }
+            .setting(.checkForUpdates)
+        } header: {
+            Text("Updates")
+        }
+    }
+
+    // MARK: - Private
+
+    private static var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return String(localized: "You have version \(version) (\(build)).")
+    }
+
+    @State private var automaticChecks: Bool
 }
 
 // MARK: - StatusRow

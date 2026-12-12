@@ -1,6 +1,6 @@
 # 0004 · Ad-hoc signing instead of Developer ID (for now)
 
-Status: Accepted, temporary — replace before 1.0 ([roadmap § Distribution](../roadmap.md#distribution-and-updates)) · Date: 2026-05-17 (`b88d639`)
+Status: Accepted, temporary — until Developer ID signing ([roadmap § Distribution](../roadmap.md#distribution-and-updates)) · Date: 2026-05-17 (`b88d639`)
 
 ## Context
 
@@ -10,7 +10,7 @@ still wants downloadable builds from GitHub Releases and a Homebrew cask.
 ## Decision
 
 `scripts/release/package-release.sh` builds Release with `CODE_SIGNING_ALLOWED=NO`, then signs ad hoc:
-`codesign --force --deep --sign - mauslos.app` (opt out with `ADHOC_SIGN=0`), zips with `ditto`, writes a SHA-256.
+`codesign --force --deep --sign - Mauslos.app` (opt out with `ADHOC_SIGN=0`), zips with `ditto`, writes a SHA-256.
 `release.yml` runs this on `v*` tags after lint/format/build/test.
 
 ## Consequences
@@ -22,9 +22,8 @@ still wants downloadable builds from GitHub Releases and a Homebrew cask.
   → Privacy & Security → *Open Anyway*.
 - **Hardened Runtime is not in the shipped binary**: re-signing without `--options runtime` drops it, even though the
   project sets `ENABLE_HARDENED_RUNTIME = YES`.
-- No stable identity also blocks a meaningful update channel (Sparkle is *not* integrated; the release workflow only
-  emits a signature text if a key and `sign_update` happen to exist).
-- Version is fixed at `1.0 (1)`; the scripts inject nothing from the tag.
+- No stable identity makes updates lossy: Sparkle ([ADR 0014](0014-sparkle-updates.md)) installs them, but each one
+  is a new identity and needs the Accessibility grant again.
 - Cheapest improvement short of Developer ID: a long-lived self-signed certificate gives a stable designated
   requirement (TCC survives updates) but keeps Gatekeeper friction.
 

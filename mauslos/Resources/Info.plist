@@ -8,5 +8,9 @@
 	<string>Mauslos monitors keyboard input globally to trigger hint mode, grid navigation, and cursor control.</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>$(SPARKLE_FEED_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(SPARKLE_PUBLIC_ED_KEY)</string>
 </dict>
 </plist>

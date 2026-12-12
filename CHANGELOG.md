@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
 ### Added
 
 - **Exact, side-aware activation:** the right ⌥ on its own opens the command layer; the left ⌥ keeps typing `€`, `@`
@@ -16,6 +18,8 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 - **Grid Mode** rebuilt as a native overlay with progressive steps, an intent strip after a short hesitation, and
   `Space` click echo for double and triple clicks.
 - **Settings window** with sidebar and search, and a native menu bar menu that lists the current bindings.
+- **Updates through Sparkle:** a daily check (you are asked first), *Check for Updates…* in the menu bar menu and
+  Settings → General; updates are EdDSA-signed and come from GitHub Releases.
 - Several keys per action, with conflict confirmation and per-action reset; key labels follow the keyboard layout
   live.
 - Feedback HUD (announced to VoiceOver) when a hint scan finds nothing or fails.
@@ -32,6 +36,7 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
   a separate listen-only tap.
 - Faster Action Mode: search runs off the main thread, latest query wins.
 - Faster hints in Electron and Chromium apps.
+- The app is called `Mauslos.app`; the version comes from the release tag.
 - Debug overlay is off by default; `F`, `G`, `S` open Hint, Grid and Scroll Mode by default.
 - VIM mode is an explicit, off-by-default experimental preview.
 
@@ -48,11 +53,6 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 
 - Open-sourced under the GPL-3.0-only, with contributing guide, code of conduct and security policy.
 - Source tree organized by layer and feature; CI runs the same `bin/gate` as local development.
-
-## [1.0.0] - 2026-05-17
-
-First public build: Hint, Grid, Action and Scroll Mode, Vim-style cursor movement, Homebrew cask metadata.
-Ad-hoc signed. Details: `landing/src/data/releases/v1.0.0.md`.
 
 [Unreleased]: https://github.com/Smponi/mauslos/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Smponi/mauslos/releases/tag/v1.0.0

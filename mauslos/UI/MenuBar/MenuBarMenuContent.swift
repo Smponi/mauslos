@@ -11,7 +11,17 @@ enum MenuBarCommand: Int, CaseIterable {
     case changeActivation
     case openSettings
     case showSetup
+    case checkForUpdates
     case quit
+}
+
+// MARK: - UpdateMenuState
+
+/// Whether the menu offers "Check for Updates…": builds without an update key do not update themselves.
+enum UpdateMenuState: Equatable {
+    case unavailable
+    /// Disabled while a check is already running.
+    case available(isEnabled: Bool)
 }
 
 // MARK: - MenuBarNote
@@ -53,7 +63,8 @@ enum MenuBarMenuEntry: Equatable {
     static func entries(
         status: MenuBarStatus,
         notice: ActivationChangeNotice?,
-        activation: ActivationModifierSet
+        activation: ActivationModifierSet,
+        updates: UpdateMenuState = .unavailable
     )
         -> [Self] {
         var entries: [Self] = [.header]
@@ -78,6 +89,15 @@ enum MenuBarMenuEntry: Equatable {
             .separator,
             .command(title: String(localized: "Settings…"), command: .openSettings, keyEquivalent: ","),
             .command(title: String(localized: "Setup Guide…"), command: .showSetup),
+        ]
+        if case let .available(isEnabled) = updates {
+            entries.append(.command(
+                title: String(localized: "Check for Updates…"),
+                command: .checkForUpdates,
+                isEnabled: isEnabled
+            ))
+        }
+        entries += [
             .separator,
             .command(title: String(localized: "Quit Mauslos"), command: .quit, keyEquivalent: "q"),
         ]

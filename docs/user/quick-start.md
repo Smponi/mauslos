@@ -2,7 +2,7 @@
 
 ## 1. Install
 
-1. Put `mauslos.app` in **/Applications** (or `~/Applications`) before you open it. Opening it straight from
+1. Put `Mauslos.app` in **/Applications** (or `~/Applications`) before you open it. Opening it straight from
    Downloads runs a temporary, randomized copy (*App Translocation*) and the permission you grant will not stick.
 2. Open it. Because current builds are not notarized, macOS refuses the first launch. Go to **System Settings →
    Privacy & Security**, scroll to the message about Mauslos, click **Open Anyway** and confirm.

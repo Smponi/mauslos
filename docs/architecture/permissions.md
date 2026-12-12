@@ -84,7 +84,7 @@ requirement), not for a path.
   Security → *Open Anyway* (the Finder right-click bypass was removed in macOS 15).
 - **Usage strings** (`mauslos/Resources/Info.plist`): `NSAccessibilityUsageDescription`, `NSInputMonitoringUsageDescription`;
   `LSUIElement = true` (no Dock icon).
-- **Test host:** unit tests run inside a separately built `mauslos.app`; it needs its own grant for the opt-in
+- **Test host:** unit tests run inside a separately built `Mauslos.app`; it needs its own grant for the opt-in
   real-app harness (see [testing.md](../engineering/testing.md)).
 
 ## Runtime Behavior

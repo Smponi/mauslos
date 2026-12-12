@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Check for Updates Automatically" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch nach Updates suchen"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen …"
+          }
+        }
+      }
+    },
+    "Check Now…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt prüfen …"
+          }
+        }
+      }
+    },
     "Drag modes: pick what to move, then where it goes — Mauslos drags it there. Toggle Drag holds the button at the pointer until you press it again." : {
       "localizations" : {
         "de" : {
@@ -41,6 +71,16 @@
         }
       }
     },
+    "Mauslos Version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauslos-Version"
+          }
+        }
+      }
+    },
     "Move with your keys, press Toggle Drag again to drop" : {
       "localizations" : {
         "de" : {
@@ -61,6 +101,16 @@
         }
       }
     },
+    "Once a day, Mauslos asks GitHub whether a newer version exists. Nothing else is sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal am Tag fragt Mauslos bei GitHub nach, ob es eine neuere Version gibt. Sonst wird nichts gesendet."
+          }
+        }
+      }
+    },
     "Pick its spot on the grid · Esc cancels" : {
       "localizations" : {
         "de" : {
@@ -71,12 +121,64 @@
         }
       }
     },
+    "search.automaticUpdates" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Aktualisierung Sparkle neu automatisch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "update upgrade sparkle new"
+          }
+        }
+      }
+    },
+    "search.checkForUpdates" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Version Release Über"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "update version release about"
+          }
+        }
+      }
+    },
     "Type its label · Esc cancels" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tippe sein Kürzel · Esc bricht ab"
+          }
+        }
+      }
+    },
+    "Updates" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates"
+          }
+        }
+      }
+    },
+    "You have version %@ (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast Version %1$@ (%2$@)."
           }
         }
       }

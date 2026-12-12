@@ -80,7 +80,7 @@ reviews check first:
   `nonisolated` or is an actor.
 - Files under 500 lines, functions under 60, no force unwraps, no `print` (use `logInfo` / `logDebug` …), no
   hard-coded colors, settings only through `UserDefaults.mauslos`.
-- No new third-party dependencies without an issue discussing it first.
+- No new third-party dependencies without an issue discussing it first (today: only Sparkle, [ADR 0014](docs/decisions/0014-sparkle-updates.md)).
 - Comments explain *why*, in English.
 
 ## Tests

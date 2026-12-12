@@ -22,6 +22,8 @@ final class MauslosStatusModel {
 
     /// Read inside `status`, so observation also tracks `PermissionFlow.stage`. Set once the runtime exists.
     var permissionFlow: PermissionFlow?
+    /// Nil when this build does not update itself (no Sparkle key, test host). Set once by `AppDelegate`.
+    @ObservationIgnored var updater: (any AppUpdating)?
     /// Pause/resume (or retry a failed pause). Set by `AppDelegate`.
     @ObservationIgnored var onToggle: () -> Void = {}
     /// Opens the setup guide at the permission step (access missing).

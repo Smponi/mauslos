@@ -56,11 +56,14 @@ swiftformat .                # fix formatting
   re-sign drops it, see [ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
 - Signing: no team in the project; `Configs/Signing.xcconfig` (project-level base config) signs ad hoc, an optional
   git-ignored `Configs/Local.xcconfig` sets a personal team. Gate/CI build with `CODE_SIGNING_ALLOWED=NO`.
-- Bundle id `com.phil.mauslos`, product `mauslos.app`, version fixed `1.0 (1)` (`MARKETING_VERSION`,
-  `CURRENT_PROJECT_VERSION`).
+- Bundle id `com.phil.mauslos`, product `Mauslos.app` (`PRODUCT_NAME = Mauslos`, module stays `mauslos` →
+  `@testable import mauslos`). Project says `1.0 (1)`; releases inject tag + commit count
+  (`scripts/release/package-release.sh`).
 - `Resources/Localizable.xcstrings` (en + de) covers setup guide, menu bar, HUD, Settings; VIM picker names and the
   Action palette's own strings are English only.
-- No third-party dependencies. No Sparkle, no SwiftData, no networking code.
+- One third-party dependency: **Sparkle 2** (SPM, exact pin; `Package.resolved` tracked; tools pinned in
+  `tools/versions.env`), [ADR 0014](docs/decisions/0014-sparkle-updates.md). No SwiftData, no own networking code;
+  Sparkle's update check is the only network traffic. Feed + public key: `Configs/Updates.xcconfig` → Info.plist.
 
 ## Event flow (one key press)
 
@@ -103,6 +106,7 @@ Paths relative to `mauslos/`; `mauslosTests/` mirrors the tree. ★ = read first
 | | `App/PermissionFlow.swift` | relaunch-free permission state machine (`PermissionStage`) |
 | | `App/Notifications.swift` | `Notification.Name`s: settings changes, VIM state, `hintTargetSelected` |
 | | `App/SettingsWindowManager.swift`, `App/LaunchAtLoginManager.swift` | settings window (built on open, frame + last page in `.mauslos`); `SMAppService` login item |
+| | `App/SparkleAppUpdater.swift` | Sparkle wrapper (`AppUpdating`); only when the build has feed + key, never in test host |
 | | `App/AccessibilityManager.swift` | `AXIsProcessTrusted`, prompts, Settings deep links, translocation check |
 | Input | ★ `Input/InputRouter.swift`, `InputRoutingTypes.swift` | **pure** consume/pass state machine (mode, generation, pairing, tap gesture) on a `RoutingSnapshot`; effects as values |
 | | ★ `Input/InputRoutingCore.swift` | `Mutex` boundary + `InputEffectQueue` (FIFO to main, one hop per burst) |
@@ -170,7 +174,7 @@ Paths relative to `mauslos/`; `mauslosTests/` mirrors the tree. ★ = read first
 | Support | `Support/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
 | | `Support/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling`, `OverlayPresenting` … |
 
-Tests: `mauslosTests/` (73 Swift files, 514 test methods); fakes in `mauslosTests/TestSupport/MockDependencies.swift`,
+Tests: `mauslosTests/` (74 Swift files, 519 test methods); fakes in `mauslosTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mauslosTests/TestSupport/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),

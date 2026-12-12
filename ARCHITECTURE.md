@@ -24,7 +24,7 @@ Almost every architectural choice below exists to contain one of these edges.
 
 ```mermaid
 flowchart LR
-    subgraph App["mauslos.app (menu bar, LSUIElement)"]
+    subgraph App["Mauslos.app (menu bar, LSUIElement)"]
         AD["AppDelegate<br/>menu bar · permission + sleep observers · setup guide"]
         RT["MauslosRuntime<br/>start · stop · quiesce · drain"]
         PF["PermissionFlow"]

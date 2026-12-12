@@ -4,7 +4,8 @@
 
 Short records: context, decision, consequences. Reconstructed on 2026-11-01 from code (`f284bae`), commit history and
 the earlier audits; dates are when the decision became visible in code, not meeting minutes. Add a new record instead
-of rewriting an accepted one; mark the old one *Superseded by NNNN*.
+of rewriting an accepted one; mark the old one *Superseded by NNNN*. Commit hashes in these records and in
+measurement notes refer to the private pre-publication history; the public history starts at 1.0.0.
 
 | # | Decision | Status |
 |---|---|---|
@@ -21,6 +22,7 @@ of rewriting an accepted one; mark the old one *Superseded by NNNN*.
 | [0011](0011-event-tap-thread.md) | Event taps on their own thread; pure router behind a Mutex; effects FIFO to main; mouse listen-only | Accepted |
 | [0012](0012-settings-and-menu-bar-design.md) | Settings: task-based sidebar pages + search over an `@Observable` facade; menu bar popover built on open, updated in place | Accepted; menu bar part superseded by 0013 |
 | [0013](0013-menu-bar-native-menu.md) | Menu bar: native `NSMenu` (bar stays visible, native items act, SwiftUI only displays) | Accepted |
+| [0014](0014-sparkle-updates.md) | Updates: Sparkle 2, EdDSA-signed appcast as GitHub release asset, version from the tag | Accepted |
 
 Template:
 

@@ -58,7 +58,8 @@ final class MenuBarMenuController: NSObject, NSMenuDelegate {
         let next = MenuBarMenuEntry.entries(
             status: model.status,
             notice: settings.pendingActivationChangeNotice,
-            activation: settings.activationModifiers
+            activation: settings.activationModifiers,
+            updates: model.updater.map { .available(isEnabled: $0.canCheckForUpdates) } ?? .unavailable
         )
         guard next != entries || menu.items.isEmpty else {
             return
@@ -84,6 +85,8 @@ final class MenuBarMenuController: NSObject, NSMenuDelegate {
             actions.openSettings()
         case .showSetup:
             actions.showSetup()
+        case .checkForUpdates:
+            model.updater?.checkForUpdates()
         case .quit:
             actions.quit()
         }

@@ -28,11 +28,11 @@ It is built for people who live on the keyboard and for people whose hands hurt 
 | **Drag** | Pick a source, then a target, by label or grid cell; Mauslos plays a real drag between them. |
 
 Fast by design: keyboard decisions run on a dedicated thread in microseconds, so typing never waits for the UI; the
-pointer moves in step with your display, and its clock runs only while a key is held. No network code, no telemetry, no third-party dependencies.
+pointer moves in step with your display, and its clock runs only while a key is held. No telemetry; the only third-party library is Sparkle for updates.
 
 > [!NOTE]
-> **Status: pre-1.0, public preview.** Builds are not notarized yet and there is no auto-update; see
-> [known limitations](#known-limitations) and the [roadmap](docs/roadmap.md).
+> **Builds are not notarized yet.** Updates arrive through Sparkle, but each one needs the Accessibility grant again;
+> see [known limitations](#known-limitations) and the [roadmap](docs/roadmap.md).
 
 ## Requirements
 
@@ -45,7 +45,7 @@ pointer moves in step with your display, and its clock runs only while a key is 
 There is no notarized release yet. Build from source ([below](#build-from-source)) or download an ad-hoc signed zip
 from [GitHub Releases](https://github.com/Smponi/mauslos/releases), then:
 
-1. Move `mauslos.app` to `/Applications` **before** the first launch. Launched from Downloads, macOS runs a
+1. Move `Mauslos.app` to `/Applications` **before** the first launch. Launched from Downloads, macOS runs a
    randomized copy (*App Translocation*) and the Accessibility grant will not stick.
 2. macOS blocks the first launch (not notarized): **System Settings → Privacy & Security**, scroll down,
    **Open Anyway**, confirm.
@@ -93,13 +93,14 @@ Guides: [Quick start](docs/user/quick-start.md) · [Modes, key by key](docs/user
 
 Mauslos reads other apps' UI structure (roles, frames, labels) through the macOS Accessibility API when you
 activate a mode, plus an idle pre-scan of the front app so hints appear instantly. Nothing is stored except your
-settings, nothing leaves your Mac, and the app contains no networking code. Logging is off by default and never
+settings, and nothing about you leaves your Mac: the only request is an update check against GitHub, which you can
+turn off. Logging is off by default and never
 records UI text, typed keys or coordinates. Full statement: [Privacy](docs/user/privacy.md).
 
 ## Known limitations
 
-- **Accessibility grant breaks after each update** (ad-hoc signing). Developer ID builds with Sparkle updates are
-  the top [roadmap](docs/roadmap.md#distribution-and-updates) item.
+- **Accessibility grant breaks after each update** (ad-hoc signing). Developer ID builds are the top
+  [roadmap](docs/roadmap.md#distribution-and-updates) item.
 - **Right ⌥ + a bound letter acts instead of typing** that letter's ⌥-character. Type those with the left ⌥.
 - **Scroll direction naming** of the `B` / `V` actions and the Settings labels disagree; a fix is planned.
 - **Keys typed before hints appear** are dropped.
