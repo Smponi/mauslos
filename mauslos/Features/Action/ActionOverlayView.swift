@@ -17,8 +17,7 @@ struct ActionOverlayView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DarkLiquidGlassBackground())
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.5), radius: 40, x: 0, y: 20)
+        .clipShape(ActionPanelShape.shape)
         .scaleEffect(isAppearing ? 1.0 : 0.95)
         .opacity(isAppearing ? 1.0 : 0.0)
         .onAppear {
@@ -352,7 +351,7 @@ struct ActionRowView: View {
 struct DarkLiquidGlassBackground: View {
     var body: some View {
         ZStack {
-            // Lighter blur material
+            // Lighter blur material, masked in AppKit: a behind-window blur ignores SwiftUI clipping.
             ActionVisualEffectView(material: .popover, blendingMode: .behindWindow)
 
             // Subtle dark tint
@@ -382,6 +381,7 @@ struct ActionVisualEffectView: NSViewRepresentable {
         view.material = material
         view.blendingMode = blendingMode
         view.state = .active
+        view.maskImage = ActionPanelShape.maskImage
         return view
     }
 
@@ -393,5 +393,37 @@ struct ActionVisualEffectView: NSViewRepresentable {
         if nsView.blendingMode != blendingMode {
             nsView.blendingMode = blendingMode
         }
+    }
+}
+
+// MARK: - ActionPanelShape
+
+/// The panel's one outline, shared by the SwiftUI clip and the AppKit blur mask so both corners match exactly.
+enum ActionPanelShape {
+    static let cornerRadius: CGFloat = 14
+
+    /// Resizable mask for `NSVisualEffectView`: the window server applies a behind-window blur to the view's full
+    /// bounds, so without it the blur shows as a square frame behind the rounded corners.
+    static let maskImage: NSImage = {
+        // A continuous corner curves over ~1.53 × radius; the cap insets keep that whole curve unstretched.
+        let inset = (cornerRadius * 1.6).rounded(.up)
+        let side = inset * 2 + 1
+        let rect = CGRect(x: 0, y: 0, width: side, height: side)
+        let image = NSImage(size: rect.size, flipped: false) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else {
+                return false
+            }
+            context.addPath(shape.path(in: rect).cgPath)
+            context.setFillColor(NSColor.black.cgColor)
+            context.fillPath()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
+        image.resizingMode = .stretch
+        return image
+    }()
+
+    static var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 }

@@ -44,7 +44,7 @@ final class ActionOverlayWindow: NSPanel, NSWindowDelegate {
         isOpaque = false
         backgroundColor = .clear
         // Native NSWindow shadow adds a dark hairline around borderless windows on macOS 26.
-        // Keep depth via the SwiftUI shadow in ActionOverlayView instead.
+        // The rounded outline comes from ActionPanelShape (SwiftUI clip + blur mask), not from the window.
         hasShadow = false
 
         // Accept keyboard focus without activating Mauslos or changing the target application.
