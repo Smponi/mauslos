@@ -17,6 +17,9 @@ xcuserdata/
 # Xcode - build artifacts
 build/
 DerivedData/
+.derivedData/
+*.profraw
+*.profdata
 *.moved-aside
 *.pbxuser
 !default.pbxuser
@@ -51,6 +54,13 @@ DerivedData/
 .swiftpm/
 Package.resolved
 .swiftlint-cache/
+
+# Instruments traces (process lists, paths)
+*.trace
+
+# jj (jujutsu) store and conflict dirs
+.jj/
+.jjconflict-*/
 
 # Playgrounds
 timeline.xctimeline
