@@ -23,7 +23,7 @@ link, anchor or file path. Each topic doc starts with a `read_when` line.
 | [../AGENTS.md](../AGENTS.md) | build/test facts, module map, invariants, pitfalls on one page (for coding agents; useful for humans) |
 | [../CLAUDE.md](../CLAUDE.md) | Claude Code entry point; imports AGENTS.md |
 | [../CHANGELOG.md](../CHANGELOG.md) | notable changes per version |
-| [../SECURITY.md](../SECURITY.md), [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | reporting vulnerabilities; community rules |
+| [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | community rules |
 | [roadmap.md](roadmap.md) | 1.0 must-ship and should-ship items, after 1.0, not planned |
 
 ## User guide — `docs/user/`

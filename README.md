@@ -1,34 +1,82 @@
-# Mauslos
+<p align="center">
+  <img src="docs/assets/readme/header.jpg" alt="Macro shot across a Mac display: orange Mauslos hint labels on every mailbox and message, sharp in the middle, melting into bokeh in front and behind" width="100%">
+</p>
 
-**Click, drag and scroll on macOS without touching the mouse.**
+<h1 align="center">Mauslos</h1>
 
-[![CI](https://github.com/Smponi/mauslos/actions/workflows/ci.yml/badge.svg)](https://github.com/Smponi/mauslos/actions/workflows/ci.yml)
-[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
-![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black.svg)
-![Swift](https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-orange.svg)
+<p align="center">
+  <b>The mouse is optional.</b><br>
+  Click, drag and scroll on macOS without your hands leaving the keyboard.
+</p>
 
-Mauslos is a native menu bar app that turns the keyboard into a precise pointing device. Tap one key and every
+<p align="center">
+  <a href="https://github.com/Smponi/mauslos/releases"><img alt="Download" src="https://img.shields.io/github/v/release/Smponi/mauslos?style=flat-square&label=download&color=ff9500"></a>
+  <a href="https://github.com/Smponi/mauslos/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Smponi/mauslos/ci.yml?branch=master&style=flat-square&label=CI"></a>
+  <img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-1d1d1f?style=flat-square&logo=apple">
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-f05138?style=flat-square&logo=swift&logoColor=white">
+  <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-3b82f6?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#five-ways-to-point">Modes</a> ·
+  <a href="#using-it">Keys</a> ·
+  <a href="docs/user/quick-start.md">Quick start</a> ·
+  <a href="ARCHITECTURE.md">How it works</a>
+</p>
+
+---
+
+<h3 align="center">Tap one key. Every button grows a label. Type two letters. Clicked.</h3>
+
+Mauslos is a native menu bar app that turns the keyboard into a precise pointing device. Tap the right `⌥` and every
 clickable control on screen gets a short label: type it, and Mauslos clicks. Hold the same key and your letter keys
 move the pointer, click, scroll and open the other modes. Let go, and the keyboard types again.
 
 It is built for people who live on the keyboard and for people whose hands hurt when they reach for the mouse.
+
+## Five ways to point
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/hint-mode.jpg" alt="Hint Mode: orange two-letter labels on every button of a mail message">
+      <p><b>Hint</b> &nbsp;·&nbsp; Labels every clickable control of the front app. Type a label to click it.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/grid-mode.jpg" alt="Grid Mode: a keyed cell picked on a whiteboard, the pointer on it and a strip offering click, right-click and command-click">
+      <p><b>Grid</b> &nbsp;·&nbsp; Two keystrokes jump the pointer anywhere: one picks a column, one a cell.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/action-mode.jpg" alt="Action Mode: typing repl finds Reply and Reply All as menu commands and as on-screen buttons">
+      <p><b>Action</b> &nbsp;·&nbsp; A search palette over every control and menu command you can see.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/scroll-mode.jpg" alt="Scroll Mode: the sidebar, text and notes of a reader app each outlined with a one-letter label">
+      <p><b>Scroll</b> &nbsp;·&nbsp; Pick a scroll area by label, then drive it with <code>j</code> <code>k</code> <code>d</code> <code>u</code>.</p>
+    </td>
+  </tr>
+</table>
+
+**Drag**, the fifth: pick a source, then a target, by label or grid cell, and Mauslos plays a real drag between them.
+
+## Fast, private, small
+
+| | |
+|---|---|
+| ⚡ **0.009 ms** | per key decision at p99 — on its own thread, so typing never waits for the UI (was 95.3 ms on main, [benchmark](docs/engineering/input-pipeline.md)) |
+| 🖥️ **Display clock** | the pointer moves in step with your screen, up to 120 fps, and the clock sleeps unless a key is held |
+| 🔒 **No telemetry** | nothing about you leaves your Mac; the only request is an update check you can turn off |
+| 📦 **One dependency** | [Sparkle](https://sparkle-project.org) for updates; everything else is AppKit, SwiftUI and the Accessibility API |
+| 🆓 **Free software** | GPL-3.0-only, every line on GitHub |
 
 > [!TIP]
 > **Why "Mauslos"?** It is German for *mouseless*: *Maus* is the mouse, *los* means free of it (say *mouse-lohs*).
 > The name tells you where the app was made and what it believes: everyday work does not need a mouse. Your hands
 > already rest on the keyboard; every trip to the mouse to press a button, scroll a page or drag a file is a detour.
 > Mauslos takes the detour out.
-
-| Mode | What it does |
-|---|---|
-| **Hint** | Labels every clickable control of the front app. Type a label to click it. |
-| **Grid** | Two keystrokes jump the pointer anywhere: one picks a column, one a cell. |
-| **Action** | A search palette over every control and menu command you can see. |
-| **Scroll** | Pick a scroll area by label, then drive it with `j` `k` `d` `u`. |
-| **Drag** | Pick a source, then a target, by label or grid cell; Mauslos plays a real drag between them. |
-
-Fast by design: keyboard decisions run on a dedicated thread in microseconds, so typing never waits for the UI; the
-pointer moves in step with your display, and its clock runs only while a key is held. No telemetry; the only third-party library is Sparkle for updates.
 
 > [!NOTE]
 > **Builds are not notarized yet.** Updates arrive through Sparkle, but each one needs the Accessibility grant again;
@@ -145,10 +193,15 @@ Where to read next:
 - [AGENTS.md](AGENTS.md): build facts, module map and invariants in one page (written for coding agents, useful for
   humans)
 
-Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: see [SECURITY.md](SECURITY.md).
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Found a security problem? Report it privately via
+[Security → Report a vulnerability](https://github.com/Smponi/mauslos/security/advisories/new), not as an issue.
 
 ## License
 
 Mauslos is free software under the [GNU General Public License, version 3 only](LICENSE)
 (SPDX: `GPL-3.0-only`). You may use, study, share and modify it; if you distribute a modified version, it must stay
 under the same license.
+
+---
+
+<p align="center"><sub>Made in Germany for hands that would rather stay on the keyboard.</sub></p>
