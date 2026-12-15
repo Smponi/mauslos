@@ -5,7 +5,7 @@
 <h1 align="center">Mauslos</h1>
 
 <p align="center">
-  <b>The mouse is optional.</b><br>
+  <b>The mouse is optional</b><br>
   Click, drag and scroll on macOS without your hands leaving the keyboard.
 </p>
 
