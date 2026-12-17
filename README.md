@@ -11,7 +11,6 @@
 
 <p align="center">
   <a href="https://github.com/Smponi/mauslos/releases"><img alt="Download" src="https://img.shields.io/github/v/release/Smponi/mauslos?style=flat-square&label=download&color=ff9500"></a>
-  <a href="https://github.com/Smponi/mauslos/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Smponi/mauslos/ci.yml?branch=master&style=flat-square&label=CI"></a>
   <img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-1d1d1f?style=flat-square&logo=apple">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-f05138?style=flat-square&logo=swift&logoColor=white">
   <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-3b82f6?style=flat-square"></a>
@@ -208,6 +207,9 @@ Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Found a security proble
 Mauslos is free software under the [GNU General Public License, version 3 only](LICENSE)
 (SPDX: `GPL-3.0-only`). You may use, study, share and modify it; if you distribute a modified version, it must stay
 under the same license.
+
+The app includes [Sparkle](https://sparkle-project.org); its license ships inside the app
+([`ThirdPartyLicenses.txt`](mauslos/Resources/ThirdPartyLicenses.txt)).
 
 ---
 
