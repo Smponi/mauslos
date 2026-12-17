@@ -1,6 +1,6 @@
 # 0004 · Ad-hoc signing instead of Developer ID (for now)
 
-Status: Accepted, temporary — until Developer ID signing ([roadmap § Distribution](../roadmap.md#distribution-and-updates)) · Date: 2026-05-17 (`b88d639`)
+Status: Superseded by [0015](0015-developer-id-notarization.md) · Date: 2026-05-17 (`b88d639`)
 
 ## Context
 

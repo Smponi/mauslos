@@ -41,10 +41,10 @@ swiftformat .                # fix formatting
 - `.github/workflows/ci.yml` is a real gate: Linux job `bin/gate docs shell actions` and macOS job
   `bin/gate tools lint format` in parallel, then macOS `bin/gate tools test release` (Debug tests + Release build).
   No `continue-on-error`; job summary shows real test counts/failures; xcresult + logs uploaded on failure.
-- `sanitizers.yml`: `bin/gate tsan` / `asan` weekly + `workflow_dispatch`. `release.yml` (tag `v*` only): job `build` (`bin/gate`, package, no secrets) → job `publish` in environment `release` (approval, Sparkle key, attestation, immutable release). Actions pinned by SHA.
+- `sanitizers.yml`: `bin/gate tsan` / `asan` weekly + `workflow_dispatch`. `release.yml` (tag `v*` only): job `build` (`bin/gate`, unsigned package, no secrets) → job `publish` in environment `release` (approval; Developer ID, notarization, Sparkle key, attestation, immutable release) → job `homebrew` (tap). `-rc.N` tags → pre-release. Actions pinned by SHA.
 - Runner image `xcode-27` (macOS 27, Apple Silicon; label follows the Xcode major, not macOS), Xcode pinned (`bin/select-xcode`, fails if missing), `CODE_SIGNING_ALLOWED=NO`.
-- CI results are not readable from agent sessions here (no `gh`, private repo). Don't claim CI state you have not seen;
-  run `bin/gate` locally. Branch protection (required checks) is set by the owner: testing guide § CI.
+- CI results: `gh run list/view` when `gh` is logged in. Don't claim CI state you have not seen; run `bin/gate`
+  locally. Branch protection (required checks) is set by the owner: testing guide § CI.
 
 ## Toolchain facts (pbxproj)
 
@@ -52,10 +52,11 @@ swiftformat .                # fix formatting
 - App target: `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, `SWIFT_APPROACHABLE_CONCURRENCY = YES` → every
   unannotated type/function in `mauslos/` is MainActor-isolated. Off-main code must say `nonisolated` or be an
   actor. Test target has no default isolation.
-- `MACOSX_DEPLOYMENT_TARGET = 26.0`, `ENABLE_APP_SANDBOX = NO`, `ENABLE_HARDENED_RUNTIME = YES` (but release
-  re-sign drops it, see [ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
+- `MACOSX_DEPLOYMENT_TARGET = 26.0`, `ENABLE_APP_SANDBOX = NO`, `ENABLE_HARDENED_RUNTIME = YES` (releases:
+  set again by `scripts/release/sign-release.sh`, [ADR 0015](docs/decisions/0015-developer-id-notarization.md)).
 - Signing: no team in the project; `Configs/Signing.xcconfig` (project-level base config) signs ad hoc, an optional
-  git-ignored `Configs/Local.xcconfig` sets a personal team. Gate/CI build with `CODE_SIGNING_ALLOWED=NO`.
+  git-ignored `Configs/Local.xcconfig` sets a personal team. Gate/CI build with `CODE_SIGNING_ALLOWED=NO`. Releases: Developer ID
+  team `B8Q6RF7J4S` + notarization, only in the release workflow; never change the team (every user's TCC grant).
 - Bundle id `com.smponi.mauslos`, product `Mauslos.app` (`PRODUCT_NAME = Mauslos`, module stays `mauslos` →
   `@testable import mauslos`). Project says `1.0 (1)`; releases inject tag + commit count
   (`scripts/release/package-release.sh`).
@@ -245,8 +246,8 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
 - **Electron:** with "Electron App Support" on (default), scanner sets `AXManualAccessibility` **and**
   `AXEnhancedUserInterface` once per PID, never resets. Can slow Chromium / confuse window managers.
 - **Type-ahead lost:** keys typed before the hint scan commits are consumed and dropped.
-- **Ad-hoc signing:** every new build = new code identity → Accessibility grant silently stops working after
-  update; remove + re-add the app in System Settings. [ADR 0004](docs/decisions/0004-ad-hoc-signing.md).
+- **Local ad-hoc builds:** every rebuild = new code identity → Accessibility grant silently stops working; remove +
+  re-add the app in System Settings, or set a team in `Configs/Local.xcconfig`. Releases (Developer ID) keep it.
 
 ## Where docs live
 

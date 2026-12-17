@@ -468,8 +468,9 @@ Policy and invariants: [docs/architecture/vim-mode.md](docs/architecture/vim-mod
   setup guide mentions it only if tap creation fails twice despite trust.
 - **Secure Input** (password fields, apps calling `EnableSecureEventInput`) stops keyboard events from reaching any
   tap. Mauslos cannot and must not bypass it.
-- **Ad-hoc signing** (`codesign --sign -` in `scripts/release/package-release.sh`): the designated requirement is the
-  cdhash, so every build is a new TCC identity ([ADR 0004](docs/decisions/0004-ad-hoc-signing.md)).
+- **Developer ID + notarization** (`scripts/release/sign-release.sh`): the designated requirement is bundle id + team,
+  so the TCC grant survives updates ([ADR 0015](docs/decisions/0015-developer-id-notarization.md)). Local builds are ad
+  hoc by default: a new TCC identity per rebuild.
 - **App Translocation:** launching from a quarantined location runs a randomized copy; the setup guide detects
   `/AppTranslocation/` and asks the user to move the app.
 
@@ -529,7 +530,7 @@ mauslos/
 └── Resources/      Info.plist, Assets.xcassets (placeholder icon, docs/architecture/app-icon.md), Localizable.xcstrings (en + de)
 mauslosTests/     same tree + Performance/ (opt-in audits) + TestSupport/ (fakes, AX fixtures)
 bin/                gate, tool installer, doc-ref checker, Xcode selection, xcresult summary
-scripts/release/    packaging, release notes, Homebrew cask
+scripts/release/    packaging, signing + notarization, release notes, appcast, Homebrew cask + tap
 tools/              ax-dumper.swift (dump the focused app's AX tree), versions.env (pinned gate tools)
 landing/            product website (Astro, own toolchain)
 ```

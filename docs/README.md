@@ -72,9 +72,10 @@ link, anchor or file path. Each topic doc starts with a `read_when` line.
 ## Decisions — `docs/decisions/`
 
 [Index](decisions/README.md): 0001 sandbox off · 0002 event tap on main (superseded by 0011) · 0003 AX actor + custom
-executor · 0004 ad-hoc signing · 0005 VIM default-off · 0006 AppKit hint overlay · 0007 settings persistence ·
+executor · 0004 ad-hoc signing (superseded by 0015) · 0005 VIM default-off · 0006 AppKit hint overlay · 0007 settings persistence ·
 0008 activation model · 0009 pointer geometry and motion · 0010 CI gate and test hermeticity · 0011 event-tap thread ·
-0012 settings and menu bar design · 0013 native menu bar menu.
+0012 settings and menu bar design · 0013 native menu bar menu ·
+0014 Sparkle updates · 0015 Developer ID and notarization.
 
 ## Maintaining docs
 

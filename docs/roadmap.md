@@ -27,20 +27,12 @@ The core is in place and covered by the gate (`bin/gate`):
 
 ### Distribution and updates
 
-The most important trust anchor of a permission app is a stable code identity. Today every build is ad-hoc signed
-([ADR 0004](decisions/0004-ad-hoc-signing.md)), so:
+Done in code: version and build number from the tag, Sparkle with an EdDSA-signed appcast
+([ADR 0014](decisions/0014-sparkle-updates.md)), Developer ID signing with Hardened Runtime, notarization and stapling,
+a universal binary and a Homebrew tap ([ADR 0015](decisions/0015-developer-id-notarization.md)).
 
-- the Accessibility grant silently stops working after every update (designated requirement = cdhash);
-- Gatekeeper requires **Open Anyway** in System Settings; Hardened Runtime is lost when
-  `scripts/release/package-release.sh` re-signs;
-- Sparkle installs updates ([ADR 0014](decisions/0014-sparkle-updates.md)), but each one is a new identity.
-
-Done: version and build number from the tag, Sparkle with an EdDSA-signed appcast, final bundle id and product name
-(`com.smponi.mauslos`, `Mauslos.app`). Plan: Developer ID signing with Hardened Runtime and timestamp (no `--deep`),
-notarization and stapling in `.github/workflows/release.yml`.
-
-Done when a `0.9.x → 1.0.0` update keeps the grant, `spctl -a -vv` reports a notarized Developer ID, and Sparkle
-installs an update that starts with a running tap. [RELEASING.md](engineering/releasing.md) describes the current manual flow.
+Done when a `1.0.0-rc.1 → 1.0.0` update keeps the Accessibility grant, `spctl -a -vv` reports a notarized Developer ID,
+and Sparkle installs an update that starts with a running tap. Steps: [releasing guide](engineering/releasing.md).
 
 ### Manual verification on real hardware
 

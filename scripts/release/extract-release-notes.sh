@@ -6,8 +6,9 @@ version="${tag#v}"
 output="${2:-}"
 
 release_file="landing/src/data/releases/v${version}.md"
+# A release candidate (v1.2.3-rc.1) shows the notes of the version it rehearses unless it has its own file.
 if [[ ! -f "$release_file" ]]; then
-    release_file="landing/src/data/releases/${tag}.md"
+    release_file="landing/src/data/releases/v${version%%-*}.md"
 fi
 
 if [[ ! -f "$release_file" ]]; then

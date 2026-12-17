@@ -1,6 +1,6 @@
 # 0014 · Updates via Sparkle from GitHub Releases
 
-Status: Accepted · Date: 2026-12-06 · Amends [0004](0004-ad-hoc-signing.md) (update channel)
+Status: Accepted · Date: 2026-12-06 · Amends [0004](0004-ad-hoc-signing.md) (update channel) · Signing parts superseded by [0015](0015-developer-id-notarization.md)
 
 ## Context
 

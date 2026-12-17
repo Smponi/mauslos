@@ -3,9 +3,11 @@ name: Release
 # Hardened release (docs/engineering/releasing.md § Release security):
 # - Only a pushed `v*` tag starts it; no manual dispatch on arbitrary refs.
 # - `build` runs the gate and packages with a read-only token and no secrets.
-# - `publish` runs in the `release` environment: it waits for the maintainer's approval, and only there is the Sparkle
-#   signing key available. It signs, attests build provenance, and creates the release once (immutable releases:
-#   an existing release is never edited or overwritten).
+# - `publish` runs in the `release` environment: it waits for the maintainer's approval, and only there are the
+#   Developer ID certificate, the notary key and the Sparkle key available (ADR 0015). It signs, notarizes, attests
+#   build provenance, and creates the release once (immutable releases: never edited or overwritten).
+# - `homebrew` copies the released cask into the tap. Its deploy key can write to the tap only.
+# - A tag with a suffix (`v1.2.3-rc.1`) is a rehearsal: same path, published as a pre-release, no Homebrew.
 # - Every action is pinned to a commit SHA (Dependabot keeps them current).
 
 on:
@@ -19,10 +21,6 @@ permissions:
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  SCHEME: mauslos
-  DESTINATION: platform=macOS
 
 jobs:
   build:
@@ -66,35 +64,24 @@ jobs:
       - name: Package release
         run: scripts/release/package-release.sh "${{ steps.release.outputs.tag }}"
 
-      - name: Generate Homebrew cask
-        run: |
-          VERSION="${{ steps.release.outputs.version }}"
-          URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}/Mauslos-${VERSION}.zip"
-          scripts/release/homebrew-cask.sh \
-            "$VERSION" \
-            "build/release/Mauslos-${VERSION}.zip" \
-            "$URL" \
-            "build/release/mauslos.rb" > build/release/homebrew-sha256.txt
-
-      - name: Hand over the unsigned release
+      - name: Hand over the unsigned app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ steps.release.outputs.version }}
           path: |
             build/release-notes.md
-            build/release/Mauslos-${{ steps.release.outputs.version }}.zip
-            build/release/Mauslos-${{ steps.release.outputs.version }}.zip.sha256
-            build/release/mauslos.rb
-            build/release/homebrew-sha256.txt
+            build/release/Mauslos-${{ steps.release.outputs.version }}-unsigned.zip
+            build/release/Mauslos-${{ steps.release.outputs.version }}-unsigned.zip.sha256
           if-no-files-found: error
-          retention-days: 1
+          # The approval of `publish` may take a few days.
+          retention-days: 7
 
   publish:
-    name: Sign, attest and publish
+    name: Sign, notarize and publish
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 30
-    # Required reviewer + `v*` tag rule + the only copy of SPARKLE_PRIVATE_KEY_BASE64 live on this environment.
+    timeout-minutes: 75
+    # Required reviewer + `v*` tag rule + the only copy of the signing secrets live on this environment.
     environment: release
     permissions:
       contents: write
@@ -114,7 +101,7 @@ jobs:
           path: build
 
       - name: Verify artifact checksum
-        run: cd build/release && shasum -a 256 -c "Mauslos-${VERSION}.zip.sha256"
+        run: cd build/release && shasum -a 256 -c "Mauslos-${VERSION}-unsigned.zip.sha256"
 
       - name: Refuse to touch an existing release
         env:
@@ -124,6 +111,24 @@ jobs:
             echo "Release $TAG already exists. Releases are immutable: tag a new version instead." >&2
             exit 1
           fi
+
+      - name: Select pinned Xcode
+        run: bin/select-xcode
+
+      - name: Sign with Developer ID and notarize
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          scripts/release/sign-release.sh \
+            "build/release/Mauslos-${VERSION}-unsigned.zip" \
+            "build/release/Mauslos-${VERSION}.zip"
+
+      - name: Generate Homebrew cask
+        run: scripts/release/homebrew-cask.sh "$VERSION" "build/release/Mauslos-${VERSION}.zip"
 
       - name: Install Sparkle tools
         run: bin/install-tools sparkle
@@ -159,23 +164,24 @@ jobs:
       - name: Append release automation details
         run: |
           {
+            if [[ "$VERSION" != *-* ]]; then
+              echo ""
+              echo "## Homebrew"
+              echo ""
+              echo '```bash'
+              echo "brew install --cask smponi/tap/mauslos"
+              echo '```'
+            fi
             echo ""
-            echo "## Distribution"
+            echo "## Verify this download"
             echo ""
-            echo "Release artifact: ad-hoc signed, not notarized. First launch: System Settings → Privacy & Security → Open Anyway."
-            echo "Updates are EdDSA-signed for Sparkle. Verify the build's origin:"
+            echo "Signed with Developer ID, notarized by Apple, built by GitHub Actions from the tagged commit:"
             echo ""
             echo '```bash'
             echo "gh attestation verify Mauslos-${VERSION}.zip --repo ${GITHUB_REPOSITORY}"
             echo '```'
             echo ""
-            echo "### Homebrew"
-            echo ""
-            echo '```ruby'
-            cat build/release/mauslos.rb
-            echo '```'
-            echo ""
-            echo "SHA-256: \`$(cat build/release/homebrew-sha256.txt)\`"
+            echo "SHA-256: \`$(cut -d ' ' -f 1 "build/release/Mauslos-${VERSION}.zip.sha256")\`"
           } >> build/release-notes.md
 
       # Created once, with all assets (gh uploads to a draft, then publishes), so it works with immutable releases.
@@ -184,12 +190,43 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ARTIFACT="build/release/Mauslos-${VERSION}.zip"
+          # A pre-release is never "latest": installed copies and the README's download link do not see it.
+          CHANNEL=(--latest)
+          if [[ "$VERSION" == *-* ]]; then CHANNEL=(--prerelease); fi
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "Mauslos ${TAG}" \
             --notes-file build/release-notes.md \
+            "${CHANNEL[@]}" \
             "$ARTIFACT" \
             "${ARTIFACT}.sha256" \
             "build/release/mauslos.rb" \
             "build/release/appcast.xml"
+
+  homebrew:
+    name: Update Homebrew tap
+    needs: [build, publish]
+    if: ${{ !contains(needs.build.outputs.version, '-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Own environment (`v*` tags only), so this job can be re-run alone and never sees the signing secrets.
+    environment: homebrew
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Copy the released cask into the tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_DEPLOY_KEY" ]; then
+            echo "::warning::No HOMEBREW_TAP_DEPLOY_KEY in the homebrew environment: tap not updated"
+            exit 0
+          fi
+          gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --pattern mauslos.rb --dir build
+          scripts/release/update-homebrew-tap.sh "$VERSION" build/mauslos.rb

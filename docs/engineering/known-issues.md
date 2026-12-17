@@ -9,8 +9,6 @@ which order: [roadmap](../roadmap.md). Found something not listed here? Open an 
 
 | Issue | Cause | Plan |
 |---|---|---|
-| Accessibility grant stops working after every update | ad-hoc signature → designated requirement = cdhash (`scripts/release/package-release.sh`, `codesign --sign -`, [ADR 0004](../decisions/0004-ad-hoc-signing.md)) | [Distribution](../roadmap.md#distribution-and-updates) |
-| Gatekeeper requires **Open Anyway**; no Hardened Runtime in the artifact | no Developer ID, no notarization; re-sign without `--options runtime` | [Distribution](../roadmap.md#distribution-and-updates) |
 | Keys typed before the hint scan commits are lost | `routeHintMode` consumes; `HintModeController.handleChar` returns `false` while `matcher == nil` | [Hint feedback](../roadmap.md#hint-feedback-and-type-ahead) |
 | No loading state; a stale validation closes Hint silently | `HintModeController` (empty and failed scans do show the HUD) | [Hint feedback](../roadmap.md#hint-feedback-and-type-ahead) |
 | `AXEnhancedUserInterface` set on every app with Electron support on, never reset; can cost CPU in Chromium apps and confuse window managers | `SystemAccessibilityTransport.enableBrowserAccessibility` | [Hint feedback](../roadmap.md#hint-feedback-and-type-ahead) |

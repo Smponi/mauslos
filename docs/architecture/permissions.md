@@ -68,10 +68,12 @@ App launches
 TCC remembers a grant for a **code identity** (bundle id `com.smponi.mauslos` + the signature's designated
 requirement), not for a path.
 
-- **Ad-hoc signed builds** (every release today, [ADR 0004](../decisions/0004-ad-hoc-signing.md)) have a designated
-  requirement equal to their cdhash. Each new build is a new identity. After an update the Accessibility switch can
-  still show "on" while `AXIsProcessTrusted()` returns false or the tap fails. Fix: remove the entry (−) and add it again,
-  or `tccutil reset Accessibility com.smponi.mauslos`. Input Monitoring is the TCC service `ListenEvent`
+- **Releases** (Developer ID, [ADR 0015](../decisions/0015-developer-id-notarization.md)) have a designated requirement
+  of bundle id + team. Every release satisfies it, so the grant survives updates.
+- **Ad-hoc signed builds** (local builds by default, previews before 1.0) have a designated requirement equal to their
+  cdhash. Each new build is a new identity: the Accessibility switch can still show "on" while `AXIsProcessTrusted()`
+  returns false or the tap fails. Fix: remove the entry (−) and add it again, or
+  `tccutil reset Accessibility com.smponi.mauslos`. Input Monitoring is the TCC service `ListenEvent`
   (`tccutil reset ListenEvent com.smponi.mauslos`).
 - **Local Xcode builds** are signed per `Configs/Signing.xcconfig`: ad hoc by default (every rebuild is a new identity,
   re-grant after rebuilding), or with your Apple Development team via a git-ignored `Configs/Local.xcconfig`
@@ -80,8 +82,8 @@ requirement), not for a path.
 - **App Translocation:** a quarantined app launched from Downloads or a disk image runs from a random
   `/AppTranslocation/` path. `AccessibilityManager.isRunningFromAppTranslocation` detects it; the setup guide asks the
   user to move the app to `/Applications` (also checked: `isRunningFromApplications`).
-- **Gatekeeper:** builds are not notarized. On current macOS the only way to open them is System Settings → Privacy &
-  Security → *Open Anyway* (the Finder right-click bypass was removed in macOS 15).
+- **Gatekeeper:** releases are notarized and stapled, so the first launch shows only the usual "downloaded from the
+  internet" question, also offline. Ad-hoc builds from elsewhere need System Settings → Privacy & Security → *Open Anyway*.
 - **Usage strings** (`mauslos/Resources/Info.plist`): `NSAccessibilityUsageDescription`, `NSInputMonitoringUsageDescription`;
   `LSUIElement = true` (no Dock icon).
 - **Test host:** unit tests run inside a separately built `Mauslos.app`; it needs its own grant for the opt-in

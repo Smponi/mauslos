@@ -12,7 +12,7 @@ measurement notes refer to the private pre-publication history; the public histo
 | [0001](0001-app-sandbox-off.md) | App Sandbox off | Accepted |
 | [0002](0002-session-event-tap-on-main.md) | Active session-level event tap on the main run loop | Superseded by 0011 |
 | [0003](0003-ax-actor-custom-executor.md) | Accessibility in one actor on a custom serial executor, 0.1 s per-handle timeout | Accepted |
-| [0004](0004-ad-hoc-signing.md) | Ad-hoc signing instead of Developer ID (for now) | Accepted, temporary (until Developer ID) |
+| [0004](0004-ad-hoc-signing.md) | Ad-hoc signing instead of Developer ID (for now) | Superseded by 0015 |
 | [0005](0005-vim-experimental-default-off.md) | VIM mode experimental and default-off | Accepted |
 | [0006](0006-appkit-hint-overlay.md) | AppKit/CoreText drawing for the hint overlay, SwiftUI elsewhere | Accepted |
 | [0007](0007-settings-persistence.md) | Settings in `UserDefaults` via `@AppStorage` + JSON blobs | Accepted, to be replaced |
@@ -23,6 +23,7 @@ measurement notes refer to the private pre-publication history; the public histo
 | [0012](0012-settings-and-menu-bar-design.md) | Settings: task-based sidebar pages + search over an `@Observable` facade; menu bar popover built on open, updated in place | Accepted; menu bar part superseded by 0013 |
 | [0013](0013-menu-bar-native-menu.md) | Menu bar: native `NSMenu` (bar stays visible, native items act, SwiftUI only displays) | Accepted |
 | [0014](0014-sparkle-updates.md) | Updates: Sparkle 2, EdDSA-signed appcast as GitHub release asset, version from the tag | Accepted |
+| [0015](0015-developer-id-notarization.md) | Releases: Developer ID, notarized, universal; own Homebrew tap | Accepted |
 
 Template:
 

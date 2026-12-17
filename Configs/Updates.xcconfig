@@ -1,11 +1,13 @@
 // Sparkle update settings (ADR 0014), read into Info.plist (SUFeedURL, SUPublicEDKey).
 //
-// SPARKLE_PUBLIC_ED_KEY: the public half of the EdDSA key pair (`generate_keys -p`). Public by design: it only
+// SPARKLE_RELEASE_PUBLIC_ED_KEY: the public half of the EdDSA key pair (`generate_keys -p`). Public by design: it only
 // verifies. The private key never enters the repo: it lives in the maintainer's keychain, its backup, and the GitHub
-// secret SPARKLE_PRIVATE_KEY_BASE64. Empty key = the app does not update itself (local builds); release packaging
-// refuses an empty key.
+// secret SPARKLE_PRIVATE_KEY_BASE64.
+// SPARKLE_PUBLIC_ED_KEY: what the app gets. Empty here, so builds from source never check for updates or replace
+// themselves with a release. Only scripts/release/package-release.sh sets it to the release key.
 //
 // The feed is the appcast.xml asset of the latest GitHub release, so no web server is needed.
 
 SPARKLE_FEED_URL = https:/$()/github.com/Smponi/mauslos/releases/latest/download/appcast.xml
+SPARKLE_RELEASE_PUBLIC_ED_KEY = BqBF2/LFMOvTkUhV9dwKKOy8A25rZnOvUqpfP7YjCfs=
 SPARKLE_PUBLIC_ED_KEY =
