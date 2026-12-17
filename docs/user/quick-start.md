@@ -2,11 +2,21 @@
 
 ## 1. Install
 
-1. Put `Mauslos.app` in **/Applications** (or `~/Applications`) before you open it. Opening it straight from
-   Downloads runs a temporary, randomized copy (*App Translocation*) and the permission you grant will not stick.
-2. Open it. Because current builds are not notarized, macOS refuses the first launch. Go to **System Settings →
-   Privacy & Security**, scroll to the message about Mauslos, click **Open Anyway** and confirm.
-3. Mauslos has no Dock icon. Look for the cursor symbol in the menu bar.
+With Homebrew:
+
+```bash
+brew install --cask smponi/tap/mauslos
+```
+
+Or by hand:
+
+1. Download `Mauslos-X.Y.Z.zip` from the [latest release](https://github.com/Smponi/mauslos/releases/latest) and
+   unzip it.
+2. Put `Mauslos.app` in **/Applications** (or `~/Applications`) before you open it. Opening it straight from
+   Downloads can run a temporary, randomized copy (*App Translocation*) and the permission you grant will not stick.
+
+Then open Mauslos. It is signed and notarized, so macOS only asks whether you want to open an app from the internet.
+Mauslos has no Dock icon: look for the cursor symbol in the menu bar.
 
 ## 2. Setup guide
 
@@ -40,6 +50,20 @@ menu bar icon → **Setup Guide…**.
 Keys are physical positions (US names); on QWERTZ the menu bar and Settings show your labels (`Z` where US has `Y`).
 
 Next: [all modes in detail](modes.md).
+
+## 4. Update and uninstall
+
+Mauslos updates itself: on the second launch it asks whether to check once a day, and *Check for Updates…* in the menu
+bar menu checks right away. The Accessibility grant stays. That also holds for Homebrew installs, so `brew upgrade`
+skips Mauslos unless you add `--greedy`.
+
+To remove it, quit Mauslos and delete it from `/Applications`, or:
+
+```bash
+brew uninstall --cask mauslos          # add --zap to delete the settings too
+```
+
+Then remove Mauslos from System Settings → Privacy & Security → Accessibility.
 
 ## Pausing and quitting
 

@@ -5,9 +5,9 @@ Start with the menu bar icon: it shows whether Mauslos is **active**, **paused**
 
 ## Permission is on but nothing works
 
-Most common cause: the Accessibility entry belongs to an *older copy* of the app. Current builds are signed ad hoc,
-so macOS treats every new build — every update — as a different app. The switch still shows "on" but no longer
-applies.
+Most common cause: the Accessibility entry belongs to a *different build* of the app, for example one you built from
+source or a preview from before 1.0. macOS treats it as another app: the switch still shows "on" but does not apply.
+Updates of the released app keep the grant.
 
 1. Quit Mauslos.
 2. System Settings → Privacy & Security → **Accessibility**: select Mauslos, click **−**.

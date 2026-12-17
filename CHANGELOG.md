@@ -24,7 +24,9 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
   live.
 - Feedback HUD (announced to VoiceOver) when a hint scan finds nothing or fails.
 - German localization for the setup guide, menu bar, HUD and Settings.
-- Placeholder app icon.
+- App icon.
+- **Signed and notarized** with a Developer ID: no Gatekeeper workaround, and the Accessibility grant survives updates.
+- Homebrew: `brew install --cask smponi/tap/mauslos`. Universal app for Apple silicon and Intel.
 
 ### Changed
 
@@ -52,7 +54,7 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 
 ### Project
 
-- Open-sourced under the GPL-3.0-only, with contributing guide, code of conduct and security policy.
+- Open-sourced under the GPL-3.0-only, with contributing guide and code of conduct.
 - Source tree organized by layer and feature; CI runs the same `bin/gate` as local development.
 
 [Unreleased]: https://github.com/Smponi/mauslos/compare/v1.0.0...HEAD

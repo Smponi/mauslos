@@ -78,10 +78,6 @@ It is built for people who live on the keyboard and for people whose hands hurt 
 > already rest on the keyboard; every trip to the mouse to press a button, scroll a page or drag a file is a detour.
 > Mauslos takes the detour out.
 
-> [!NOTE]
-> **Builds are not notarized yet.** Updates arrive through Sparkle, but each one needs the Accessibility grant again;
-> see [known limitations](#known-limitations) and the [roadmap](docs/roadmap.md).
-
 ## Requirements
 
 - macOS 26 (Tahoe) or later.
@@ -90,20 +86,33 @@ It is built for people who live on the keyboard and for people whose hands hurt 
 
 ## Install
 
-There is no notarized release yet. Build from source ([below](#build-from-source)) or download an ad-hoc signed zip
-from [GitHub Releases](https://github.com/Smponi/mauslos/releases), then:
+**Homebrew**
 
-1. Move `Mauslos.app` to `/Applications` **before** the first launch. Launched from Downloads, macOS runs a
+```bash
+brew install --cask smponi/tap/mauslos
+```
+
+Use the full name: it tells Homebrew to trust this one cask from a tap outside its official repositories.
+
+**Download**
+
+1. Get `Mauslos-X.Y.Z.zip` from the [latest release](https://github.com/Smponi/mauslos/releases/latest) and unzip it.
+2. Move `Mauslos.app` to `/Applications` **before** the first launch. Launched from Downloads, macOS may run a
    randomized copy (*App Translocation*) and the Accessibility grant will not stick.
-2. macOS blocks the first launch (not notarized): **System Settings → Privacy & Security**, scroll down,
-   **Open Anyway**, confirm.
-3. The setup guide opens. Grant Accessibility in the pane it opens; Mauslos notices within a second and starts,
-   no relaunch needed.
 
-> [!IMPORTANT]
-> **After every update** each ad-hoc build is a new code identity to macOS. If keys stop working although the
-> Accessibility switch is still on, remove Mauslos from the list with **−** and add it again, or run
-> `tccutil reset Accessibility com.smponi.mauslos`. Details: [Troubleshooting](docs/user/troubleshooting.md).
+**First launch**
+
+The setup guide opens. Grant Accessibility in the pane it opens; Mauslos notices within a second and starts, no
+relaunch needed.
+
+Releases are signed with a Developer ID and notarized by Apple. Mauslos updates itself through Sparkle, however you
+installed it, and the Accessibility grant stays. To check that a download was built from this repository:
+
+```bash
+gh attestation verify Mauslos-X.Y.Z.zip --repo Smponi/mauslos
+```
+
+Updating and removing: [Quick start](docs/user/quick-start.md#4-update-and-uninstall).
 
 ## Using it
 
@@ -147,8 +156,6 @@ records UI text, typed keys or coordinates. Full statement: [Privacy](docs/user/
 
 ## Known limitations
 
-- **Accessibility grant breaks after each update** (ad-hoc signing). Developer ID builds are the top
-  [roadmap](docs/roadmap.md#distribution-and-updates) item.
 - **Right ⌥ + a bound letter acts instead of typing** that letter's ⌥-character. Type those with the left ⌥.
 - **Scroll direction naming** of the `B` / `V` actions and the Settings labels disagree; a fix is planned.
 - **Keys typed before hints appear** are dropped.

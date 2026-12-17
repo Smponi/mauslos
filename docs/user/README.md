@@ -3,7 +3,7 @@
 > read_when: changing user-visible behavior, defaults, permissions or setup — keep these pages true.
 
 Mauslos replaces the mouse with the keyboard on macOS 26+. These pages describe the behavior of the current
-development build (pre-1.0). They are written in English so they can be localized later.
+version. They are written in English so they can be localized later.
 
 | Page | For |
 |---|---|
