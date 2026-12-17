@@ -13,7 +13,7 @@ Three promises carry the page, each one checkable:
 | Collects nothing | The app has no networking code (`AGENTS.md`, `docs/user/privacy.md`); settings are the only thing it stores. The site itself: no cookies, no analytics, no third-party requests, fonts self-hosted. |
 | Native and fast | Swift/AppKit, menu-bar only. Key decisions run on their own thread: p99 0.0091 ms in the opt-in audit (`docs/engineering/input-pipeline.md`); pointer motion on the display clock, 120 fps on ProMotion (`docs/engineering/pointer-motion.md`). |
 
-Honesty rules: pre-1.0, ad-hoc signed, macOS 26+. Say it once, kindly, where it matters (install, FAQ) — never hide it.
+Honesty rules: new project, known limitations, macOS 26+. Say it once, kindly, where it matters (install, FAQ) — never hide it.
 
 ## Dramaturgy (one scroll story)
 
@@ -28,7 +28,7 @@ Honesty rules: pre-1.0, ad-hoc signed, macOS 26+. Say it once, kindly, where it 
    from the measurement tables only.
 5. **Where you stop reaching.** Six concrete scenes (train/sofa, Xcode, browser, two displays, writing, sore wrists).
 6. **Principles.** Free. Private. Native. Huge words revealed by scroll (motion moment 2), short proof under each.
-7. **Install in a minute.** Three steps incl. the "Open Anyway" Gatekeeper step and the re-grant-after-update note,
+7. **Install in a minute.** Three steps: get it (zip or Homebrew), move it to Applications, allow Accessibility;
    the real menu bar menu as screenshot (en/de, light/dark).
 8. **FAQ** (native `<details>`), footer with changelog, optional source link, license note.
 

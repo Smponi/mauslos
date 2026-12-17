@@ -243,15 +243,15 @@ const de: Dict = {
     badge: 'SA',
     kicker: 'Installation',
     title: 'In zwei Minuten startklar.',
-    lede: 'Mauslos aktualisiert sich selbst, ist aber noch nicht beglaubigt. Deshalb stellt macOS ein paar Fragen mehr – hier sind die Antworten.',
+    lede: 'Signiert, von Apple beglaubigt und hält sich selbst aktuell. Drei Schritte, dann klickst du per Tastatur.',
     steps: [
       {
-        title: 'In „Programme“ legen',
-        body: 'Entpacken und Mauslos in den Ordner <strong>Programme</strong> ziehen, <em>bevor</em> du es öffnest. Aus „Downloads“ gestartet, läuft eine temporäre Kopie, die ihre Freigabe vergisst.',
+        title: 'Mauslos holen',
+        body: 'Lade das Zip. Lieber mit Homebrew? Den Befehl findest du in der README des Projekts.',
       },
       {
-        title: 'Einmal „Trotzdem öffnen“',
-        body: 'Vorschau-Versionen sind noch nicht notariell beglaubigt, deshalb hält macOS den ersten Start an. Öffne <strong>Systemeinstellungen → Datenschutz &amp; Sicherheit</strong>, scroll nach unten, klick auf <strong>Trotzdem öffnen</strong>.',
+        title: 'In „Programme“ legen',
+        body: 'Entpacken und Mauslos in den Ordner <strong>Programme</strong> ziehen, <em>bevor</em> du es öffnest. Aus „Downloads“ gestartet, läuft womöglich eine temporäre Kopie, die ihre Freigabe vergisst. Homebrew nimmt dir diesen Schritt ab.',
       },
       {
         title: 'Bedienungshilfen erlauben',
@@ -259,7 +259,7 @@ const de: Dict = {
       },
     ],
     update:
-      '<strong>Nach einem Update:</strong> Reagieren die Tasten nicht, obwohl der Schalter noch an ist, entferne Mauslos mit <kbd>−</kbd> aus der Bedienungshilfen-Liste und füge es neu hinzu. Jede Version hat eine neue Signatur; mit beglaubigten Versionen entfällt dieser Schritt.',
+      '<strong>Nach einem Update:</strong> nichts zu tun. Jede Version trägt dieselbe Signatur, deshalb behält macOS die Freigabe für Bedienungshilfen.',
     reqTitle: 'Voraussetzungen',
     req: ['macOS 26 Tahoe oder neuer', 'Freigabe für Bedienungshilfen', 'Eine Tastatur. Das war’s.'],
     menuAlt:
@@ -298,7 +298,7 @@ const de: Dict = {
       },
       {
         q: 'Was ist noch nicht fertig?',
-        a: 'Die Versionen sind nicht beglaubigt, deshalb braucht jedes Update die Freigabe für Bedienungshilfen neu. Buchstaben, die du tippst, bevor die Kürzel erscheinen, gehen verloren. Die Namen der Scrolltasten sind in den Einstellungen vertauscht. Der VIM-Modus ist ein Experiment und standardmäßig aus. Alles das steht offen auf der Roadmap.',
+        a: 'Buchstaben, die du tippst, bevor die Kürzel erscheinen, gehen verloren. Die Namen der Scrolltasten sind in den Einstellungen vertauscht. Der VIM-Modus ist ein Experiment und standardmäßig aus. Alles das steht offen auf der Roadmap.',
       },
     ],
   },

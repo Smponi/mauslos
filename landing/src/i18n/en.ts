@@ -243,15 +243,15 @@ const en = {
     badge: 'SA',
     kicker: 'Install',
     title: 'Up and running in two minutes.',
-    lede: 'Mauslos updates itself, but builds aren’t notarized yet, so macOS asks a few extra questions — here they are, answered.',
+    lede: 'Signed, notarized by Apple, and it updates itself. Three steps and you’re clicking by keyboard.',
     steps: [
       {
-        title: 'Move it to Applications',
-        body: 'Unzip, then drag Mauslos into <strong>Applications</strong> <em>before</em> opening it. Opened from Downloads, macOS runs a temporary copy that forgets its permission.',
+        title: 'Get Mauslos',
+        body: 'Download the zip. Prefer Homebrew? The command is in the project’s README.',
       },
       {
-        title: 'Choose “Open Anyway” once',
-        body: 'Preview builds aren’t notarized yet, so macOS stops the first launch. Open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, click <strong>Open Anyway</strong>.',
+        title: 'Move it to Applications',
+        body: 'Unzip, then drag Mauslos into <strong>Applications</strong> <em>before</em> opening it. Opened from Downloads, macOS may run a temporary copy that forgets its permission. Homebrew does this step for you.',
       },
       {
         title: 'Allow Accessibility',
@@ -259,7 +259,7 @@ const en = {
       },
     ],
     update:
-      '<strong>After an update:</strong> if keys stop working while the switch still shows on, remove Mauslos from the Accessibility list with <kbd>−</kbd> and add it again. Each build has a new signature; notarized builds will make this step go away.',
+      '<strong>After an update:</strong> nothing to do. Every release carries the same signature, so macOS keeps the Accessibility permission.',
     reqTitle: 'Requirements',
     req: ['macOS 26 Tahoe or later', 'Accessibility permission', 'A keyboard. That’s it.'],
     menuAlt:
@@ -298,7 +298,7 @@ const en = {
       },
       {
         q: 'What isn’t finished yet?',
-        a: 'Builds aren’t notarized, so each update needs the Accessibility grant again. Letters typed before labels appear are dropped. The scroll-key names are swapped in Settings. The VIM mode is an experiment, off by default. All of it is tracked openly on the roadmap.',
+        a: 'Letters typed before labels appear are dropped. The scroll-key names are swapped in Settings. The VIM mode is an experiment, off by default. All of it is tracked openly on the roadmap.',
       },
     ],
   },
