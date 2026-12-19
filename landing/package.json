@@ -17,11 +17,11 @@
     "check": "astro check && astro build && node scripts/check-budget.mjs"
   },
   "dependencies": {
-    "astro": "7.4.14",
-    "sharp": "0.35.5"
+    "astro": "7.5.2",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
   }
 }
