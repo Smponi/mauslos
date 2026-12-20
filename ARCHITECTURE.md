@@ -104,7 +104,9 @@ What runs where, and why:
 - **Accessibility on one serial executor.** `AccessibilityScanner` and `SystemAccessibilityObserver` are actors whose
   `unownedExecutor` is the same `DispatchSerialQueue`. Blocking AX IPC therefore never touches the main thread or
   Swift's cooperative pool, and all live AX handles have exactly one owner
-  ([ADR 0003](docs/decisions/0003-ax-actor-custom-executor.md)).
+  ([ADR 0003](docs/decisions/0003-ax-actor-custom-executor.md)). One exception: AX calls on Mauslos's **own**
+  process (hints over the setup guide or Settings) are not IPC — AppKit answers them in-process on the calling
+  thread — so `OwnProcessAXRouting` runs them on main, synchronously.
 - **AX notifications arrive on the main run loop.** Observers are registered on the AX executor, but their run-loop
   source is added to `CFRunLoopGetMain()` in `.defaultMode`. The callback does no AX work: it emits a value-only
   `AccessibilityChange` and advances an epoch. (In `.defaultMode`, delivery pauses while Mauslos's own UI tracks

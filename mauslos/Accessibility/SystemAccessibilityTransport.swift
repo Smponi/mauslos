@@ -12,6 +12,10 @@ nonisolated final class SystemAXNode: Hashable {
         storage = Unmanaged.passRetained(element)
         // Per-handle timeout: child objects do not inherit their application's timeout.
         AXUIElementSetMessagingTimeout(element, 0.1)
+        // Local read of the element's token, no IPC. 0 (system-wide element) never matches a process.
+        var pid: pid_t = 0
+        let status = AXUIElementGetPid(element, &pid)
+        self.pid = status == .success ? pid : 0
     }
 
     deinit {
@@ -19,6 +23,9 @@ nonisolated final class SystemAXNode: Hashable {
     }
 
     // MARK: - Internal
+
+    /// Owning process; decides the thread an AX call on this handle runs on (`OwnProcessAXRouting`).
+    let pid: pid_t
 
     var element: AXUIElement {
         storage.takeUnretainedValue()
@@ -40,7 +47,16 @@ nonisolated final class SystemAXNode: Hashable {
 // MARK: - SystemAccessibilityTransport
 
 nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
+    // MARK: - Lifecycle
+
+    init(routing: OwnProcessAXRouting = OwnProcessAXRouting()) {
+        self.routing = routing
+    }
+
     // MARK: - Internal
+
+    /// Every call that reaches an element goes through `routing`: own-process calls run on main.
+    let routing: OwnProcessAXRouting
 
     func application(pid: pid_t) -> SystemAXNode {
         SystemAXNode(AXUIElementCreateApplication(pid))
@@ -56,16 +72,18 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
 
     @discardableResult
     func enableBrowserAccessibility(for application: SystemAXNode) -> Int {
-        AXUIElementSetAttributeValue(
-            application.element,
-            "AXManualAccessibility" as CFString,
-            true as CFTypeRef
-        )
-        AXUIElementSetAttributeValue(
-            application.element,
-            "AXEnhancedUserInterface" as CFString,
-            true as CFTypeRef
-        )
+        routing.run(for: application.pid) {
+            AXUIElementSetAttributeValue(
+                application.element,
+                "AXManualAccessibility" as CFString,
+                true as CFTypeRef
+            )
+            AXUIElementSetAttributeValue(
+                application.element,
+                "AXEnhancedUserInterface" as CFString,
+                true as CFTypeRef
+            )
+        }
         return 2
     }
 
@@ -79,12 +97,14 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
 
     func snapshot(of node: SystemAXNode, using plan: AXAttributePlan) -> AXNodeSnapshot<SystemAXNode>? {
         var rawValues: CFArray?
-        let error = AXUIElementCopyMultipleAttributeValues(
-            node.element,
-            plan.attributeNames as CFArray,
-            AXCopyMultipleAttributeOptions(rawValue: 0),
-            &rawValues
-        )
+        let error = routing.run(for: node.pid) {
+            AXUIElementCopyMultipleAttributeValues(
+                node.element,
+                plan.attributeNames as CFArray,
+                AXCopyMultipleAttributeOptions(rawValue: 0),
+                &rawValues
+            )
+        }
         guard error == .success, let rawValues = rawValues as? [Any],
               rawValues.count == plan.requestedAttributeCount
         else {
@@ -132,7 +152,7 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
 
     func actions(of node: SystemAXNode) -> Set<String> {
         var rawActions: CFArray?
-        guard AXUIElementCopyActionNames(node.element, &rawActions) == .success,
+        guard routing.run(for: node.pid, { AXUIElementCopyActionNames(node.element, &rawActions) }) == .success,
               let actions = rawActions as? [String]
         else {
             return []
@@ -146,12 +166,10 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
 
     func element(at point: CGPoint, in application: SystemAXNode) -> SystemAXNode? {
         var rawElement: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(
-            application.element,
-            Float(point.x),
-            Float(point.y),
-            &rawElement
-        ) == .success, let rawElement
+        let error = routing.run(for: application.pid) {
+            AXUIElementCopyElementAtPosition(application.element, Float(point.x), Float(point.y), &rawElement)
+        }
+        guard error == .success, let rawElement
         else {
             return nil
         }
@@ -175,7 +193,7 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
             case .validate:
                 kAXPressAction as CFString
             }
-        return AXUIElementPerformAction(node.element, action) == .success
+        return routing.run(for: node.pid) { AXUIElementPerformAction(node.element, action) } == .success
     }
 
     // MARK: - Private
@@ -193,9 +211,13 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
         values[attribute] ?? NSNull()
     }
 
+    private func copyValue(_ attribute: CFString, of node: SystemAXNode, into rawValue: inout CFTypeRef?) -> AXError {
+        routing.run(for: node.pid) { AXUIElementCopyAttributeValue(node.element, attribute, &rawValue) }
+    }
+
     private func node(attribute: CFString, of node: SystemAXNode) -> SystemAXNode? {
         var rawValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(node.element, attribute, &rawValue) == .success,
+        guard copyValue(attribute, of: node, into: &rawValue) == .success,
               let rawValue,
               CFGetTypeID(rawValue) == AXUIElementGetTypeID()
         else {
@@ -207,7 +229,7 @@ nonisolated struct SystemAccessibilityTransport: AccessibilityTransport {
 
     private func nodeArray(attribute: CFString, of node: SystemAXNode) -> [SystemAXNode] {
         var rawValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(node.element, attribute, &rawValue) == .success,
+        guard copyValue(attribute, of: node, into: &rawValue) == .success,
               let elements = rawValue as? [AXUIElement]
         else {
             return []

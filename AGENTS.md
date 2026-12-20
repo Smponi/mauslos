@@ -135,6 +135,7 @@ Paths relative to `mauslos/`; `mauslosTests/` mirrors the tree. ★ = read first
 | Accessibility | ★ `Accessibility/AccessibilityScanner.swift` (+`Traversal`, `+Menu`, `+TargetResolution`, `+Preparation`) | `actor` on custom serial executor; all AX IPC |
 | | `Accessibility/AccessibilityTransport.swift` | transport protocol (test seam) |
 | | `Accessibility/SystemAccessibilityTransport.swift` | real AX calls, batch reads, 0.1 s timeout per handle, Electron flags |
+| | `Accessibility/OwnProcessAXRouting.swift` | own-PID AX calls → main (AppKit answers them in-process on the calling thread) |
 | | `Accessibility/AXAttributePlan.swift` | per-operation attribute sets |
 | | `Accessibility/AccessibilityScanModels.swift` | `ScanRequest`, `ScanSnapshot`, `TargetSnapshot`, `TargetOperation*` (values) |
 | | `Accessibility/LatestScanCoordinator.swift` | MainActor latest-wins commit guard (PID + generation + cancel) |
@@ -175,7 +176,7 @@ Paths relative to `mauslos/`; `mauslosTests/` mirrors the tree. ★ = read first
 | Support | `Support/Logger.swift` | opt-in OSLog wrapper, `logDebug/Info/Warn/Error` |
 | | `Support/Protocols/*.swift` | DI: `MouseControlling`, `SettingsProviding`, `HintModeControlling`, `OverlayPresenting` … |
 
-Tests: `mauslosTests/` (74 Swift files, 519 test methods); fakes in `mauslosTests/TestSupport/MockDependencies.swift`,
+Tests: `mauslosTests/` (75 Swift files, 525 test methods); fakes in `mauslosTests/TestSupport/MockDependencies.swift`,
 hermetic desktop fakes in `TestSupport/HermeticDesktop.swift`,
 AX fixtures in `mauslosTests/TestSupport/AccessibilityScannerTestFixtures.swift` + `TestSupport/MutableAXFixture.swift`.
 Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env` (gate tool pins),
@@ -186,7 +187,9 @@ Tools: `tools/ax-dumper.swift` (dump focused app's AX tree), `tools/versions.env
 
 1. **Never call AX from the event-tap callbacks or MainActor.** All `AXUIElement*` calls go through
    `AccessibilityScanner` on its serial executor. The tap callbacks touch only the router, `CGEvent` fields and
-   lock-protected values (`EventTapAccessibilityIsolationTests`).
+   lock-protected values (`EventTapAccessibilityIsolationTests`). Exception, and mandatory: calls on Mauslos's **own**
+   PID are in-process AppKit work, not IPC → the transport runs them on main (`OwnProcessAXRouting`); off main they
+   abort in AppKit (rc.1 setup-guide crash).
 2. **Never let a live `AXUIElement`/`Unmanaged`/observer leave the scanner.** Modes, caches, overlays hold
    `TargetSnapshot` values. No new `@unchecked Sendable` around CF/AX handles.
 3. **Never click/press from a snapshot.** Re-resolve first: `TargetOperationRequest(.validate|.press|.showMenu)` with
