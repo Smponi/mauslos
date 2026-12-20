@@ -6,7 +6,7 @@ follow [Semantic Versioning](https://semver.org). User-facing release notes per 
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-06
+## [1.0.0] - 2026-12-20
 
 ### Added
 
