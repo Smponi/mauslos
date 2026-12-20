@@ -88,8 +88,17 @@ Production creates one serial queue and injects it into both `AccessibilityScann
 - three independent queues racing the same target process.
 
 `SystemAXNode` is a retained, deliberately non-Sendable handle. It exists only inside the scanner actor.
-`SystemAccessibilityTransport` is stateless. No `AXUIElement`, `AXElementRef`, `Unmanaged`, observer, or
+`SystemAccessibilityTransport` holds no scan state. No `AXUIElement`, `AXElementRef`, `Unmanaged`, observer, or
 run-loop source appears in a request, result, or mode.
+
+**Own process.** A hint, Action or Scroll scan over Mauslos's own windows (setup guide practice step, Settings) targets
+its own PID. That request is not IPC: HIServices hands it straight to AppKit, which runs its accessibility code
+(`NSView` frames, `NSImageView` images, `AXPress` actions) on the calling thread. On the scanner executor that tripped
+AppKit's main-thread assertion (`_NSAsynchronousPreparation`, SIGABRT; v1.0.0-rc.1, tapping right ⌥ in the setup
+guide). `SystemAXNode` records its PID (`AXUIElementGetPid`, local), and every element call of
+`SystemAccessibilityTransport` goes through `OwnProcessAXRouting`: own PID off main → `DispatchQueue.main.sync`,
+everything else stays on the executor. Deadlock-free because main never waits synchronously for the AX executor.
+Idle hint preparation skips the own process anyway.
 
 Serial execution is a correctness decision and the initial performance policy. Accessibility requests are
 synchronous cross-process calls, and target applications commonly serialize relevant UI work. More local workers
@@ -237,7 +246,8 @@ Use a release-like build and Instruments “Points of Interest” plus Time Prof
 2. record a cold-process activation, a warm-process activation, cancellation during a scan, and a rapid app switch;
 3. repeat at least 20 times for Finder/native-simple, a representative Electron app, and Xcode with a real project;
 4. inspect `Accessibility Scan`, `First Useful Result`, cancellation, and stale-discard signposts;
-5. verify no AX stack is present on the main thread or event-tap callback;
+5. verify no AX stack for another process is present on the main thread or event-tap callback (own-process calls run
+   on main by design, see above);
 6. report median/p95, visited nodes, AX/batch calls, requested attributes, result counts, target-app state, hardware,
    and OS build.
 
