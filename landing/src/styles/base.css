@@ -197,7 +197,7 @@ button.cap:disabled {
   cursor: default;
 }
 button.cap:is(.is-down, :active) {
-  color: var(--accent);
+  color: #a84500;
   translate: 0 1.5px;
   background: linear-gradient(#f7f4ec, #ebe6db);
   box-shadow:

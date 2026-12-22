@@ -2,6 +2,7 @@
 // (marching triangles), plus the trail, the trees and the hut. Ported from the launch film's terrain.
 import { clamp, lerp, rng, smooth, type Vec2 } from './math.ts';
 import { HUT, LAKE, LEVELS, SUMMIT } from './place.ts';
+import { buildSolids } from './solids.ts';
 
 const DOMAIN = [-1300, -2300, 3300, 1500] as const;
 
@@ -263,9 +264,7 @@ function buildTrees(trail: [number, number, number][]): number[][] {
 export interface Landscape {
   data: ArrayBuffer;
   count: number;
-  trail: [number, number, number][];
-  trees: number[][];
-  hut: number;
+  solids: Float32Array;
   /** Sheet number on a 12-point grid over the display, for flags planted anywhere. */
   levels: Uint8Array;
 }
@@ -275,6 +274,7 @@ self.onmessage = (e: MessageEvent<number>): void => {
   const trail = buildTrail();
   const levels = new Uint8Array(127 * 83);
   for (let j = 0; j < 83; j++) for (let i = 0; i < 127; i++) levels[j * 127 + i] = level(height(i * 12, j * 12));
-  const out: Landscape = { ...sheets, trail, trees: buildTrees(trail), hut: level(height(...HUT)), levels };
-  self.postMessage(out, { transfer: [sheets.data] });
+  const solids = buildSolids({ trail, trees: buildTrees(trail), hut: level(height(...HUT)) });
+  const out: Landscape = { ...sheets, solids, levels };
+  self.postMessage(out, { transfer: [sheets.data, solids.buffer] });
 };

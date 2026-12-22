@@ -2,7 +2,7 @@
 // following frames are averaged, each with its own point on the sun and on the lens: soft shadows, clean edges and
 // depth of field settle in within half a second, and then nothing is drawn at all.
 import { type Basis, type Camera, basis, cross, norm, viewProjection } from './camera.ts';
-import { OPEN, HEIGHT, HUT, LEVELS, SUMMIT, WINDOW } from './place.ts';
+import { HEIGHT, LEVELS, OPEN, ORANGE, SUMMIT, WINDOW } from './place.ts';
 import * as S from './land.shaders.ts';
 import { clamp, lerp, smooth, smoother, type Vec2, type Vec3 } from './math.ts';
 import type { Landscape } from './terrain.worker.ts';
@@ -25,7 +25,6 @@ export interface LandView {
 const PASSES = 48;
 /** … or as many as fit into this time (ms) on a slow machine. */
 const PATIENCE = 1800;
-const ORANGE: Vec3 = [1, 0.235, 0.01];
 const CENTRE: Vec2 = [WINDOW.x + WINDOW.w / 2, WINDOW.y + WINDOW.h / 2];
 const mix3 = (a: Vec3, b: Vec3, k: number): Vec3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const frac = (x: number): number => x - Math.floor(x);
@@ -37,64 +36,6 @@ export const placeMap = (open: number): { x: number; y: number; z: number; s: nu
   z: 4 + 60 * Math.sin(Math.PI * clamp(open)) * (1 - clamp(open) * 0.6),
   s: lerp(0.1, 1, open),
 });
-
-/** Triangles of trail, trees and hut: base (u, −v, sheet) · offset · normal · colour · kind (≥ 0 trail, −1 tree, −2 hut) */
-function buildSolids(l: Landscape): Float32Array {
-  const out: number[] = [];
-  const put = (b: Vec3, p: Vec3, n: Vec3, c: Vec3, t: number): void => void out.push(...b, ...p, ...n, ...c, t);
-  // trail: a tube
-  const N = l.trail.length;
-  const SIDES = 7;
-  const R = 3.4;
-  const pt = (i: number): [number, number, number] => l.trail[clamp(i, 0, N - 1)] as [number, number, number];
-  const ring = (i: number, a: number): [Vec3, Vec3, Vec3] => {
-    const p = pt(i);
-    const d = norm([pt(i + 1)[0] - pt(i - 1)[0], pt(i - 1)[1] - pt(i + 1)[1], 0]);
-    const n: Vec3 = [-d[1] * Math.cos(a), d[0] * Math.cos(a), Math.sin(a)];
-    return [[p[0], -p[1], p[2]], [n[0] * R, n[1] * R, n[2] * R + R], n];
-  };
-  for (let i = 0; i + 1 < N; i++) {
-    for (let s = 0; s < SIDES; s++) {
-      const a = (s / SIDES) * 6.2832;
-      const b = ((s + 1) / SIDES) * 6.2832;
-      for (const [j, g] of [[i, a], [i, b], [i + 1, b], [i, a], [i + 1, b], [i + 1, a]] as const) {
-        put(...ring(j, g), ORANGE, j / (N - 1));
-      }
-    }
-  }
-  for (const [u, v, k, size, r] of l.trees as [number, number, number, number, number][]) {
-    const base: Vec3 = [u, -v, k];
-    for (const [rad, z0, z1, c] of [[4.6, 0, 14, [0.17, 0.27, 0.13]], [3.7, 7, 19, [0.21, 0.32, 0.16]]] as const) {
-      const slant = rad / Math.hypot(rad, z1 - z0);
-      const tint: Vec3 = [c[0] * (0.8 + 0.5 * r), c[1] * (0.9 + 0.25 * r), c[2] * 0.9];
-      for (let i = 0; i < 7; i++) {
-        for (const [q, tip] of [[i, 0], [i + 1, 0], [i + 0.5, 1]] as const) {
-          const a = r * 6.28 + (q / 7) * 6.2832;
-          const w = tip ? 0 : rad * size * 1.25;
-          const z = (tip ? z1 : z0) * size * 1.25;
-          put(base, [Math.cos(a) * w, Math.sin(a) * w, z], [Math.cos(a), Math.sin(a), slant], tint, -1);
-        }
-      }
-    }
-  }
-  const box = (x: number, y: number, z0: number, z1: number, c: Vec3): void => {
-    const f: [Vec3, Vec3, Vec3][] = [
-      [[x, 0, 0], [0, y, 0], [0, 0, 1]], [[-x, 0, 0], [0, y, 0], [0, 0, 1]],
-      [[0, y, 0], [x, 0, 0], [0, 0, 1]], [[0, -y, 0], [x, 0, 0], [0, 0, 1]],
-    ];
-    const face = (a: Vec3, b: Vec3, d: Vec3, e: Vec3, n: Vec3): void => {
-      for (const p of [a, b, d, a, d, e]) put([HUT[0], -HUT[1], l.hut], p, n, c, -2);
-    };
-    for (const [n, s] of f) {
-      const q = (k: number, z: number): Vec3 => [n[0] + s[0] * k, n[1] + s[1] * k, z];
-      face(q(-1, z0), q(1, z0), q(1, z1), q(-1, z1), norm(n));
-    }
-    face([-x, -y, z1], [x, -y, z1], [x, y, z1], [-x, y, z1], [0, 0, 1]);
-  };
-  box(9, 7, 0, 10, [0.86, 0.78, 0.65]);
-  box(11, 8.6, 10, 13.4, [0.46, 0.09, 0.025]);
-  return new Float32Array(out);
-}
 
 /** The flag: a pole and a sheet of paper with a slight wave, always turned to the reader. */
 function buildFlag(at: Vec3, big: number, pin: number, yaw: number, pitch: number): Float32Array {
@@ -211,10 +152,9 @@ export function createLand(canvas: HTMLCanvasElement, l: Landscape, light: boole
       gl.vertexAttribPointer(i, i === 4 ? 1 : 3, gl.FLOAT, false, 52, offset * 4);
     });
   };
-  const solids = buildSolids(l);
   const solidVao = gl.createVertexArray();
   gl.bindVertexArray(solidVao);
-  buffer(solids, gl.STATIC_DRAW);
+  buffer(l.solids, gl.STATIC_DRAW);
   solidLayout();
   const flagVao = gl.createVertexArray();
   gl.bindVertexArray(flagVao);
@@ -343,7 +283,7 @@ export function createLand(canvas: HTMLCanvasElement, l: Landscape, light: boole
       use(solid, u);
       if (rise > 0.02) {
         gl.bindVertexArray(solidVao);
-        gl.drawArrays(gl.TRIANGLES, 0, solids.length / 13);
+        gl.drawArrays(gl.TRIANGLES, 0, l.solids.length / 13);
       }
       if (flagUp) {
         use(solid, { uTrail: 2 });

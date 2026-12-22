@@ -29,6 +29,8 @@ export function createSteer(): Steer | null {
   let y = 330;
   let height = 700;
   let k = 1;
+  let right = WIDTH;
+  let bottom = 700;
   const trail: [number, number][] = [[x, y]];
   const held = new Set<string>();
   let precise = false;
@@ -62,8 +64,11 @@ export function createSteer(): Steer | null {
     canvas.width = field.clientWidth * dpr;
     canvas.height = field.clientHeight * dpr;
     g.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
-    x = Math.min(x, field.clientWidth / k - 8);
-    y = Math.min(y, height - 8);
+    // room for the arrow and for a flag at the far edges
+    right = (field.clientWidth - 30) / k;
+    bottom = (field.clientHeight - 26) / k;
+    x = Math.min(x, right);
+    y = Math.min(y, bottom);
     (flags.childNodes as NodeListOf<HTMLElement>).forEach(place);
     draw();
   }).observe(field);
@@ -86,8 +91,8 @@ export function createSteer(): Steer | null {
     const total = pointerDistance(t, precise);
     const step = Math.min(total - travelled, 260) / l;
     travelled = total;
-    x = Math.max(2, Math.min(field.clientWidth / k - 4, x + vx * step));
-    y = Math.max(2, Math.min(height - 4, y + vy * step));
+    x = Math.max(2, Math.min(right, x + vx * step));
+    y = Math.max(40 / k, Math.min(bottom, y + vy * step));
     const [px, py] = trail[trail.length - 1] as [number, number];
     if (Math.hypot(x - px, y - py) > 2) trail.push([x, y]);
     if (trail.length > 1500) trail.shift();

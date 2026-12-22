@@ -211,8 +211,11 @@ export function createTake(text: TakeText): Take {
     });
     land.resize(W, H);
     // once behind the curtain, so that the first real picture costs no more than any other
-    land.render({ cam, open: 1, rise: 0.6, trail: 0.5, flag: SUMMIT, pin: 1 });
-    land.clear();
+    setTimeout(() => {
+      if (!land || shown.map) return;
+      land.render({ cam, open: 1, rise: 0.6, trail: 0.5, flag: SUMMIT, pin: 1 });
+      land.clear();
+    }, 60);
   };
   const loadLand = (): void => {
     try {
@@ -259,7 +262,8 @@ export function createTake(text: TakeText): Take {
       if (!own) paint((beats[i] as Beat).shot);
     }
     chapters.forEach((c, k) => {
-      const [from, to] = [k === 0 ? -1 : k === 1 ? 0.86 : k - 0.05, k === 5 ? 5.97 : k === 0 ? 0.86 : k + 0.94];
+      // words appear when they have reached their place, and go before they would be pushed on
+      const [from, to] = [k === 0 ? -1 : k - 0.012, k === 5 ? 5.97 : k === 0 ? 0.988 : k + 0.94];
       const on = s >= from && s < to;
       if (on && k > 0 && !c.classList.contains('on')) stage.style.setProperty('--say', `${(c.firstElementChild as HTMLElement).offsetHeight}px`);
       c.classList.toggle('on', on);
