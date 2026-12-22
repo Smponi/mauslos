@@ -1,0 +1,88 @@
+---
+import { dict, type Lang } from '../i18n';
+import Cap from './Cap.astro';
+import Title from './Title.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).page;
+const modes = ['hints', 'scroll', 'palette'];
+---
+
+<section aria-labelledby="listens">
+  <Title id="listens" text={t.title} />
+  <p class="lede">{t.text}</p>
+  <ul>
+    {
+      t.rows.map((r, i) => (
+        <li>
+          <button type="button" data-page-mode={modes[i]} disabled>
+            <span class="k">{r.keys.map((k) => <Cap lang={lang} k={k} />)}</span>
+            <strong>{r.what}</strong>
+            <span class="how">{r.how}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  ul {
+    margin-top: clamp(2rem, 4vw, 3.25rem);
+    padding: 0;
+    list-style: none;
+  }
+  button {
+    display: grid;
+    grid-template-columns: 15rem 1fr auto;
+    align-items: center;
+    gap: 0.35rem 1.5rem;
+    width: 100%;
+    padding: 1.3rem 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  button:disabled {
+    color: inherit;
+    cursor: default;
+  }
+  li:last-child button {
+    border-bottom: 1px solid var(--line);
+  }
+  .k {
+    display: flex;
+    gap: 6px;
+  }
+  strong {
+    font-size: clamp(1.35rem, 1.1rem + 1.1vw, 2rem);
+    font-weight: 640;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .how {
+    color: var(--ink-soft);
+  }
+  @media (hover: hover) {
+    button:enabled:hover strong {
+      color: var(--accent);
+    }
+  }
+  @media (max-width: 52rem) {
+    button {
+      grid-template-columns: auto 1fr;
+    }
+    .k {
+      grid-column: 1 / -1;
+    }
+    strong,
+    .how {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

@@ -1,13 +1,12 @@
-import { defineConfig, fontProviders } from 'astro/config';
+import { defineConfig, fontProviders, passthroughImageService } from 'astro/config';
 
-// Placeholder until the public domain is decided — see README § Placeholders.
+// Placeholder until the public domain is decided — see README § Publishing.
 const site = process.env.SITE_URL || 'https://mauslos.example';
 
 export default defineConfig({
   site,
   output: 'static',
   trailingSlash: 'always',
-  // Astro 7 defaults to JSX-style whitespace; keep HTML semantics for prose.
   compressHTML: true,
   i18n: {
     defaultLocale: 'en',
@@ -18,6 +17,8 @@ export default defineConfig({
     inlineStylesheets: 'always',
     assets: '_assets',
   },
+  // Pictures are finished files in public/ (scripts/stills.mjs); no image library in the build.
+  image: { service: passthroughImageService() },
   devToolbar: { enabled: false },
   fonts: [
     {

@@ -1,0 +1,102 @@
+---
+// The second invented app, on top of the map: a panel, a search field, a few round buttons. The map itself is drawn by
+// scripts/take/land.ts (or stands there as a picture where WebGL is missing).
+import { dict, type Lang } from '../../i18n';
+import Icon from './Icon.astro';
+
+interface Props {
+  lang: Lang;
+}
+const t = dict(Astro.props.lang);
+---
+
+<div class="trails" id="trails">
+  <div class="panel raised">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="h5">{t.letters.route}</div>
+    <p>{t.letters.routeInfo}</p>
+    <svg width="230" height="74" viewBox="0 0 230 74" aria-hidden="true">
+      <path d="M0 70C30 66 40 52 62 54S96 40 116 42s34-18 54-16 26-18 42-20l18-2v70H0z" fill="#ff8519" opacity=".16"></path>
+      <path d="M0 70C30 66 40 52 62 54S96 40 116 42s34-18 54-16 26-18 42-20l18-2" fill="none" stroke="#ff8519" stroke-width="2.5"></path>
+    </svg>
+    <div class="row"><span>{t.trails.start}</span>{t.trails.startAt}</div>
+    <div class="row"><span>{t.trails.goal}</span><b class="unset">{t.trails.goalUnset}</b><b class="set">{t.trails.goalOwn}</b><b class="set is-top">{t.trails.goalSet}</b></div>
+  </div>
+  <div class="caps raised search" style="right:18px;top:16px;width:250px"><span><Icon name="search" /></span>{t.trails.search}</div>
+  <div class="caps raised" style="right:18px;bottom:70px;top:auto"><span><Icon name="share" /></span></div>
+  <div class="caps raised zoom" style="right:18px;bottom:18px;top:auto"><span>–</span><span>+</span></div>
+</div>
+
+<style is:global>
+  .trails {
+    position: absolute;
+    left: 86px;
+    top: 72px;
+    width: 1340px;
+    height: 862px;
+    transform-origin: 50% 50%;
+  }
+  .trails .caps {
+    background: #fbf9f5;
+  }
+  .trails .zoom span {
+    font-size: 22px;
+    font-weight: 300;
+  }
+  .panel {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 270px;
+    height: 372px;
+    padding: 66px 20px 0;
+    border-radius: 18px;
+    background: #fbf9f5;
+  }
+  .trails .raised {
+    box-shadow:
+      inset 0 1px 0 #fff,
+      1px 3px 0 #b5ad9d,
+      8px 14px 16px rgb(40 40 15 / 0.26),
+      16px 28px 40px rgb(40 40 15 / 0.16);
+  }
+  .screen .panel .h5 {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .panel > p {
+    margin-top: 3px !important;
+    color: #77746d;
+  }
+  .panel svg {
+    display: block;
+    margin: 14px 0 8px;
+  }
+  .panel .row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-top: 1px solid #e6e2d9;
+    font-size: 13.5px;
+  }
+  .panel .row span {
+    color: #8d8a82;
+  }
+  .panel b {
+    font-weight: 400;
+  }
+  .panel .set {
+    display: none;
+    font-weight: 600;
+    color: #c45200;
+  }
+  .has-flag:not(.on-top) .panel .set:not(.is-top),
+  .on-top .panel .is-top {
+    display: inline;
+  }
+  .has-flag .panel .unset {
+    display: none;
+  }
+</style>

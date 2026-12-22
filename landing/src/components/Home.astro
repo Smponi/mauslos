@@ -1,15 +1,15 @@
 ---
 import Base from '../layouts/Base.astro';
 import { type Lang, other, path } from '../i18n';
-import Activation from './Activation.astro';
 import Closing from './Closing.astro';
-import Faq from './Faq.astro';
-import Hero from './Hero.astro';
 import Install from './Install.astro';
-import Modes from './Modes.astro';
-import Pointer from './Pointer.astro';
-import Principles from './Principles.astro';
-import Uses from './Uses.astro';
+import Layer from './Layer.astro';
+import PageListens from './PageListens.astro';
+import Promises from './Promises.astro';
+import Questions from './Questions.astro';
+import Steer from './Steer.astro';
+import Take from './Take.astro';
+import Where from './Where.astro';
 
 interface Props {
   lang: Lang;
@@ -17,14 +17,35 @@ interface Props {
 const { lang } = Astro.props;
 ---
 
-<Base lang={lang} self={path('home', lang)} alternate={path('home', other(lang))}>
-  <Hero lang={lang} />
-  <Activation lang={lang} />
-  <Modes lang={lang} />
-  <Pointer lang={lang} />
-  <Uses lang={lang} />
-  <Principles lang={lang} />
-  <Install lang={lang} />
-  <Faq lang={lang} />
-  <Closing lang={lang} />
+<Base lang={lang} self={path('home', lang)} alternate={path('home', other(lang))} home>
+  <Take lang={lang}>
+    <PageListens lang={lang} />
+    <Steer lang={lang} />
+    <Layer lang={lang} />
+    <Where lang={lang} />
+    <Promises lang={lang} />
+    <Install lang={lang} />
+    <Questions lang={lang} />
+    <Closing lang={lang} slot="closing" />
+  </Take>
 </Base>
+
+<style is:global>
+  .sheet > section {
+    max-width: 76rem;
+    margin-inline: auto;
+    padding: clamp(4.5rem, 11vw, 9.5rem) var(--gutter) 0;
+    scroll-margin-top: 0;
+  }
+  .sheet > section:last-child {
+    padding-bottom: clamp(4.5rem, 11vw, 9rem);
+  }
+  .sheet .lede {
+    max-width: 39rem;
+    margin-top: 1.2rem;
+    font-size: var(--step-1);
+    line-height: 1.5;
+    color: var(--ink-soft);
+    text-wrap: pretty;
+  }
+</style>

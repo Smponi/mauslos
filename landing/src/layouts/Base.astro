@@ -2,31 +2,32 @@
 import { Font } from 'astro:assets';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
-import { dict, type Lang, other } from '../i18n';
-import '../styles/tokens.css';
+import { dict, type Lang } from '../i18n';
 import '../styles/base.css';
 
 interface Props {
   lang: Lang;
   title?: string | undefined;
   description?: string | undefined;
-  /** Path of this page in the other language (for hreflang + switcher). */
+  /** Path of this page in the other language (for hreflang and the switcher). */
   alternate: string;
   /** Path of this page in this language. */
   self: string;
   noindex?: boolean | undefined;
+  home?: boolean;
 }
 
-const { lang, title, description, alternate, self, noindex = false } = Astro.props;
+const { lang, title, description, alternate, self, noindex = false, home = false } = Astro.props;
 const t = dict(lang);
 const site = Astro.site ?? new URL('https://mauslos.example');
-const pageTitle = title ? `${title} · Mauslos` : t.meta.title;
+const pageTitle = title ? `${title} | Mauslos` : t.meta.title;
 const pageDescription = description ?? t.meta.description;
 const canonical = new URL(self, site).href;
 const alt = new URL(alternate, site).href;
-const enHref = lang === 'en' ? canonical : alt;
-const deHref = lang === 'de' ? canonical : alt;
-const ogImage = new URL(`/og-${lang}.png`, site).href;
+const [enHref, deHref] = lang === 'en' ? [canonical, alt] : [alt, canonical];
+const ogImage = new URL(`/og-${lang}.jpg`, site).href;
+// Sentences the scripts say; {x} is filled in there.
+const say = Object.fromEntries(Object.entries(t.say).map(([k, v]) => [k, typeof v === 'string' ? v : (v as (x: string) => string)('{x}')]));
 ---
 
 <!doctype html>
@@ -42,9 +43,8 @@ const ogImage = new URL(`/og-${lang}.png`, site).href;
     <link rel="alternate" hreflang="en" href={enHref} />
     <link rel="alternate" hreflang="de" href={deHref} />
     <link rel="alternate" hreflang="x-default" href={enHref} />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content={home ? '#e4ddce' : '#fcfbf8'} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -63,27 +63,17 @@ const ogImage = new URL(`/og-${lang}.png`, site).href;
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-mono" />
   </head>
-  <body>
-    <a class="skip" href="#main">{t.a11y.skip}</a>
-    <Header lang={lang} alternate={alternate} otherLang={other(lang)} />
+  <body data-say={JSON.stringify(say)} data-page={JSON.stringify(t.page)}>
+    <a class="skip button is-plain" href="#main">{t.a11y.skip}</a>
+    {home && <a class="skip button is-plain" href="#sheet">{t.a11y.skipFilm}</a>}
+    <Header lang={lang} alternate={alternate} home={home} />
     <main id="main" tabindex="-1">
       <slot />
     </main>
-    <Footer lang={lang} />
-    <div id="hint-layer" class="hint-layer" aria-hidden="true"></div>
-    <div
-      id="hint-live"
-      class="visually-hidden"
-      role="status"
-      aria-live="polite"
-      data-on={t.hero.announceOn(Number.NaN).replace('NaN', '{x}')}
-      data-off={t.hero.announceOff}
-      data-pick={t.hero.announcePick('{x}')}
-    >
-    </div>
+    <Footer lang={lang} alternate={alternate} />
+    <p id="say" class="visually-hidden" role="status"></p>
     <script>
-      import { initPageHints } from '../scripts/page-hints';
-      initPageHints();
+      import '../scripts/main';
     </script>
   </body>
 </html>
@@ -93,39 +83,133 @@ const ogImage = new URL(`/og-${lang}.png`, site).href;
     outline: none;
   }
 
+  /* ── What Mauslos draws over this page (scripts/page.ts) ── */
   .hint-layer {
     position: absolute;
     inset: 0 auto auto 0;
-    width: 0;
-    height: 0;
-    z-index: 90;
+    z-index: 60;
     pointer-events: none;
   }
-
-  .hint-layer .badge {
+  .hint-layer b {
     position: absolute;
-    translate: -50% -50%;
-    font-size: 0.8125rem;
-    animation: hint-pop 0.32s var(--ease-spring) both;
-    animation-delay: calc(var(--i, 0) * 12ms);
+    padding: 0 0.42em;
+    border-radius: 5px;
+    background: linear-gradient(#ff9a3d, #ff8519);
+    color: #1b1200;
+    font: 700 0.875rem / 1.55 var(--font-mono), monospace;
+    text-transform: uppercase;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0.5px 1.5px 0 #b95606,
+      3px 5px 7px rgb(90 45 5 / 0.3);
+    animation: hint 0.36s var(--spring) backwards;
+    animation-delay: calc(var(--i) * 9ms);
   }
-
-  .hint-layer .badge .typed {
-    opacity: 0.45;
-  }
-
-  .hint-layer .badge[hidden] {
+  .hint-layer b[hidden] {
     display: none;
   }
-
-  html.hints-on {
-    --hint-dim: 1;
+  .hint-layer i {
+    font-style: normal;
+    opacity: 0.45;
   }
-
-  @keyframes hint-pop {
+  @keyframes hint {
     from {
+      scale: 0;
       opacity: 0;
-      scale: 0.4;
+    }
+  }
+  .scroll-frame {
+    position: fixed;
+    inset: 6px;
+    z-index: 60;
+    pointer-events: none;
+    border: 3px solid var(--orange);
+    border-radius: 16px;
+    animation: frame 0.3s var(--ease-out);
+  }
+  .scroll-frame p {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    translate: -50%;
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    padding: 0.45rem 1.1rem;
+    border-radius: 99px;
+    background: #1b1a18;
+    color: #fffdf8;
+    font-size: var(--step--1);
+    line-height: 1.35;
+    text-align: center;
+  }
+  @keyframes frame {
+    from {
+      inset: 26px;
+      opacity: 0;
+    }
+  }
+  .page-palette {
+    position: fixed;
+    inset: 18svh auto auto 50%;
+    translate: -50%;
+    width: min(580px, 100vw - 2rem);
+    max-width: none;
+    height: min(420px, 64svh);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(rgb(255 255 255 / 0.06), transparent 40%), #2c2c2f;
+    color: rgb(255 255 255 / 0.88);
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
+      0 30px 90px rgb(30 24 10 / 0.5);
+  }
+  .page-palette[open] {
+    display: flex;
+    flex-direction: column;
+    animation: hint 0.28s var(--spring);
+  }
+  .page-palette::backdrop {
+    background: rgb(60 45 20 / 0.12);
+  }
+  .page-palette input {
+    flex: none;
+    height: 54px;
+    padding: 0 18px;
+    border: 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.1);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 1.125rem;
+    outline: none;
+  }
+  .page-palette input::placeholder {
+    color: rgb(255 255 255 / 0.6);
+  }
+  .page-palette .p-list {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .page-palette .p-row {
+    cursor: pointer;
+  }
+  .page-palette .p-list > p {
+    padding: 12px 18px;
+    color: rgb(255 255 255 / 0.7);
+  }
+  .page-palette :is(.p-path, .p-short, .p-badge.is-menu) {
+    color: rgb(255 255 255 / 0.62);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hint-layer b,
+    .scroll-frame,
+    .page-palette[open] {
+      animation: none;
     }
   }
 </style>

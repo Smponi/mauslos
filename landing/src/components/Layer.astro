@@ -1,0 +1,220 @@
+---
+// The whole command layer: a keyboard that lights up with the visitor's own right Option key, and the reference table.
+import { dict, type Lang } from '../i18n';
+import { KEY_LABELS } from '../scripts/mauslos';
+import Cap from './Cap.astro';
+import Title from './Title.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = dict(lang).layer;
+const labels = [...KEY_LABELS[lang]];
+const codes = 'Q W E R T Y U I O P A S D F G H J K L ; Z X C V B N M , . /'.split(' ');
+const caps = t.caps as Record<string, string>;
+const row = (from: number, to: number) => codes.slice(from, to).map((c, i) => ({ code: c, label: labels[from + i], does: caps[c] }));
+const rows = [
+  { lead: 1.5, keys: row(0, 10), tail: 1.5 },
+  { lead: 1.8, keys: row(10, 20), tail: 1.2 },
+  { lead: 2.35, keys: row(20, 30), tail: 0.65 },
+];
+---
+
+<section aria-labelledby="layer">
+  <Title id="layer" text={t.title} />
+  <p class="lede">{t.text}</p>
+
+  <figure>
+    <div class="board" id="board" role="img" aria-label={t.alt}>
+      {
+        rows.map((r) => (
+          <div class="r">
+            <span class="k blank" style={`flex-grow:${r.lead}`} />
+            {r.keys.map((k) => <span class:list={['k', k.does && 'does']}><b>{k.label}</b>{k.does && <small>{k.does}</small>}</span>)}
+            <span class="k blank" style={`flex-grow:${r.tail}`} />
+          </div>
+        ))
+      }
+      <div class="r">
+        <span class="k mod" style="flex-grow:1.1">fn</span><span class="k mod">⌃</span><span class="k mod" id="left-option">⌥</span><span class="k mod" style="flex-grow:1.3">⌘</span>
+        <span class="k does" style="flex-grow:5"><small>{t.caps.space}</small></span>
+        <span class="k mod" style="flex-grow:1.3">⌘</span><span class="k option">⌥</span>
+        <span class="k blank" style="flex-grow:2.3"></span>
+      </div>
+    </div>
+    <figcaption>{t.live}</figcaption>
+  </figure>
+
+  <table>
+    <thead class="visually-hidden"><tr>{t.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+    <tbody>
+      {
+        t.rows.map(([keys = '', what, note]) => (
+          <tr>
+            <td>{keys.replace('tap:', '').split(' ').map((k) => <Cap lang={lang} k={k} />)}</td>
+            <th scope="row">{what}</th>
+            <td set:html={note} />
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <ul>{t.fine.map((f) => <li>{f}</li>)}</ul>
+</section>
+
+<style>
+  figure {
+    margin-top: clamp(2rem, 4vw, 3.25rem);
+  }
+  .board {
+    --u: clamp(3px, 0.62vw, 8px);
+    display: grid;
+    gap: var(--u);
+    padding: calc(var(--u) * 2);
+    border-radius: calc(var(--u) * 3.4);
+    background: linear-gradient(#e9e4d9, #e0dacd);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 2px 0 #bfb7a6,
+      0 24px 44px rgb(70 50 20 / 0.16);
+  }
+  .r {
+    display: flex;
+    gap: var(--u);
+  }
+  .k {
+    flex: 1 1 0;
+    min-width: 0;
+    height: clamp(30px, 5vw, 58px);
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 2px;
+    border-radius: calc(var(--u) * 1.4);
+    background: linear-gradient(#fffefc, #f6f3ec);
+    color: #a19a8d;
+    box-shadow: 0 1.5px 0 #c9c1b1;
+    line-height: 1.05;
+    transition:
+      color 0.14s,
+      background 0.14s,
+      translate 0.1s,
+      box-shadow 0.1s;
+  }
+  .k b {
+    font-size: clamp(0.75rem, 1.35vw, 1.0625rem);
+    font-weight: 600;
+  }
+  .k small {
+    max-width: 100%;
+    font-size: clamp(0.4375rem, 0.92vw, 0.75rem);
+    white-space: nowrap;
+  }
+  .mod {
+    font-size: clamp(0.6875rem, 1.2vw, 0.9375rem);
+  }
+  .does {
+    color: var(--ink);
+  }
+  .option {
+    color: #fff;
+    background: linear-gradient(#ff9330, #f57a0c);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0 1.5px 0 #b95606;
+    font-weight: 700;
+  }
+  .is-held .k:not(.does, .option) {
+    color: #cbc4b6;
+  }
+  .is-held .does {
+    color: var(--accent);
+    background: #fffaf2;
+  }
+  .is-held .option,
+  .k.is-pressed {
+    translate: 0 1.5px;
+    box-shadow: 0 0 0 #c9c1b1;
+  }
+  figcaption {
+    margin-top: 1rem;
+    text-align: center;
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+  }
+  @media (hover: none) {
+    figcaption {
+      display: none;
+    }
+  }
+
+  table {
+    width: 100%;
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    border-collapse: collapse;
+    line-height: 1.55;
+  }
+  tr {
+    border-top: 1px solid var(--line);
+  }
+  tbody tr:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  :is(td, th) {
+    padding: 1.05rem 1.5rem 1.05rem 0;
+    text-align: left;
+    vertical-align: baseline;
+  }
+  tbody td:first-child {
+    width: 13.5rem;
+    padding-block: 0.9rem;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  td :global(.cap) {
+    height: 32px;
+    min-width: 32px;
+    margin-right: 5px;
+    font-size: 14px;
+    vertical-align: middle;
+  }
+  td :global(.cap:is(.is-option, .is-space)) {
+    min-width: 0;
+    font-size: 12.5px;
+  }
+  tbody th {
+    width: 15rem;
+    font-weight: 640;
+  }
+  td:last-child {
+    color: var(--ink-soft);
+  }
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem 3rem;
+    margin-top: 2rem;
+    padding: 0;
+    list-style: none;
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+  }
+  @media (max-width: 52rem) {
+    tr {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.3rem;
+      padding: 1.05rem 0;
+    }
+    tbody :is(td, th),
+    tbody td:first-child {
+      width: auto;
+      padding: 0;
+      white-space: normal;
+    }
+    td:empty {
+      display: none;
+    }
+  }
+</style>

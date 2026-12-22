@@ -1,85 +1,43 @@
 ---
 import { SOURCE_URL } from '../config';
-import { dict, type Lang, path } from '../i18n';
-import Mark from './Mark.astro';
+import { dict, type Lang, other, path } from '../i18n';
 
 interface Props {
   lang: Lang;
+  alternate: string;
 }
-const { lang } = Astro.props;
+const { lang, alternate } = Astro.props;
 const t = dict(lang);
 ---
 
-<footer class="site-footer">
-  <div class="wrap grid">
-    <div class="sig">
-      <Mark size={40} />
-      <p><strong>Mauslos</strong><br />{t.footer.tagline}</p>
-    </div>
-    <ul role="list" class="links">
-      <li><a href={path('changelog', lang)}>{t.footer.changelog}</a></li>
-      {
-        SOURCE_URL && (
-          <li>
-            <a href={SOURCE_URL}>{t.footer.source}</a>
-          </li>
-        )
-      }
-    </ul>
-    <p class="note">{t.footer.noTracking} {t.footer.license}</p>
-  </div>
+<footer>
+  <nav aria-label="Mauslos">
+    <a href={path('changelog', lang)}>{t.footer.changelog}</a>
+    {SOURCE_URL && <a href={SOURCE_URL}>{t.footer.source}</a>}
+    <a href={alternate} hreflang={other(lang)} lang={other(lang)}>{t.a11y.otherLang}</a>
+  </nav>
+  <p>{t.footer.license}. {t.footer.note}</p>
 </footer>
 
 <style>
-  .site-footer {
-    padding-block: 3rem 3.5rem;
-    border-top: 1px solid var(--line);
-    font-size: 0.9375rem;
-    color: var(--ink-2);
-  }
-
-  .grid {
-    display: grid;
-    gap: 2rem;
-    grid-template-columns: 1fr;
-  }
-
-  .sig {
-    display: flex;
-    gap: 0.9rem;
-    align-items: center;
-  }
-
-  .sig strong {
-    color: var(--ink);
-  }
-
-  .links {
+  footer {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.75rem;
-    margin: 0;
+    justify-content: space-between;
+    gap: 0.75rem 3rem;
+    padding: 1.75rem var(--gutter) 2rem;
+    background: var(--sheet);
+    font-size: 0.9375rem;
+    color: var(--ink-soft);
   }
-
-  .links a {
-    display: inline-block;
-    padding-block: 0.35rem;
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.6rem;
     font-weight: 600;
     color: var(--ink);
   }
-
-  .note {
-    color: var(--ink-3);
-  }
-
-  @media (min-width: 52rem) {
-    .grid {
-      grid-template-columns: 1fr auto;
-      align-items: center;
-    }
-
-    .note {
-      grid-column: 1 / -1;
-    }
+  p {
+    max-width: 62ch;
   }
 </style>

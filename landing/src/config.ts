@@ -17,4 +17,6 @@ export const DOWNLOAD_IS_PLACEHOLDER = DOWNLOAD_URL === '';
 /** Fallback target while there is no download: the install section explains the status. */
 export const downloadHref = (installAnchor: string): string => (DOWNLOAD_IS_PLACEHOLDER ? installAnchor : DOWNLOAD_URL);
 
-export const MIN_MACOS = '26';
+
+/** As in docs/user/quick-start.md. */
+export const HOMEBREW = 'brew install --cask smponi/tap/mauslos';

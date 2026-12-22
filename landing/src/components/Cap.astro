@@ -1,0 +1,40 @@
+---
+// One small key. With `code` it is a button that presses that key on the stage; without, just a drawing of it.
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  /** 'option' | 'space' | 'return' | a single character */
+  k: string;
+  code?: string;
+  /** Position in the script, for the pressed look. */
+  beat?: string;
+  bare?: boolean;
+}
+const { lang, k, code, beat, bare = false } = Astro.props;
+const names = dict(lang).keys;
+const name = k === 'option' ? names.option : k === 'space' ? names.space : k === 'return' ? names.return : k;
+const Tag = code ? 'button' : 'kbd';
+---
+
+<Tag
+  class:list={['cap', k.length > 1 && `is-${k}`]}
+  {...code ? { type: 'button', 'data-code': code, 'data-beat': beat, 'aria-label': name, disabled: true } : {}}
+>
+  {
+    k === 'option' ? (
+      <>
+        <svg viewBox="0 0 20 14" aria-hidden="true">
+          <path d="M2 2h4.6l6.2 10H18M12.4 2H18" />
+        </svg>
+        {!bare && <span>{name}</span>}
+      </>
+    ) : k === 'return' ? (
+      <svg viewBox="0 0 20 14" aria-hidden="true">
+        <path d="M17 1.5v5.8H3M7.2 3 3 7.3l4.2 4.2" />
+      </svg>
+    ) : (
+      <span>{k === 'space' ? name : k}</span>
+    )
+  }
+</Tag>

@@ -1,65 +1,46 @@
 ---
-import { downloadHref } from '../config';
+import { downloadHref, SOURCE_URL } from '../config';
 import { dict, type Lang } from '../i18n';
-import DownloadIcon from './DownloadIcon.astro';
+import Title from './Title.astro';
 
 interface Props {
   lang: Lang;
 }
-const { lang } = Astro.props;
-const t = dict(lang);
+const t = dict(Astro.props.lang);
 ---
 
-<section class="closing" aria-labelledby="closing-title">
-  <div class="wrap inner">
-    <h2 id="closing-title">{t.cta.title}</h2>
-    <p>{t.cta.body}</p>
-    <a class="btn dl" href={downloadHref('#install')} data-download>
-      <DownloadIcon />{t.hero.cta}
-    </a>
-  </div>
-</section>
+<div class="end">
+  <Title id="closing-title" text={t.closing.title} class="is-large" />
+  <p><a class="button" href={downloadHref('#install')}>{t.closing.cta}</a></p>
+  <p class="note">{t.hero.note}</p>
+  {SOURCE_URL && <p><a href={SOURCE_URL}>{SOURCE_URL.replace(/^https?:\/\//, '')}</a></p>}
+</div>
+<noscript><img src="/stills/summit.webp" width="1920" height="1200" alt="" loading="lazy" /></noscript>
 
 <style>
-  .closing {
-    margin-top: var(--section-gap);
-    background:
-      radial-gradient(circle at 1px 1px, rgb(29 18 0 / 0.14) 1.2px, transparent 1.6px) 0 0 / 22px 22px,
-      var(--hint);
-    color: var(--hint-ink);
+  .end {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: clamp(4rem, 12svh, 8rem) var(--gutter) 0;
   }
-
-  .inner {
-    display: grid;
-    justify-items: start;
-    gap: 1.5rem;
-    padding-block: clamp(5rem, 11vw, 9rem);
-  }
-
-  h2 {
-    font-size: clamp(3.2rem, 10vw, 9rem);
-    font-weight: 800;
-    letter-spacing: -0.055em;
-    line-height: 0.9;
-    max-width: 10ch;
-  }
-
   p {
-    font-size: clamp(1.15rem, 1.4vw, 1.4rem);
+    margin-top: 1.4rem;
+  }
+  .note {
+    margin-top: 0.8rem;
+    font-size: var(--step--1);
+    color: #4c473f;
+  }
+  .note + p {
+    margin-top: 0.1rem;
+    font-size: var(--step--1);
     font-weight: 600;
-    max-width: 30rem;
+    color: #8f3b00;
   }
-
-  .dl {
-    --_bg: var(--hint-ink);
-    --_fg: #fff7ea;
-    margin-top: 1rem;
-    min-height: 3.75rem;
-    padding: 0 1.9rem;
-    font-size: 1.1875rem;
-  }
-
-  .closing :global(:focus-visible) {
-    outline-color: var(--hint-ink);
+  img {
+    width: 100%;
+    height: auto;
+    margin-top: -9rem;
   }
 </style>

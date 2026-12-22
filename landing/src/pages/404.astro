@@ -1,11 +1,24 @@
 ---
-import Page from '../components/Page.astro';
+import TextPage from '../components/TextPage.astro';
 import { dict, path } from '../i18n';
 
-const t = dict('en').notFound;
+// One file serves every unknown address, so it speaks both languages.
+const en = dict('en').notFound;
+const de = dict('de').notFound;
 ---
 
-<Page lang="en" title={t.title} self="/404/" alternate="/de/" noindex>
-  <p class="lede" slot="lede">{t.body}</p>
-  <p><a class="btn btn--accent" href={path('home', 'en')}>{t.home}</a></p>
-</Page>
+<TextPage lang="en" title={en.title} self="/404/" alternate="/de/" noindex>
+  <p class="lede">{en.body}</p>
+  <p class="out"><a class="button" href={path('home', 'en')}>{en.home}</a></p>
+  <p class="lede" lang="de">{de.title} {de.body}</p>
+  <p class="out" lang="de"><a class="button is-plain" href={path('home', 'de')}>{de.home}</a></p>
+</TextPage>
+
+<style>
+  .out {
+    margin-top: 1.5rem;
+  }
+  .out + .lede {
+    margin-top: 4rem;
+  }
+</style>
