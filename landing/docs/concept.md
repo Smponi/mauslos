@@ -1,57 +1,69 @@
-# Landing concept
+# Landing concept: The Trip, playable
 
 > read_when: changing the landing page's structure, copy, palette, type or motion.
 
-## Positioning
+## Idea
 
-**The mouse is optional.** Mauslos is the free, native way to click, scroll and point on a Mac with the keyboard.
-Three promises carry the page, each one checkable:
+Every mouse click is a trip. The launch film shows it: the pointer drags a black thread behind it, a day of clicking is
+a tangle, one key pulls it tight. The page lets the visitor do it. Their own mouse lays the thread, their own right
+Option key ends it, and the same keys as in the app carry them on.
 
-| Promise | Proof the page offers |
-|---|---|
-| Free, for everyone | No price, no account, no tiers. Written for developers, writers, laptop-only people and people with RSI or limited fine motor control. |
-| Collects nothing | The app has no networking code (`AGENTS.md`, `docs/user/privacy.md`); settings are the only thing it stores. The site itself: no cookies, no analytics, no third-party requests, fonts self-hosted. |
-| Native and fast | Swift/AppKit, menu-bar only. Key decisions run on their own thread: p99 0.0091 ms in the opt-in audit (`docs/engineering/input-pipeline.md`); pointer motion on the display clock, 120 fps on ProMotion (`docs/engineering/pointer-motion.md`). |
+**One stage carries the whole page.** A sticky scene with one camera shows the display, the map and the landscape. The
+chapters pass over it as words. After the climb a sheet with the details slides over the landscape; at the end it lifts
+off again, and the mountain is still there.
 
-Honesty rules: new project, known limitations, macOS 26+. Say it once, kindly, where it matters (install, FAQ) — never hide it.
+**Scrolling and typing are the same film.** `script.ts` lists the beats. Scroll position picks the beat; a real key goes
+through the app's rules (`press`) and, if it matches a coming beat, the page glides there. Any other key works too: a
+different label, another cell, another search. Scrolling on brings the script back.
 
-## Dramaturgy (one scroll story)
+## Dramaturgy
 
-1. **Hero — "The mouse is optional."** Big type, one CTA. A stylised Mac window whose controls receive hint badges in
-   a staggered cascade (motion moment 1). Prompt: *Tap the right ⌥ — right now.* The page itself answers: every
-   link and button gets a label; typing it activates it. A button does the same for touch / no right ⌥.
-2. **One key, two gestures.** A keyboard drawing with the right ⌥ lit: *tap* = hints, *hold* + key = command layer.
-   The drawing reacts to your real keys (visual only, nothing intercepted).
-3. **Four modes, playable.** Hint · Grid · Action · Scroll — each a chapter with its keys and a focusable stage that
-   takes keys only while it has focus (Grid picks cells, Action searches a mock menu, Scroll scrolls with j/k).
-4. **The pointer, by keys.** A stage driven by the real speed curve (`v = 500 pt/s` → ramp, ⇧ precision). Figures
-   from the measurement tables only.
-5. **Where you stop reaching.** Six concrete scenes (train/sofa, Xcode, browser, two displays, writing, sore wrists).
-6. **Principles.** Free. Private. Native. Huge words revealed by scroll (motion moment 2), short proof under each.
-7. **Install in a minute.** Three steps: get it (zip or Homebrew), move it to Applications, allow Accessibility;
-   the real menu bar menu as screenshot (en/de, light/dark).
-8. **FAQ** (native `<details>`), footer with changelog, optional source link, license note.
+| Chapter | Words | On the stage | Keys |
+|---|---|---|---|
+| Hero | Every click is a trip. | The thread piles up over a letter, then follows the visitor's mouse | ⌥ |
+| 1 | Tap one key. Every button gets a label. | The thread is pulled tight, hums, is gone; labels | ⌥ |
+| 2 | Type it. Clicked. | The map grows out of its button | S G |
+| 3 | No button? Any point, two keys. | Grid, column, cell, a flag on the summit | ⌥ G, J, O, space |
+| 4 | Every menu, a few letters away. | The Action palette | ⌥ A, `start` / `los`, ↩ |
+| 5 | Save your trips for this. | The map rises as stacked paper, the trail climbs | |
+| Sheet | details | page modes, steering, all keys, where it helps, promises, install, questions | ⌥, ⌥ S, ⌥ A, H J K L |
+| Closing | The mouse is optional. | The same summit | |
 
-## Visual direction
+## True to the app
 
-- **Vocabulary from the product**: hint badges (system orange, bold mono caps), keycaps, the Grid's rainbow column
-  hues, the graphite app icon. Section headings carry hint badges — the page is labelled like a screen in Hint Mode.
-- **Palette** (`src/styles/tokens.css`): *graphite night* in dark mode, *warm paper* in light mode, one loud accent:
-  hint orange. Cyan = selected, green = target, as in `HintBadgeDrawing.swift`. Badge text is near-black on orange
-  (the app's white-on-orange fails WCAG AA on the web).
-- **Depth**: a faint keyboard-pitch dot grid plus a warm radial glow behind the hero; glassy panels only where the app
-  uses glass.
-- **Type**: *Atkinson Hyperlegible Next* (display + text, variable 200–800) and *Atkinson Hyperlegible Mono*
-  (keycaps, hints, numbers). Designed by the Braille Institute for low-vision readers; distinct letterforms
-  (I/l/1, O/0) make hint labels unambiguous. A typeface built for access, for an app built for access. OFL, self-hosted,
-  Latin subset (incl. German), preloaded.
-- **Motion**: exactly two authored moments (hero hint cascade, principles scroll reveal); everything else is the
-  visitor's own keystrokes. `prefers-reduced-motion` removes both; content never depends on them.
+Labels, their order and length, the wrong-letter rule, palette ranking, the 10 × 30 grid with its keys and dimming, and
+the pointer's speed curve are ports of the Swift code (`src/scripts/mauslos.ts`, tested). Letters, Trails and everyone in
+them are invented. Tap time is the one difference: the app counts 0.2 s, the page 0.38 s, because a browser hears of
+keys later.
+
+Honesty: known limitations stand in the questions; no numbers without a source in the docs.
+
+## Look
+
+- **Light, not theme.** One daylight scene, so there is no dark mode. Desk `#e4ddce` → sky `#dfe9ec` → sheet `#fcfbf8`.
+- **Orange means Mauslos**: labels, flags, trail, a pressed key, the second half of a title. `--orange` is never text;
+  text uses `--accent` (large, ≥ 3:1) and `--accent-ink` (small, ≥ 4.5:1).
+- **One lamp.** Everything on the stage throws its shadow to the lower right; keys and buttons are small, white, with a
+  thin edge. No big key caps.
+- **Type**: Atkinson Hyperlegible Next for everything, Mono for labels and commands. Drawn for readers with low
+  vision, with clearly different I l 1 and O 0, which is what labels need. OFL, self-hosted.
+- The invented apps use the visitor's system font, as Mac apps do.
+
+## Motion
+
+- The camera is scrubbed by the scroll and follows it softly; everything else (labels, grid, map, flag) runs on its own
+  springs. Words come into focus one after the other and leave together, as in the film.
+- One camera (`camera.ts`) projects HTML (`matrix3d`), the thread (canvas) and the paper (WebGL), so they stay glued
+  together. Before the climb `seat` places the picture between the words and the keys for any window.
+- The landscape is averaged over up to 48 renderings once it rests: soft shadows, clean edges and depth of field, the
+  way the film was rendered. Then nothing is drawn.
+- `prefers-reduced-motion`: the camera cuts between resting places, the thread lies still and disappears, the mountains
+  stand. Same content, same keys.
 
 ## Interaction rules
 
-- Nothing is intercepted globally. The page listens for a *solo tap* of the right ⌥ (keydown + keyup of `AltRight`
-  with nothing else in between, < 400 ms) — a gesture no browser or screen reader uses. Only after that, until `Esc`,
-  a label is typed or 8 s idle pass, letter keys select hints.
-- Demos take keys only while their stage has focus, never `Tab`; each announces results through a polite live region.
-- Without JS: every demo renders a meaningful static state; all content and links work.
+- Only the right ⌥ starts anything: a tap shows labels; held, bound letters act. The stage has the keys while it is what
+  one sees; below it the page itself is the app in front.
+- Every key of the film is also a button, so it works by touch, with Tab and with a screen reader. The stage is hidden
+  from assistive technology; the words tell the same story, and live regions report what a key did.
+- Without JavaScript: chapters as plain sections with one still picture. Without WebGL2: stills instead of the landscape.
