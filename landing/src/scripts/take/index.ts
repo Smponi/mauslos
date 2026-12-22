@@ -143,7 +143,7 @@ export function createTake(text: TakeText): Take {
   const show = springOf(0.24, 0.78);
   let clickAt = -1e9;
   let flagAt: Vec2 = SUMMIT;
-  let lastAim: Vec2 = SUMMIT;
+  let stand: Vec2 = SUMMIT; // where the arrow is, or was last
 
   const paint = (next: Shot): void => {
     const was = shown;
@@ -175,7 +175,6 @@ export function createTake(text: TakeText): Take {
     }
     if (next.aim) {
       if (!was.aim) show.x = calm.matches ? 1 : 0.2;
-      lastAim = next.aim;
       if (next.flag !== was.flag || next.map !== was.map || (was.hints && !next.hints)) clickAt = performance.now();
     }
     for (const c of caps) {
@@ -224,7 +223,7 @@ export function createTake(text: TakeText): Take {
         landscape = e.data;
         wake();
       };
-      worker.postMessage(touch ? 15 : 11);
+      worker.postMessage(touch ? 16 : 11);
     } catch {
       useStills();
     }
@@ -260,7 +259,7 @@ export function createTake(text: TakeText): Take {
       if (!own) paint((beats[i] as Beat).shot);
     }
     chapters.forEach((c, k) => {
-      const [from, to] = [k === 0 ? -1 : k === 1 ? 0.8 : k - 0.05, k === 5 ? 5.97 : k + 0.94];
+      const [from, to] = [k === 0 ? -1 : k === 1 ? 0.86 : k - 0.05, k === 5 ? 5.97 : k === 0 ? 0.86 : k + 0.94];
       const on = s >= from && s < to;
       if (on && k > 0 && !c.classList.contains('on')) stage.style.setProperty('--say', `${(c.firstElementChild as HTMLElement).offsetHeight}px`);
       c.classList.toggle('on', on);
@@ -276,7 +275,7 @@ export function createTake(text: TakeText): Take {
 
     const rise = near > 0 ? 1 : riseAt(eye);
     cam = cameraAt(Math.min(eye, 6.4), near, W / H);
-    if (near === 0) seat(cam, eye, W, H, words);
+    if (near === 0) seat(cam, eye, W, H, words, touch ? 196 : 96);
     if (near > 0) Object.assign(cam, { u: 1000, v: 280, z: 345, sy: 0.225, ap: 0.007 });
     const key = [...Object.values(cam), W, H].map((x: number) => x.toFixed(4)).join();
     const moved = key !== cameraKey;
@@ -310,7 +309,8 @@ export function createTake(text: TakeText): Take {
     const since = now - clickAt;
     const down = since < 40 ? since / 40 : 1 - smooth((since - 40) / 160);
     if (since < 220) busy = true;
-    const at = project(b, ...(tip ?? lastAim), tip || !shown.map ? 5 : 30);
+    stand = tip ?? shown.aim ?? stand;
+    const at = project(b, ...stand, tip || !shown.map ? 5 : 30);
     const size = clamp((b.fpx / b.dist) * (tip ? 2.3 : 1.9), 0.8, 2) * show.x * (1 - 0.14 * Math.max(0, down, pressed ? 1 : 0));
     arrow.style.transform = `translate(${at[0].toFixed(2)}px,${at[1].toFixed(2)}px) scale(${size.toFixed(4)})`;
     arrow.style.opacity = String(clamp(show.x * 4));
@@ -344,7 +344,7 @@ export function createTake(text: TakeText): Take {
       const b = beats[next] as Beat;
       const after = beats[next + 1];
       // stop where there is time to look, short of the next beat
-      const stop = b.name === 'tap' ? 1.32 : b.name === 'h2' ? 2.72 : b.name === 'enter' ? 5.82 : Math.min(b.at + 0.12, after ? (b.at + after.at) / 2 : 9);
+      const stop = b.name === 'tap' ? 1.32 : b.name === 'h2' ? 2.72 : b.name === 'enter' ? 5.66 : Math.min(b.at + 0.12, after ? (b.at + after.at) / 2 : 9);
       glideTo(scrollFor(stop), b.name === 'enter' ? 7000 : b.name === 'tap' ? 1500 : b.name === 'h2' ? 1100 : 500);
     }
     return true;

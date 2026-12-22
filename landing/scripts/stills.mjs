@@ -2,6 +2,7 @@
 // Renders the still pictures with the page's own landscape (needs a Mac with Chrome; not part of the build):
 //   public/stills/map.webp      the flat map: pointer field, and the stage without WebGL
 //   public/stills/summit.webp   the last view: without WebGL or JavaScript
+//   public/stills/labels-….webp the labelled letter: without JavaScript
 //   public/og-en.jpg, og-de.jpg
 // Imports the renderer from the dev server: the one at $ORIGIN, or one it starts for itself.
 import { spawn } from 'node:child_process';
@@ -61,6 +62,23 @@ try {
     const picture = await page.screenshot(file.endsWith('jpg') ? 'jpeg' : 'webp', file.endsWith('jpg') ? 90 : 82);
     writeFileSync(new URL(file, root), picture);
     console.log(`${file}  ${(picture.length / 1024).toFixed(0)} KB`);
+    await page.close();
+  }));
+  await Promise.all(['en', 'de'].map(async (lang) => {
+    const page = await browser.page({ width: 1600, height: 900 });
+    await page.goto(`${origin}/${lang === 'de' ? 'de/' : ''}`);
+    await page.evaluate(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(1200);
+      const [, a, b] = document.querySelectorAll('.ch');
+      scrollTo({ top: a.offsetTop + 0.35 * (b.offsetTop - a.offsetTop), behavior: 'instant' });
+      await wait(1800);
+      document.head.insertAdjacentHTML('beforeend', '<style>.ch,.veil,header{visibility:hidden!important}.stage,html{background:none!important}</style>');
+      await wait(100);
+    })()`);
+    const picture = await page.screenshot('webp', 80, { x: 0, y: await page.evaluate('scrollY + 190'), width: 1600, height: 710, scale: 1 });
+    writeFileSync(new URL(`public/stills/labels-${lang}.webp`, root), picture);
+    console.log(`public/stills/labels-${lang}.webp  ${(picture.length / 1024).toFixed(0)} KB`);
     await page.close();
   }));
 } finally {

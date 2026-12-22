@@ -11,7 +11,7 @@ const t = dict(lang).page;
 const modes = ['hints', 'scroll', 'palette'];
 ---
 
-<section aria-labelledby="listens">
+<section class="needs-js" aria-labelledby="listens">
   <Title id="listens" text={t.title} />
   <p class="lede">{t.text}</p>
   <ul>
@@ -79,6 +79,7 @@ const modes = ['hints', 'scroll', 'palette'];
     }
     .k {
       grid-column: 1 / -1;
+      margin-bottom: 0.45rem;
     }
     strong,
     .how {

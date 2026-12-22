@@ -23,6 +23,8 @@ export interface LandView {
 }
 
 const PASSES = 48;
+/** … or as many as fit into this time (ms) on a slow machine. */
+const PATIENCE = 1800;
 const ORANGE: Vec3 = [1, 0.235, 0.01];
 const CENTRE: Vec2 = [WINDOW.x + WINDOW.w / 2, WINDOW.y + WINDOW.h / 2];
 const mix3 = (a: Vec3, b: Vec3, k: number): Vec3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -232,12 +234,13 @@ export function createLand(canvas: HTMLCanvasElement, l: Landscape, light: boole
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   };
-  const sunMap = texture(gl.DEPTH_COMPONENT24, mapSize, mapSize, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  const sunMap = texture(gl.RGBA8, mapSize, mapSize, gl.NEAREST);
   const sunBuffer = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, sunBuffer);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sunMap, 0);
-  gl.drawBuffers([gl.NONE]);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sunMap, 0);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, gl.createRenderbuffer());
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, mapSize, mapSize);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, gl.getParameter(gl.RENDERBUFFER_BINDING) as WebGLRenderbuffer);
 
   let W = 0;
   let H = 0;
@@ -285,6 +288,7 @@ export function createLand(canvas: HTMLCanvasElement, l: Landscape, light: boole
   let count = 0;
   let perFrame = 2;
   let key = '';
+  let rested = 0;
 
   const pass = (v: LandView, b: Basis, i: number, w: number, h: number): void => {
     const t = targets as NonNullable<typeof targets>;
@@ -352,11 +356,9 @@ export function createLand(canvas: HTMLCanvasElement, l: Landscape, light: boole
     gl.depthFunc(gl.LEQUAL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sunBuffer);
     gl.viewport(0, 0, mapSize, mapSize);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(1.2, 2);
+    gl.clearColor(1, 1, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     draw(true, { ...geometry, uVP: sunMatrix });
-    gl.disable(gl.POLYGON_OFFSET_FILL);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.ms);
     gl.viewport(0, 0, w, h);
@@ -439,19 +441,20 @@ export function createLand(canvas: HTMLCanvasElement, l: Landscape, light: boole
       if (moved) {
         // a machine that cannot keep up while moving draws fewer pixels; the resting picture is always full size
         if (count === 1 && dt < 100) slow = slow * 0.85 + (dt > 21 ? 0.15 : dt < 14 ? -0.02 : 0);
-        if (slow > 0.6 && scale > 0.5) {
+        if (slow > 0.6 && scale > 0.6) {
           scale *= 0.8;
           slow = 0;
         }
         key = next;
         count = 0;
+        rested = now;
         const rise = smoother(v.rise);
         const k = l.levels[Math.round(clamp(v.flag[1] / 12, 0, 82)) * 127 + Math.round(clamp(v.flag[0] / 12, 0, 126))] as number;
         const flag = buildFlag([v.flag[0], -v.flag[1], k], lerp(1, 1.75, rise), v.pin, v.cam.yaw, v.cam.pitch);
         flagCount = flag.length / 13;
         gl.bindBuffer(gl.ARRAY_BUFFER, flagBuffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, flag);
-      } else if (count >= PASSES) {
+      } else if (count >= PASSES || (count > 1 && now - rested > PATIENCE)) {
         return false;
       } else if (count > 2) {
         perFrame = clamp(perFrame + (dt < 19 ? 1 : dt > 27 ? -1 : 0), 1, 6);

@@ -132,7 +132,7 @@ const de: Dict = {
     text: 'Halt die Taste gedrückt, und <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> bewegen den Zeiger. Er startet langsam, damit du genau triffst, und wird schneller, je länger du hältst. Mit <kbd>⇧</kbd> kriecht er Punkt für Punkt.',
     field: 'Zeigerfeld. H, J, K oder L (oder die Pfeiltasten) halten zum Bewegen, Umschalt für Präzision, die Leertaste setzt eine Fahne.',
     hint: 'Halt H J K L. Die Leertaste setzt eine Fahne.',
-    hintTouch: 'Halt unten eine Taste. Die Leertaste setzt eine Fahne.',
+    hintTouch: 'Halt eine Taste. Die Leertaste setzt eine Fahne.',
     flags: (n: number) => (n === 1 ? '1 Fahne' : `${n} Fahnen`),
     speed: 'pt/s',
     facts: [

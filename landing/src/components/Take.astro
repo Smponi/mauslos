@@ -57,8 +57,9 @@ const demo = { ...searchItemsFor(lang), query: t.action.query };
     </div>
     <div class="keys">
       <Cap lang={lang} k="option" code="tap" beat="tap" />
-      <p>{t.hero.tap}</p>
+      <p class="needs-js">{t.hero.tap}</p>
     </div>
+    <noscript><img class="still-labels" src={`/stills/labels-${lang}.webp`} width="1600" height="710" alt="" /></noscript>
   </section>
 
   <section class="ch" style="--h:135" aria-labelledby="labels-title">
@@ -258,12 +259,20 @@ const demo = { ...searchItemsFor(lang), query: t.action.query };
 
   /* With JavaScript the stage stays and the chapters pass over it. */
   .js .take .stage {
+    --tall: calc(100lvh + var(--bar, 0px));
     position: sticky;
     top: 0;
-    height: 100vh;
-    height: 100lvh;
-    margin-bottom: -100vh;
-    margin-bottom: -100lvh;
+    height: var(--tall);
+    margin-bottom: calc(-1 * var(--tall));
+  }
+  /* Phones draw the page on behind their floating toolbar. */
+  @media (pointer: coarse) {
+    .stage {
+      --bar: 100px;
+    }
+  }
+  html:has(.take) {
+    background: var(--desk);
   }
   .js .plane,
   .js .stage canvas {
@@ -295,17 +304,28 @@ const demo = { ...searchItemsFor(lang), query: t.action.query };
       opacity 0.3s,
       translate 0.5s var(--ease-out);
   }
+  /* The same key stands at the same place in the first two chapters. */
   .js .hero .keys {
-    top: calc(100svh - 6.4rem);
-    flex-direction: column;
-    gap: 0.55rem;
+    top: calc(100svh - 5.2rem - 2.75rem);
+    flex-direction: column-reverse;
+    gap: 0.6rem;
+  }
+  .js .take .hero .keys,
+  .js .take .hero + .ch .keys {
+    translate: none;
   }
   .hero .keys p {
+    height: 2.15rem;
     font-size: var(--step--1);
+    line-height: 1.9rem;
     color: var(--ink);
-    padding: 0.15rem 0.7rem;
+    padding: 0.1rem 0.8rem;
     border-radius: 99px;
-    background: rgb(235 230 218 / 0.82);
+    background: rgb(235 230 218 / 0.86);
+    transition: opacity 0.2s;
+  }
+  .hints ~ .hero .keys p {
+    opacity: 0;
   }
   .js .ch:not(.on) .keys {
     opacity: 0;
@@ -401,9 +421,17 @@ const demo = { ...searchItemsFor(lang), query: t.action.query };
     height: 135svh;
   }
 
-  /* Without JavaScript: a still picture of the labelled screen between the hero and the chapters. */
-  html:not(.js) .stage {
+  /* Without JavaScript the chapters are plain sections, with one still picture of the labelled letter. */
+  html:not(.js) :is(.stage, .needs-js) {
     display: none;
+  }
+  html:not(.js) .keys {
+    margin-top: 1.5rem;
+  }
+  .still-labels {
+    width: 100%;
+    height: auto;
+    mask-image: linear-gradient(transparent, #000 12%, #000 80%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 // Shaders of the paper landscape. Light and grade follow the launch film.
 const HEAD = `#version 300 es
-precision highp float;precision highp int;precision highp sampler2DShadow;
+precision highp float;precision highp int;precision highp sampler2D;
 `;
 
 export const LAND_V = `${HEAD}
@@ -23,17 +23,23 @@ gl_Position=uVP*vec4(vP,1.);}`;
 const CLIP = `uniform vec4 uClip;uniform float uClipR;
 bool cut(vec2 p){vec2 q=abs(p-uClip.xy)-uClip.zw+uClipR;return min(max(q.x,q.y),0.)+length(max(q,0.))>uClipR;}
 `;
-export const LAND_D = `${HEAD}in vec3 vP;${CLIP}void main(){if(cut(vP.xy))discard;}`;
-export const SOLID_D = `${HEAD}in float vT;uniform float uTrail;void main(){if(vT>uTrail)discard;}`;
+// Depth seen from the sun, packed into an ordinary colour texture. Depth textures would be shorter, but WebKit loses
+// their contents when one frame draws several renderings.
+const PACK = `out vec4 o;vec4 pack(float z){vec3 e=fract(z*vec3(1.,255.,65025.));return vec4(e-e.yzz*vec3(1./255.,1./255.,0.),1.);}
+`;
+export const LAND_D = `${HEAD}in vec3 vP;${PACK}${CLIP}void main(){if(cut(vP.xy))discard;o=pack(gl_FragCoord.z);}`;
+export const SOLID_D = `${HEAD}in float vT;${PACK}uniform float uTrail;void main(){if(vT>uTrail)discard;o=pack(gl_FragCoord.z);}`;
 
 const LIGHT = `out vec4 o;
-uniform sampler2DShadow uMap;uniform mat4 uSun;uniform vec3 uL,uEye,uKey,uSky,uBounce,uHorizon,uZenith;
+uniform sampler2D uMap;uniform mat4 uSun;uniform vec3 uL,uEye,uKey,uSky,uBounce,uHorizon,uZenith;
 uniform vec2 uAir,uSkyR,uJit;uniform float uTexel;
 float lit(vec3 p,vec3 n){float s=clamp(1.-dot(n,uL),0.,1.);
 vec4 q=uSun*vec4(p+n*uTexel*(.7+2.*s)+uL*uTexel*.8,1.);vec3 c=q.xyz*.5+.5;
 if(any(lessThan(c,vec3(0.)))||any(greaterThan(c,vec3(1.))))return 1.;
-vec2 t=1./vec2(textureSize(uMap,0));float a=0.;
-for(int i=0;i<4;i++){vec2 d=vec2(i&1,i>>1)-.5;a+=texture(uMap,vec3(c.xy+(d*1.5+uJit)*t,c.z));}return a*.25;}
+// 3 × 3 texels, compared by hand
+vec2 u=c.xy*vec2(textureSize(uMap,0))-1.+uJit,f=fract(u);ivec2 i=ivec2(floor(u));float a=0.;
+vec3 wx=vec3(1.-f.x,1.,f.x),wy=vec3(1.-f.y,1.,f.y);
+for(int y=0;y<3;y++)for(int x=0;x<3;x++)a+=wx[x]*wy[y]*step(c.z-.0004,dot(texelFetch(uMap,i+ivec2(x,y),0).rgb,vec3(1.,1./255.,1./65025.)));return a*.25;}
 vec3 sky(float z){return mix(uHorizon,uZenith,smoothstep(uSkyR.x,uSkyR.y,z));}
 vec3 shade(vec3 a,vec3 n,float ao,float s){
 return a*(uKey*max(dot(n,uL),0.)*s+uSky*ao*(.55+.45*n.z)+uBounce*.3*ao*(.6-.4*n.z));}
@@ -49,7 +55,7 @@ a=mix(a,vec3(.96,.955,.94),smoothstep(.62,.8,h));
 a*=1.-uFlat*(.05*step(1.,mod(vI.x,2.))+.2*smoothstep(.4,.75,h));
 if(vI.x<.5)a=vec3(.27,.49,.60);
 vec3 n=vec3(0.,0.,1.);float ao=vI.z;
-if(wall){n=normalize(vec3(vN,0.));a=mix(a,vec3(.97,.95,.90),.42);ao*=mix(1.,.62,vI.w);}
+if(wall){n=normalize(vec3(vN+1e-5,0.));a=mix(a,vec3(.97,.95,.90),.42);ao*=mix(1.,.62,vI.w);}
 else{a*=1.+uFlat*clamp(dot(vN,vec2(-.55,.6))*1.15,-.42,.22);ao*=1.-.34*smoothstep(.55,1.,vI.w)*(1.-uFlat*.6);}
 a=mix(a,a*a*1.12,uFlat*.35);
 o=vec4(air(shade(a,n,mix(ao,1.,uFlat*.55),lit(vP,n))),1.);}`;

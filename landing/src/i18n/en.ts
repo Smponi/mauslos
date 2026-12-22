@@ -132,7 +132,7 @@ const en = {
     text: 'Keep the key down and <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> move the pointer. It starts slowly, so you land exactly, and speeds up the longer you hold. Add <kbd>⇧</kbd> and it creeps, point by point.',
     field: 'Pointer field. Hold H, J, K or L (or the arrow keys) to move, Shift for precision, Space plants a flag.',
     hint: 'Hold H J K L. Space plants a flag.',
-    hintTouch: 'Hold a key below. Space plants a flag.',
+    hintTouch: 'Hold a key. Space plants a flag.',
     flags: (n: number) => (n === 1 ? '1 flag' : `${n} flags`),
     speed: 'pt/s',
     facts: [

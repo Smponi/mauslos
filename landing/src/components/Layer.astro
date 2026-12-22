@@ -43,7 +43,7 @@ const rows = [
         <span class="k blank" style="flex-grow:2.3"></span>
       </div>
     </div>
-    <figcaption>{t.live}</figcaption>
+    <figcaption class="needs-js">{t.live}</figcaption>
   </figure>
 
   <table>
@@ -110,6 +110,11 @@ const rows = [
     max-width: 100%;
     font-size: clamp(0.4375rem, 0.92vw, 0.75rem);
     white-space: nowrap;
+  }
+  @media (max-width: 40rem) {
+    .k small {
+      display: none;
+    }
   }
   .mod {
     font-size: clamp(0.6875rem, 1.2vw, 0.9375rem);
@@ -204,7 +209,7 @@ const rows = [
     tr {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 0.3rem;
+      gap: 0.4rem;
       padding: 1.05rem 0;
     }
     tbody :is(td, th),

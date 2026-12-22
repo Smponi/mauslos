@@ -144,10 +144,27 @@ const height = lang === 'de' ? 339 : 324;
   }
   @media (max-width: 60rem) {
     .cols {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     figure {
       justify-self: start;
+    }
+  }
+  @media (max-width: 40rem) {
+    li {
+      padding-left: 2.5rem;
+    }
+    /* nobody pastes it on a phone, so the whole command goes first */
+    .brew {
+      max-width: calc(100% + 2.5rem);
+      margin-left: -2.5rem;
+      padding-inline: 1rem;
+    }
+    code {
+      font-size: 0.875rem;
+    }
+    button {
+      display: none;
     }
   }
 </style>

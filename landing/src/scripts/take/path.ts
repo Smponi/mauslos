@@ -31,18 +31,18 @@ export function cameraAt(s: number, closing: number, aspect: number): Camera {
 }
 
 // Which part of the display has to be seen, from v = top to v = bottom.
-const TOP = track([[0, 0], [0.8, 60], [1.7, 80], [2.12, 400], [2.3, 400], [2.62, -20], [3.25, -20], [3.5, 190], [3.85, 190], [4.05, 165]]);
+const TOP = track([[0, 0], [0.8, -30], [1.3, -30], [1.75, 60], [2.12, 400], [2.3, 400], [2.62, -20], [3.25, -20], [3.5, 190], [3.85, 190], [4.05, 165]]);
 const BOTTOM = track([[0, 982], [0.8, 700], [1.7, 640], [2.12, 640], [2.3, 640], [2.62, 1000], [3.25, 1000], [3.5, 400], [3.85, 400], [4.05, 615]]);
 
 /** Shifts the picture so that this part sits in the space between the words and the keys, whatever the window. */
-export function seat(c: Camera, s: number, W: number, H: number, words: readonly number[]): void {
+export function seat(c: Camera, s: number, W: number, H: number, words: readonly number[], below: number): void {
   if (s > 4.95) return;
   const w = (k: number): number => words[k] ?? 0;
   const from = track([[0, w(0)], [0.7, w(1)], [1.9, w(1)], [2.06, w(2)], [2.9, w(2)], [3.03, w(3)], [3.9, w(3)], [4.03, w(4)]])(s);
   const b = basis({ ...c, sy: 0 }, W, H);
   const top = project(b, c.u, TOP(s))[1];
   const bottom = project(b, c.u, BOTTOM(s))[1];
-  const room = H - 96 - from - (bottom - top);
+  const room = H - below - from - (bottom - top);
   const seated = (from - top + Math.max(0, room * 0.45)) / H;
   c.sy = lerp(seated, c.sy, smoother(progress(s, 4.6, 4.95)));
 }

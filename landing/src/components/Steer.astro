@@ -18,15 +18,15 @@ const t = dict(lang).steer;
     <img src="/stills/map.webp" width="1512" height="982" alt="" loading="lazy" decoding="async" />
     <canvas></canvas>
     <div class="flags"></div>
-    <svg class="arrow" viewBox="-3 -3 20 26" width="26" height="34" aria-hidden="true">
+    <svg class="arrow needs-js" viewBox="-3 -3 20 26" width="26" height="34" aria-hidden="true">
       <path d="M0 0v17.6l4.25-4.1L7 19.9l3.1-1.3-2.7-6.3h6.1z" fill="#fdfcf9" stroke="#fdfcf9" stroke-width="2.4" stroke-linejoin="round"></path>
       <path d="M0 0v17.6l4.25-4.1L7 19.9l3.1-1.3-2.7-6.3h6.1z" fill="#151517"></path>
       <path d="M.9 2.6v12.2M1.2 2.2l9 8.8" fill="none" stroke="#fff" stroke-opacity=".34" stroke-width=".55" stroke-linecap="round"></path>
     </svg>
-    <output aria-hidden="true"><b>0</b> {t.speed}</output>
+    <output class="needs-js" aria-hidden="true"><b>0</b> {t.speed}</output>
     <span id="field-live" class="visually-hidden" role="status"></span>
   </div>
-  <div class="pad" id="pad">
+  <div class="pad needs-js" id="pad">
     {(['H', 'J', 'K', 'L', '⇧', 'space'] as const).map((k) => <Cap lang={lang} k={k} code={k === 'space' ? 'Space' : k === '⇧' ? 'ShiftLeft' : `Key${k}`} />)}
     <p><span class="fine">{t.hint}</span><span class="coarse">{t.hintTouch}</span></p>
   </div>
@@ -134,10 +134,12 @@ const t = dict(lang).steer;
     font-size: 0.875rem;
     color: var(--ink-soft);
   }
-  @media (max-width: 52rem) {
+  @media (max-width: 40rem) {
     dl {
       grid-template-columns: 1fr;
     }
+  }
+  @media (max-width: 52rem) {
     .field {
       aspect-ratio: 4 / 3;
     }
@@ -149,10 +151,10 @@ const t = dict(lang).steer;
   @media (pointer: coarse) {
     .pad :global(.cap) {
       height: 48px;
-      min-width: 48px;
+      min-width: 45px;
     }
     .pad :global(.is-space) {
-      min-width: 96px;
+      min-width: 90px;
     }
     .coarse {
       display: inline;

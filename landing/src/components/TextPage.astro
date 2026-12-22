@@ -50,6 +50,9 @@ const { lang, title, self, alternate, description, noindex } = Astro.props;
   article .notes :is(p, li) {
     color: var(--ink-soft);
   }
+  article .notes > p:not(.lede) {
+    margin-top: 1.4rem;
+  }
   article .notes strong {
     color: var(--ink);
     font-weight: 620;
