@@ -28,7 +28,7 @@ const draw = (view, before = '') => `(async () => {
   ${before}
   const { createLand } = await import('/src/scripts/take/land.ts');
   const worker = new Worker('/src/scripts/take/terrain.worker.ts?worker_file&type=module', { type: 'module' });
-  const l = await new Promise((ok) => { worker.onmessage = (e) => ok(e.data); worker.postMessage(8); });
+  const l = await new Promise((ok) => { worker.onmessage = (e) => ok(e.data); worker.postMessage(null); });
   const land = createLand(document.querySelector('canvas'), l, false);
   land.resize(innerWidth, innerHeight);
   const view = ${JSON.stringify(view)};
