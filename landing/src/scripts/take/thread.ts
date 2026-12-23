@@ -65,6 +65,11 @@ export class Thread {
   private end = (this.trips[this.trips.length - 1] as Trip).to;
   /** Something changed since the last drawing. */
   dirty = true;
+  /** Beads that have been dropped at the old end; pieces are counted from the very first bead, so they never shift. */
+  private dropped = 0;
+  /** Beads that changed or went since the last drawing: x, y, …; null = everything. */
+  private touched: number[] | null = null;
+  private seen: Basis | null = null;
 
   /** Still laying the scripted trips, following the hand, or being pulled. */
   get busy(): boolean {
@@ -105,6 +110,8 @@ export class Thread {
     this.sim = null;
     this.hand = null;
     this.head = STOPS[0] as Vec2;
+    this.dropped = 0;
+    this.touched = null;
     this.dirty = true;
   }
   /** The visitor's own pointer, once the scripted trips are over. */
@@ -115,7 +122,7 @@ export class Thread {
     if (this.pulled >= 0) return;
     if (this.clock < this.end) this.clock = this.end;
     this.pulled = 0;
-    const n = Math.min(1100, this.x.length);
+    const n = Math.min(900, this.x.length);
     if (n < 3) {
       this.pulled = 1;
       return;
@@ -143,13 +150,20 @@ export class Thread {
     if (steps) {
       // round the corners of what has just been laid: a thread is never as sharp as a hand
       const from = Math.max(1, this.x.length - 14);
+      const touch = (a: number, b: number): void => {
+        for (let i = a; i < b; i++) this.touched?.push(this.x[i] as number, this.y[i] as number);
+      };
+      touch(Math.max(0, from - 1), this.x.length);
       for (let k = 0; k < 3; k++) {
         for (let i = from; i < this.x.length - 1; i++) {
           for (const a of [this.x, this.y]) a[i] = (a[i] as number) + ((a[i - 1] as number) + (a[i + 1] as number) - 2 * (a[i] as number)) * 0.25;
         }
       }
+      touch(from, this.x.length);
       const extra = this.x.length - LIMIT;
       if (extra > 0) {
+        touch(0, extra + 2);
+        this.dropped += extra;
         this.x.splice(0, extra);
         this.y.splice(0, extra);
       }
@@ -228,7 +242,7 @@ export class Thread {
         y[a + 1] = (y[a + 1] as number) - dy * g * (1 - share);
       };
       pin();
-      for (let it = 0; it < 24; it++) {
+      for (let it = 0; it < 12; it++) {
         for (let i = 0; i < n - 1; i++) link(i, 0.25);
         for (let i = n - 2; i >= 0; i--) link(i, 0.75);
         pin();
@@ -238,12 +252,13 @@ export class Thread {
 
   /** Draws into a context whose unit is a CSS pixel. */
   draw(g: CanvasRenderingContext2D, b: Basis): void {
-    this.dirty = false;
-    g.clearRect(0, 0, b.W, b.H);
-    if (this.gone) return;
     const s = this.sim;
+    const touched = s || b !== this.seen ? null : this.touched;
+    this.dirty = false;
+    this.seen = b;
+    this.touched = [];
     const n = s ? s.x.length : this.x.length;
-    if (n < 2) return;
+    if (n < 2) return g.clearRect(0, 0, b.W, b.H);
     const scale = b.fpx / b.dist;
     const width = Math.max(1.7, 6 * scale);
     const time = s?.time ?? 0;
@@ -265,6 +280,20 @@ export class Thread {
     }
     g.lineCap = 'round';
     g.lineJoin = 'round';
+    // only where something has changed; beyond it the last drawing still stands
+    const pad = width * 2.2 + 8 * scale;
+    let [x0, y0, x1, y1] = touched ? [b.W, b.H, 0, 0] : [0, 0, b.W, b.H];
+    for (let i = 0; touched && i < touched.length; i += 2) {
+      const p = project(b, touched[i] as number, touched[i + 1] as number, 5);
+      [x0, y0, x1, y1] = [Math.min(x0, p[0] - pad), Math.min(y0, p[1] - pad), Math.max(x1, p[0] + pad), Math.max(y1, p[1] + pad)];
+    }
+    if (x1 <= x0 || y1 <= y0) return;
+    [x0, y0, x1, y1] = [Math.floor(x0), Math.floor(y0), Math.ceil(x1), Math.ceil(y1)];
+    g.save();
+    g.beginPath();
+    g.rect(x0, y0, x1 - x0, y1 - y0);
+    g.clip();
+    g.clearRect(x0, y0, x1 - x0, y1 - y0);
     const lift = (s ? lerp(4, 16, smoother(time / 0.2)) : 4) * scale;
     const stroke = (from: number, to: number, dx: number, dy: number, w: number, color: string): void => {
       g.beginPath();
@@ -275,15 +304,22 @@ export class Thread {
       g.stroke();
     };
     // piece by piece, so that later trips throw their shadow on earlier ones
-    const CHUNK = s ? n : 22;
-    for (let from = 0; from < n - 1; from += CHUNK) {
-      const to = Math.min(n - 1, from + CHUNK);
+    const PIECE = 22;
+    for (let from = 0, to = 0; from < n - 1; from = to) {
+      to = s ? n - 1 : Math.min(n - 1, from + PIECE - ((from + this.dropped) % PIECE));
       const back = Math.max(0, from - 1);
+      let [l, t, r, d] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = back; touched && i <= to; i++) {
+        const [px, py] = [P[i * 2] as number, P[i * 2 + 1] as number];
+        [l, t, r, d] = [Math.min(l, px), Math.min(t, py), Math.max(r, px), Math.max(d, py)];
+      }
+      if (touched && (r < x0 - pad || l > x1 + pad || d < y0 - pad || t > y1 + pad)) continue;
       stroke(back, to, lift * 0.75, lift * 1.15, width * 2.1, 'rgb(58 42 20 / 0.07)');
       stroke(back, to, lift * 0.6, lift * 0.9, width * 1.25, 'rgb(48 34 16 / 0.13)');
       stroke(back, to, 0, 0, width, '#1c1b1a');
       stroke(back, to, -width * 0.14, -width * 0.2, width * 0.24, 'rgb(255 250 240 / 0.26)');
     }
+    g.restore();
   }
 }
 

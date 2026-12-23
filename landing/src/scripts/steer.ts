@@ -55,7 +55,7 @@ export function createSteer(): Steer | null {
     f.style.left = `${Number(f.dataset.x) * k}px`;
     f.style.top = `${Number(f.dataset.y) * k}px`;
   };
-  new ResizeObserver(() => {
+  const fit = (): void => {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     k = field.clientWidth / WIDTH;
     // a small field shows a closer cut of the same display
@@ -71,7 +71,13 @@ export function createSteer(): Steer | null {
     y = Math.min(y, bottom);
     (flags.childNodes as NodeListOf<HTMLElement>).forEach(place);
     draw();
-  }).observe(field);
+  };
+  // the field takes shape shortly before it comes into view
+  new IntersectionObserver((seen, o) => {
+    if (!seen.some((e) => e.isIntersecting)) return;
+    o.disconnect();
+    new ResizeObserver(fit).observe(field);
+  }, { rootMargin: '100%' }).observe(field);
 
   const format = new Intl.NumberFormat(document.documentElement.lang);
   const frame = (now: number): void => {
