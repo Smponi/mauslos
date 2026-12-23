@@ -1,0 +1,64 @@
+---
+// "Watch the film": appears as soon as the final file lies at public/film/the-trip.mp4 (README § The film).
+import { existsSync } from 'node:fs';
+import { dict, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const t = dict(Astro.props.lang).film;
+const has = (f: string): boolean => existsSync(`public/film/${f}`);
+const film = has('the-trip.mp4');
+const poster = has('the-trip.jpg') ? '/film/the-trip.jpg' : undefined;
+---
+
+{
+  film && (
+    <>
+      <a class="film" id="film-open" href="/film/the-trip.mp4" title={t.length}>
+        <svg viewBox="0 0 12 14" width="10" height="12" aria-hidden="true"><path d="M1 1.4v11.2L11 7z" /></svg>
+        {t.watch}
+      </a>
+      <dialog id="film" aria-label={t.watch}>
+        <video controls playsinline preload="none" poster={poster} src="/film/the-trip.mp4" />
+        <form method="dialog"><button class="button is-plain">{t.close}</button></form>
+      </dialog>
+    </>
+  )
+}
+
+<style is:global>
+  .film {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+  }
+  .film path {
+    fill: currentcolor;
+    stroke: currentcolor;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
+  #film {
+    width: min(94vw, 160svh, 1500px);
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: center;
+  }
+  #film::backdrop {
+    background: rgb(228 221 206 / 0.94);
+  }
+  #film video {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    background: #ddd6c8;
+    box-shadow: 0 30px 80px rgb(60 45 20 / 0.35);
+  }
+  #film form {
+    margin-top: 1rem;
+  }
+</style>

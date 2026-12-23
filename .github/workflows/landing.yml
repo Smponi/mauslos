@@ -1,5 +1,5 @@
 # Landing site (landing/, Astro). Separate from the app gate (ADR 0010): Linux only, runs only when the site
-# changes. `pnpm check` = astro check + build + budget/privacy check (landing/README.md § Checks).
+# changes. `pnpm check` = node tests + build + budget/privacy/link gate (landing/README.md § Checks).
 name: Landing
 
 on:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   check:
-    name: Build, types, budget
+    name: Tests, build, budget
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -37,5 +37,5 @@ jobs:
           cache-dependency-path: landing/pnpm-lock.yaml
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Check (types, build, budget, privacy)
+      - name: Check (tests, build, budget, privacy, links)
         run: pnpm check

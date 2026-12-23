@@ -1,0 +1,18 @@
+---
+// A title in two halves: "plain *accent*". Each word is its own span so that words can arrive one after the other;
+// the spaces between them are real, so it reads and copies as one sentence.
+interface Props {
+  text: string;
+  as?: 'h1' | 'h2' | 'p';
+  id?: string;
+  class?: string;
+}
+const { text, as: Tag = 'h2', id, class: className } = Astro.props;
+let i = 0;
+const halves = text
+  .split('*')
+  .map((part, n) => ({ hot: n % 2 === 1, words: part.split(' ').filter(Boolean).map((word) => ({ word, i: i++ })) }))
+  .filter((h) => h.words.length > 0);
+---
+
+<Tag id={id} class:list={['title', className]}>{halves.map((h, n) => (<>{n > 0 && ' '}<span class:list={['half', h.hot && 'hot']}>{h.words.map((w, k) => (<>{k > 0 && ' '}<span class="w" style={`--i:${w.i}`}>{w.word}</span></>))}</span></>))}</Tag>

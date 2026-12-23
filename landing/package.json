@@ -12,16 +12,12 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "typecheck": "astro check",
+    "test": "node --test 'tests/*.test.ts'",
     "budget": "node scripts/check-budget.mjs",
-    "check": "astro check && astro build && node scripts/check-budget.mjs"
+    "stills": "node scripts/stills.mjs",
+    "check": "node --test 'tests/*.test.ts' && astro build && node scripts/check-budget.mjs"
   },
   "dependencies": {
-    "astro": "7.4.14",
-    "sharp": "0.35.5"
-  },
-  "devDependencies": {
-    "@astrojs/check": "0.9.12",
-    "typescript": "^6.0.3"
+    "astro": "7.4.14"
   }
 }

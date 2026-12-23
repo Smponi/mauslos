@@ -1,5 +1,5 @@
-import de from './de';
-import en, { type Dict } from './en';
+import de from './de.ts';
+import en, { type Dict } from './en.ts';
 
 export type Lang = 'en' | 'de';
 export const langs: Lang[] = ['en', 'de'];

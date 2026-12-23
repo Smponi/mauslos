@@ -1,0 +1,476 @@
+---
+// The first invented app: a letter about a walk. 1512 × 982 points, the display of the launch film. The labels are the
+// ones Mauslos gives these controls (largest first in the app's order), so "Open Map" really is SG.
+import { dict, type Lang } from '../../i18n';
+import { makeLabels } from '../../scripts/mauslos';
+import Icon, { type IconName } from './Icon.astro';
+
+interface Props {
+  lang: Lang;
+}
+const { letters: t, trails } = dict(Astro.props.lang);
+
+// In the order the app labels them: small controls first, by area.
+const labels = makeLabels(38);
+const L = (i: number): string => labels[i] as string;
+const at = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
+const tools: [number, number, IconName][] = [
+  [617, 1, 'filter'], [700, 1, 'compose'], [768, 0, 'archive'], [812, 0, 'trash'], [856, 0, 'junk'], [924, 0, 'reply'],
+  [968, 0, 'replyall'], [1012, 0, 'forward'], [1080, 1, 'flag'],
+];
+const targets = [
+  ...tools.map(([x], i) => ({ name: t.tools[i] as string, ...at(x, 90, 44, 40) })),
+  { name: t.save, ...at(1096, 532, 96, 38) },
+  ...t.answers.map((name, i) => ({ name, ...at(710 + i * 124, 866, 112, 38) })),
+  { name: t.open, ...at(952, 532, 132, 38) },
+  ...t.side.map((name, i) => ({ name, ...at(106, 178 + i * 34, 202, 32) })),
+  ...t.boxes.map((name, i) => ({ name, ...at(106, 381 + i * 34, 202, 32) })),
+  { name: t.search, ...at(1184, 90, 222, 40) },
+  ...t.messages.map((m, i) => ({ name: m[2] as string, ...at(338, 146 + i * 96, 327, 91) })),
+];
+const sideIcons: IconName[] = ['tray', 'star', 'forward', 'compose', 'flag'];
+const counts = ['3', '7', '', '2', '4'];
+const boxCounts = ['', '12', '', '5', '', '3', '', '', '', ''];
+const boxIcon = (i: number): IconName => (i === 7 ? 'archive' : i === 8 ? 'junk' : i === 9 ? 'trash' : 'box');
+const groups: [number, number][] = [[617, 44], [700, 44], [768, 132], [924, 132], [1080, 44]];
+---
+
+{
+  // the menu bar follows the app in front
+  ([['is-letters', t.app, t.menus], ['is-trails', trails.app, trails.menus]] as const).map(([cls, app, menus]) => (
+    <div class:list={['menubar', cls]}>
+      <b>{app}</b>{menus.map((m) => <span>{m}</span>)}
+      <i><Icon name="mauslos" />{t.clock}</i>
+    </div>
+  ))
+}
+<div class="win letters">
+  <div class="lights"><i></i><i></i><i></i></div>
+  <div class="side raised">
+    <div class="h6">{t.favorites}</div>
+    {t.side.map((n, i) => <p class:list={['it', i === 0 && 'raised is-selected']}><Icon name={sideIcons[i] as IconName} />{n}<em>{counts[i]}</em></p>)}
+    <div class="h6">{t.mailboxes}</div>
+    {t.boxes.map((n, i) => <p class="it"><Icon name={boxIcon(i)} />{n}<em>{boxCounts[i]}</em></p>)}
+  </div>
+  <div class="list">
+    <div class="h6">{t.side[0]}<small>{t.count}</small></div>
+    {
+      t.messages.map(([from, when, subject, text], i) => (
+        <div class:list={['m', i === 0 && 'raised is-selected', i < 3 && 'is-new']}>
+          <b>{from}</b><time>{when}</time><strong>{subject}</strong><p>{text}</p>
+        </div>
+      ))
+    }
+  </div>
+  <div class="letter">
+    <div class="av">{t.messages[0]?.[0]?.[0]}</div>
+    <div class="from">{t.messages[0]?.[0]}<small>{t.to}</small></div>
+    <div class="when">{t.when}</div>
+    <div class="sub">{t.subject}</div>
+    <div class="body">{t.body.map((l) => <p>{l}</p>)}</div>
+    <div class="card raised">
+      <svg class="thumb" viewBox="0 0 208 148" aria-hidden="true">
+        <rect width="208" height="148" fill="#c4ceb0"></rect>
+        <path d="M208 0H62C44 20 24 38 8 66c-8 22 6 50 30 62 40 14 82 10 116 14 24 0 44-8 54-14z" fill="#d0d8bd"></path>
+        <path d="M184 0H84C66 18 44 40 32 66c-6 24 14 42 40 48 38 4 74 2 104 2 22-20 30-60 24-96z" fill="#dde2ce"></path>
+        <path d="M164 14c-28-10-60 0-78 20-20 20-30 40-14 52 28 10 66 2 88-10 18-16 22-48 4-62z" fill="#eaebdf"></path>
+        <path d="M150 28c-20-6-42 2-50 18-10 14-4 26 12 26 20 0 38-6 46-18 6-10 4-22-8-26z" fill="#f7f5ee"></path>
+        <path d="M0 148v-14c20-8 40-4 54 14z" fill="#8fb8c8"></path>
+        <path d="M37 130c28-35 45-15 63-40 10-17 17-10 30-37" fill="none" stroke="#ff8519" stroke-width="2.6" stroke-linecap="round"></path>
+      </svg>
+      <div class="h5">{t.route}</div><p>{t.routeInfo}</p>
+      <span class="btn go raised" style="left:242px;top:104px;width:132px" data-open>{t.open}</span>
+      <span class="btn raised" style="left:386px;top:104px;width:96px">{t.save}</span>
+    </div>
+    <div class="ps">{t.ps.map((l) => <p>{l}</p>)}</div>
+    {t.answers.map((n, i) => <span class:list={['btn raised', i === 0 && 'go']} style={`left:${34 + i * 124}px;bottom:30px;width:112px`}>{n}</span>)}
+  </div>
+  {groups.map(([x, w]) => (
+    <div class="caps raised" style={`left:${x - 86}px;width:${w}px`}>
+      {tools.filter(([tx]) => tx >= x && tx < x + w).map(([, , icon]) => <span><Icon name={icon} /></span>)}
+    </div>
+  ))}
+  <div class="caps raised search" style="left:1098px;width:222px"><span><Icon name="search" /></span>{t.search}</div>
+</div>
+<div class="labels">
+  {targets.map((r, i) => (
+    <b
+      data-label={L(i)}
+      data-name={r.name}
+      data-at={`${r.x + r.w / 2},${r.y + r.h / 2}`}
+      style={`left:${r.x - 1}px;top:${r.y - 1}px;--d:${Math.round(Math.hypot(r.x - 756, r.y - 480) * 0.42)}ms`}
+    ><i>{L(i)[0]}</i><i>{L(i)[1]}</i></b>
+  ))}
+</div>
+
+<style is:global>
+  .screen {
+    font: 400 13px / 1.4 -apple-system, system-ui, 'Segoe UI', sans-serif;
+    color: #1d1d1f;
+    letter-spacing: 0;
+    background:
+      radial-gradient(120% 90% at 12% 0%, #efe9df 0%, transparent 60%),
+      radial-gradient(90% 90% at 95% 100%, #c3c9cc 0%, transparent 65%), #d5d1c8;
+  }
+  .screen :is(p, .h5, .h6) {
+    margin: 0;
+    font: inherit;
+    letter-spacing: 0;
+  }
+  .screen .sym {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* Everything that stands above the paper throws the same shadow, away from the lamp at the top left. */
+  .raised {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.75),
+      0.5px 1.5px 0 #b9b2a4,
+      2px 4px 5px rgb(66 48 22 / 0.2),
+      5px 9px 14px rgb(66 48 22 / 0.13);
+  }
+  .menubar {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 33px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 18px;
+    color: #26262a;
+  }
+  .stage.map .is-letters,
+  .stage:not(.map) .is-trails {
+    display: none;
+  }
+  .menubar b {
+    font-weight: 700;
+  }
+  .menubar i {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-left: auto;
+    font-style: normal;
+  }
+  .win {
+    position: absolute;
+    left: 86px;
+    top: 72px;
+    width: 1340px;
+    height: 862px;
+    border-radius: 26px;
+    background: #fdfcfa;
+    box-shadow:
+      1px 2px 0 #aaa396,
+      6px 14px 22px rgb(66 48 22 / 0.2),
+      16px 34px 60px rgb(66 48 22 / 0.2);
+  }
+  .lights {
+    position: absolute;
+    left: 30px;
+    top: 31px;
+    display: flex;
+    gap: 9px;
+    z-index: 3;
+  }
+  .lights i {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ff5f57;
+  }
+  .lights i:nth-child(2) {
+    background: #febc2e;
+  }
+  .lights i:nth-child(3) {
+    background: #28c840;
+  }
+  .side {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    bottom: 10px;
+    width: 222px;
+    border-radius: 18px;
+    background: #efece5;
+    padding: 60px 10px 10px;
+  }
+  .side .h6 {
+    height: 25px;
+    margin: 0 12px 2px;
+    font-size: 11px;
+    line-height: 32px;
+    font-weight: 600;
+    color: #8d8a82;
+  }
+  .side p + .h6 {
+    margin-top: 6px;
+  }
+  .it {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 32px;
+    margin-bottom: 2px !important;
+    padding: 0 11px;
+    border-radius: 9px;
+    font-size: 13.5px !important;
+  }
+  .it .sym {
+    color: #0a7aff;
+  }
+  .it em {
+    margin-left: auto;
+    font-style: normal;
+    font-size: 12px;
+    color: #96938b;
+  }
+  .it.is-selected {
+    background: #e2ded4;
+    font-weight: 500 !important;
+  }
+  .list {
+    position: absolute;
+    left: 242px;
+    top: 0;
+    bottom: 0;
+    width: 348px;
+    padding: 74px 10px 0;
+    border-right: 1px solid #eae6de;
+  }
+  .list .h6 {
+    position: absolute;
+    left: 24px;
+    top: 16px;
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 700;
+  }
+  .screen small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: #8d8a82;
+  }
+  .m {
+    position: relative;
+    height: 91px;
+    margin-bottom: 5px;
+    padding: 11px 14px 0 26px;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .m b {
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+  .m time {
+    position: absolute;
+    right: 14px;
+    top: 12px;
+    font-size: 11.5px;
+    color: #96938b;
+  }
+  .m strong {
+    display: block;
+    height: 18px;
+    font-size: 12.8px;
+    line-height: 18px;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .m p {
+    height: 35px;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 16.5px;
+    color: #77746d;
+  }
+  .m.is-new::before {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 17px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #0a7aff;
+  }
+  .m.is-selected {
+    background: #0a7aff;
+    color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0.5px 1.5px 0 #0a55b8,
+      3px 6px 10px rgb(10 60 130 / 0.28);
+  }
+  .m.is-selected :is(p, strong, time) {
+    color: rgb(255 255 255 / 0.88);
+  }
+  .letter {
+    position: absolute;
+    inset: 0 0 0 590px;
+  }
+  .av {
+    position: absolute;
+    left: 34px;
+    top: 88px;
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #ff8519;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .from {
+    position: absolute;
+    left: 94px;
+    top: 89px;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .from small {
+    font-size: 12.5px;
+  }
+  .when {
+    position: absolute;
+    right: 34px;
+    top: 92px;
+    font-size: 12px;
+    color: #8d8a82;
+  }
+  .sub {
+    position: absolute;
+    left: 34px;
+    top: 160px;
+    font-size: 29px;
+    font-weight: 700;
+    letter-spacing: -0.4px !important;
+  }
+  .body {
+    position: absolute;
+    left: 34px;
+    top: 214px;
+    font-size: 16.5px;
+    line-height: 26px;
+    color: #2c2c30;
+    white-space: nowrap;
+  }
+  .card {
+    position: absolute;
+    left: 34px;
+    top: 356px;
+    width: 682px;
+    height: 172px;
+    border-radius: 18px;
+    background: #f1eee7;
+  }
+  .thumb {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 208px;
+    height: 148px;
+    border-radius: 10px;
+  }
+  .screen .card .h5 {
+    position: absolute;
+    left: 242px;
+    top: 34px;
+    font-size: 20px;
+    font-weight: 680;
+  }
+  .card p {
+    position: absolute;
+    left: 242px;
+    top: 64px;
+    color: #77746d;
+  }
+  .btn {
+    position: absolute;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 19px;
+    background: #e9e5dc;
+    font-size: 14px;
+    font-weight: 550;
+    transition:
+      translate 0.09s,
+      box-shadow 0.09s;
+  }
+  .btn.go {
+    background: linear-gradient(#2388ff, #0a74f5);
+    color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0.5px 2px 0 #0a50ab,
+      3px 6px 9px rgb(10 60 130 / 0.3);
+  }
+  .ps {
+    position: absolute;
+    left: 34px;
+    right: 34px;
+    top: 566px;
+    padding-top: 20px;
+    border-top: 1px solid #eae6de;
+    font-size: 14px;
+    line-height: 23px;
+    color: #77746d;
+  }
+  .caps {
+    position: absolute;
+    top: 18px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    border-radius: 20px;
+    background: #f7f5f0;
+    color: #3b3b40;
+  }
+  .caps span {
+    width: 44px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+  }
+  .caps .sym {
+    width: 19px;
+    height: 19px;
+  }
+  .caps.search {
+    font-size: 14px;
+    color: #96938b;
+  }
+
+  /* Hint labels: HintBadgeDrawing at the app's largest size */
+  .labels b {
+    position: absolute;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: linear-gradient(#ff9330, #ff7f10);
+    color: #fff;
+    font: 700 14.4px / 24px ui-monospace, 'SF Mono', var(--font-mono), monospace;
+    text-transform: uppercase;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0.5px 1.5px 0 #b95606,
+      3px 5px 7px rgb(90 45 5 / 0.32);
+    transition:
+      scale 0.42s var(--spring) var(--d),
+      opacity 0.12s linear var(--d);
+  }
+  .labels i {
+    font-style: normal;
+  }
+</style>

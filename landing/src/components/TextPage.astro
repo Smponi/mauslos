@@ -1,0 +1,76 @@
+---
+// Shell of the plain pages: changelog, one release, 404.
+import Base from '../layouts/Base.astro';
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  self: string;
+  alternate: string;
+  description?: string | undefined;
+  noindex?: boolean | undefined;
+}
+const { lang, title, self, alternate, description, noindex } = Astro.props;
+---
+
+<Base lang={lang} title={title} self={self} alternate={alternate} description={description} noindex={noindex}>
+  <article>
+    <h1 class="title is-large">{title}</h1>
+    <slot />
+  </article>
+</Base>
+
+<style is:global>
+  article {
+    max-width: 52rem;
+    min-height: 82svh;
+    margin-inline: auto;
+    padding: clamp(7.5rem, 16vw, 11rem) var(--gutter) clamp(4rem, 9vw, 7rem);
+  }
+  article .lede {
+    margin-top: 1.4rem;
+    font-size: var(--step-1);
+    line-height: 1.5;
+    color: var(--ink-soft);
+    text-wrap: pretty;
+  }
+  article .meta {
+    margin-top: 1.2rem;
+    font-weight: 600;
+    color: var(--accent-ink);
+  }
+  article .notes h2 {
+    margin: 3.25rem 0 0.9rem;
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    font-weight: 660;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  article .notes :is(p, li) {
+    color: var(--ink-soft);
+  }
+  article .notes > p:not(.lede) {
+    margin-top: 1.4rem;
+  }
+  article .notes strong {
+    color: var(--ink);
+    font-weight: 620;
+  }
+  article .notes :is(ul, ol) {
+    padding-left: 1.2rem;
+  }
+  article .notes li {
+    margin-block: 0.55rem;
+  }
+  article .notes li::marker {
+    color: var(--accent);
+  }
+  article code {
+    padding: 0.08em 0.36em;
+    border-radius: 0.36em;
+    background: #f1ede4;
+    font: 500 0.88em var(--font-mono), monospace;
+    color: var(--ink);
+  }
+</style>

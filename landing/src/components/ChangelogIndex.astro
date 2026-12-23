@@ -1,7 +1,7 @@
 ---
 import { dict, type Lang, other, path, releasePath } from '../i18n';
 import { formatDate, releases } from '../lib/releases';
-import Page from './Page.astro';
+import TextPage from './TextPage.astro';
 
 interface Props {
   lang: Lang;
@@ -10,79 +10,63 @@ const { lang } = Astro.props;
 const t = dict(lang).changelog;
 ---
 
-<Page lang={lang} title={t.title} self={path('changelog', lang)} alternate={path('changelog', other(lang))}>
-  <p class="lede" slot="lede">{t.lede}</p>
-  <ol class="releases" role="list">
+<TextPage lang={lang} title={t.title} self={path('changelog', lang)} alternate={path('changelog', other(lang))}>
+  <p class="lede">{t.lede}</p>
+  <ol>
     {
       releases.map((r) => (
         <li>
           <a href={releasePath(r.slug, lang)}>
-            <span class="v">
-              <span class="badge">{t.types[r.type] ?? r.type}</span>
-              <span class="num">{r.version}</span>
-              <time datetime={r.date}>{formatDate(r.date, lang)}</time>
-            </span>
-            <span class="ttl">{r.title}</span>
-            <span class="sum">{r.summary}</span>
+            <span class="v">{r.version}</span>
+            <span class="d">{t.types[r.type]}, <time datetime={r.date}>{formatDate(r.date, lang)}</time></span>
           </a>
+          <p lang="en">{r.summary}</p>
         </li>
       ))
     }
   </ol>
-  {t.notesLang && <p class="note">{t.notesLang}</p>}
-</Page>
+  {t.notesLang && <p class="hint">{t.notesLang}</p>}
+</TextPage>
 
 <style>
-  .releases {
-    margin: 0;
-    border-top: 1px solid var(--line-strong);
+  ol {
+    margin-top: 3.5rem;
+    padding: 0;
+    list-style: none;
   }
-
   li {
+    padding: 1.75rem 0;
+    border-top: 1px solid var(--line);
+  }
+  li:last-child {
     border-bottom: 1px solid var(--line);
   }
-
   a {
-    display: grid;
-    gap: 0.6rem;
-    padding: 1.75rem 0;
-    text-decoration: none;
-  }
-
-  a:hover .ttl {
-    text-decoration: underline;
-    text-decoration-color: var(--hint);
-  }
-
-  .v {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.9rem;
-    font-family: var(--font-mono);
-    font-size: 0.9375rem;
-    color: var(--ink-3);
+    align-items: baseline;
+    gap: 0.2rem 1rem;
+    text-decoration: none;
   }
-
-  .num {
-    font-weight: 700;
-    color: var(--ink);
-  }
-
-  .ttl {
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    font-weight: 760;
+  .v {
+    font-size: var(--step-3);
+    font-weight: 660;
+    line-height: 1.1;
     letter-spacing: -0.03em;
   }
-
-  .sum {
-    color: var(--ink-2);
-    line-height: 1.65;
+  a:hover .v {
+    color: var(--accent);
   }
-
-  .note {
-    margin-top: 2rem;
-    font-size: 0.9375rem;
-    color: var(--ink-3);
+  .d,
+  .hint {
+    color: var(--ink-soft);
+  }
+  li p {
+    margin-top: 0.6rem;
+    color: var(--ink-soft);
+  }
+  .hint {
+    margin-top: 1.5rem;
+    font-size: var(--step--1);
   }
 </style>
