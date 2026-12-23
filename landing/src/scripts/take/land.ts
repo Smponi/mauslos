@@ -1,7 +1,7 @@
 // WebGL2 renderer of the paper landscape. While the view moves, a frame is one rendering with one sample a pixel. As soon
 // as it rests, a few renderings are averaged, each with its own point on the sun and on the lens: soft shadows, clean edges
-// and depth of field settle in at once, and then nothing is drawn at all. Multisampling is left out on purpose: it cost
-// more than everything else in the frame (docs/performance.md).
+// and depth of field settle in at once, and then nothing is drawn at all. Multisampling is left out on purpose: it alone
+// was half the work of a frame (docs/performance.md).
 import { type Basis, type Camera, basis, cross, norm, project, viewProjection } from './camera.ts';
 import { HEIGHT, LEVELS, OPEN, ORANGE, SUMMIT, WINDOW } from './place.ts';
 import * as S from './land.shaders.ts';
