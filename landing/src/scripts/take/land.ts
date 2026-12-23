@@ -485,8 +485,12 @@ export function createLand(canvas: HTMLCanvasElement, l: Landscape, light: boole
         moves = true;
         return true;
       }
-      if (moves) count = 0;
-      moves = false;
+      if (moves) {
+        count = 0;
+        moves = false;
+        moving?.free();
+        moving = null;
+      }
       size(1);
       one ??= target(pw, ph, gl.RGBA8, gl.NEAREST);
       sum ??= target(pw, ph, gl.RGBA16F, gl.NEAREST, false);

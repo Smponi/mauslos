@@ -65,9 +65,8 @@ const height = (u: number, v: number): number => {
 };
 const level = (h: number): number => Math.min(LEVELS - 1, Math.floor(h * LEVELS));
 
-/** Points between two samples of the height field, and how far an outline may stray from it when it is thinned: less on
- * the map, which is seen from close by. */
-const STEP = 11;
+/** How far an outline may stray from the height field when it is thinned, in points; half of it on the map, which is seen
+ * from close by. */
 const STRAY = 0.5;
 /** Cells to a block. */
 const BLOCK = 16;
@@ -76,8 +75,7 @@ const BLOCK = 16;
  * The sheets. A vertex has 8 bytes: i16 x, y (quarter points) · i8 sheet · i8 normal x, y (walls only) · i8 openness, negative at the foot of a wall.
  * `relief` holds what varies on top of a sheet, for a texture: height in sheets, openness, slope x, y (sheets on 6 points; positive where it faces that way).
  */
-function buildSheets(): Pick<Landscape, 'data' | 'index' | 'relief' | 'size'> {
-  const step = STEP;
+function buildSheets(step: number): Pick<Landscape, 'data' | 'index' | 'relief' | 'size'> {
   const [u0, v0, u1, v1] = DOMAIN;
   const W = Math.round((u1 - u0) / step);
   const H = Math.round((v1 - v0) / step);
@@ -280,13 +278,15 @@ export interface Landscape {
   levels: Uint8Array;
 }
 
-self.onmessage = (): void => {
-  const sheets = buildSheets();
+/** Asked with the distance between two samples of the height field, in points. */
+self.onmessage = (e: MessageEvent<number>): void => {
+  const step = e.data;
+  const sheets = buildSheets(step);
   const trail = buildTrail();
   const levels = new Uint8Array(127 * 83);
   for (let j = 0; j < 83; j++) for (let i = 0; i < 127; i++) levels[j * 127 + i] = level(height(i * 12, j * 12));
   const solids = buildSolids({ trail, trees: buildTrees(trail), hut: level(height(...HUT)) });
   const [w, h] = sheets.size;
-  const out: Landscape = { ...sheets, frame: [DOMAIN[0] - STEP / 2, DOMAIN[1] - STEP / 2, 1 / (w * STEP), 1 / (h * STEP)], solids, levels };
+  const out: Landscape = { ...sheets, frame: [DOMAIN[0] - step / 2, DOMAIN[1] - step / 2, 1 / (w * step), 1 / (h * step)], solids, levels };
   self.postMessage(out, { transfer: [sheets.data, sheets.index.buffer, sheets.relief.buffer, solids.buffer] });
 };

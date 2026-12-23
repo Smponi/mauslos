@@ -230,7 +230,7 @@ export function createTake(text: TakeText): Take {
         landscape = e.data;
         wake();
       };
-      worker.postMessage(null);
+      worker.postMessage(touch ? 16 : 11);
     } catch {
       useStills();
     }
