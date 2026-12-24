@@ -38,7 +38,7 @@ That is all: no UI, CSS, animation, scroll or 3D library, and no development pac
 
 1. `tests/`: labels, palette ranking, pointer curve and grid behave like the app (values from `docs/user/modes.md`,
    `docs/engineering/pointer-motion.md`); every key of the film leads to its next beat in both languages; en and de
-   have the same shape; HTML, canvas and WebGL agree on the camera.
+   have the same shape; HTML, canvas and WebGL agree on the camera; the paper sheets have no gaps.
 2. `astro build`
 3. `scripts/check-budget.mjs`: JS < 30 KB and CSS < 40 KB gzip, pictures < 300 KB per page, no other origins, no
    cookies/storage/analytics, no dead links or anchors, head and headings complete, no personal data.
@@ -61,7 +61,7 @@ src/
     main.ts, page.ts   wiring; labels, Scroll Mode and palette for this page
     steer.ts           the pointer field
     take/              the stage: script.ts (beats + keys), path.ts (camera move), camera.ts, thread.ts,
-                       terrain.worker.ts + solids.ts (landscape), land.ts + land.shaders.ts (WebGL2), index.ts (loop)
+                       terrain.worker.ts + outline.ts + solids.ts (landscape), land.ts + land.shaders.ts (WebGL2), index.ts (loop)
   styles/base.css      tokens, type, buttons, keys
   data/releases/       release notes: contract with scripts/release/extract-release-notes.sh
   assets/fonts/        Atkinson Hyperlegible Next + Mono (OFL), Latin subset WOFF2

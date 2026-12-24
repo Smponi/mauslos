@@ -93,14 +93,18 @@ export function createTake(text: TakeText): Take {
     sheetTop = sheet.offsetTop + base;
     closingTop = closing.offsetTop + base;
     words = chapters.map((c, k) => (c.firstElementChild as HTMLElement).offsetHeight + (k ? 34 : 24 + W * 0.045));
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    threadCanvas.width = W * dpr;
-    threadCanvas.height = H * dpr;
-    ink.setTransform(dpr, 0, 0, dpr, 0, 0);
+    unroll(!thread.gone);
     land?.resize(W, H);
     cameraKey = '';
     thread.dirty = true;
     wake();
+  };
+  /** The thread's canvas holds pixels only as long as there is a thread. */
+  const unroll = (on: boolean): void => {
+    const dpr = on ? Math.min(devicePixelRatio || 1, 2) : 0;
+    threadCanvas.width = W * dpr;
+    threadCanvas.height = H * dpr;
+    ink.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   const positionOf = (y: number): number => {
     let i = tops.length - 2;
@@ -305,7 +309,12 @@ export function createTake(text: TakeText): Take {
       thread.step(dt);
       busy = true;
     } else if (landscape) settleLand(landscape);
-    if (thread.dirty || (moved && !thread.gone)) thread.draw(ink, b);
+    if (thread.gone) {
+      if (threadCanvas.width) unroll(false);
+    } else if (thread.dirty || moved) {
+      if (!threadCanvas.width) unroll(true);
+      thread.draw(ink, b);
+    }
 
     // the arrow: at the end of the thread, or where a key has put it
     const tip = thread.tip;
@@ -321,14 +330,16 @@ export function createTake(text: TakeText): Take {
 
     if (pin.step(shown.flag ? 1 : 0, calm.matches ? 9 : dt)) busy = true;
     if (stills) stage.style.setProperty('--rise', String(smooth(progress(rise, 0.1, 0.6))));
-    else if (land && !covered) {
+    else if (land && (!covered || nearby())) {
       if (open.x > 0.004) {
         const trail = near > 0 ? 1 : trailAt(eye);
         if (land.render({ cam, open: open.x, rise, trail, flag: rise > 0 && !own ? SUMMIT : flagAt, pin: pin.x })) busy = true;
       } else land.clear();
-    }
+    } else if (land && scrollY > sheetTop + H * 0.5 && scrollY + H * 1.5 < closingTop) land.clear();
     if (busy && !(covered && eye === goal)) wake();
   };
+  /** Far below the sheet the landscape is given up; it has to be back before the edge of the sheet comes into view. */
+  const nearby = (): boolean => land?.empty === true && (scrollY < sheetTop + H * 0.4 || scrollY + H * 1.4 > closingTop);
   /** Reduced motion: the camera cuts from one resting place to the next. */
   const rest = (x: number): number => (x < 0.74 ? 0 : x < 2.12 ? 1.4 : x < 2.3 ? 2.2 : x < 3.3 ? 3 : x < 4.04 ? 3.7 : x < 4.62 ? 4.3 : 6);
 

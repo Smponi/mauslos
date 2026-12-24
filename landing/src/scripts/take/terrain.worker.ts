@@ -1,28 +1,32 @@
 // The map as a landscape of stacked paper, computed off the main thread: one height field, cut into LEVELS sheets
 // (marching triangles), plus the trail, the trees and the hut. Ported from the launch film's terrain.
 import { clamp, lerp, rng, smooth, type Vec2 } from './math.ts';
-import { HUT, LAKE, LEVELS, SUMMIT } from './place.ts';
+import { fill, outlines, thin } from './outline.ts';
+import { HUT, LAKE, LEVELS, SUMMIT, WINDOW } from './place.ts';
 import { buildSolids } from './solids.ts';
 
 const DOMAIN = [-1300, -2300, 3300, 1500] as const;
 
 const random = rng(7);
 const PERM = Array.from({ length: 512 }, () => Math.floor(random() * 4096));
-const GRAD = Array.from({ length: 4096 }, (): Vec2 => {
+const GX = new Float64Array(4096);
+const GY = new Float64Array(4096);
+for (let i = 0; i < 4096; i++) {
   const a = random() * 6.2832;
-  return [Math.cos(a), Math.sin(a)];
-});
+  GX[i] = Math.cos(a);
+  GY[i] = Math.sin(a);
+}
 const noise = (x: number, y: number): number => {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const fx = x - x0;
   const fy = y - y0;
-  const q = (a: number): number => a * a * a * (a * (a * 6 - 15) + 10);
-  const d = (i: number, j: number): number => {
-    const g = GRAD[((PERM[(x0 + i) & 255] as number) + (PERM[((y0 + j) & 255) + 256] as number)) & 4095] as Vec2;
-    return g[0] * (fx - i) + g[1] * (fy - j);
-  };
-  return lerp(lerp(d(0, 0), d(1, 0), q(fx)), lerp(d(0, 1), d(1, 1), q(fx)), q(fy)) * 1.5;
+  const [a, b] = [PERM[x0 & 255] as number, PERM[(x0 + 1) & 255] as number];
+  const [c, d] = [PERM[(y0 & 255) + 256] as number, PERM[((y0 + 1) & 255) + 256] as number];
+  const g = (i: number, dx: number, dy: number): number => (GX[i & 4095] as number) * dx + (GY[i & 4095] as number) * dy;
+  const qx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+  const qy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+  return lerp(lerp(g(a + c, fx, fy), g(b + c, fx - 1, fy), qx), lerp(g(a + d, fx, fy - 1), g(b + d, fx - 1, fy - 1), qx), qy) * 1.5;
 };
 const peak = (x: number, y: number, u: number, v: number, r: number, p: number): number =>
   1 / (1 + (((x - u) ** 2 + (y - v) ** 2) / (r * r)) ** p);
@@ -48,7 +52,10 @@ const height = (u: number, v: number): number => {
   let h = 0.5 / (1 + (sr / 235) ** 2.3) + 0.6 * Math.exp(-(sr ** 0.95) / 92);
   h += 0.3 * peak(x, y, 1300, 400, 150, 1.2) + 0.27 * peak(x, y, 640, 230, 170, 1.2);
   h += 0.12 * peak(x, y, 1060, 560, 130, 1.2);
-  for (const [a, b, r, k] of RANGES) h += k * peak(x, y, a, b, r, 1.25);
+  for (const [a, b, r, k] of RANGES) {
+    const d = ((x - a) * (x - a) + (y - b) * (y - b)) / (r * r);
+    h += k / (1 + d * Math.sqrt(Math.sqrt(d))); // d ** 1.25
+  }
   const ridge = 1 - Math.abs(noise(wx / 210 + 3, wy / 210 + 11));
   h += ((ridge - 0.72) * 0.2 * smooth(h * 2.2) + noise(u / 90, v / 90) * 0.03) * (1 - near);
   h *= lerp(1, 0.3, smooth((v - 560) / 330)); // the valley to the south
@@ -58,8 +65,17 @@ const height = (u: number, v: number): number => {
 };
 const level = (h: number): number => Math.min(LEVELS - 1, Math.floor(h * LEVELS));
 
-/** 12 bytes a vertex: i16 x, y (half points) · u8 sheet · i8 slope or wall normal · u8 wall · u8 openness · u8 edge */
-function buildSheets(step: number): { data: ArrayBuffer; count: number } {
+/** How far an outline may stray from the height field when it is thinned, in points; half of it on the map, which is seen
+ * from close by. */
+const STRAY = 0.5;
+/** Cells to a block. */
+const BLOCK = 16;
+
+/**
+ * The sheets. A vertex has 8 bytes: i16 x, y (quarter points) · i8 sheet · i8 normal x, y (walls only) · i8 openness, negative at the foot of a wall.
+ * `relief` holds what varies on top of a sheet, for a texture: height in sheets, openness, slope x, y (sheets on 6 points; positive where it faces that way).
+ */
+function buildSheets(step: number): Pick<Landscape, 'data' | 'index' | 'relief' | 'size'> {
   const [u0, v0, u1, v1] = DOMAIN;
   const W = Math.round((u1 - u0) / step);
   const H = Math.round((v1 - v0) / step);
@@ -68,33 +84,35 @@ function buildSheets(step: number): { data: ArrayBuffer; count: number } {
   for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) h[j * w + i] = height(u0 + i * step, v0 + j * step) * LEVELS;
   const at = (i: number, j: number): number => h[clamp(j, 0, H) * w + clamp(i, 0, W)] as number;
 
-  // No slivers: islands and holes of a few cells are cut away, on every sheet.
+  // No slivers: islands and holes of a few cells are cut away, on every sheet. Only the cells next to a sheet's height
+  // can belong to one; a patch is large as soon as it has enough cells or touches a patch already known to be large.
   const small = Math.round(900 / (step * step));
   const seen = new Int32Array(h.length);
-  const stack = new Int32Array(h.length);
-  let mark = 0;
-  for (let k = 1; k < LEVELS; k++) {
+  const beside: number[][] = Array.from({ length: LEVELS + 1 }, () => []);
+  h.forEach((x, q) => beside[Math.floor(x)]?.push(q));
+  for (let k = 1, mark = 0; k < LEVELS; k++) {
     for (const up of [true, false]) {
       mark++;
-      const inside = (q: number): boolean => (up ? (h[q] as number) >= k : (h[q] as number) < k);
-      for (let s = 0; s < h.length; s++) {
-        if (seen[s] === mark || Math.abs((h[s] as number) - k) > 1 || !inside(s)) continue;
-        let n = 0;
-        let top = 0;
-        const cells: number[] = [];
-        stack[top++] = s;
+      const inside = (q: number): boolean => (h[q] as number) >= k === up;
+      for (const s of beside[up ? k : k - 1] as number[]) {
+        if (seen[s] === mark || !inside(s)) continue;
+        const cells = [s];
         seen[s] = mark;
-        while (top) {
-          const q = stack[--top] as number;
-          if (n++ < small) cells.push(q);
+        for (let i = 0; i < cells.length && cells.length < small; i++) {
+          const q = cells[i] as number;
           const x = q % w;
           for (const o of [x > 0 ? q - 1 : -1, x < W ? q + 1 : -1, q - w, q + w]) {
-            if (o < 0 || o >= h.length || seen[o] === mark || !inside(o)) continue;
+            if (o < 0 || o >= h.length || !inside(o) || cells.includes(o)) continue;
+            if (seen[o] === mark) cells.length = small;
+            else cells.push(o);
             seen[o] = mark;
-            stack[top++] = o;
           }
         }
-        if (n < small) for (const q of cells) h[q] = up ? k - 0.02 : k + 0.02;
+        if (cells.length >= small) continue;
+        for (const q of cells) {
+          h[q] = up ? k - 0.02 : k + 0.02;
+          (beside[up ? k - 1 : k] as number[]).push(q);
+        }
       }
     }
   }
@@ -122,90 +140,76 @@ function buildSheets(step: number): { data: ArrayBuffer; count: number } {
   const b2 = blur(Math.round(150 / step));
   const open = h.map((x, i) => clamp(1 - 0.17 * Math.max(0, (b1[i] as number) - x) - 0.085 * Math.max(0, (b2[i] as number) - x), 0.25));
 
-  const slope = (x: number, y: number): Vec2 => {
-    const i = clamp(Math.round(x), 0, W);
-    const j = clamp(Math.round(y), 0, H);
-    return [(at(i + 1, j) - at(i - 1, j)) * (3 / step), (at(i, j + 1) - at(i, j - 1)) * (3 / step)];
-  };
-
-  let bytes = new ArrayBuffer(12 * 1.2e6);
-  let i16 = new Int16Array(bytes);
-  let i8 = new Int8Array(bytes);
-  let u8 = new Uint8Array(bytes);
-  let n = 0;
-  type P = readonly [x: number, y: number, h: number, open: number];
-  const put = (p: P, k: number, nx: number, ny: number, wall: number, edge: number): void => {
-    if ((n + 1) * 12 > bytes.byteLength) {
-      const more = new ArrayBuffer(bytes.byteLength * 1.5);
-      new Uint8Array(more).set(u8);
-      bytes = more;
-      i16 = new Int16Array(bytes);
-      i8 = new Int8Array(bytes);
-      u8 = new Uint8Array(bytes);
-    }
-    i16[n * 6] = (u0 + p[0] * step) * 2;
-    i16[n * 6 + 1] = -(v0 + p[1] * step) * 2;
-    const b = n * 12;
-    u8[b + 4] = k;
-    i8[b + 5] = clamp(nx, -1, 1) * 127;
-    i8[b + 6] = clamp(-ny, -1, 1) * 127;
-    u8[b + 7] = wall;
-    u8[b + 8] = p[3] * 255;
-    u8[b + 9] = clamp(edge) * 255;
-    n++;
-  };
-  const mid = (p: P, q: P, k: number): P => {
-    const s = (k - p[2]) / (q[2] - p[2]);
-    return [lerp(p[0], q[0], s), lerp(p[1], q[1], s), k, lerp(p[3], q[3], s)];
-  };
-  const triangle = (T: readonly [P, P, P]): void => {
-    const lo = Math.floor(Math.min(T[0][2], T[1][2], T[2][2]));
-    const hi = Math.floor(Math.max(T[0][2], T[1][2], T[2][2]));
-    for (let k = lo; k <= hi; k++) {
-      const poly: P[] = [];
-      const cut: P[] = [];
-      for (let i = 0; i < 3; i++) {
-        const p = T[i] as P;
-        const q = T[(i + 1) % 3] as P;
-        if (p[2] >= k) poly.push(p);
-        if (p[2] >= k !== q[2] >= k) {
-          const m = mid(p, q, k);
-          poly.push(m);
-          cut.push(m);
-        }
-      }
-      for (let i = 1; i + 1 < poly.length; i++) {
-        for (const p of [poly[0], poly[i], poly[i + 1]] as P[]) {
-          const g = slope(p[0], p[1]);
-          const l = Math.hypot(...g);
-          const m = Math.min(0.6, l * 0.55) / (l || 1);
-          put(p, k, -g[0] * m, -g[1] * m, 0, p[2] - k);
-        }
-      }
-      const [p, q] = cut;
-      if (p && q && k > 0) {
-        const wall = (m: P, z: number): void => {
-          const g = slope(m[0], m[1]);
-          const l = -(Math.hypot(...g) || 1);
-          put(m, z, g[0] / l, g[1] / l, 1, k - z);
-        };
-        wall(p, k);
-        wall(q, k);
-        wall(p, k - 1);
-        wall(p, k - 1);
-        wall(q, k);
-        wall(q, k - 1);
-      }
-    }
-  };
-  for (let j = 0; j < H; j++) {
-    for (let i = 0; i < W; i++) {
-      const p = (a: number, b: number): P => [i + a, j + b, at(i + a, j + b), open[(j + b) * w + i + a] as number];
-      triangle([p(0, 0), p(1, 0), p(1, 1)]);
-      triangle([p(0, 0), p(1, 1), p(0, 1)]);
+  const relief = new Float32Array(h.length * 4);
+  for (let j = 0, q = 0; j <= H; j++) {
+    for (let i = 0; i <= W; i++, q += 4) {
+      const x = (at(i + 1, j) - at(i - 1, j)) * (3 / step);
+      const y = (at(i, j + 1) - at(i, j - 1)) * (3 / step);
+      relief[q] = h[q / 4] as number;
+      relief[q + 1] = open[q / 4] as number;
+      relief[q + 2] = -x;
+      relief[q + 3] = y;
     }
   }
-  return { data: bytes.slice(0, n * 12), count: n };
+
+  const vertices: number[] = [];
+  const index: number[] = [];
+  const block = (i0: number, j0: number, stray: number): void => {
+    const [i1, j1] = [Math.min(W, i0 + BLOCK), Math.min(H, j0 + BLOCK)];
+    let lo = LEVELS;
+    let hi = 0;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const x = h[j * w + i] as number;
+        if (x < lo) lo = x;
+        if (x > hi) hi = x;
+      }
+    }
+    // the highest sheet first: what it hides need not be painted
+    for (let k = Math.floor(hi); k >= Math.floor(lo); k--) {
+      const rings = outlines(h, w, i0, j0, i1, j1, k).map((r) => thin(r, stray / step)).filter((r) => r.rim.length > 2);
+      const tops = rings.map((r) => r.at.map((x, i) => Math.round(x * step * 4) + (i % 2 ? v0 : u0) * 4));
+      const base = vertices.length / 6;
+      const vertex = (x: number, y: number, z: number, wall: number): void => {
+        const q = (clamp(Math.round((y / 4 - v0) / step), 0, H) * w + clamp(Math.round((x / 4 - u0) / step), 0, W)) * 4;
+        const [sx, sy] = [relief[q + 2] as number, relief[q + 3] as number];
+        const l = Math.hypot(sx, sy) || 1;
+        vertices.push(x, -y, z, wall && (sx / l) * 127, wall && (sy / l) * 127, (relief[q + 1] as number) * (wall === 2 ? -127 : 127));
+      };
+      for (const r of tops) for (let i = 0; i < r.length; i += 2) vertex(r[i] as number, r[i + 1] as number, k, 0);
+      for (const i of fill(tops)) index.push(base + i);
+      rings.forEach(({ rim }, n) => {
+        const r = tops[n] as number[];
+        const first = vertices.length / 6;
+        // walls go down where the sheet ends, not where the block does
+        const has = rim.map((x, i) => !x || !rim[(i + 1) % rim.length]);
+        const at = rim.map(() => 0);
+        rim.forEach((_, i) => {
+          if (!has[i] && !has[(i + rim.length - 1) % rim.length]) return;
+          at[i] = vertices.length / 6;
+          for (const z of [k, k - 1]) vertex(r[i * 2] as number, r[i * 2 + 1] as number, z, z === k ? 1 : 2);
+        });
+        if (first === vertices.length / 6 || !k) return;
+        has.forEach((yes, i) => {
+          const [a, b] = [at[i] as number, at[(i + 1) % rim.length] as number];
+          if (yes) index.push(a, b, a + 1, a + 1, b, b + 1);
+        });
+      });
+    }
+  };
+  // the map's window is seen from close by
+  const near = (i: number, j: number): boolean =>
+    u0 + i * step < WINDOW.x + WINDOW.w && u0 + (i + BLOCK) * step > WINDOW.x && v0 + j * step < WINDOW.y + WINDOW.h && v0 + (j + BLOCK) * step > WINDOW.y;
+  for (let j = 0; j < H; j += BLOCK) for (let i = 0; i < W; i += BLOCK) block(i, j, near(i, j) ? STRAY / 2 : STRAY);
+  const n = vertices.length / 6;
+  const data = new ArrayBuffer(n * 8);
+  const i16 = new Int16Array(data);
+  const i8 = new Int8Array(data);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 2; k++) i16[i * 4 + k] = vertices[i * 6 + k] as number;
+    for (let k = 2; k < 6; k++) i8[i * 8 + 2 + k] = vertices[i * 6 + k] as number;
+  }
+  return { data, index: Uint32Array.from(index), relief, size: [w, H + 1] };
 }
 
 /** From the hut by the lake to the summit, in long bends: [u, v, sheet] … */
@@ -263,18 +267,26 @@ function buildTrees(trail: [number, number, number][]): number[][] {
 
 export interface Landscape {
   data: ArrayBuffer;
-  count: number;
-  solids: Float32Array;
+  index: Uint32Array<ArrayBuffer>;
+  relief: Float32Array<ArrayBuffer>;
+  /** Of the relief, in samples. */
+  size: Vec2;
+  /** Point (u, v) → place in the texture: subtract the first two, multiply by the others. Samples lie amid the texels. */
+  frame: [u: number, v: number, w: number, h: number];
+  solids: Float32Array<ArrayBuffer>;
   /** Sheet number on a 12-point grid over the display, for flags planted anywhere. */
   levels: Uint8Array;
 }
 
+/** Asked with the distance between two samples of the height field, in points. */
 self.onmessage = (e: MessageEvent<number>): void => {
-  const sheets = buildSheets(e.data);
+  const step = e.data;
+  const sheets = buildSheets(step);
   const trail = buildTrail();
   const levels = new Uint8Array(127 * 83);
   for (let j = 0; j < 83; j++) for (let i = 0; i < 127; i++) levels[j * 127 + i] = level(height(i * 12, j * 12));
   const solids = buildSolids({ trail, trees: buildTrees(trail), hut: level(height(...HUT)) });
-  const out: Landscape = { ...sheets, solids, levels };
-  self.postMessage(out, { transfer: [sheets.data, solids.buffer] });
+  const [w, h] = sheets.size;
+  const out: Landscape = { ...sheets, frame: [DOMAIN[0] - step / 2, DOMAIN[1] - step / 2, 1 / (w * step), 1 / (h * step)], solids, levels };
+  self.postMessage(out, { transfer: [sheets.data, sheets.index.buffer, sheets.relief.buffer, solids.buffer] });
 };

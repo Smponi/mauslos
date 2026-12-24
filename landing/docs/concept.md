@@ -55,7 +55,7 @@ Honesty: known limitations stand in the questions; no numbers without a source i
   springs. Words come into focus one after the other and leave together, as in the film.
 - One camera (`camera.ts`) projects HTML (`matrix3d`), the thread (canvas) and the paper (WebGL), so they stay glued
   together. Before the climb `seat` places the picture between the words and the keys for any window.
-- The landscape is averaged over up to 48 renderings once it rests: soft shadows, clean edges and depth of field, the
+- The landscape is averaged over up to 24 renderings once it rests: soft shadows, clean edges and depth of field, the
   way the film was rendered. Then nothing is drawn.
 - `prefers-reduced-motion`: the camera cuts between resting places, the thread lies still and disappears, the mountains
   stand. Same content, same keys.

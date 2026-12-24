@@ -115,7 +115,7 @@ export class Thread {
     if (this.pulled >= 0) return;
     if (this.clock < this.end) this.clock = this.end;
     this.pulled = 0;
-    const n = Math.min(1100, this.x.length);
+    const n = Math.min(900, this.x.length);
     if (n < 3) {
       this.pulled = 1;
       return;
@@ -228,7 +228,7 @@ export class Thread {
         y[a + 1] = (y[a + 1] as number) - dy * g * (1 - share);
       };
       pin();
-      for (let it = 0; it < 24; it++) {
+      for (let it = 0; it < 12; it++) {
         for (let i = 0; i < n - 1; i++) link(i, 0.25);
         for (let i = n - 2; i >= 0; i--) link(i, 0.75);
         pin();
