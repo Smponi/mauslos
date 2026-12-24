@@ -18,6 +18,6 @@
     "check": "node --test 'tests/*.test.ts' && astro build && node scripts/check-budget.mjs"
   },
   "dependencies": {
-    "astro": "7.4.14"
+    "astro": "7.5.2"
   }
 }
